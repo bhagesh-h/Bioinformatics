@@ -23,7 +23,7 @@ printf '%-62s %-8s %8s\n' "MODULE" "STATUS" "SECONDS"
 printf '%s\n' "--------------------------------------------------------------------------------"
 for f in "${FILES[@]}"; do
   start=$(date +%s)
-  if docker run --rm -e STATS_OUT=/tmp/stats-out -v "$ROOT":/work -w /work \
+  if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e MPLCONFIGDIR=/tmp -e STATS_OUT=/tmp/stats-out -v "$ROOT":/work -w /work \
        "$IMAGE" python "$f" > "/tmp/$(basename "$f").log" 2>&1; then
     status="PASS"; pass=$((pass+1))
   else

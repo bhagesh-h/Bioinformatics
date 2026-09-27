@@ -1,281 +1,271 @@
 #' ---
-#' title: "Module 13 - Generalised linear models"
-#' output: html_document
+#' title: "Module 13 - [Generalised linear models](../../../glossary.md#generalised-linear-model)"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 13: Generalised linear models
+#'
 #' **Curriculum link:** `stats.md` -> Topic 13, equations (13.1)-(13.12)
+#' ([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
+#' **Assumes:** `11`, `04`.
+#'
+#' **Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. The exponential family (13.1)-(13.2): mean and variance from one function.
-#' 2. **IRLS (13.3)-(13.4) from scratch** -- a GLM is a weighted linear model.
-#' 3. Logistic regression (13.6): odds ratios, non-collapsibility, separation
-#'    and Firth's fix (13.7).
-#' 4. **Offsets (13.8)**: counts vs rates. The most common GLM error.
-#' 5. Overdispersion (13.9): quasi-Poisson vs negative binomial.
-#' 6. Wald vs LRT (13.11), and why the LRT is safer.
+#' | Statistics | R |
+#' |---|---|
+#' | family, [link function](../../../glossary.md#link-function), [variance](../../../glossary.md#variance) function, eqs. (13.1)-(13.2) | `glm(y ~ x, family = ...)` |
+#' | fitting by iteratively reweighted [least squares](../../../glossary.md#least-squares), eqs. (13.3)-(13.5) | a loop that converges |
+#' | [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) and odds ratios, eq. (13.6) | `exp(coef(fit))` |
+#' | [offsets](../../../glossary.md#offset) for rates, eq. (13.8) | `offset(log(t))` |
+#' | [overdispersion](../../../glossary.md#overdispersion) and the [negative binomial](../../../glossary.md#negative-binomial-distribution), eq. (13.9) | `MASS::glm.nb` |
+#' | Wald, LRT and score tests; [deviance](../../../glossary.md#deviance), eqs. (13.11)-(13.12) | |
+#'
+#' **Where this fits.** [Linear models](../../../glossary.md#linear-regression) (11-12) assume normal errors; counts and
+#' yes/no outcomes do not. Generalised linear models add a link function and a
+#' suitable distribution ([Poisson](../../../glossary.md#poisson-distribution), negative binomial, [binomial](../../../glossary.md#binomial-distribution)): the engine of
+#' RNA-seq analysis. Module 14 adds correlated observations.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "13_generalized_linear_models"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. The family table
+course_setup("13_generalized_linear_models")
+set.seed(13)
 
-#+ families
-header("1. Family, link, variance function (13.1)-(13.2)")
-print(data.frame(
-  family = c("Gaussian", "Binomial", "Poisson", "Neg. binomial", "Gamma"),
-  V_mu = c("1", "mu(1-mu)", "mu", "mu + phi*mu^2", "mu^2"),
-  canonical_link = c("identity", "logit", "log", "log", "inverse"),
-  exp_beta_means = c("mean difference", "log odds ratio", "log rate ratio",
-                     "log fold change", "log ratio of means")), row.names = FALSE)
+#' ## 1. The three parts of a GLM
+#'
+#' A GLM has a random part (an exponential-family distribution), a linear
+#' predictor $\eta_i = \mathbf x_i^\top\boldsymbol\beta$, and a link
+#' $g(\mu_i) = \eta_i$ (eqs. (13.1)-(13.2)):
+#'
+#' $$f(y;\theta,\varphi) = \exp\!\left\{\frac{y\theta - b(\theta)}{a(\varphi)} + c(y,\varphi)\right\}, \qquad \mathbb{E}[Y] = b'(\theta) = \mu, \quad \operatorname{Var}(Y) = V(\mu)\,a(\varphi)$$
+#'
+#' where $\theta$ is the natural parameter, $\varphi$ the [dispersion](../../../glossary.md#dispersion), $b$ the
+#' cumulant function and $V(\mu)$ the variance function: $V = 1$ (normal),
+#' $V = \mu$ (Poisson), $V = \mu(1-\mu)$ (binomial), $V = \mu + \phi\mu^2$ (NB).
+#'
+#' **What this cell does.** Plots the four variance functions. **Output:** a figure.
 
-#' ## 2. IRLS from scratch, eq. (13.3)-(13.5)
+#+ varfun
+show_plot("variance_functions", function() {
+  par(mfrow = c(1, 2)); mu <- seq(0.01, 10, length.out = 300)
+  plot(mu, mu + 0.2 * mu^2, type = "l", col = COL["red"], lwd = 2, xlab = "mean", ylab = "variance", main = "Counts")
+  lines(mu, mu, col = COL["blue"], lwd = 2); abline(h = 2, col = "grey40", lwd = 2)
+  legend("topleft", c("normal: V = const", "Poisson: V = mu", "NB: mu + 0.2 mu^2"), col = c("grey40", COL[c("blue", "red")]), lwd = 2, bty = "n")
+  curve(x * (1 - x), 0, 1, col = COL["green"], lwd = 2, xlab = "probability mu", ylab = "variance", main = "Binomial: V = mu (1 - mu)")
+}, width = 11, height = 3.6)
+
+#' **What you see.** The family is a statement about how noise depends on the
+#' mean; choosing it is choosing this curve (Module 03's mean-variance plot).
+#'
+#' ## 2. Fitting by iteratively reweighted least squares
+#'
+#' Each step linearises the problem and solves a weighted least squares
+#' (eqs. (13.3)-(13.5)):
+#'
+#' $$z_i = \eta_i + (y_i - \mu_i)\,g'(\mu_i), \quad w_i = \frac{1}{g'(\mu_i)^2 V(\mu_i)}, \qquad \boldsymbol\beta^{(t+1)} = (\mathbf{X}^\top\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{W}\mathbf{z}, \qquad \widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = a(\varphi)(\mathbf{X}^\top\mathbf{W}\mathbf{X})^{-1}$$
+#'
+#' where $z_i$ is the working response, $w_i$ the working weight and $\mathbf W$
+#' the diagonal matrix of weights. For Poisson with log link $g'(\mu) = 1/\mu$ and
+#' $w_i = \mu_i$.
+#'
+#' **What this cell does.** Implements IRLS for a Poisson regression and compares
+#' with the library. **Output:** the iterations and a comparison table.
 
 #+ irls
-header("2. Implementing Fisher scoring (13.3)-(13.5)")
-irls <- function(X, y, family = "binomial", offset = NULL, max_iter = 50, tol = 1e-10) {
-  n <- nrow(X); p <- ncol(X)
-  if (is.null(offset)) offset <- rep(0, n)
-  beta <- rep(0, p)
-  for (it in seq_len(max_iter)) {
-    eta <- as.vector(X %*% beta) + offset
-    if (family == "binomial") {
-      mu <- plogis(eta); V <- mu * (1 - mu); gprime <- 1 / pmax(V, 1e-12)
-    } else {
-      mu <- exp(eta); V <- mu; gprime <- 1 / pmax(mu, 1e-12)
-    }
-    z <- (eta - offset) + (y - mu) * gprime                  # eq. (13.3)
-    w <- 1 / (gprime^2 * pmax(V, 1e-12))                     # eq. (13.3)
-    ## Weighted least squares step (13.4), solved stably via QR.
-    beta_new <- qr.coef(qr(X * sqrt(w)), z * sqrt(w))
-    if (max(abs(beta_new - beta)) < tol) { beta <- beta_new; break }
-    beta <- beta_new
-  }
-  cov <- chol2inv(chol(crossprod(X * sqrt(w))))               # eq. (13.5)
-  list(beta = beta, se = sqrt(diag(cov)), iterations = it)
+n <- 200
+x <- runif(n, 0, 2); y <- rpois(n, exp(0.5 + 0.8 * x))
+X <- cbind(1, x); beta <- c(0, 0)
+for (it in 1:8) {
+  eta <- X %*% beta; mu_i <- exp(eta)
+  z <- eta + (y - mu_i) / mu_i; W <- as.vector(mu_i)
+  beta <- solve(crossprod(X, W * X), crossprod(X, W * z))
+  cat(sprintf("iteration %d: beta = %.6f %.6f\n", it, beta[1], beta[2]))
 }
-set.seed(1301)
-n <- 400
-x1 <- rnorm(n); x2 <- rbinom(n, 1, 0.5)
-yb <- rbinom(n, 1, plogis(-0.5 + 1.1*x1 + 0.8*x2))
-Xd <- cbind(1, x1, x2)
-mine <- irls(Xd, yb, "binomial")
-theirs <- glm(yb ~ x1 + x2, family = binomial())
-cat(sprintf("  logistic - converged in %d IRLS iterations\n", mine$iterations))
-cat(sprintf("  %-12s%12s%11s%19s%17s\n", "term", "mine beta", "mine SE",
-            "glm() beta", "glm() SE"))
-for (i in 1:3)
-  cat(sprintf("  %-12s%12.6f%11.6f%19.6f%17.6f\n", c("intercept","x1","x2")[i],
-              mine$beta[i], mine$se[i], coef(theirs)[i],
-              coef(summary(theirs))[i, "Std. Error"]))
-cat(sprintf("  max |difference| = %.2e\n", max(abs(mine$beta - coef(theirs)))))
-expo <- runif(n, 0.5, 2)
-yp <- rpois(n, expo * exp(0.3 + 0.7*x1))
-mp <- irls(Xd, yp, "poisson", offset = log(expo))
-tp <- glm(yp ~ x1 + x2, family = poisson(), offset = log(expo))
-cat(sprintf("\n  Poisson+offset - max |mine - glm()| = %.2e\n",
-            max(abs(mp$beta - coef(tp)))))
+se <- sqrt(diag(solve(crossprod(X, as.vector(exp(X %*% beta)) * X))))
+lib <- glm(y ~ x, family = poisson)
+show_table(data.frame(term = c("intercept", "x"), IRLS_beta = as.vector(beta), IRLS_SE = se, library_beta = coef(lib),
+                      library_SE = summary(lib)$coef[, 2]), digits = 5)
 
-#' ## 3. Logistic regression: odds ratios and their traps, eq. (13.6)
+#' **What you see.** IRLS converges in a few steps to the library's answer, and
+#' $(\mathbf X^\top \mathbf W \mathbf X)^{-1}$ gives the same SEs. A GLM is a
+#' weighted linear model.
+#'
+#' ## 3. Logistic regression and odds ratios
+#'
+#' (eq. (13.6)):
+#'
+#' $$\log\frac{\pi_i}{1-\pi_i} = \mathbf{x}_i^\top\boldsymbol\beta \iff \pi_i = \frac{1}{1 + e^{-\mathbf{x}_i^\top\boldsymbol\beta}}$$
+#'
+#' where $\pi_i$ is the probability of response and $e^{\beta_j}$ the odds ratio
+#' per unit of $x_j$.
+#'
+#' **What this cell does.** Simulates response to a marker (500 patients), fits
+#' logistic regression, reports the odds ratio with its CI, and plots the fitted
+#' curve. **Output:** a table and a figure.
 
 #+ logistic
-header("3. Odds ratios, risk ratios, non-collapsibility (13.6)")
-set.seed(1302)
-N <- 30000
-z <- rnorm(N)                       # a PROGNOSTIC factor, NOT a confounder
-a <- rbinom(N, 1, 0.5)              # RANDOMISED exposure
-yy <- rbinom(N, 1, plogis(-0.5 + 0.9*a + 1.5*z))
-m_crude <- glm(yy ~ a, family = binomial())
-m_adj <- glm(yy ~ a + z, family = binomial())
-cat(sprintf("  TRUE conditional log-OR for a (by construction) = 0.900\n"))
-cat(sprintf("  crude    log-OR = %.4f  (OR = %.3f)\n", coef(m_crude)["a"],
-            exp(coef(m_crude)["a"])))
-cat(sprintf("  adjusted log-OR = %.4f  (OR = %.3f)\n", coef(m_adj)["a"],
-            exp(coef(m_adj)["a"])))
-cat("\n  The exposure was RANDOMISED, so z cannot be a confounder - yet the\n")
-cat("  estimate changed. This is NON-COLLAPSIBILITY: logistic coefficients\n")
-cat("  shift when covariates are added even WITHOUT confounding. Do not read\n")
-cat("  a shift in the OR as evidence of confounding.\n")
-cat("\n  OR is not RR unless the outcome is rare:\n")
-cat(sprintf("  %15s%7s%13s\n", "baseline risk", "OR", "implied RR"))
-for (p0 in c(0.01, 0.05, 0.20, 0.40, 0.60))
-  cat(sprintf("  %15.2f%7.1f%13.3f\n", p0, 2, 2 / (1 - p0 + p0*2)))
+lg <- data.frame(marker = rnorm(500)); lg$resp <- rbinom(500, 1, plogis(-0.5 + 1.2 * lg$marker))
+fl <- glm(resp ~ marker, family = binomial, data = lg)
+ci <- exp(confint.default(fl)["marker", ])
+cat(sprintf("odds ratio per unit marker: %.2f (95%% CI %.2f to %.2f)\n", exp(coef(fl)["marker"]), ci[1], ci[2]))
+show_plot("logistic", function() {
+  plot(lg$marker, jitter(lg$resp, 0.1), pch = 16, cex = 0.5, col = adjustcolor("grey40", 0.5), xlab = "marker",
+       ylab = "P(response)", main = "Logistic fit: probabilities stay in [0, 1]")
+  g <- seq(-3, 3, length.out = 200); lines(g, predict(fl, data.frame(marker = g), type = "response"), col = COL["blue"], lwd = 2)
+})
 
-#+ separation
-cat("\n--- Complete separation: the MLE diverges ---\n")
-xs <- c(-3, -2, -1.5, -1, 1, 1.5, 2, 3); ys <- c(0,0,0,0,1,1,1,1)
-f_sep <- suppressWarnings(glm(ys ~ xs, family = binomial()))
-cat(sprintf("  unpenalised MLE slope = %10.3f  SE = %10.3f   <- both exploding\n",
-            coef(f_sep)[2], coef(summary(f_sep))[2, "Std. Error"]))
-firth_logit <- function(X, y, max_iter = 200, tol = 1e-8) {
-  ## stats.md eq. (13.7): Firth's penalised likelihood (Jeffreys prior).
-  ## Modified score: U*(b)_j = U(b)_j + sum_i h_ii (0.5 - mu_i) x_ij.
-  beta <- rep(0, ncol(X))
-  for (i in seq_len(max_iter)) {
-    mu <- plogis(as.vector(X %*% beta)); W <- mu * (1 - mu)
-    XtWX <- crossprod(X * sqrt(W)); inv <- MASS::ginv(XtWX)
-    h <- diag((X * W) %*% inv %*% t(X))
-    U <- crossprod(X, y - mu + h * (0.5 - mu))
-    step <- inv %*% U; beta <- beta + step
-    if (max(abs(step)) < tol) break
-  }
-  list(beta = as.vector(beta), se = sqrt(diag(MASS::ginv(crossprod(X * sqrt(W))))))
-}
-fb <- firth_logit(cbind(1, xs), ys)
-cat(sprintf("  Firth penalised slope = %10.3f  SE = %10.3f   <- finite\n",
-            fb$beta[2], fb$se[2]))
-cat("  Separation is common with small n and rare outcomes. Firth is the fix.\n")
-
-#' ## 4. Offsets: counts vs rates, eq. (13.8)
-
-#+ offsets
-header("4. The offset: the most common GLM error (13.8)")
-set.seed(1303)
-n <- 200
-group <- rbinom(n, 1, 0.5)
-libsize <- exp(rnorm(n, ifelse(group == 1, 11.5, 10.8), 0.25))  # UNBALANCED depth
-TRUE_LOG_RR <- 0                                                 # NO real difference
-counts <- rpois(n, libsize * exp(-6 + TRUE_LOG_RR * group))
-dd <- data.frame(y = counts, g = group, lib = libsize)
-m_no <- glm(y ~ g, data = dd, family = poisson())
-m_off <- glm(y ~ g, data = dd, family = poisson(), offset = log(lib))
-m_cov <- glm(y ~ g + log(lib), data = dd, family = poisson())
-cat(sprintf("  TRUE log rate ratio = %.3f\n", TRUE_LOG_RR))
-cat(sprintf("  %-34s%10s%11s\n", "model", "log RR", "p"))
-cat(sprintf("  %-34s%10.4f%11.3e   <- spurious!\n", "y ~ g  (NO offset)",
-            coef(m_no)["g"], coef(summary(m_no))["g", "Pr(>|z|)"]))
-cat(sprintf("  %-34s%10.4f%11.4f   <- correct\n", "y ~ g + offset(log lib)",
-            coef(m_off)["g"], coef(summary(m_off))["g", "Pr(>|z|)"]))
-cat(sprintf("  %-34s%10.4f%11.4f\n", "y ~ g + log(lib) as covariate",
-            coef(m_cov)["g"], coef(summary(m_cov))["g", "Pr(>|z|)"]))
-cat(sprintf("       (its log(lib) coefficient = %.4f, freely estimated rather\n",
-            coef(m_cov)["log(lib)"]))
-cat("        than FIXED at 1, which is what makes an offset an offset)\n")
-cat("\n  Without the offset the model detects a difference in DEPTH and reports\n")
-cat("  it as a difference in BIOLOGY. This is why RNA-seq size factors enter\n")
-cat("  as offsets (stats.md eq. 20.1).\n")
-
-#' ## 5. Overdispersion, eq. (13.9)
-
-#+ overdispersion
-header("5. Detecting and handling overdispersion (13.9)")
-set.seed(1304)
-n <- 150; PHI <- 0.4
-xg <- rbinom(n, 1, 0.5)
-y_od <- rnbinom(n, mu = exp(2.5 + 0.35*xg), size = 1/PHI)
-do_ <- data.frame(y = y_od, g = xg)
-m_pois <- glm(y ~ g, data = do_, family = poisson())
-phi_hat <- sum(residuals(m_pois, "pearson")^2) / df.residual(m_pois)   # eq. (13.9)
-cat(sprintf("  Pearson dispersion phi_hat = %.3f  (1.0 = no overdispersion)\n", phi_hat))
-cat(sprintf("  -> Poisson SEs are too small by a factor sqrt(phi) = %.2f\n",
-            sqrt(phi_hat)))
-m_qp <- glm(y ~ g, data = do_, family = quasipoisson())
-m_nb <- glm.nb(y ~ g, data = do_)
-cat(sprintf("\n  %-22s%10s%10s%11s  variance model\n", "model", "beta_g", "SE", "p"))
-## Loop variable deliberately NOT called `z`: the data vector `z` from
-## section 3 is still needed in section 6. R has no block scope, so a loop
-## variable silently overwrites anything of the same name.
-for (row_ in list(list("Poisson", m_pois, "Var = mu"),
-                  list("quasi-Poisson", m_qp, "Var = phi*mu   (linear)"),
-                  list("negative binomial", m_nb, "Var = mu+phi*mu^2 (quadratic)"))) {
-  cs <- coef(summary(row_[[2]]))
-  cat(sprintf("  %-22s%10.4f%10.4f%11.4f  %s\n", row_[[1]], cs["g", 1], cs["g", 2],
-              cs["g", 4], row_[[3]]))
-}
-cat("\n  All three give the same POINT estimate; they differ entirely in the SE.\n")
-cat("  Calibration check under a TRUE null:\n")
-set.seed(1305)
-hits <- c(Poisson = 0, `quasi-Poisson` = 0, NB = 0)
-N_SIM <- 500
-for (i in seq_len(N_SIM)) {
-  ## Distinct names: `yy` and `a`/`z` from section 3 are still needed below.
-  xx <- rbinom(n, 1, 0.5)
-  y_sim <- rnbinom(n, mu = exp(2.5), size = 1/PHI)
-  d2 <- data.frame(y = y_sim, g = xx)
-  hits["Poisson"] <- hits["Poisson"] +
-    (coef(summary(glm(y ~ g, d2, family = poisson())))["g", 4] < 0.05)
-  hits["quasi-Poisson"] <- hits["quasi-Poisson"] +
-    (coef(summary(glm(y ~ g, d2, family = quasipoisson())))["g", 4] < 0.05)
-  nbf <- try(glm.nb(y ~ g, data = d2), silent = TRUE)
-  if (!inherits(nbf, "try-error"))
-    hits["NB"] <- hits["NB"] + (coef(summary(nbf))["g", 4] < 0.05)
-}
-for (k in names(hits))
-  cat(sprintf("    %-16s false-positive rate = %.1f%%\n", k, 100*hits[k]/N_SIM))
-cat("  Poisson on overdispersed counts is badly anticonservative.\n")
-
-#' ## 6. Wald vs LRT, eq. (13.11)
-
-#+ wald-lrt
-header("6. Three tests, one hypothesis (13.11)")
-## m_adj / m_crude were fitted in section 3 on the 30,000-row randomised data.
-wald <- (coef(summary(m_adj))["a", 1] / coef(summary(m_adj))["a", 2])^2
-lr <- anova(glm(yy ~ z, family = binomial()), m_adj, test = "LRT")
-cat(sprintf("  Wald chi2 = %.4f, p = %.3e\n", wald, pchisq(wald, 1, lower.tail = FALSE)))
-cat(sprintf("  LRT  chi2 = %.4f, p = %.3e\n", lr[["Deviance"]][2], lr[["Pr(>Chi)"]][2]))
-cat("  They agree asymptotically. Now near separation, where they do not:\n")
-xs2 <- c(-3,-2,-1.5,-1,-0.2,1,1.5,2,3,0.1); ys2 <- c(0,0,0,0,0,1,1,1,1,1)
-f_full <- suppressWarnings(glm(ys2 ~ xs2, family = binomial()))
-f_red <- glm(ys2 ~ 1, family = binomial())
-w2 <- (coef(summary(f_full))[2, 1] / coef(summary(f_full))[2, 2])^2
-l2 <- deviance(f_red) - deviance(f_full)
-cat(sprintf("    Wald chi2 = %.4f, p = %.4f   <- no power\n", w2,
-            pchisq(w2, 1, lower.tail = FALSE)))
-cat(sprintf("    LRT  chi2 = %.4f, p = %.4f   <- correct\n", l2,
-            pchisq(l2, 1, lower.tail = FALSE)))
-cat("  The Wald statistic COLLAPSES as |beta| grows because its SE grows\n")
-cat("  faster (the Hauck-Donner effect). PREFER THE LRT.\n")
-
-#' ## 7. Deviance residuals, eq. (13.12)
-
-#+ deviance
-header("7. Use deviance residuals, not raw ones (13.12)")
-m <- glm.nb(y ~ g, data = do_)
-cat(sprintf("  deviance = %.4f, df = %d, deviance/df = %.3f\n",
-            deviance(m), df.residual(m), deviance(m)/df.residual(m)))
-## A binary predictor gives only TWO distinct fitted values, so splitting on
-## `< median(fitted)` can select an empty set. Split on the predictor instead.
-lowm <- do_$g == 0
-raw <- do_$y - fitted(m); dev <- residuals(m, "deviance")
-cat(sprintf("  raw residual SD:      low-mean half %.3f, high-mean half %.3f\n",
-            sd(raw[lowm]), sd(raw[!lowm])))
-cat(sprintf("  deviance residual SD: low-mean half %.3f, high-mean half %.3f\n",
-            sd(dev[lowm]), sd(dev[!lowm])))
-cat("  Deviance residuals are homoscedastic by construction.\n")
-
-#' ## 8. Figure
-
-#+ figure
-png(file.path(OUT, "glm.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-xg_ <- seq(-3.5, 3.5, length.out = 200)
-plot(xg_, plogis(-0.5 + 1.1*xg_), type = "l", lwd = 2, col = "steelblue",
-     xlab = "x1", ylab = "P(y=1)", main = "Eq. (13.6): logistic mean function")
-## x1/yb come from section 2 (n = 400); both still have their original length.
-points(x1, jitter(yb, 0.1), pch = ".", col = rgb(0, 0, 0, 0.3))
-plot(dd$lib, dd$y, col = c("steelblue", "firebrick")[dd$g + 1], pch = 16, cex = 0.6,
-     xlab = "library size (exposure)", ylab = "count",
-     main = "Eq. (13.8): counts scale with exposure")
-plot(fitted(m), residuals(m, "deviance"), pch = 16, cex = 0.6, col = "steelblue",
-     xlab = "fitted mean", ylab = "residual", main = "Eq. (13.12): deviance residuals")
-points(fitted(m), raw / sd(raw), pch = 16, cex = 0.6, col = rgb(0.8, 0.4, 0, 0.5))
-abline(h = 0)
-legend("topright", c("deviance", "raw (scaled)"), col = c("steelblue", "darkorange"),
-       pch = 16, bty = "n", cex = 0.7)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "glm.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 13)
+#' **What you see.** An OR of about 3.3 per unit: each unit multiplies the *odds*
+#' (not the probability) by 3.3. Odds ratios are not risk ratios unless the
+#' outcome is rare.
 #'
-#' 1. Choose the family from the outcome's support and mean-variance
-#'    relationship; the link from the estimand you want to report.
-#' 2. Counts with varying exposure require an offset (13.8), always.
-#' 3. Check the dispersion (13.9).
-#' 4. Report both scales: the odds/rate ratio AND a predicted probability.
+#' ## 4. Offsets: counts versus rates
 #'
-#' **Next:** `14_mixed_models.R`
+#' (eq. (13.8)):
+#'
+#' $$\log\mathbb{E}[Y_i] = \log t_i + \mathbf{x}_i^\top\boldsymbol\beta$$
+#'
+#' where $t_i$ is the exposure ([library size](../../../glossary.md#library-size), person-time) with its coefficient
+#' fixed at 1, so the model is for the rate $\mathbb E[Y_i]/t_i$.
+#'
+#' **What this cell does.** Two groups with the **same rate** but group B sequenced
+#' twice as deeply. Fits Poisson regression without and with the offset.
+
+#+ offset
+off <- data.frame(group = rep(c("A", "B"), each = 50))
+off$depth <- ifelse(off$group == "A", 1, 2) * runif(100, 0.8, 1.2)
+off$y <- rpois(100, 20 * off$depth)
+no_off <- glm(y ~ group, family = poisson, data = off)
+with_off <- glm(y ~ group + offset(log(depth)), family = poisson, data = off)
+show_table(data.frame(model = c("no offset", "offset log(depth)"),
+                      rate_ratio_B_over_A = exp(c(coef(no_off)["groupB"], coef(with_off)["groupB"])),
+                      p = c(summary(no_off)$coef["groupB", 4], summary(with_off)$coef["groupB", 4])), digits = 4)
+
+#' **What you see.** Without the offset, B looks twice as high with a tiny
+#' [p-value](../../../glossary.md#p-value), purely from sequencing depth; with it, the ratio is about 1.
+#'
+#' ## 5. Overdispersion
+#'
+#' Estimate the dispersion from the Pearson statistic (eq. (13.9)):
+#'
+#' $$\hat\varphi = \frac{1}{n-p}\sum_{i=1}^{n}\frac{(y_i-\hat\mu_i)^2}{V(\hat\mu_i)}$$
+#'
+#' where $\hat\mu_i$ is the fitted mean; $\hat\varphi \approx 1$ for Poisson data.
+#'
+#' **What this cell does.** Fits Poisson and NB models to overdispersed counts with
+#' **no** group effect, repeated 500 times, and records the false positive rate.
+
+#+ overdisp
+fp_pois <- fp_nb <- 0; phis <- numeric(500)
+for (r in 1:500) {
+  dd <- data.frame(g = rep(0:1, each = 10)); dd$y <- rpois(20, rgamma(20, shape = 2, scale = 50))   # phi = 0.5
+  fp_ <- glm(y ~ g, family = poisson, data = dd)
+  phis[r] <- sum(residuals(fp_, "pearson")^2) / fp_$df.residual
+  fn_ <- suppressWarnings(MASS::glm.nb(y ~ g, data = dd))
+  fp_pois <- fp_pois + (summary(fp_)$coef["g", 4] < 0.05); fp_nb <- fp_nb + (summary(fn_)$coef["g", 4] < 0.05)
+}
+show_table(data.frame(model = c("Poisson", "negative binomial"), false_positive_rate = c(fp_pois, fp_nb) / 500))
+cat(sprintf("median Pearson dispersion under Poisson: %.1f (should be about 1)\n", median(phis)))
+
+#' **What you see.** $\hat\varphi$ is about 50: the Poisson model understates the
+#' variance fiftyfold and "finds" differences in most null datasets. The NB model
+#' holds its error rate near 5% (a little above with only 10 per group, because
+#' the dispersion is estimated).
+#'
+#' ## 6. Three tests and the deviance
+#'
+#' (eqs. (13.11)-(13.12)):
+#'
+#' $$\text{Wald: } \frac{\hat\beta^2}{\widehat{\operatorname{Var}}(\hat\beta)}, \qquad \text{LRT: } 2(\ell_1 - \ell_0), \qquad D = 2\big(\ell_{\text{saturated}} - \ell_{\text{model}}\big)$$
+#'
+#' where $\ell_1$, $\ell_0$ are the maximised log-likelihoods with and without the
+#' term, all approximately $\chi^2_1$, and $D$ the deviance.
+#'
+#' **What this cell does.** Compares the Wald and LR tests for the marker in the
+#' logistic model, and shows deviance [residuals](../../../glossary.md#residual) against fitted values.
+
+#+ lrt
+f0 <- glm(resp ~ 1, family = binomial, data = lg)
+lrt <- 2 * (logLik(fl) - logLik(f0)); wald <- (coef(fl)["marker"] / summary(fl)$coef["marker", 2])^2
+cat(sprintf("Wald chi2 = %.2f, LRT chi2 = %.2f (both on 1 df)\n", wald, lrt))
+show_plot("deviance_residuals", function() {
+  plot(fitted(fl), residuals(fl, "deviance"), pch = 16, cex = 0.5, col = adjustcolor(COL["purple"], 0.5),
+       xlab = "fitted probability", ylab = "deviance residual", main = "Deviance residuals: two bands for 0/1 data"); abline(h = 0)
+}, width = 6.5, height = 3.5)
+
+#' **What you see.** Wald and LRT agree here; with small samples or near
+#' separation they diverge and the LRT is preferred. For binary outcomes even
+#' deviance residuals form two bands; [randomised](../../../glossary.md#randomisation) [quantile](../../../glossary.md#quantile) residuals (Module 34)
+#' fix that.
+#'
+#' # Problems
+#'
+#' ## Problem 1: Odds ratio versus risk ratio
+#'
+#' **Your task.** At a baseline risk of 40%, compute the risk after multiplying the
+#' odds by 2, and the resulting risk ratio.
+#'
+#' **Hint.** odds = p / (1 - p); p = odds / (1 + odds).
+#'
+#' **What you should see.** New risk 0.571, risk ratio 1.43: an OR of 2 is not a
+#' doubling of risk.
+
+#+ problem1
+exercise({
+  p0 <- 0.4; odds0 <- p0 / (1 - p0)
+  odds1 <- odds0 * .___
+  p1 <- odds1 / (1 + .___)
+  cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
+})
+## SOLUTION (uncomment to check)
+# p0 <- 0.4; odds0 <- p0 / (1 - p0)
+# odds1 <- odds0 * 2
+# p1 <- odds1 / (1 + odds1)
+# cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
+
+#' **Explanation.** Odds and probabilities agree only for rare outcomes.
+#'
+#' ## Problem 2: Pearson dispersion by hand
+#'
+#' **Your task.** For the Poisson fit `lib` of section 2, compute $\hat\varphi$ by
+#' eq. (13.9).
+#'
+#' **What you should see.** About 1: those data really are Poisson.
+
+#+ problem2
+exercise({
+  mu_hat <- fitted(lib)
+  phi_hat <- sum((y - mu_hat)^2 / .___) / (n - .___)
+  cat(sprintf("phi_hat = %.3f\n", phi_hat))
+})
+## SOLUTION (uncomment to check)
+# mu_hat <- fitted(lib)
+# phi_hat <- sum((y - mu_hat)^2 / mu_hat) / (n - 2)
+# cat(sprintf("phi_hat = %.3f\n", phi_hat))
+
+#' **Explanation.** For Poisson $V(\mu) = \mu$; $\hat\varphi \gg 1$ would call for
+#' an NB or quasi-Poisson model.
+#'
+#' ## What to take away
+#'
+#' 1. A GLM = family (variance function) + linear predictor + link.
+#' 2. It is fitted as an iteratively reweighted linear model.
+#' 3. $e^\beta$ in logistic regression is an odds ratio, not a risk ratio.
+#' 4. Use an offset for exposure; never divide counts yourself.
+#' 5. Check overdispersion; use NB for biological counts.
+#' 6. Prefer the LRT; plot deviance or [quantile residuals](../../../glossary.md#randomised-quantile-residual).
+#'
+#' **Next:** [Module 14](14_mixed_models.nb.html).

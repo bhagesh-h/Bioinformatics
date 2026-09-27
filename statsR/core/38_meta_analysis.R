@@ -1,432 +1,298 @@
 #' ---
-#' title: "Module 38 - Meta-analysis and evidence synthesis"
-#' output: html_document
+#' title: "Module 38 - [Meta-analysis](../../../glossary.md#meta-analysis) and evidence synthesis"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 38: Meta-analysis and evidence synthesis
+#'
 #' **Curriculum link:** `stats.md` -> Topic 38, equations (38.1)-(38.7)
-#' **Assumes:** Modules 05, 14.
+#' ([Topic 38](../../../stats.md#topic-38-meta-analysis-and-evidence-synthesis))
+#' **Assumes:** `05`, `14`.
+#'
+#' **Next:** [Module 39 Conformal prediction](39_conformal_prediction.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. Inverse-variance pooling (38.1), and when a single pooled number is the
-#'    wrong summary.
-#' 2. **Heterogeneity**: $Q$ (38.2), $I^2$ (38.3), $\tau^2$ (38.4), and why
-#'    $I^2$ is a proportion rather than an amount.
-#' 3. Random effects (38.5) change the **estimand**, they do not fix anything.
-#' 4. The **prediction interval** (38.6) is the honest summary under
-#'    heterogeneity.
-#' 5. Publication bias, and why random effects make it worse.
-#' 6. Why combining p-values (38.7) is not meta-analysis.
-
-#+ setup, message = FALSE
-MODULE_NAME <- "38_meta_analysis"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-set.seed(27)
-
-#' $$\hat\theta_{FE}=\frac{\sum w_i\hat\theta_i}{\sum w_i},\quad
-#'   w_i=1/\hat\sigma_i^2 \qquad (38.1)$$
-fixed_effect <- function(est, se) {
-  w <- 1 / se^2
-  c(theta = sum(w * est) / sum(w), se = sqrt(1 / sum(w)))
-}
-
-#' $Q$ (38.2), $I^2$ (38.3), $\tau^2$ by DerSimonian-Laird (38.4).
-heterogeneity <- function(est, se) {
-  w <- 1 / se^2
-  theta_fe <- sum(w * est) / sum(w)
-  Q <- sum(w * (est - theta_fe)^2)
-  k <- length(est)
-  I2 <- if (Q > 0) max(0, (Q - (k - 1)) / Q) else 0
-  denom <- sum(w) - sum(w^2) / sum(w)
-  tau2 <- if (denom > 0) max(0, (Q - (k - 1)) / denom) else 0
-  c(Q = Q, p = pchisq(Q, k - 1, lower.tail = FALSE), I2 = I2, tau2 = tau2)
-}
-
-#' Eq. (38.5), plus the prediction interval (38.6).
-random_effects <- function(est, se) {
-  tau2 <- heterogeneity(est, se)[["tau2"]]
-  w <- 1 / (se^2 + tau2)
-  theta <- sum(w * est) / sum(w)
-  se_theta <- sqrt(1 / sum(w))
-  k <- length(est)
-  half <- qt(0.975, max(k - 2, 1)) * sqrt(tau2 + se_theta^2)
-  c(theta = theta, se = se_theta, tau2 = tau2,
-    lo = theta - half, hi = theta + half)
-}
-
-#' ## 1. Five studies, one question
-
-#+ pooling
-header("1. Inverse-variance pooling (38.1)")
-TRUE_EFF <- 0.35
-n_i <- c(40, 80, 150, 60, 900)
-se <- 2 / sqrt(n_i)
-est <- rnorm(5, TRUE_EFF, se)
-cat(sprintf("  true effect = %.2f\n\n", TRUE_EFF))
-cat(sprintf("  %-9s%7s%11s%8s%11s\n", "study", "n", "estimate", "SE",
-            "weight %"))
-w <- 1 / se^2
-for (i in 1:5)
-  cat(sprintf("  %-9s%7d%11.3f%8.3f%11.1f\n", paste0("S", i), n_i[i], est[i],
-              se[i], 100 * w[i] / sum(w)))
-fe <- fixed_effect(est, se)
-cat(sprintf("\n  fixed-effect pooled = %.3f (95%% CI %.3f to %.3f)\n",
-            fe[1], fe[1] - 1.96 * fe[2], fe[1] + 1.96 * fe[2]))
-cat(sprintf("  simple unweighted mean = %.3f\n", mean(est)))
-cat("\n  Inverse-variance weighting is not a convention, it is the
-  minimum-variance combination. Note the weight column: the largest study
-  carries most of the answer, which is correct when every study estimates the
-  same thing.
-
-  That last clause is the entire question of this module.\n")
-
-#' ## 2. When the studies disagree, eq. (38.2)-(38.4)
-
-#+ heterogeneity
-header("2. Detecting heterogeneity (38.2)-(38.4)")
-make_studies <- function(k = 8, tau = 0, base_n = 120, seed = 0) {
-  set.seed(seed)
-  n <- sample(seq(base_n %/% 3, base_n * 3), k, replace = TRUE)
-  s <- 2 / sqrt(n)
-  theta_i <- rnorm(k, TRUE_EFF, tau)         # study-specific true effects
-  list(est = rnorm(k, theta_i, s), se = s)
-}
-cat("  averaged over 400 replicate meta-analyses of k = 10 studies each\n\n")
-cat(sprintf("  %-10s%9s%10s%10s%15s%16s%11s\n", "true tau", "mean Q",
-            "Q p<0.05", "mean I2", "mean tau2-hat", "SD of tau2-hat",
-            "true tau2"))
-for (tau in c(0.0, 0.10, 0.25, 0.50)) {
-  acc <- t(sapply(1:400, function(i) {
-    s2 <- make_studies(k = 10, tau = tau, seed = 3300 + i)
-    heterogeneity(s2$est, s2$se) }))
-  cat(sprintf("  %-10.2f%9.2f%10.2f%10.2f%15.4f%16.4f%11.4f\n", tau,
-              mean(acc[, 1]), mean(acc[, 2] < 0.05), mean(acc[, 3]),
-              mean(acc[, 4]), sd(acc[, 4]), tau^2))
-}
-cat("\n  On average tau2-hat lands close to the truth, so DerSimonian-Laird is
-  roughly unbiased here. Now read the SD column: at k = 10 the spread of
-  tau2-hat is about as large as tau2 itself. A SINGLE meta-analysis can easily
-  report tau2-hat = 0 when tau2 is genuinely 0.01, or double the true value.
-
-  So treat a reported tau2 as a rough indication, not a measurement, and never
-  conclude \"no heterogeneity\" from one small tau2-hat.
-
-  Two further cautions. Q has low power with few studies, so p > 0.05 for Q is not
-  evidence of homogeneity when k is small. And I2 is a PROPORTION of total
-  variability, not an amount: large studies have small within-study variance,
-  so the same absolute heterogeneity produces a much larger I2. An I2 of 90%
-  among huge studies can be practically irrelevant, and an I2 of 20% among
-  tiny ones can hide a lot.\n")
-
-#' ## 3. Random effects change the question
-
-#+ random-effects
-header("3. Fixed and random effects answer different questions")
-st_ <- make_studies(k = 10, tau = 0.30, seed = 5)
-e_ <- st_$est; s_ <- st_$se
-fe <- fixed_effect(e_, s_); re <- random_effects(e_, s_)
-I2 <- heterogeneity(e_, s_)[["I2"]]
-cat(sprintf("  10 studies, real between-study SD = 0.30, I2 = %.2f\n\n", I2))
-cat(sprintf("  %-26s%10s%22s%9s\n", "model", "estimate", "95% CI", "width"))
-cat(sprintf("  %-26s%10.3f%22s%9.3f\n", "fixed effect (38.1)", fe[1],
-            sprintf("(%.2f, %.2f)", fe[1] - 1.96 * fe[2], fe[1] + 1.96 * fe[2]),
-            3.92 * fe[2]))
-cat(sprintf("  %-26s%10.3f%22s%9.3f\n", "random effects (38.5)", re[["theta"]],
-            sprintf("(%.2f, %.2f)", re[["theta"]] - 1.96 * re[["se"]],
-                    re[["theta"]] + 1.96 * re[["se"]]), 3.92 * re[["se"]]))
-cat(sprintf("  %-26s%10s%22s%9.3f\n", "prediction interval (38.6)", "",
-            sprintf("(%.2f, %.2f)", re[["lo"]], re[["hi"]]),
-            re[["hi"]] - re[["lo"]]))
-cat("\n  The fixed-effect interval is the narrowest and the most misleading: it
-  answers \"where is THE effect\" in a world where there is no single effect.
-
-  The random-effects interval covers the MEAN of the distribution of effects.
-  It is wider, but it is still an interval for an average.
-
-  The prediction interval covers where the NEXT study would land, and it is
-  much wider than both. If someone asks \"what should I expect if I run this
-  experiment\", that is the interval that answers them. Reporting only the
-  random-effects mean under heterogeneity hides most of the uncertainty that
-  matters for a decision.\n")
-
-#' ## 4. Random effects up-weight small studies
-
-#+ weights
-header("4. Why random effects are dangerous under publication bias")
-w_fe <- 1 / s_^2
-t2 <- heterogeneity(e_, s_)[["tau2"]]
-w_re <- 1 / (s_^2 + t2)
-ord <- order(s_, decreasing = TRUE)        # smallest studies first
-cat(sprintf("  %-12s%24s%26s\n", "study SE", "fixed-effect weight %",
-            "random-effects weight %"))
-for (i in ord[1:5])
-  cat(sprintf("  %-12.3f%24.1f%26.1f\n", s_[i], 100 * w_fe[i] / sum(w_fe),
-              100 * w_re[i] / sum(w_re)))
-cat("\n  Adding tau2 to every denominator compresses the weights toward
-  equality, so small studies gain influence. That is correct if small studies
-  are simply noisier draws from the same distribution.
-
-  It is harmful if small studies are systematically different, which is
-  exactly what publication bias produces: a small study is publishable only if
-  it found a large effect. Random effects then give extra weight to precisely
-  the studies most likely to be biased.\n")
-
-#+ pubbias
-header("4b. Publication bias, measured")
-biased_meta <- function(k = 20, tau = 0.2, publish_bias = TRUE, seed = 0) {
-  set.seed(seed)
-  e_all <- s_all <- numeric(0); tries <- 0
-  while (length(e_all) < k && tries < 5000) {
-    tries <- tries + 1
-    n <- sample(25:400, 1)
-    s <- 2 / sqrt(n)
-    v <- rnorm(1, rnorm(1, TRUE_EFF, tau), s)
-    # Small studies only get published if they reach significance.
-    if (publish_bias && n < 300 && abs(v / s) < 1.96) next
-    e_all <- c(e_all, v); s_all <- c(s_all, s)
-  }
-  list(est = e_all, se = s_all)
-}
-#' Egger's test: regress the standard normal deviate on precision and test the
-#' INTERCEPT. The slope estimates the effect; the intercept is what measures
-#' funnel asymmetry. Testing the slope instead would just detect a non-zero
-#' effect, which is not what we are asking.
-egger_p <- function(est, se)
-  summary(lm(I(est / se) ~ I(1 / se)))$coefficients[1, 4]
-cat(sprintf("  true effect = %.2f\n\n", TRUE_EFF))
-cat(sprintf("  %-34s%9s%9s%10s\n", "literature", "fixed", "random",
-            "Egger p"))
-for (z in list(list("complete (no bias)", FALSE),
-               list("only significant small studies", TRUE))) {
-  fes <- res <- egg <- numeric(150)
-  for (i in 1:150) {
-    b <- biased_meta(publish_bias = z[[2]], seed = 800 + i)
-    fes[i] <- fixed_effect(b$est, b$se)[1]
-    res[i] <- random_effects(b$est, b$se)[["theta"]]
-    egg[i] <- egger_p(b$est, b$se)
-  }
-  cat(sprintf("  %-34s%9.3f%9.3f%9.1f%%\n", z[[1]], mean(fes), mean(res),
-              100 * mean(egg < 0.05)))
-}
-cat("\n  Under publication bias both estimators are inflated, and the
-  random-effects estimate is inflated MORE, because it leans on the small
-  studies that were filtered. The Egger column reports how often the asymmetry
-  test catches it.
-
-  Always look at a funnel plot and test asymmetry before quoting a pooled
-  effect, and be aware the test has poor power with few studies.\n")
-
-#' ## 5. Combining p-values is not meta-analysis, eq. (38.7)
+#' | Statistics | R |
+#' |---|---|
+#' | inverse-variance (fixed-effect) pooling, eq. (38.1) | weighted means |
+#' | heterogeneity: $Q$, $I^2$, $\tau^2$, eq. (38.2)-(38.4) | writing a small function that returns several results |
+#' | [random effects](../../../glossary.md#fixed-and-random-effects) and the [prediction interval](../../../glossary.md#prediction-interval), eq. (38.5)-(38.6) | drawing a forest plot |
+#' | publication [bias](../../../glossary.md#bias): funnel plots and Egger's test | regression on precision |
+#' | combining [p-values](../../../glossary.md#p-value) (Fisher), eq. (38.7) | the [chi-square distribution](../../../glossary.md#chi-square-distribution) |
 #'
-#' $$X^2=-2\sum_i\log p_i\sim\chi^2_{2k}\ \text{under the global null}
-#'   \qquad (38.7)$$
+#' The story: several studies (or datasets) estimate the same effect. Pooling
+#' them is more than averaging: precise studies should count more, and when the
+#' studies disagree the question itself changes.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
+
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("38_meta_analysis")
+set.seed(38)
+
+#' ## 1. The meta-analysis toolkit in one function
+#'
+#' **Fixed effect** (eq. (38.1)): every study estimates the same $\theta$;
+#'
+#' $$w_i = 1/\sigma_i^2,\qquad \hat\theta_{\text{FE}} = \frac{\sum w_i\hat\theta_i}{\sum w_i},\qquad \operatorname{Var}(\hat\theta_{\text{FE}}) = \frac{1}{\sum w_i}$$
+#'
+#' where $\hat\theta_i$ is study $i$'s estimate, $\sigma_i$ its [standard error](../../../glossary.md#standard-error) and
+#' $w_i$ its weight. **Heterogeneity** (eq. (38.2)-(38.4)):
+#' $Q = \sum w_i(\hat\theta_i - \hat\theta_{\text{FE}})^2$, which is
+#' $\chi^2_{k-1}$ if all studies share one $\theta$ ($k$ = number of studies);
+#' $I^2 = \max\{0, (Q-(k-1))/Q\}$, the share of variation beyond chance; and the
+#' DerSimonian-Laird between-study [variance](../../../glossary.md#variance)
+#' $\hat\tau^2 = \max\{0, (Q-(k-1))/(\sum w_i - \sum w_i^2/\sum w_i)\}$.
+#' **Random effects** (eq. (38.5)) re-weight with $w_i^* = 1/(\sigma_i^2 + \hat\tau^2)$,
+#' and the **prediction interval** for a new study (eq. (38.6)) is
+#' $\hat\theta_{\text{RE}} \pm t_{k-2}\sqrt{\hat\tau^2 + \operatorname{Var}(\hat\theta_{\text{RE}})}$.
+#'
+#' **What this cell does.** Implements all of the above in `meta(est, se)` and a
+#' `forest` plotting function. **Inputs:** vectors of estimates and standard
+#' errors. **Output:** a dictionary / list of results (no figure yet).
+
+#+ metafun
+meta <- function(est, se) {
+  k <- length(est); w <- 1 / se^2
+  fe <- sum(w * est) / sum(w); se_fe <- sqrt(1 / sum(w))                               # (38.1)
+  Q <- sum(w * (est - fe)^2)                                                           # (38.2)
+  I2 <- if (Q > 0) max(0, (Q - (k - 1)) / Q) else 0                                    # (38.3)
+  tau2 <- max(0, (Q - (k - 1)) / (sum(w) - sum(w^2) / sum(w)))                         # (38.4)
+  ws <- 1 / (se^2 + tau2)
+  re <- sum(ws * est) / sum(ws); se_re <- sqrt(1 / sum(ws))                            # (38.5)
+  half <- qt(0.975, k - 2) * sqrt(tau2 + se_re^2)                                      # (38.6)
+  list(fe = fe, se_fe = se_fe, Q = Q, p_Q = pchisq(Q, k - 1, lower.tail = FALSE), I2 = I2, tau2 = tau2,
+       re = re, se_re = se_re, pi_lo = re - half, pi_hi = re + half, w = w, ws = ws)
+}
+forest <- function(est, se, m, title) {
+  k <- length(est); y <- k:1 + 3
+  par(mar = c(4.5, 9, 3, 1))
+  plot(NA, xlim = range(c(est - 2 * se, est + 2 * se, m$pi_lo, m$pi_hi, 0)), ylim = c(-0.5, k + 3.5), yaxt = "n",
+       xlab = "effect (log fold change) with 95% CI", ylab = "", main = title)
+  segments(est - 1.96 * se, y, est + 1.96 * se, y)
+  points(est, y, pch = 15, cex = 0.8 + 2.5 * m$w / max(m$w), col = COL["blue"])
+  sm_ <- list(c(m$fe, m$se_fe, 2), c(m$re, m$se_re, 1)); cols <- COL[c("orange", "red")]
+  for (i in 1:2) { c0 <- sm_[[i]][1]; s0 <- sm_[[i]][2]; yy <- sm_[[i]][3]
+    polygon(c(c0 - 1.96 * s0, c0, c0 + 1.96 * s0, c0), c(yy, yy + 0.3, yy, yy - 0.3), col = cols[i], border = NA) }
+  segments(m$pi_lo, 0, m$pi_hi, 0, lwd = 4, col = COL["red"]); abline(v = 0, col = COL["grey"])
+  axis(2, at = c(y, 2, 1, 0), labels = c(paste("study", 1:k), "fixed effect", "random effects", "prediction interval"), las = 1, cex.axis = 0.8)
+}
+
+#' ## 2. Consistent studies
+#'
+#' **What this cell does.** Simulates 8 studies of the same effect
+#' ($\theta = 0.4$, no heterogeneity) with sample sizes from 20 to 200 per arm
+#' (standard error $\sqrt{2/n}$); pools them and draws the forest plot.
+#' **Output:** a forest plot and a table.
+
+#+ homog
+k <- 8; n_arm <- sample(20:200, k, replace = TRUE); se1 <- sqrt(2 / n_arm)
+est1 <- rnorm(k, 0.4, se1)
+m1 <- meta(est1, se1)
+show_plot("forest_homogeneous", function() forest(est1, se1, m1, sprintf("Homogeneous: Q = %.1f (p = %.2f), I2 = %.0f%%", m1$Q, m1$p_Q, 100 * m1$I2)),
+          width = 7, height = 4.6)
+show_table(data.frame(n_per_arm = n_arm, estimate = est1, SE = se1, weight_share = m1$w / sum(m1$w)))
+
+#' **What you see.** Larger studies have narrower intervals and bigger boxes
+#' (more weight). $Q$ is close to its [expected value](../../../glossary.md#expected-value) $k - 1 = 7$, so $I^2$ is
+#' near 0, fixed and random effects coincide, and the pooled interval is much
+#' narrower than any single study's.
+#'
+#' ## 3. When the studies disagree
+#'
+#' **What this cell does.** Same design, but each study's true effect is drawn
+#' from $\mathcal N(0.4, 0.3^2)$ (different populations, protocols or
+#' platforms). **Output:** a forest plot.
+
+#+ heterog
+theta_i <- rnorm(k, 0.4, 0.3); est2 <- rnorm(k, theta_i, se1)
+m2 <- meta(est2, se1)
+show_plot("forest_heterogeneous", function() { m2w <- m2; m2w$w <- m2$ws
+  forest(est2, se1, m2w, sprintf("Heterogeneous: I2 = %.0f%%, tau = %.2f", 100 * m2$I2, sqrt(m2$tau2))) }, width = 7, height = 4.6)
+show_table(as.data.frame(m2[c("fe", "se_fe", "re", "se_re", "Q", "I2", "tau2", "pi_lo", "pi_hi")]))
+
+#' **What you see.** Intervals no longer overlap well; $I^2$ is large. The
+#' random-effects diamond is wider (it estimates the *mean* of a distribution of
+#' effects), box sizes are more equal (random-effects weights), and the
+#' prediction interval (red bar) is much wider still: it is where a new study's
+#' true effect is expected to fall, possibly on the other side of 0.
+#'
+#' **What this cell does.** Shows how $Q$ behaves: 2,000 meta-analyses of 8
+#' homogeneous studies, against the $\chi^2_7$ density, and 2,000 heterogeneous
+#' ones. **Output:** a figure.
+
+#+ qdist
+Qh <- replicate(2000, meta(rnorm(k, 0.4, se1), se1)$Q)
+Qt <- replicate(2000, meta(rnorm(k, rnorm(k, 0.4, 0.3), se1), se1)$Q)
+show_plot("q_distribution", function() {
+  b <- seq(0, max(60, Qt, Qh) + 1, by = 1)
+  hist(Qh, b, freq = FALSE, col = adjustcolor(COL["blue"], 0.6), border = NA, xlim = c(0, 60), ylim = c(0, 0.12),
+       xlab = "Cochran's Q", ylab = "density", main = sprintf("Power of Q with 8 studies: %.0f%%", 100 * mean(Qt > qchisq(0.95, k - 1))))
+  hist(Qt, b, freq = FALSE, col = adjustcolor(COL["red"], 0.6), border = NA, add = TRUE)
+  curve(dchisq(x, k - 1), add = TRUE, lwd = 2); abline(v = qchisq(0.95, k - 1), lty = 2, col = COL["grey"])
+  legend("topright", c("homogeneous studies", "heterogeneous (tau = 0.3)", "chi-square, 7 df", "5% critical value"),
+         fill = c(adjustcolor(COL[c("blue", "red")], 0.6), NA, NA), border = NA, lty = c(NA, NA, 1, 2),
+         col = c(NA, NA, "black", COL["grey"]), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
+
+#' **What you see.** Under homogeneity $Q$ follows the $\chi^2_7$ curve. With
+#' real heterogeneity $Q$ shifts right, but with only 8 studies the test still
+#' misses it a fair fraction of the time: a non-significant $Q$ is not evidence
+#' of homogeneity. Report $\tau^2$, $I^2$ and the prediction interval instead.
+#'
+#' ## 4. Publication bias, and why random effects make it worse
+#'
+#' If small studies are published only when they find a large effect, the
+#' literature is biased and the bias sits in the small studies. A **funnel
+#' plot** (estimate against standard error) should be symmetric; **Egger's
+#' test** regresses $\hat\theta_i/\sigma_i$ on $1/\sigma_i$ and tests whether the
+#' intercept is 0.
+#'
+#' **What this cell does.** Simulates 80 studies of a small true effect (0.1);
+#' significant ones are always published, others only with probability 0.2.
+#' Draws the funnel plot of the published studies with both pooled estimates and
+#' runs Egger's test. **Output:** a figure.
+
+#+ funnel
+n_all <- sample(10:399, 80, replace = TRUE); se_all <- sqrt(2 / n_all); est_all <- rnorm(80, 0.1, se_all)
+pub <- (est_all / se_all > 1.96) | (runif(80) < 0.2)
+ep <- est_all[pub]; sp <- se_all[pub]; m4 <- meta(ep, sp)
+eg <- summary(lm(I(ep / sp) ~ I(1 / sp)))$coefficients
+p_egger <- eg[1, 4]
+show_plot("funnel", function() {
+  plot(est_all, se_all, type = "n", ylim = rev(range(se_all)), xlab = "estimate", ylab = "standard error (small studies at the bottom)",
+       main = sprintf("Funnel plot: Egger intercept p = %.3f", p_egger))
+  points(est_all[!pub], se_all[!pub], col = COL["grey"]); points(ep, sp, pch = 19, col = COL["blue"])
+  s_grid <- seq(0.001, max(se_all), length.out = 50)
+  lines(0.1 - 1.96 * s_grid, s_grid, lty = 3); lines(0.1 + 1.96 * s_grid, s_grid, lty = 3)
+  abline(v = 0.1); abline(v = m4$fe, lty = 2, col = COL["orange"]); abline(v = m4$re, lty = 2, col = COL["red"])
+  legend("bottomright", c("unpublished", "published", "true effect 0.1", sprintf("fixed effect %.2f", m4$fe), sprintf("random effects %.2f", m4$re)),
+         pch = c(1, 19, NA, NA, NA), lty = c(NA, NA, 1, 2, 2), col = c(COL["grey"], COL["blue"], "black", COL["orange"], COL["red"]), bty = "n", cex = 0.7)
+}, width = 6.5, height = 4.4)
+
+#' **What you see.** The published small studies (bottom) sit to the right: the
+#' funnel is lopsided and Egger's intercept is significant. Both pooled
+#' estimates exceed the truth, and the random-effects one more so, because it
+#' gives the small biased studies more weight.
+#'
+#' ## 5. Combining p-values is a different question
+#'
+#' Fisher's method (eq. (38.7)) combines $k$ independent p-values:
+#'
+#' $$-2\sum_i \ln p_i \sim \chi^2_{2k}$$
+#'
+#' under the global null that **no** study has an effect, where $p_i$ is study
+#' $i$'s p-value. It gives no [effect size](../../../glossary.md#effect-size), no direction and no interval.
+#'
+#' **What this cell does.** Five studies: one very strong, four null; and five
+#' studies with moderate effects in opposite directions. Compares Fisher's
+#' combined p with the fixed-effect meta-analysis. **Output:** a table.
 
 #+ fisher
-header("5. Fisher's method answers a different question (38.7)")
-fisher_p <- function(p)
-  pchisq(-2 * sum(log(pmax(p, 1e-300))), 2 * length(p), lower.tail = FALSE)
-scen <- list("5 studies, all weakly positive" = c(0.04, 0.08, 0.06, 0.09, 0.05),
-             "4 null studies, 1 very strong" = c(0.8, 0.6, 0.45, 0.9, 1e-6),
-             "3 positive, 2 equally negative" = c(0.01, 0.02, 0.03, 0.01, 0.02))
-cat(sprintf("  %-34s%18s\n", "scenario", "Fisher p (38.7)"))
-for (nm in names(scen))
-  cat(sprintf("  %-34s%18.2e\n", nm, fisher_p(scen[[nm]])))
-cat("\n  Every scenario is 'significant', including the one where a single
-  study carries everything and the one where the studies could be pointing in
-  opposite directions. Fisher's method tests the GLOBAL NULL that no study has
-  any effect. Rejecting it tells you something happened somewhere.
+fisher <- function(p) pchisq(-2 * sum(log(p)), 2 * length(p), lower.tail = FALSE)
+cases <- list("one strong study + four nulls" = c(0.8, 0.02, -0.05, 0.03, 0.0),
+              "effects in opposite directions" = c(0.45, -0.45, 0.4, -0.4, 0.45))
+tab <- do.call(rbind, lapply(names(cases), function(nm) {
+  e <- cases[[nm]]; s <- rep(0.15, 5); mm <- meta(e, s)
+  data.frame(scenario = nm, fisher_p = fisher(2 * pnorm(-abs(e / s))), FE_estimate = mm$fe,
+             FE_p = 2 * pnorm(-abs(mm$fe / mm$se_fe)), I2 = mm$I2)
+}))
+show_table(tab)
 
-  It gives no effect size, no direction and no interval, so it cannot answer
-  \"how big is it\" or \"should I expect this to work\". Use it for screening
-  (does this gene do anything in any of these datasets), never as a summary of
-  evidence for an effect.\n")
-
-#' ## 6. Figure
-
-#+ figure, fig.width = 13, fig.height = 4.5
-png(file.path(OUT, "meta_analysis.png"), width = 1300, height = 450)
-par(mfrow = c(1, 3), mar = c(4.5, 5, 3, 1))
-stf <- make_studies(k = 9, tau = 0.25, seed = 11)
-e_f <- stf$est; s_f <- stf$se
-fe_f <- fixed_effect(e_f, s_f); re_f <- random_effects(e_f, s_f)
-yp <- seq_along(e_f)
-plot(e_f, yp, xlim = range(c(e_f - 2 * s_f, e_f + 2 * s_f, re_f[["lo"]],
-                             re_f[["hi"]])),
-     ylim = c(0, length(e_f) + 3), pch = 15,
-     cex = 0.3 + 2 / (s_f * 10), yaxt = "n", ylab = "",
-     xlab = "effect estimate", main = "Forest plot, 9 studies")
-segments(e_f - 1.96 * s_f, yp, e_f + 1.96 * s_f, yp)
-axis(2, yp, paste0("S", yp), las = 1, cex.axis = 0.8)
-abline(v = 0, lty = 3)
-segments(fe_f[1] - 1.96 * fe_f[2], length(e_f) + 1,
-         fe_f[1] + 1.96 * fe_f[2], length(e_f) + 1, lwd = 3, col = "steelblue")
-segments(re_f[["lo"]], length(e_f) + 2, re_f[["hi"]], length(e_f) + 2,
-         lwd = 3, col = "firebrick")
-text(par("usr")[1], c(length(e_f) + 1, length(e_f) + 2),
-     c("fixed CI", "prediction"), pos = 4, cex = 0.8,
-     col = c("steelblue", "firebrick"))
-bc <- biased_meta(k = 40, publish_bias = FALSE, seed = 3)
-bb <- biased_meta(k = 40, publish_bias = TRUE, seed = 3)
-plot(bc$est, 1 / bc$se, pch = 16, col = adjustcolor("steelblue", 0.6),
-     xlim = range(c(bc$est, bb$est)), xlab = "effect estimate",
-     ylab = "precision (1/SE)", main = "Funnel plot")
-points(bb$est, 1 / bb$se, pch = 17, col = adjustcolor("firebrick", 0.6))
-abline(v = TRUE_EFF, lty = 2)
-legend("topleft", c("complete", "biased"), pch = c(16, 17), bty = "n",
-       col = c("steelblue", "firebrick"))
-taus <- seq(0, 0.6, length.out = 12)
-wid <- t(sapply(taus, function(tt) {
-  ws <- replicate(60, {
-    s2 <- make_studies(k = 10, tau = tt, seed = sample(1e6, 1))
-    f2 <- fixed_effect(s2$est, s2$se); r2 <- random_effects(s2$est, s2$se)
-    c(3.92 * f2[2], 3.92 * r2[["se"]], r2[["hi"]] - r2[["lo"]]) })
-  rowMeans(ws) }))
-matplot(taus, wid, type = "l", lty = 1, lwd = 2,
-        col = c("steelblue", "darkorange", "firebrick"),
-        xlab = "true between-study SD (tau)", ylab = "interval width",
-        main = "What widens with heterogeneity")
-legend("topleft", c("fixed CI", "random CI", "prediction interval"),
-       lwd = 2, bty = "n", col = c("steelblue", "darkorange", "firebrick"))
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "meta_analysis.png"), "\n")
-
-#' # PROBLEMS
+#' **What you see.** Fisher's method is highly significant in both scenarios:
+#' one strong study carries it, and it cannot tell that the effects in the
+#' second scenario point in opposite directions. The meta-analysis shows the
+#' direction and size, and $I^2$ flags the conflict. Use Fisher only when the
+#' question really is "did anything happen anywhere".
 #'
-#' ### Problem 1: Does the pooled interval cover the truth?
+#' # Problems
 #'
-#' Measure the coverage of the fixed-effect interval, the random-effects
-#' interval and the prediction interval as heterogeneity grows.
-
-## ---- YOUR CODE HERE ----------------------------------------------------
-
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# cat("  coverage of the MEAN effect, and of a FUTURE study\n\n")
-# cat(sprintf("  %-8s%11s%12s%13s%23s\n", "tau", "fixed CI", "random CI",
-#             "prediction", "PI covers next study"))
-# for (tau in c(0.0, 0.15, 0.30, 0.50)) {
-#   cf <- cr <- cp <- cn <- 0; R <- 1500
-#   for (i in 1:R) {
-#     s2 <- make_studies(k = 10, tau = tau, seed = 4000 + i)
-#     f2 <- fixed_effect(s2$est, s2$se); r2 <- random_effects(s2$est, s2$se)
-#     cf <- cf + (abs(f2[1] - TRUE_EFF) < 1.96 * f2[2])
-#     cr <- cr + (abs(r2[["theta"]] - TRUE_EFF) < 1.96 * r2[["se"]])
-#     cp <- cp + (r2[["lo"]] <= TRUE_EFF && TRUE_EFF <= r2[["hi"]])
-#     set.seed(9000 + i)
-#     nxt <- if (tau > 0) rnorm(1, TRUE_EFF, tau) else TRUE_EFF
-#     cn <- cn + (r2[["lo"]] <= nxt && nxt <= r2[["hi"]])
-#   }
-#   cat(sprintf("  %-8.2f%10.1f%%%11.1f%%%12.1f%%%22.1f%%\n", tau, 100*cf/R,
-#               100*cr/R, 100*cp/R, 100*cn/R))
-# }
-#
-# ## At tau = 0 everything works. As heterogeneity grows the fixed-effect
-# ## interval collapses toward zero coverage of the mean, because it treats
-# ## between-study variation as if it did not exist. The random-effects
-# ## interval holds up much better.
-# ##
-# ## The last column is the one that matters for a reader. The prediction
-# ## interval keeps covering where a NEW study lands, which is the question
-# ## anyone planning an experiment is actually asking. A random-effects CI is
-# ## not designed to do that and should not be read as if it were.
-
-#' ### Problem 2: How many studies before heterogeneity is detectable?
+#' ## Problem 1: Pool three studies by hand
 #'
-#' $Q$ is a hypothesis test and shares every weakness of one. Find the power
-#' of the heterogeneity test as a function of the number of studies.
-
-## ---- YOUR CODE HERE ----------------------------------------------------
-
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# cat("  power of the Q test to detect real heterogeneity\n\n")
-# cat(sprintf("  %-12s%12s%12s%12s\n", "k studies", "tau=0", "tau=0.2",
-#             "tau=0.4"))
-# for (k in c(3, 5, 10, 20, 50)) {
-#   row <- sapply(c(0.0, 0.2, 0.4), function(tau)
-#     mean(sapply(1:600, function(i) {
-#       s2 <- make_studies(k = k, tau = tau, seed = 6000 + i)
-#       heterogeneity(s2$est, s2$se)[["p"]] < 0.05 })))
-#   cat(sprintf("  %-12d%12.2f%12.2f%12.2f\n", k, row[1], row[2], row[3]))
-# }
-#
-# ## The tau = 0 column is the false positive rate and sits near 0.05
-# ## throughout, so the test is calibrated.
-# ##
-# ## The other columns show the problem: with 3 to 5 studies, which is the size
-# ## of most meta-analyses in biology, the test misses real heterogeneity most
-# ## of the time. "Q was not significant so we used fixed effects" is therefore
-# ## a weak argument, and with few studies it is close to no argument at all.
-# ##
-# ## The practical response is to decide between fixed and random effects on
-# ## grounds of what the studies ARE, different populations, protocols and
-# ## platforms, rather than on a test that cannot see the answer.
-
-#' ### Problem 3: Meta-analysis across omics datasets
+#' **Your task.** Estimates 0.2, 0.5, 0.3 with standard errors 0.1, 0.2, 0.1.
+#' Compute the fixed-effect estimate and its SE (eq. (38.1)).
 #'
-#' Pool a gene's effect across five RNA-seq studies with different platforms
-#' and depths. Compare pooling effect sizes against pooling p-values.
+#' **What you should see.** 0.278 with SE 0.067.
 
-## ---- YOUR CODE HERE ----------------------------------------------------
+#+ problem1
+exercise({
+  e1 <- c(0.2, 0.5, 0.3); s1 <- c(0.1, 0.2, 0.1)
+  w1 <- 1 / s1^.___
+  fe1 <- sum(w1 * e1) / sum(w1)
+  cat(sprintf("FE = %.3f, SE = %.3f\n", fe1, sqrt(1 / sum(w1))))
+  check(fe1, meta(e1, s1)$fe, what = "FE estimate")
+})
+## SOLUTION (uncomment to check)
+# e1 <- c(0.2, 0.5, 0.3); s1 <- c(0.1, 0.2, 0.1)
+# w1 <- 1 / s1^2
+# fe1 <- sum(w1 * e1) / sum(w1)
+# cat(sprintf("FE = %.3f, SE = %.3f\n", fe1, sqrt(1 / sum(w1))))
+# check(fe1, meta(e1, s1)$fe, what = "FE estimate")
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# set.seed(77)
-# G <- 3000
-# true_lfc <- c(rnorm(200, 0, 0.8), rep(0, G - 200))
-# study_se <- c(0.25, 0.30, 0.55, 0.22, 0.60)        # differing quality
-# batch_shift <- c(0.0, 0.0, 0.35, 0.0, -0.30)       # two studies are biased
-# E <- S <- P <- matrix(0, 5, G)
-# for (j in 1:5) {
-#   E[j, ] <- rnorm(G, true_lfc + batch_shift[j], study_se[j])
-#   S[j, ] <- study_se[j]
-#   P[j, ] <- 2 * pnorm(-abs(E[j, ] / study_se[j]))
-# }
-# is_de <- true_lfc != 0
-# fe_p <- re_p <- fi_p <- numeric(G)
-# for (g in 1:G) {
-#   f2 <- fixed_effect(E[, g], S[, g]); r2 <- random_effects(E[, g], S[, g])
-#   fe_p[g] <- 2 * pnorm(-abs(f2[1] / f2[2]))
-#   re_p[g] <- 2 * pnorm(-abs(r2[["theta"]] / r2[["se"]]))
-#   fi_p[g] <- fisher_p(P[, g])
-# }
-# cat(sprintf("  %-32s%13s%8s%8s\n", "method", "discoveries", "FDP", "power"))
-# for (z in list(list("fixed effect on effect sizes", fe_p),
-#                list("random effects on effect sizes", re_p),
-#                list("Fisher on p-values (38.7)", fi_p))) {
-#   rej <- p.adjust(z[[2]], "BH") < 0.05
-#   cat(sprintf("  %-32s%13d%8.3f%8.3f\n", z[[1]], sum(rej),
-#               sum(rej & !is_de) / max(sum(rej), 1),
-#               sum(rej & is_de) / sum(is_de)))
-# }
-#
-# ## Two of the five studies carry a systematic shift, the kind an uncorrected
-# ## batch or platform difference produces. Fixed effects ignore that and
-# ## report a high false discovery proportion. Random effects absorb the shift
-# ## into tau2 and are far better calibrated, at some cost in power.
-# ##
-# ## Fisher's method is the worst of the three here, and for a reason worth
-# ## understanding: it combines EVIDENCE AGAINST THE NULL regardless of
-# ## DIRECTION, so a gene pushed up in two biased studies and down in the
-# ## others still accumulates a small combined p-value. Direction is
-# ## information, and p-value pooling throws it away.
-# ##
-# ## For omics meta-analysis, pool effect sizes with random effects, and check
-# ## for study-level shifts before pooling at all.
+#' **Explanation.** The imprecise study (SE 0.2) gets a quarter of the weight of
+#' each precise one, so the pooled value sits near 0.25-0.3.
+#'
+#' ## Problem 2: I-squared from Q
+#'
+#' **Your task.** A meta-analysis of $k = 8$ studies has $Q = 20$. Compute $I^2$
+#' (eq. (38.3)).
+#'
+#' **What you should see.** $I^2 = 0.65$.
 
+#+ problem2
+exercise({
+  Q2 <- 20; k2 <- 8
+  I2 <- max(0, (Q2 - (k2 - .___)) / Q2)
+  cat(sprintf("I2 = %.2f\n", I2))
+})
+## SOLUTION (uncomment to check)
+# Q2 <- 20; k2 <- 8
+# I2 <- max(0, (Q2 - (k2 - 1)) / Q2)
+# cat(sprintf("I2 = %.2f\n", I2))
+
+#' **Explanation.** $Q$ would average $k - 1 = 7$ without heterogeneity; the
+#' excess 13 out of 20 is attributed to real differences between studies.
+#'
+#' ## Problem 3: Fisher's combined p-value
+#'
+#' **Your task.** Combine $p = 0.04, 0.10, 0.20$ with eq. (38.7).
+#'
+#' **What you should see.** Statistic 14.26 on 6 df, combined $p = 0.027$.
+
+#+ problem3
+exercise({
+  p3 <- c(0.04, 0.10, 0.20)
+  X2 <- -2 * sum(log(.___))
+  cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3), pchisq(X2, 2 * length(p3), lower.tail = FALSE)))
+})
+## SOLUTION (uncomment to check)
+# p3 <- c(0.04, 0.10, 0.20)
+# X2 <- -2 * sum(log(p3))
+# cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3), pchisq(X2, 2 * length(p3), lower.tail = FALSE)))
+
+#' **Explanation.** Three individually weak results combine into evidence that
+#' *something* is non-null, but not what or how large.
+#'
 #' ## What to take away
 #'
-#' 1. Inverse-variance weighting (38.1) is optimal **if** every study
-#'    estimates the same thing. That is the assumption, not a detail.
-#' 2. Report $\tau^2$ and $I^2$, and remember $I^2$ is a proportion. $Q$ has
-#'    little power with few studies, so a non-significant $Q$ proves nothing.
-#' 3. Random effects (38.5) change the estimand to the MEAN of a distribution
-#'    of effects. They do not repair heterogeneity.
-#' 4. Under heterogeneity the **prediction interval** (38.6) is the summary a
-#'    reader planning an experiment actually needs.
-#' 5. Random effects up-weight small studies, which is harmful under
-#'    publication bias. Check funnel asymmetry first.
-#' 6. Fisher's method (38.7) tests the global null and discards direction and
-#'    magnitude. It is a screen, not a synthesis.
+#' 1. Pool with inverse-variance weights; precise studies count more.
+#' 2. Report $\tau^2$, $I^2$ and a prediction interval, not just the pooled point.
+#' 3. Random effects change the question to "the mean of a distribution of
+#'    effects" and up-weight small studies.
+#' 4. Check funnel asymmetry before trusting any pooled estimate.
+#' 5. Combining p-values answers only "did anything happen anywhere".
 #'
-#' **Next:** `39_conformal_prediction.R`
+#' **Next:** [Module 39](39_conformal_prediction.nb.html).

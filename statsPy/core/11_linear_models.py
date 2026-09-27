@@ -11,354 +11,274 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 11: Linear regression as the core framework
 #
 # **Curriculum link:** `stats.md` -> Topic 11, equations (11.1)-(11.13)
+# ([Topic 11](../../../stats.md#topic-11-linear-regression-as-the-core-framework))
+# **Assumes:** `F6`, `07`, `10`.
 #
-# Almost every classical method in this course is
-# $\mathbf y=\mathbf X\boldsymbol\beta+\boldsymbol\varepsilon$ with a different
-# $\mathbf X$. Learn the algebra once.
+# **Next:** [Module 12 ANOVA and contrasts](12_anova_and_contrasts.ipynb).
 #
 # ## What you will learn
 #
-# 1. OLS from the normal equations (11.2), the hat matrix (11.3), and why you
-#    should never invert $\mathbf X^\top\mathbf X$ numerically.
-# 2. Coefficient standard errors and t-tests (11.4)-(11.5).
-# 3. Nested-model F tests (11.6) and the uselessness of $R^2$ for selection.
-# 4. **Confidence vs prediction intervals** (11.8)-(11.9).
-# 5. Leverage, residuals, Cook's distance (11.10)-(11.11), VIF (11.12).
-# 6. Splines (11.13): linear models are linear in the *parameters*.
-# 7. The assumption hierarchy: which violations actually matter.
+# | Statistics | Python |
+# |---|---|
+# | [least squares](../../../glossary.md#least-squares) with matrices, the hat matrix and SEs, eqs. (11.1)-(11.5) | matrix algebra (`X.T @ X`, `np.linalg.solve`) |
+# | nested F tests and $R^2$, eqs. (11.6)-(11.7) | `anova_lm` |
+# | confidence vs [prediction intervals](../../../glossary.md#prediction-interval), eqs. (11.8)-(11.9) | `get_prediction` |
+# | [leverage](../../../glossary.md#leverage-and-cooks-distance), Cook's distance, [VIF](../../../glossary.md#variance-inflation-factor), eqs. (11.10)-(11.12) | |
+# | [splines](../../../glossary.md#spline), eq. (11.13) | `bs()` in a formula |
+#
+# **Where this fits.** [Correlation](../../../glossary.md#correlation) (Module 10) measures association; a linear
+# model describes it with an equation, adjusts for other variables, and
+# underlies almost every later method: [ANOVA](../../../glossary.md#anova) (12), [GLMs](../../../glossary.md#generalised-linear-model) (13), [mixed models](../../../glossary.md#mixed-model)
+# (14) and the omics pipelines.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import statsmodels.api as sm
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
-import matplotlib
+from statsmodels.stats.anova import anova_lm
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "11_linear_models"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("11_linear_models")
+rng = np.random.default_rng(11)
 
 # %% [markdown]
-# ## 1. OLS from scratch, eq. (11.2)-(11.5)
+# ## 1. Least squares with matrices
+#
+# (eqs. (11.1)-(11.5)):
+#
+# $$\mathbf{y} = \mathbf{X}\boldsymbol\beta + \boldsymbol\varepsilon, \quad \hat{\boldsymbol\beta} = (\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{y}, \quad \mathbf{H} = \mathbf{X}(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top, \quad \operatorname{Var}(\hat{\boldsymbol\beta}) = \sigma^2(\mathbf{X}^\top\mathbf{X})^{-1}, \quad \hat\sigma^2 = \frac{\mathrm{RSS}}{n-p}$$
+#
+# where $\mathbf y$ is the outcome vector, $\mathbf X$ the $n \times p$ design
+# matrix (a column of 1s and one column per predictor), $\boldsymbol\beta$ the
+# coefficients, $\mathbf H$ the hat matrix ($\hat{\mathbf y} = \mathbf{H}\mathbf{y}$),
+# RSS the [residual](../../../glossary.md#residual) sum of squares and $t_j = \hat\beta_j / \mathrm{SE}(\hat\beta_j)$
+# the t statistic.
+#
+# **What this cell does.** Simulates expression depending on age and sex, builds
+# $\mathbf X$, computes $\hat{\boldsymbol\beta}$, SEs and t by the formulas, and
+# compares with the library. **Output:** a table.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `X.T @ X` | `t(X) %*% X` or `crossprod(X)` | matrix product $\mathbf X^\top \mathbf X$ |
+# | `np.linalg.solve(A, b)` | `solve(A, b)` | solve $\mathbf A \mathbf x = \mathbf b$ (never invert when you can solve) |
+# | `np.column_stack([...])` | `cbind(...)` | put columns side by side |
 
 # %%
-header("1. Normal equations, hat matrix, standard errors (11.2)-(11.5)")
-
-rng = np.random.default_rng(1101)
 n = 60
-age = rng.uniform(25, 75, n)
-treated = rng.binomial(1, 0.5, n)
-batch = rng.integers(0, 3, n)
-y = (2.0 + 0.05 * age + 1.4 * treated + 0.6 * (batch == 1)
-     - 0.4 * (batch == 2) + rng.normal(0, 1.0, n))
-
-df = pd.DataFrame({"y": y, "age": age, "treated": treated,
-                   "batch": pd.Categorical(batch)})
-
-
-def ols_from_scratch(X, y):
-    """stats.md eq. (11.2)-(11.5), via QR (never form X'X explicitly)."""
-    n, p = X.shape
-    Q, R = np.linalg.qr(X)                      # numerically stable
-    beta = np.linalg.solve(R, Q.T @ y)          # eq. (11.2)
-    fitted = X @ beta
-    resid = y - fitted
-    rss = resid @ resid
-    sigma2 = rss / (n - p)                      # eq. (11.4)
-    XtX_inv = np.linalg.inv(R) @ np.linalg.inv(R).T
-    se = np.sqrt(sigma2 * np.diag(XtX_inv))
-    tvals = beta / se                           # eq. (11.5)
-    H = Q @ Q.T                                 # eq. (11.3), the hat matrix
-    return {"beta": beta, "se": se, "t": tvals,
-            "p": 2 * st.t.sf(np.abs(tvals), n - p),
-            "sigma2": sigma2, "rss": rss, "H": H,
-            "leverage": np.diag(H), "resid": resid, "fitted": fitted,
-            "XtX_inv": XtX_inv}
-
-
-X = np.column_stack([np.ones(n), age, treated,
-                     (batch == 1).astype(float), (batch == 2).astype(float)])
-names = ["intercept", "age", "treated", "batch1", "batch2"]
-mine = ols_from_scratch(X, y)
-
-fit = smf.ols("y ~ age + treated + C(batch)", data=df).fit()
-print(f"  {'term':<12}{'beta (mine)':>13}{'SE (mine)':>11}{'t':>9}"
-      f"{'statsmodels beta':>19}")
-for i, nm in enumerate(names):
-    print(f"  {nm:<12}{mine['beta'][i]:>13.5f}{mine['se'][i]:>11.5f}"
-          f"{mine['t'][i]:>9.3f}{fit.params.iloc[i]:>19.5f}")
-print(f"\n  max |mine - statsmodels| = "
-      f"{np.max(np.abs(mine['beta'] - fit.params.values)):.2e}")
-
-# Hat-matrix properties.
-H = mine["H"]
-print(f"\n  Hat matrix (11.3): symmetric? {np.allclose(H, H.T)}   "
-      f"idempotent? {np.allclose(H @ H, H)}   trace = {np.trace(H):.6f} "
-      f"(= p = {X.shape[1]})")
+d = pd.DataFrame({"age": rng.uniform(20, 70, n), "sex": rng.integers(0, 2, n)})
+d["expr"] = 5 + 0.04 * d["age"] + 0.8 * d["sex"] + rng.normal(0, 0.7, n)
+X = np.column_stack([np.ones(n), d["age"], d["sex"]]); y = d["expr"].values
+beta = np.linalg.solve(X.T @ X, X.T @ y)
+resid = y - X @ beta; p = X.shape[1]; sigma2 = resid @ resid / (n - p)
+se = np.sqrt(np.diag(sigma2 * np.linalg.inv(X.T @ X)))
+fit = smf.ols("expr ~ age + sex", d).fit()
+show_table(pd.DataFrame({"by hand: beta": beta, "SE": se, "t": beta / se, "library beta": fit.params.values,
+                         "library SE": fit.bse.values}, index=["intercept", "age", "sex"]), digits=4)
 
 # %% [markdown]
-# ### Why QR, not the normal equations
+# **What you see.** The formulas reproduce the library exactly. The sex
+# coefficient is the difference between sexes *at the same age*.
 #
-# $\kappa(\mathbf X^\top\mathbf X)=\kappa(\mathbf X)^2$: forming the normal
-# equations squares the condition number and loses half your digits.
-
-# %%
-print("\n--- Numerical stability on a nearly-collinear design ---")
-t = np.linspace(0, 1, 40)
-Xbad = np.column_stack([np.ones(40), t, t**2, t**3, t**4, t**5])
-ybad = 1 + 2 * t + rng.normal(0, 0.01, 40)
-print(f"  condition number of X      : {np.linalg.cond(Xbad):.3e}")
-print(f"  condition number of X'X    : {np.linalg.cond(Xbad.T @ Xbad):.3e}")
-b_normal = np.linalg.solve(Xbad.T @ Xbad, Xbad.T @ ybad)
-b_qr = np.linalg.lstsq(Xbad, ybad, rcond=None)[0]
-print(f"  max |normal-equations - QR|: {np.max(np.abs(b_normal - b_qr)):.3e}")
-print("  statsmodels and R's lm() both use QR/SVD for exactly this reason.")
-
-# %% [markdown]
-# ## 2. Nested-model F test and $R^2$, eq. (11.6)-(11.7)
-
-# %%
-header("2. Partial F test (11.6); why R^2 cannot select models (11.7)")
-
-fit_full = smf.ols("y ~ age + treated + C(batch)", data=df).fit()
-fit_red = smf.ols("y ~ age + treated", data=df).fit()
-
-p1, p0 = len(fit_full.params), len(fit_red.params)
-F = ((fit_red.ssr - fit_full.ssr) / (p1 - p0)) / (fit_full.ssr / (n - p1))
-p_val = st.f.sf(F, p1 - p0, n - p1)
-print(f"  manual F (11.6) = {F:.4f}, df=({p1-p0}, {n-p1}), p = {p_val:.4f}")
-sm_anova = sm.stats.anova_lm(fit_red, fit_full)
-print(f"  statsmodels F   = {sm_anova['F'].iloc[1]:.4f}, "
-      f"p = {sm_anova['Pr(>F)'].iloc[1]:.4f}")
-
-print("\n  R^2 always increases when you add ANY predictor - even pure noise:")
-d2 = df.copy()
-prev_r2 = smf.ols("y ~ age", data=d2).fit().rsquared
-print(f"    {'model':<34}{'R^2':>9}{'adj R^2':>10}")
-print(f"    {'y ~ age':<34}{prev_r2:>9.4f}"
-      f"{smf.ols('y ~ age', data=d2).fit().rsquared_adj:>10.4f}")
-for k in range(1, 6):
-    d2[f"noise{k}"] = rng.normal(0, 1, n)
-    form = "y ~ age + " + " + ".join(f"noise{j}" for j in range(1, k + 1))
-    f_ = smf.ols(form, data=d2).fit()
-    print(f"    {'+ ' + str(k) + ' pure-noise predictors':<34}"
-          f"{f_.rsquared:>9.4f}{f_.rsquared_adj:>10.4f}")
-print("  Adjusted R^2 penalises p, but neither is a validation metric (Topic 31).")
-
-# %% [markdown]
-# ## 3. Confidence vs prediction intervals, eq. (11.8)-(11.9)
+# ## 2. Nested F test and $R^2$
 #
-# The extra `1` in (11.9) is the irreducible noise of one new observation. The
-# prediction interval does **not** shrink to zero as $n\to\infty$.
-
-# %%
-header("3. CI for the mean vs PI for an observation (11.8)-(11.9)")
-
-fit_simple = smf.ols("y ~ age", data=df).fit()
-x0 = pd.DataFrame({"age": [50.0]})
-pred = fit_simple.get_prediction(x0)
-ci = pred.conf_int(alpha=0.05)[0]
-pi = pred.summary_frame(alpha=0.05)
-print(f"  at age = 50: fitted = {pred.predicted_mean[0]:.4f}")
-print(f"    95% CI for the MEAN  [{ci[0]:.4f}, {ci[1]:.4f}]  width "
-      f"{ci[1]-ci[0]:.4f}")
-print(f"    95% PI for an OBS    [{pi['obs_ci_lower'].iloc[0]:.4f}, "
-      f"{pi['obs_ci_upper'].iloc[0]:.4f}]  width "
-      f"{pi['obs_ci_upper'].iloc[0]-pi['obs_ci_lower'].iloc[0]:.4f}")
-
-print("\n  As n grows, the CI shrinks to zero but the PI converges to ~ +/-1.96 sigma:")
-for nn in [30, 300, 3000, 30000]:
-    a = rng.uniform(25, 75, nn)
-    yy = 2 + 0.05 * a + rng.normal(0, 1.0, nn)
-    f_ = smf.ols("y ~ age", data=pd.DataFrame({"y": yy, "age": a})).fit()
-    sfr = f_.get_prediction(x0).summary_frame(alpha=0.05)
-    print(f"    n={nn:>6}: CI width {sfr['mean_ci_upper'].iloc[0]-sfr['mean_ci_lower'].iloc[0]:.4f}"
-          f"   PI width {sfr['obs_ci_upper'].iloc[0]-sfr['obs_ci_lower'].iloc[0]:.4f}")
-
-# %% [markdown]
-# ## 4. Leverage, influence, collinearity, eq. (11.10)-(11.12)
-
-# %%
-header("4. Diagnostics: leverage, Cook's D, VIF (11.10)-(11.12)")
-
-infl = fit_full.get_influence()
-lev = infl.hat_matrix_diag
-cooks = infl.cooks_distance[0]
-p_ = len(fit_full.params)
-print(f"  leverage rule of thumb 2p/n = {2*p_/n:.4f}: "
-      f"{np.sum(lev > 2*p_/n)} points flagged")
-print(f"  Cook's D rule of thumb 4/n  = {4/n:.4f}: "
-      f"{np.sum(cooks > 4/n)} points flagged")
-print(f"  max leverage = {lev.max():.4f}, max Cook's D = {cooks.max():.4f}")
-print(f"  from-scratch leverage matches: "
-      f"{np.allclose(np.sort(lev), np.sort(mine['leverage']))}")
-
-print("\n  High leverage != influential. Both are needed:")
-print(f"    {'point':<8}{'leverage':>10}{'|std resid|':>13}{'Cook D':>10}")
-sr = infl.resid_studentized_internal
-for i in np.argsort(-cooks)[:4]:
-    print(f"    {i:<8}{lev[i]:>10.4f}{abs(sr[i]):>13.4f}{cooks[i]:>10.4f}")
-
-# VIF
-def vif(X, j):
-    """stats.md eq. (11.12): 1/(1-R_j^2) from regressing column j on the rest."""
-    others = np.delete(X, j, axis=1)
-    beta = np.linalg.lstsq(others, X[:, j], rcond=None)[0]
-    resid = X[:, j] - others @ beta
-    r2 = 1 - resid.var() / X[:, j].var()
-    return 1 / (1 - r2)
-
-
-print("\n  VIF (11.12) for a design with an induced collinearity:")
-z1 = rng.normal(0, 1, n)
-z2 = z1 * 0.97 + rng.normal(0, 0.24, n)         # strongly collinear with z1
-Xv = np.column_stack([np.ones(n), age, z1, z2])
-for j, nm in zip([1, 2, 3], ["age", "z1", "z2"]):
-    v = vif(Xv, j)
-    print(f"    {nm:<6} VIF = {v:7.2f}  -> SE inflated {np.sqrt(v):.2f}x"
-          f"{'   <-- serious' if v > 10 else ''}")
-
-# %% [markdown]
-# ## 5. Nonlinearity via splines, eq. (11.13)
+# (eqs. (11.6)-(11.7)):
 #
-# "Linear model" means linear in the **parameters**. A spline basis buys smooth
-# nonlinearity while keeping every tool above.
+# $$F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS}_1)/(p_1 - p_0)}{\mathrm{RSS}_1/(n-p_1)}, \qquad R^2 = 1 - \frac{\mathrm{RSS}}{\mathrm{TSS}}, \quad R^2_{\text{adj}} = 1 - \frac{\mathrm{RSS}/(n-p)}{\mathrm{TSS}/(n-1)}$$
+#
+# where model 0 is nested in model 1, $p$ counts coefficients and TSS is the
+# total sum of squares around $\bar y$.
+#
+# **What this cell does.** Adds 1 to 20 pure-noise predictors and tracks $R^2$ and
+# adjusted $R^2$; then F-tests whether 10 noise predictors add anything.
+# **Output:** a figure and an F test.
 
 # %%
-header("5. Splines: linear in the parameters (11.13)")
-
-rng = np.random.default_rng(1102)
-t = np.sort(rng.uniform(0, 24, 120))                 # hours in a time course
-true_curve = 3 + 2 * np.sin(t / 24 * 2 * np.pi) + 0.06 * t
-expr = true_curve + rng.normal(0, 0.35, 120)
-grp = np.tile([0, 1], 60)
-expr = expr + 0.8 * grp * np.sin(t / 24 * 2 * np.pi)   # treatment x time effect
-dt = pd.DataFrame({"expr": expr, "t": t, "grp": grp})
-
-m_lin = smf.ols("expr ~ t", data=dt).fit()
-m_spl = smf.ols("expr ~ bs(t, df=5)", data=dt).fit()
-m_int = smf.ols("expr ~ bs(t, df=5) * C(grp)", data=dt).fit()
-
-print(f"  {'model':<34}{'df':>5}{'RSS':>10}{'adj R^2':>10}")
-for nm, m in [("expr ~ t (linear)", m_lin),
-              ("expr ~ bs(t, df=5)", m_spl),
-              ("expr ~ bs(t, df=5) * group", m_int)]:
-    print(f"  {nm:<34}{int(m.df_model):>5}{m.ssr:>10.3f}{m.rsquared_adj:>10.4f}")
-
-av = sm.stats.anova_lm(m_spl, m_int)
-print(f"\n  Treatment x time interaction test (11.6): F = {av['F'].iloc[1]:.3f}, "
-      f"p = {av['Pr(>F)'].iloc[1]:.3e}")
-print("  This is the correct way to ask 'do the two groups follow different")
-print("  smooth trajectories?' (stats.md Topic 28).")
+r2, r2a = [], []
+dn = d.copy()
+for k in range(21):
+    if k > 0:
+        dn[f"noise{k}"] = rng.normal(0, 1, n)
+    f_ = smf.ols("expr ~ " + " + ".join(["age", "sex"] + [f"noise{j}" for j in range(1, k + 1)]), dn).fit()
+    r2.append(f_.rsquared); r2a.append(f_.rsquared_adj)
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.plot(r2, "o-", color=COLORS["red"], label="R^2"); ax.plot(r2a, "o-", color=COLORS["blue"], label="adjusted R^2")
+ax.set_xlabel("pure-noise predictors added"); ax.set_ylabel("value"); ax.legend(); ax.set_title("R^2 always rises; it cannot select models")
+show(fig, "r2_noise")
+small = smf.ols("expr ~ age + sex", dn).fit(); big = smf.ols("expr ~ age + sex + " + " + ".join(f"noise{j}" for j in range(1, 11)), dn).fit()
+print(anova_lm(small, big))
 
 # %% [markdown]
-# ## 6. Which assumptions actually matter
+# **What you see.** $R^2$ climbs with every useless predictor; adjusted $R^2$
+# does not. The F test correctly finds no evidence for the 10 noise predictors.
+# Neither is a validation metric (Topic 31).
 #
-# In order of severity: independence > correct mean structure >
-# homoscedasticity > normality of residuals.
+# ## 3. Confidence versus prediction intervals
+#
+# (eqs. (11.8)-(11.9)):
+#
+# $$\hat{y}_0 \pm t_{1-\alpha/2,n-p}\,\hat\sigma\sqrt{\mathbf{x}_0^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_0} \ \text{(mean)}, \qquad \hat{y}_0 \pm t_{1-\alpha/2,n-p}\,\hat\sigma\sqrt{1 + \mathbf{x}_0^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_0} \ \text{(new observation)}$$
+#
+# where $\mathbf x_0$ is a new [covariate](../../../glossary.md#covariate) vector and $\hat y_0$ its prediction.
+#
+# **What this cell does.** Fits expression on age and draws both bands.
 
 # %%
-header("6. Ranking the assumption violations by damage done")
-
-def fpr_under(violation, n_sim=2500, n=30, seed=0):
-    """False-positive rate for a TRUE null slope under each violation."""
-    rng = np.random.default_rng(seed)
-    hits = 0
-    for _ in range(n_sim):
-        x = rng.normal(0, 1, n)
-        if violation == "none":
-            yy = rng.normal(0, 1, n)
-        elif violation == "non-normal residuals":
-            yy = rng.standard_t(3, n) * 0.7          # heavy tails, mean model OK
-        elif violation == "heteroscedasticity":
-            yy = rng.normal(0, 0.2 + 1.5 * np.abs(x), n)
-        elif violation == "dependence (clusters)":
-            # 6 clusters of 5; the cluster effect is correlated with x
-            cl = np.repeat(rng.normal(0, 1.2, 6), 5)
-            x = np.repeat(rng.normal(0, 1, 6), 5) + rng.normal(0, 0.3, n)
-            yy = cl + rng.normal(0, 0.5, n)
-        f = smf.ols("y ~ x", data=pd.DataFrame({"y": yy, "x": x})).fit()
-        hits += f.pvalues["x"] < 0.05
-    return hits / n_sim
-
-
-print(f"  {'violation':<28}{'false-positive rate':>21}  (nominal 5%)")
-for v in ["none", "non-normal residuals", "heteroscedasticity",
-          "dependence (clusters)"]:
-    print(f"  {v:<28}{fpr_under(v, seed=abs(hash(v)) % 997):>20.1%}")
-
-print("\n  Non-normal residuals: barely matters at n=30 (the CLT, eq. 4.5).")
-print("  Heteroscedasticity : distorts SEs - fix with HC3 (Module 05) or weights.")
-print("  DEPENDENCE         : catastrophic, and INVISIBLE in residual plots.")
-print("  Fix dependence by design or with a mixed model (Module 14).")
+f1 = smf.ols("expr ~ age", d).fit()
+grid = pd.DataFrame({"age": np.linspace(15, 75, 100)})
+pr = f1.get_prediction(grid).summary_frame(alpha=0.05)
+fig, ax = plt.subplots()
+ax.fill_between(grid.age, pr.obs_ci_lower, pr.obs_ci_upper, color=COLORS["orange"], alpha=0.2, label="95% prediction interval")
+ax.fill_between(grid.age, pr.mean_ci_lower, pr.mean_ci_upper, color=COLORS["blue"], alpha=0.35, label="95% CI for the mean")
+ax.plot(grid.age, pr["mean"], color=COLORS["blue"]); ax.scatter(d.age, d.expr, s=12, color="black")
+ax.set_xlabel("age"); ax.set_ylabel("expression"); ax.legend(loc="upper left")
+ax.set_title("The PI never shrinks to zero; the CI does as n grows")
+show(fig, "ci_vs_pi")
 
 # %% [markdown]
-# ## 7. Figure
+# **What you see.** The CI (where the mean line is) is narrow; the PI (where a
+# new person will land) is wide, because of the "+1": individual noise that no
+# amount of data removes.
+#
+# ## 4. Leverage, influence and collinearity
+#
+# (eqs. (11.10)-(11.12)):
+#
+# $$h_{ii} = \mathbf{x}_i^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_i, \qquad D_i = \frac{r_i^2}{p}\cdot\frac{h_{ii}}{1-h_{ii}}, \qquad \mathrm{VIF}_j = \frac{1}{1 - R_j^2}$$
+#
+# where $h_{ii}$ is the leverage of point $i$ (how unusual its predictors are),
+# $r_i$ its standardised residual, $D_i$ Cook's distance (its influence), and
+# $R_j^2$ the $R^2$ of predictor $j$ regressed on the others.
+#
+# **What this cell does.** Adds one point far out in age with a low value,
+# computes leverage and Cook's D, and compares slopes with and without it; then
+# computes the VIF for two nearly collinear predictors. **Output:** a figure and
+# numbers.
 
 # %%
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
-
-ax = axes[0, 0]
-ax.scatter(fit_full.fittedvalues, fit_full.resid, s=18)
-ax.axhline(0, color="k", lw=1)
-lo = np.polyfit(fit_full.fittedvalues, fit_full.resid, 1)
-ax.set_xlabel("fitted"); ax.set_ylabel("residual")
-ax.set_title("Residuals vs fitted (linearity)", fontsize=9)
-
-ax = axes[0, 1]
-st.probplot(fit_full.resid / np.sqrt(fit_full.mse_resid), dist="norm", plot=ax)
-ax.set_title("Normal Q-Q (least important assumption)", fontsize=9)
-
-ax = axes[1, 0]
-ax.scatter(lev, sr, s=18)
-ax.axvline(2 * p_ / n, color="red", ls="--", label="$2p/n$")
-ax.axhline(0, color="k", lw=1)
-ax.set_xlabel("leverage $h_{ii}$"); ax.set_ylabel("studentised residual")
-ax.set_title("Eq. (11.10)-(11.11): leverage vs residual", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 1]
-# Keep the grid strictly inside the observed range: a B-spline basis is
-# undefined beyond its outermost knots, which is exactly the boundary
-# behaviour that makes NATURAL splines preferable for extrapolation.
-grid = pd.DataFrame({"t": np.linspace(dt["t"].min(), dt["t"].max(), 200)})
-for g, c in [(0, "C0"), (1, "C1")]:
-    sel = dt["grp"] == g
-    ax.scatter(dt.loc[sel, "t"], dt.loc[sel, "expr"], s=12, color=c, alpha=0.6)
-    gg = grid.copy(); gg["grp"] = g
-    ax.plot(gg["t"], m_int.predict(gg), color=c, lw=2, label=f"group {g}")
-ax.set_xlabel("time (h)"); ax.set_ylabel("expression")
-ax.set_title("Eq. (11.13): spline x group interaction", fontsize=9)
-ax.legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "linear_models.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/linear_models.png")
+d2 = pd.concat([d, pd.DataFrame({"age": [120], "sex": [0], "expr": [5.0]})], ignore_index=True)
+f2 = smf.ols("expr ~ age", d2).fit(); infl = f2.get_influence()
+h = infl.hat_matrix_diag; D = infl.cooks_distance[0]
+print(f"new point: leverage {h[-1]:.2f} (flag > 2p/n = {2 * 2 / len(d2):.2f}), Cook's D {D[-1]:.2f} (flag > 4/n = {4 / len(d2):.2f})")
+print(f"slope without the point {f1.params['age']:.4f}, with it {f2.params['age']:.4f}")
+fig, ax = plt.subplots()
+sc = ax.scatter(d2.age, d2.expr, c=D, cmap="viridis", s=20 + 200 * D / D.max())
+g = np.array([15, 125]); ax.plot(g, f1.params["Intercept"] + f1.params["age"] * g, ls="--", color=COLORS["grey"], label="without")
+ax.plot(g, f2.params["Intercept"] + f2.params["age"] * g, color=COLORS["red"], label="with the point")
+plt.colorbar(sc, ax=ax, label="Cook's distance"); ax.legend(); ax.set_xlabel("age"); ax.set_ylabel("expression")
+ax.set_title("High leverage + large residual = influence")
+show(fig, "influence")
+x1 = rng.normal(0, 1, 100); x2 = x1 + rng.normal(0, 0.1, 100)
+r2_12 = np.corrcoef(x1, x2)[0, 1] ** 2
+print(f"VIF of x1 given x2: {1 / (1 - r2_12):.1f}  (SE inflated {np.sqrt(1 / (1 - r2_12)):.1f}x)")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 11)
+# **What you see.** One point with extreme age drags the slope; it has both high
+# leverage and a large residual, hence a large Cook's D. Two nearly identical
+# predictors have a VIF near 100: each coefficient's SE is 10 times larger than
+# with either alone.
 #
-# 1. Write the design matrix and check its rank first.
-# 2. Choose covariates from a causal diagram (Module 32), **not** from stepwise
-#    selection, which invalidates all subsequent p-values.
-# 3. Centre continuous predictors involved in interactions: $\beta_1$ is the
-#    effect "when $x_2=0$", which may be outside the data.
-# 4. Prefer robust SEs over dropping data when variance is non-constant.
+# ## 5. Nonlinearity with splines
 #
-# **Next:** `12_anova_and_contrasts.py`
+# A [linear model](../../../glossary.md#linear-regression) is linear in the *coefficients*, so curves are fitted with basis
+# functions (eq. (11.13)):
+#
+# $$\mathbb{E}[y \mid x] = \beta_0 + \sum_{k=1}^{K}\beta_k B_k(x)$$
+#
+# where $B_1, \dots, B_K$ are fixed curves (a spline basis) and $K$ sets how
+# flexible the fit is.
+#
+# **What this cell does.** Fits a straight line and a natural spline with 5
+# [degrees of freedom](../../../glossary.md#degrees-of-freedom) to a dose-response curve. **Output:** a figure.
+
+# %%
+dr = pd.DataFrame({"dose": rng.uniform(0, 10, 120)})
+dr["resp"] = 10 / (1 + np.exp(-(dr.dose - 5))) + rng.normal(0, 0.8, 120)
+lin = smf.ols("resp ~ dose", dr).fit(); spl = smf.ols("resp ~ cr(dose, df=5)", dr).fit()
+gd = pd.DataFrame({"dose": np.linspace(0, 10, 200)})
+fig, ax = plt.subplots()
+ax.scatter(dr.dose, dr.resp, s=10, color=COLORS["grey"])
+ax.plot(gd.dose, lin.predict(gd), color=COLORS["red"], label=f"straight line (R^2 {lin.rsquared:.2f})")
+ax.plot(gd.dose, spl.predict(gd), color=COLORS["blue"], lw=2, label=f"natural spline, 5 df (R^2 {spl.rsquared:.2f})")
+ax.set_xlabel("dose"); ax.set_ylabel("response"); ax.legend(); ax.set_title("Linear in the coefficients, curved in dose")
+show(fig, "spline")
+
+# %% [markdown]
+# **What you see.** The straight line misses the S-shape; the spline follows it
+# with 5 coefficients, and it is still an ordinary linear model.
+#
+# # Problems
+#
+# ## Problem 1: The hat matrix
+#
+# **Your task.** Compute $\mathbf H$ for the section 1 data and check that
+# $\mathbf{H}\mathbf{y}$ equals the fitted values and that the leverages
+# $h_{ii}$ sum to $p = 3$.
+#
+# **What you should see.** `True`, and a sum of leverages of 3.000.
+
+# %%
+with exercise():
+    H = X @ np.linalg.inv(X.T @ X) @ ___
+    print("Hy equals fitted values:", np.allclose(H @ y, fit.fittedvalues))
+    print(f"sum of leverages: {np.trace(___):.3f}")
+## SOLUTION (uncomment to check)
+# H = X @ np.linalg.inv(X.T @ X) @ X.T
+# print("Hy equals fitted values:", np.allclose(H @ y, fit.fittedvalues))
+# print(f"sum of leverages: {np.trace(H):.3f}")
+
+# %% [markdown]
+# **Explanation.** $\mathbf H$ projects $\mathbf y$ onto the columns of
+# $\mathbf X$ (Topic 16); its trace is the number of coefficients.
+#
+# ## Problem 2: Prediction interval coverage
+#
+# **Your task.** Simulate a new person at age 50 from the true model 1,000 times
+# and count how often they fall inside the 95% PI of section 3's fit.
+#
+# **What you should see.** About 95% (the CI would cover far fewer).
+
+# %%
+with exercise():
+    row = f1.get_prediction(pd.DataFrame({"age": [50]})).summary_frame(alpha=0.05)
+    new = 5 + 0.04 * 50 + 0.8 * rng.integers(0, 2, 1000) + rng.normal(0, 0.7, 1000)
+    print(f"inside PI: {np.mean((new > row.obs_ci_lower.iloc[0]) & (new < row.obs_ci_upper.iloc[0])):.3f};  "
+          f"inside CI: {np.mean((new > row.mean_ci_lower.iloc[0]) & (new < ___)):.3f}")
+## SOLUTION (uncomment to check)
+# row = f1.get_prediction(pd.DataFrame({"age": [50]})).summary_frame(alpha=0.05)
+# new = 5 + 0.04 * 50 + 0.8 * rng.integers(0, 2, 1000) + rng.normal(0, 0.7, 1000)
+# print(f"inside PI: {np.mean((new > row.obs_ci_lower.iloc[0]) & (new < row.obs_ci_upper.iloc[0])):.3f};  "
+#       f"inside CI: {np.mean((new > row.mean_ci_lower.iloc[0]) & (new < row.mean_ci_upper.iloc[0])):.3f}")
+
+# %% [markdown]
+# **Explanation.** The CI is about the mean line and covers individuals poorly;
+# use the PI for statements about a new patient or sample. (The model here omits
+# sex, so its residual SD absorbs the sex effect.)
+#
+# ## What to take away
+#
+# 1. $\hat{\boldsymbol\beta} = (\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top\mathbf y$;
+#    SEs from $\hat\sigma^2(\mathbf X^\top \mathbf X)^{-1}$.
+# 2. $R^2$ always rises; compare nested models with F.
+# 3. CI for the mean line, PI for a new observation.
+# 4. Check leverage, Cook's D and VIF.
+# 5. Splines make curves with a linear model.
+#
+# **Next:** [Module 12](12_anova_and_contrasts.ipynb).

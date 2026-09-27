@@ -11,462 +11,286 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 40: Designing a simulation study
 #
-# **Curriculum link:** `stats.md` -> Topic 40, equations (40.1)-(40.4)
-# **Assumes:** Modules 05, 09, 34.
+# **Curriculum link:** `stats.md` -> Topic 40, equations (40.1)-(40.4a)
+# ([Topic 40](../../../stats.md#topic-40-designing-a-simulation-study))
+# **Assumes:** `05`, `07`, `09`.
+#
+# **Next:** the applied modules, starting with [Module 20 Bulk RNA-seq](../bioinformatics/20_bulk_rnaseq_differential_expression.ipynb).
 #
 # ## What you will learn
 #
-# Every module in this course evaluates a method by simulation. This one makes
-# that method explicit, because a simulation is an experiment and deserves the
-# same design discipline you would demand of a wet-lab one.
+# | Statistics | Python |
+# |---|---|
+# | ADEMP: aims, data, [estimand](../../../glossary.md#estimand), methods, performance | writing a simulation as a function |
+# | [bias](../../../glossary.md#bias), empirical SE, [MSE](../../../glossary.md#mean-squared-error), coverage, rejection rate, eq. (40.1)-(40.2) | vectorised [t-tests](../../../glossary.md#t-test) over thousands of data sets |
+# | [Monte Carlo](../../../glossary.md#monte-carlo-simulation) [standard error](../../../glossary.md#standard-error) and how many repetitions, eq. (40.3)-(40.4) | running means |
+# | common random numbers, eq. (40.4a) | paired versus independent comparisons |
+# | scenarios where a method should fail | looping over a grid of settings |
 #
-# 1. **ADEMP**: aims, data-generating mechanism, estimand, methods,
-#    performance measures. State them before writing code.
-# 2. Performance measures (40.1)-(40.2), and the identity linking them.
-# 3. **Monte Carlo standard error** (40.3)-(40.4). A simulation result without
-#    an MCSE is a number without an error bar.
-# 4. **Common random numbers**: compare methods on shared datasets.
-# 5. Why a benchmark every method passes discriminates nothing.
-
-# %%
-import os
-import warnings
-
-import numpy as np
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "40_simulation_and_benchmarking"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
-rng = np.random.default_rng(29)
-
-# %% [markdown]
-# ## 1. ADEMP, stated before any code is written
+# The story: every module in this course checks a method by simulation. A
+# simulation study is itself an experiment, with a design, an estimand and
+# sampling error, and it can be done well or badly.
 #
-# The example throughout: estimating the centre of a skewed distribution.
-
-# %%
-header("1. ADEMP for the study in this module")
-
-print("""  AIMS        Which estimator of central tendency should be used for a
-              right-skewed biomarker, and does the answer depend on n?
-
-  DATA        Y ~ LogNormal(mu = 0, sigma = 0.9), n in {10, 30, 100}.
-              Chosen because biomarkers are right-skewed and this has
-              closed-form truth.
-
-  ESTIMAND    The POPULATION MEAN, exp(mu + sigma^2 / 2).
-              Stated explicitly, because the median estimates something
-              else and comparing them without saying so is meaningless.
-
-  METHODS     sample mean; sample median; 20% trimmed mean;
-              exp(mean of logs), the naive back-transform.
-
-  PERFORMANCE Bias, empirical SE, RMSE, and CI coverage. Each with a
-              Monte Carlo standard error.""")
-
-SIGMA = 0.9
-TRUTH = np.exp(0 + SIGMA ** 2 / 2)
-print(f"\n  estimand (population mean) = {TRUTH:.4f}")
-print("""
-  Write this down first. A simulation with no stated estimand cannot be
-  wrong, which is another way of saying it cannot be informative. The most
-  common failure in published simulation studies is comparing methods that
-  target different quantities.""")
-
-# %% [markdown]
-# ## 2. Performance measures and their Monte Carlo error, eq. (40.1)-(40.3)
-
-# %%
-header("2. Every performance number needs an MCSE (40.1)-(40.3)")
-
-
-def estimators(y):
-    return {
-        "mean": y.mean(),
-        "median": np.median(y),
-        "trimmed 20%": st.trim_mean(y, 0.2),
-        "exp(mean log)": np.exp(np.log(y).mean()),
-    }
-
-
-def run_study(n, n_sim, seed=0):
-    r = np.random.default_rng(seed)
-    out = {k: [] for k in estimators(np.array([1.0, 2.0]))}
-    for _ in range(n_sim):
-        y = r.lognormal(0, SIGMA, n)
-        for k, v in estimators(y).items():
-            out[k].append(v)
-    return {k: np.array(v) for k, v in out.items()}
-
-
-N_SIM = 2000
-res = run_study(n=30, n_sim=N_SIM, seed=1)
-print(f"  n = 30, n_sim = {N_SIM}, estimand = {TRUTH:.4f}\n")
-print(f"  {'method':<16}{'bias':>9}{'MCSE':>8}{'EmpSE':>9}{'RMSE':>9}"
-      f"{'% bias':>9}")
-for k, v in res.items():
-    bias = v.mean() - TRUTH                                   # eq. (40.1)
-    emp = v.std(ddof=1)
-    rmse = np.sqrt(np.mean((v - TRUTH) ** 2))                 # eq. (40.2)
-    mcse = emp / np.sqrt(N_SIM)                               # MCSE of bias
-    print(f"  {k:<16}{bias:>9.4f}{mcse:>8.4f}{emp:>9.4f}{rmse:>9.4f}"
-          f"{100*bias/TRUTH:>9.1f}")
-
-print(f"""
-  The MCSE column tells you which differences are real. The sample mean's bias
-  is SMALLER than its own MCSE, so it is indistinguishable from zero;
-  reporting it as "slightly biased" would be reporting noise. The other three
-  biases are a hundred times their MCSE and are unambiguously real.
-
-  Check the identity in eq. (40.2), MSE = bias^2 + EmpSE^2:""")
-for k, v in list(res.items())[:2]:
-    lhs = np.mean((v - TRUTH) ** 2)
-    rhs = (v.mean() - TRUTH) ** 2 + (N_SIM - 1) / N_SIM * v.std(ddof=1) ** 2
-    print(f"    {k:<16} MSE = {lhs:.6f},  bias^2 + EmpSE^2 = {rhs:.6f}")
-
-print("""
-  The median and the log-based estimator are heavily biased FOR THIS
-  ESTIMAND, and that is not a criticism of them. They estimate the median,
-  which for this distribution is 1.000 rather than 1.499. Naming the estimand
-  is what turns an unfair comparison into an informative one.""")
-
-# %% [markdown]
-# ## 3. How many repetitions? eq. (40.4)
-
-# %%
-header("3. Choosing n_sim from the precision you need (40.4)")
-
-print("  For a coverage or rejection RATE near p, eq. (40.3) gives")
-print("  MCSE = sqrt(p(1-p)/n_sim), so eq. (40.4) inverts it:\n")
-print(f"  {'target MCSE':<16}{'p = 0.05':>12}{'p = 0.50':>12}{'p = 0.80':>12}")
-for target in (0.01, 0.005, 0.002, 0.001):
-    row = "".join(f"{int(np.ceil(p*(1-p)/target**2)):>12,}" for p in (0.05, 0.5, 0.8))
-    print(f"  {target:<16.3f}{row}")
-
-print("""
-  To claim a test holds its 5% level to within half a percentage point you
-  need about 1,900 repetitions. To resolve it to a tenth of a point you need
-  about 47,500.
-
-  This is why "the false positive rate was 4% in 100 runs" is not evidence of
-  anything: the MCSE there is 2%, so 4% and 8% are not distinguishable.""")
-
-# Demonstrate the instability directly.
-print(f"\n  The same quantity estimated with different n_sim:")
-print(f"  {'n_sim':<10}{'5 independent estimates of the type I error rate':>52}")
-for n_sim in (100, 1000, 10000):
-    vals = []
-    for rep in range(5):
-        r = np.random.default_rng(3000 + rep * 97 + n_sim)
-        hits = sum(st.ttest_ind(r.normal(0, 1, 15), r.normal(0, 1, 15)).pvalue < 0.05
-                   for _ in range(n_sim))
-        vals.append(hits / n_sim)
-    print(f"  {n_sim:<10}" + "".join(f"{v:>10.3f}" for v in vals))
-
-# %% [markdown]
-# ## 4. Common random numbers
+# ## 0. Setup
 #
-# Comparing methods on the *same* simulated datasets removes between-dataset
-# variation from the comparison, exactly as pairing does in an experiment.
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-header("4. Compare methods paired, not independently")
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-n_sim = 1000
-# Paired: both estimators see identical data.
-r = np.random.default_rng(11)
-paired_a, paired_b = [], []
-for _ in range(n_sim):
-    y = r.lognormal(0, SIGMA, 30)
-    paired_a.append(y.mean()); paired_b.append(st.trim_mean(y, 0.2))
-paired_a, paired_b = np.array(paired_a), np.array(paired_b)
-
-# Unpaired: each estimator gets its own datasets.
-r1 = np.random.default_rng(12); r2 = np.random.default_rng(13)
-unp_a = np.array([r1.lognormal(0, SIGMA, 30).mean() for _ in range(n_sim)])
-unp_b = np.array([st.trim_mean(r2.lognormal(0, SIGMA, 30), 0.2) for _ in range(n_sim)])
-
-d_p = paired_a - paired_b
-d_u = unp_a - unp_b
-print(f"  difference in RMSE between two estimators, n_sim = {n_sim}\n")
-print(f"  {'design':<26}{'mean difference':>18}{'MCSE of difference':>21}")
-print(f"  {'shared datasets':<26}{d_p.mean():>18.4f}{d_p.std(ddof=1)/np.sqrt(n_sim):>21.5f}")
-print(f"  {'independent datasets':<26}{d_u.mean():>18.4f}{d_u.std(ddof=1)/np.sqrt(n_sim):>21.5f}")
-print(f"\n  correlation between the two estimators on shared data: "
-      f"{np.corrcoef(paired_a, paired_b)[0,1]:.3f}")
-print(f"  precision gained by pairing: "
-      f"{(d_u.std(ddof=1)/d_p.std(ddof=1))**2:.1f}x fewer repetitions for the same MCSE")
-
-print("""
-  The two estimators are strongly correlated when computed on the same data,
-  so most of the variation cancels in the difference. Pairing therefore buys a
-  large reduction in the repetitions needed, for free.
-
-  This is the simulation equivalent of a paired design (Topic 12), and the
-  same reasoning applies: remove the variation you do not care about.""")
+OUT = setup("40_simulation_and_benchmarking")
+rng = np.random.default_rng(40)
 
 # %% [markdown]
+# ## 1. ADEMP, written before any code
+#
+# | | This module's study |
+# |---|---|
+# | **A**ims | Does Student's t-test or Welch's t-test give valid inference for a difference in means when group sizes and [variances](../../../glossary.md#variance) differ? |
+# | **D**ata | Two normal groups; sizes $n_1, n_2$; SDs $\sigma_1, \sigma_2$; true difference $\delta$ |
+# | **E**stimand | $\delta = \mu_1 - \mu_2$ |
+# | **M**ethods | Student's t (pooled variance) and Welch's t (separate variances), both with 95% CIs |
+# | **P**erformance | bias, empirical SE, coverage of the 95% CI, rejection rate at $\alpha = 0.05$ ([type I error](../../../glossary.md#type-i-error) when $\delta = 0$) |
+#
+# **What this cell does.** Writes the data-generating mechanism and both
+# methods as vectorised functions: each row of `x` and `y` is one simulated data
+# set. Welch's [degrees of freedom](../../../glossary.md#degrees-of-freedom) come from the Welch-Satterthwaite formula.
+# **Inputs:** number of data sets, $n_1, n_2, \sigma_1, \sigma_2, \delta$.
+# **Output:** functions only.
+
+# %%
+def generate(n_sim, n1, n2, sd1, sd2, delta, rng=rng):
+    return rng.normal(delta, sd1, (n_sim, n1)), rng.normal(0, sd2, (n_sim, n2))
+
+def two_tests(x, y):
+    """Estimate, and p-value and 95% CI from Student and Welch, for every row."""
+    n1, n2 = x.shape[1], y.shape[1]
+    d = x.mean(1) - y.mean(1); v1, v2 = x.var(1, ddof=1), y.var(1, ddof=1)
+    sp2 = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2)
+    se_w = np.sqrt(v1 / n1 + v2 / n2)
+    df_w = se_w ** 4 / ((v1 / n1) ** 2 / (n1 - 1) + (v2 / n2) ** 2 / (n2 - 1))   # Welch-Satterthwaite
+    out = {}
+    for name, se, df in [("Student", np.sqrt(sp2 * (1 / n1 + 1 / n2)), n1 + n2 - 2), ("Welch", se_w, df_w)]:
+        tc = st.t.ppf(0.975, df)
+        out[name] = {"p": 2 * st.t.sf(np.abs(d / se), df), "lo": d - tc * se, "hi": d + tc * se}
+    return d, out
+
+# %% [markdown]
+# ## 2. Performance measures, each with its Monte Carlo error
+#
+# For estimates $\hat\theta_1,\dots,\hat\theta_{n_{\text{sim}}}$ of a true
+# $\theta$ (eq. (40.1)-(40.2)):
+#
+# $$\widehat{\text{Bias}} = \bar{\hat\theta}-\theta,\quad \widehat{\text{EmpSE}} = \sqrt{\tfrac{1}{n_{\text{sim}}-1}\sum_j(\hat\theta_j-\bar{\hat\theta})^2},\quad \widehat{\text{MSE}} = \tfrac{1}{n_{\text{sim}}}\sum_j(\hat\theta_j-\theta)^2$$
+#
+# where $n_{\text{sim}}$ is the number of simulated data sets and
+# $\bar{\hat\theta}$ the average estimate. A coverage or rejection rate
+# $\hat p$ has Monte Carlo SE (eq. (40.3))
+# $\text{MCSE}(\hat p) = \sqrt{\hat p(1-\hat p)/n_{\text{sim}}}$, and the bias
+# has $\text{MCSE} = \widehat{\text{EmpSE}}/\sqrt{n_{\text{sim}}}$.
+#
+# **What this cell does.** 4,000 data sets with $\delta = 0$, a small group with
+# large SD ($n_1 = 10$, $\sigma_1 = 2$) and a large group with small SD
+# ($n_2 = 30$, $\sigma_2 = 1$). Computes every performance measure with its
+# MCSE. **Output:** a table and a figure.
+
+# %%
+n_sim = 4000
+x, y = generate(n_sim, 10, 30, 2.0, 1.0, 0.0)
+d, res = two_tests(x, y)
+mcse = lambda p_, n_: np.sqrt(p_ * (1 - p_) / n_)
+rows = []
+for name, r in res.items():
+    rej = np.mean(r["p"] < 0.05); cov = np.mean((r["lo"] <= 0) & (r["hi"] >= 0))
+    rows.append([name, d.mean(), d.std(ddof=1) / np.sqrt(n_sim), d.std(ddof=1), rej, mcse(rej, n_sim), cov, mcse(cov, n_sim)])
+perf = pd.DataFrame(rows, columns=["method", "bias", "MCSE bias", "EmpSE", "type I error", "MCSE", "coverage", "MCSE cov"]).set_index("method")
+show_table(perf, digits=4)
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.errorbar(perf["type I error"], [1, 0], xerr=1.96 * perf["MCSE"], fmt="o", color=COLORS["red"], capsize=4)
+ax.axvline(0.05, ls="--", color="black"); ax.set_yticks([1, 0], perf.index); ax.set_ylim(-0.6, 1.6)
+ax.set_xlabel("type I error rate (95% Monte Carlo interval)"); ax.set_title("Student's t is anti-conservative here")
+show(fig, "type1_mcse")
+
+# %% [markdown]
+# **What you see.** Both methods are unbiased for $\delta$ (bias within a
+# couple of MCSEs of 0). Student's t rejects far more than 5% of the time and
+# its CI covers much less than 95%, because the pooled variance is dominated by
+# the large, low-variance group. Welch is within Monte Carlo error of 0.05.
+#
+# ## 3. How many repetitions?
+#
+# Rearranging (40.3) gives the repetitions needed for a target MCSE
+# (eq. (40.4)): $n_{\text{sim}} = \hat p(1-\hat p)/\text{MCSE}^2$.
+#
+# **What this cell does.** Plots the running estimate of Welch's type I error
+# as data sets accumulate, with a $\pm 2$ MCSE band. **Output:** a figure.
+
+# %%
+rej_w = (res["Welch"]["p"] < 0.05).astype(float)
+k = np.arange(1, n_sim + 1); run = np.cumsum(rej_w) / k
+band = 2 * np.sqrt(0.05 * 0.95 / k)
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.fill_between(k, 0.05 - band, 0.05 + band, color=COLORS["grey"], alpha=0.25, label="0.05 +/- 2 MCSE")
+ax.plot(k, run, color=COLORS["blue"], label="running rejection rate (Welch)")
+ax.axvline(100, ls=":", color=COLORS["red"]); ax.text(110, 0.12, "100 runs", color=COLORS["red"], fontsize=8)
+ax.set_xscale("log"); ax.set_ylim(0, 0.15); ax.set_xlabel("number of simulated data sets"); ax.set_ylabel("type I error estimate")
+ax.legend(fontsize=8); ax.set_title("Early estimates are noise")
+show(fig, "running_estimate")
+
+# %% [markdown]
+# **What you see.** After 100 data sets the estimate can sit anywhere between
+# about 0.01 and 0.09; it settles only after a few thousand. To tell 5% from 4%
+# you need an MCSE of about 0.005, i.e. $0.05 \times 0.95 / 0.005^2 = 1900$ runs.
+#
+# ## 4. Compare methods on the same data sets
+#
+# For the difference between methods $A$ and $B$ (eq. (40.4a)):
+#
+# $$\operatorname{Var}(\hat\theta_A - \hat\theta_B) = \operatorname{Var}(\hat\theta_A) + \operatorname{Var}(\hat\theta_B) - 2\operatorname{Cov}(\hat\theta_A, \hat\theta_B)$$
+#
+# where $\hat\theta_A, \hat\theta_B$ are the two methods' performance
+# estimates. On shared data sets the [covariance](../../../glossary.md#covariance) is large and positive, so the
+# difference is estimated far more precisely: **common random numbers**.
+#
+# **What this cell does.** Runs 300 small simulation studies (200 data sets
+# each, groups of 20 and 20 with SDs 2 and 1) that estimate the difference in
+# type I error between Student and Welch, once on shared data sets and once on
+# independent ones. **Output:** a figure.
+
+# %%
+def diff_rate(paired):
+    x1, y1 = generate(200, 20, 20, 2.0, 1.0, 0.0)
+    x2, y2 = (x1, y1) if paired else generate(200, 20, 20, 2.0, 1.0, 0.0)
+    return np.mean(two_tests(x1, y1)[1]["Student"]["p"] < 0.05) - np.mean(two_tests(x2, y2)[1]["Welch"]["p"] < 0.05)
+dp = np.array([diff_rate(True) for _ in range(300)]); di = np.array([diff_rate(False) for _ in range(300)])
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+b = np.linspace(-0.08, 0.08, 33)
+ax.hist(di, b, alpha=0.6, color=COLORS["orange"], label=f"independent data sets: SD {di.std():.3f}")
+ax.hist(dp, b, alpha=0.6, color=COLORS["blue"], label=f"same data sets: SD {dp.std():.3f}")
+ax.set_xlabel("estimated difference in type I error (Student - Welch)"); ax.set_ylabel("simulation studies"); ax.legend(fontsize=8)
+ax.set_title("Pairing makes the comparison far more precise")
+show(fig, "common_random_numbers")
+
+# %% [markdown]
+# **What you see.** Both designs centre on the same small difference, but
+# the paired estimates are many times more precise: with equal group sizes the
+# two tests compute the same $t$ statistic and differ only in degrees of
+# freedom, so on shared data sets they reject almost together and the shared
+# noise cancels. On independent data sets each rate brings its own Monte Carlo
+# noise.
+#
 # ## 5. A benchmark that everything passes is not a benchmark
+#
+# **What this cell does.** Runs both tests over four scenarios, from the easy
+# one (equal sizes, equal SDs) to ones designed to break an assumption, with
+# 2,000 data sets each. **Output:** a figure of type I error with Monte Carlo
+# intervals.
 
 # %%
-header("5. Include a case where the method should fail")
-
-def benchmark(scenario, n_sim=1200, seed=0):
-    r = np.random.default_rng(seed)
-    out = {"t pooled": 0, "t Welch": 0, "Wilcoxon": 0, "permutation": 0}
-    for _ in range(n_sim):
-        if scenario == "normal, null":
-            a, b = r.normal(0, 1, 25), r.normal(0, 1, 25)
-        elif scenario == "lognormal, null":
-            a, b = r.lognormal(0, 1.2, 25), r.lognormal(0, 1.2, 25)
-        elif scenario == "unequal var, EQUAL n":
-            a, b = r.normal(0, 1, 25), r.normal(0, 4, 25)
-        elif scenario == "unequal var, UNEQUAL n":
-            a, b = r.normal(0, 4, 10), r.normal(0, 1, 40)
-        elif scenario == "normal, real effect":
-            a, b = r.normal(0, 1, 25), r.normal(0.8, 1, 25)
-        out["t pooled"] += st.ttest_ind(a, b).pvalue < 0.05
-        out["t Welch"] += st.ttest_ind(a, b, equal_var=False).pvalue < 0.05
-        out["Wilcoxon"] += st.mannwhitneyu(a, b).pvalue < 0.05
-        pool = np.concatenate([a, b]); na = len(a)
-        obs = abs(b.mean() - a.mean())
-        nd = np.array([abs(p_[na:].mean() - p_[:na].mean())
-                       for p_ in (r.permutation(pool) for _ in range(99))])
-        out["permutation"] += (1 + np.sum(nd >= obs)) / 100 < 0.05
-    return {k: v / n_sim for k, v in out.items()}
-
-
-print(f"  {'scenario':<26}{'t pooled':>10}{'t Welch':>10}{'Wilcoxon':>11}"
-      f"{'permutation':>13}{'target':>9}")
-for sc in ("normal, null", "lognormal, null", "unequal var, EQUAL n",
-           "unequal var, UNEQUAL n", "normal, real effect"):
-    r_ = benchmark(sc, seed=len(sc) * 37)
-    tgt = "high" if "effect" in sc else "0.05"
-    print(f"  {sc:<26}{r_['t pooled']:>10.3f}{r_['t Welch']:>10.3f}"
-          f"{r_['Wilcoxon']:>11.3f}{r_['permutation']:>13.3f}{tgt:>9}")
-
-print("""
-  The first row separates nothing: every method is correct on clean normal
-  data, which is why a benchmark consisting only of that row would be
-  uninformative.
-
-  The rows that discriminate are the awkward ones, and they do not all break
-  the same method.
-
-  With unequal variance but EQUAL group sizes, the pooled t-test is fine: the
-  variance misspecification cancels. Wilcoxon is the one that inflates,
-  because it tests stochastic equality rather than equality of means, and two
-  distributions with the same mean and different spreads are not
-  stochastically equal.
-
-  Make the group sizes UNEQUAL and the pooled t-test fails badly. It pools the
-  two variances by sample size, so the larger group's variance dominates the
-  estimate; when the SMALL group is the variable one the test is far too
-  liberal. Welch holds throughout, which is why it is the sensible default.
-  The permutation test does not rescue this either: permuting assumes the two
-  groups are exchangeable under the null, and different variances mean they
-  are not.
-
-  A benchmark with only the first two rows would have reported all four
-  methods as equivalent.
-
-  Design benchmarks around the cases where methods SHOULD differ, always
-  include a null, and always include a case the method under test is expected
-  to fail. A comparison in which your preferred method wins every scenario is
-  usually a sign that the scenarios were chosen after the fact.""")
+scen = {"equal n, equal SD": (20, 20, 1, 1), "equal n, SD 2 vs 1": (20, 20, 2, 1),
+        "small group has large SD": (10, 30, 2, 1), "small group has small SD": (10, 30, 1, 2)}
+grid = pd.DataFrame({name: {m: np.mean(r["p"] < 0.05) for m, r in two_tests(*generate(2000, *s, 0.0))[1].items()}
+                     for name, s in scen.items()}).T
+fig, ax = plt.subplots(figsize=(7.5, 3.8))
+yy = np.arange(len(grid))
+for j, (m, col) in enumerate([("Student", "red"), ("Welch", "blue")]):
+    ax.errorbar(grid[m], yy + (j - 0.5) * 0.25, xerr=1.96 * mcse(grid[m], 2000), fmt="o", color=COLORS[col], capsize=3, label=m)
+ax.axvline(0.05, ls="--", color="black"); ax.set_yticks(yy, grid.index); ax.invert_yaxis()
+ax.set_xlabel("type I error (target 0.05)"); ax.legend(fontsize=8); ax.set_title("Only the hard scenarios separate the methods")
+show(fig, "scenarios")
+show_table(grid)
 
 # %% [markdown]
-# ## 6. Figure
+# **What you see.** With equal group sizes both tests hold 0.05, even with
+# unequal SDs, so a benchmark built only from balanced designs would call them
+# equivalent. With unequal sizes Student's t is too liberal when the small
+# group is noisier and too conservative in the reverse case; Welch is fine
+# throughout. Always include the null, and scenarios where a method should fail.
+#
+# # Problems
+#
+# ## Problem 1: Repetitions for a target precision
+#
+# **Your task.** How many repetitions give an MCSE of 0.005 for a type I error
+# near 0.05 (eq. (40.4))?
+#
+# **What you should see.** 1900.
 
 # %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-for k, colour in zip(res, ("steelblue", "firebrick", "seagreen", "darkorange")):
-    ax[0].hist(res[k], bins=45, alpha=0.5, color=colour, label=k, density=True)
-ax[0].axvline(TRUTH, color="black", lw=2)
-ax[0].set_xlabel("estimate"); ax[0].set_title("Four estimators, one estimand")
-ax[0].legend(fontsize=7)
-
-ns = np.array([50, 100, 200, 500, 1000, 2000, 5000, 10000])
-mcse = np.sqrt(0.05 * 0.95 / ns)
-ax[1].plot(ns, mcse, "o-", color="steelblue")
-ax[1].axhline(0.005, color="firebrick", ls="--", label="0.5 point precision")
-ax[1].set_xscale("log"); ax[1].set_yscale("log")
-ax[1].set_xlabel("n_sim"); ax[1].set_ylabel("MCSE at p = 0.05")
-ax[1].set_title("Eq. (40.3)"); ax[1].legend(fontsize=8)
-
-ax[2].hist(d_u, bins=40, alpha=0.6, color="firebrick", label="independent")
-ax[2].hist(d_p, bins=40, alpha=0.6, color="steelblue", label="shared data")
-ax[2].set_xlabel("difference between estimators")
-ax[2].set_title("Common random numbers"); ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "simulation_design.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'simulation_design.png')}")
+with exercise():
+    p1, target = 0.05, 0.005
+    n_needed = p1 * (1 - p1) / ___ ** 2
+    print(f"n_sim = {n_needed:.0f}")
+## SOLUTION (uncomment to check)
+# p1, target = 0.05, 0.005
+# n_needed = p1 * (1 - p1) / target ** 2
+# print(f"n_sim = {n_needed:.0f}")
 
 # %% [markdown]
-# # PROBLEMS
+# **Explanation.** Halving the MCSE needs four times the repetitions.
 #
-# ### Problem 1: How many repetitions did this course need?
+# ## Problem 2: Is "4% from 100 runs" evidence of anything?
 #
-# Several modules report a false positive rate from a few hundred runs. Work
-# out the MCSE of those claims and decide which are safe.
+# **Your task.** A paper reports a false positive rate of 0.04 from 100
+# simulated data sets. Compute its MCSE and a 95% Monte Carlo interval.
+#
+# **What you should see.** MCSE 0.0196; interval from about 0.002 to 0.078,
+# which includes 0.05.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  {'claim':<42}{'n_sim':>8}{'rate':>8}{'MCSE':>8}{'95% CI':>18}")
-# claims = [("module 08: BH holds its FDR", 500, 0.048),
-#           ("E1: confounded design false positives", 500, 0.238),
-#           ("F5: p-hacking inflates alpha", 5000, 0.098),
-#           ("module 25: e-BH under dependence", 200, 0.031)]
-# for lab, n_s, rate in claims:
-#     mcse = np.sqrt(rate * (1 - rate) / n_s)
-#     print(f"  {lab:<42}{n_s:>8}{rate:>8.3f}{mcse:>8.4f}"
-#           f"{f'({rate-1.96*mcse:.3f}, {rate+1.96*mcse:.3f})':>18}")
-#
-# # The claims differ in how much they can bear.
-# #
-# # "The confounded design gives 24% false positives" is safe: the interval is
-# # nowhere near 5%, so the qualitative conclusion is unambiguous.
-# #
-# # "BH holds its FDR at 4.8%" from 500 runs has an interval of roughly 3% to
-# # 7%. That supports "BH is approximately calibrated" and does NOT support
-# # "BH is slightly conservative here", which is the kind of over-reading an
-# # MCSE prevents.
-# #
-# # The general rule: use few repetitions for claims about large qualitative
-# # differences, and many for claims about whether a rate equals its nominal
-# # value. Report n_sim so a reader can do this arithmetic themselves.
+with exercise():
+    p2, n2 = 0.04, 100
+    se2 = np.sqrt(p2 * (1 - p2) / ___)
+    print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se2:.3f}")
+## SOLUTION (uncomment to check)
+# p2, n2 = 0.04, 100
+# se2 = np.sqrt(p2 * (1 - p2) / n2)
+# print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se2:.3f}")
 
 # %% [markdown]
-# ### Problem 2: Build a simulation study end to end
+# **Explanation.** 100 runs cannot distinguish 4% from 5% (or from 7%); the
+# reported number is mostly noise.
 #
-# Compare three ways of handling a skewed outcome: t-test on the raw values,
-# t-test on logs, and a Wilcoxon test. Write the ADEMP first, then run it.
+# ## Problem 3: The Monte Carlo error of a bias
+#
+# **Your task.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
+# 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
+#
+# **What you should see.** MCSE 0.0158; bias / MCSE = 1.9, so not clearly.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# # AIMS: which test for a right-skewed outcome with a multiplicative effect?
-# # DATA: y = lognormal, treated group multiplied by a fold change.
-# # ESTIMAND: the null is "no difference in distribution"; under the
-# #           alternative the effect is MULTIPLICATIVE.
-# # METHODS: t on raw, t on log, Wilcoxon.
-# # PERFORMANCE: type I error and power, each with an MCSE.
-# def one(n, fold, seed):
-#     r = np.random.default_rng(seed)
-#     a = r.lognormal(0, 1.0, n)
-#     b = r.lognormal(np.log(fold), 1.0, n)
-#     return (st.ttest_ind(a, b).pvalue,
-#             st.ttest_ind(np.log(a), np.log(b)).pvalue,
-#             st.mannwhitneyu(a, b).pvalue)
-#
-# NS = 3000
-# print(f"  {'fold change':<14}{'t raw':>18}{'t on log':>18}{'Wilcoxon':>18}")
-# for fold in (1.0, 1.3, 1.8):
-#     hits = np.zeros(3)
-#     for i in range(NS):
-#         hits += np.array(one(30, fold, 200000 + i)) < 0.05
-#     rates = hits / NS
-#     cells = "".join(f"{r_:>11.3f} +/-{np.sqrt(r_*(1-r_)/NS):>5.3f}" for r_ in rates)
-#     print(f"  {fold:<14.1f}{cells}")
-#
-# # At fold = 1.0 all three hold the nominal level, so all three are VALID.
-# # Validity was never the question.
-# #
-# # At fold > 1 the log t-test and Wilcoxon are clearly more powerful than the
-# # t-test on raw values, because the effect is multiplicative and the raw
-# # scale spreads it across a long tail. The MCSEs are small enough that the
-# # ordering is real rather than noise, which is exactly what reporting them
-# # lets you assert.
-# #
-# # Notice the estimand did the work again. On the log scale the t-test targets
-# # a ratio of geometric means, which is the quantity the data generating
-# # mechanism actually contains.
+with exercise():
+    bias3, empse3, n3 = 0.03, 0.5, 1000
+    mc3 = empse3 / np.sqrt(___)
+    print(f"MCSE(bias) = {mc3:.4f};  bias / MCSE = {bias3 / mc3:.1f}")
+## SOLUTION (uncomment to check)
+# bias3, empse3, n3 = 0.03, 0.5, 1000
+# mc3 = empse3 / np.sqrt(n3)
+# print(f"MCSE(bias) = {mc3:.4f};  bias / MCSE = {bias3 / mc3:.1f}")
 
 # %% [markdown]
-# ### Problem 3: A benchmark designed to be won
+# **Explanation.** A bias smaller than about two MCSEs cannot be separated
+# from simulation noise; run more data sets before claiming it.
 #
-# Show how a scenario set can be chosen so that a preferred method wins, then
-# show what an honest scenario set reveals.
-
-# %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# def power_of(method, n, shift, tail, seed, NS=1200):
-#     r = np.random.default_rng(seed); hits = 0
-#     for _ in range(NS):
-#         if tail == "normal":
-#             a, b = r.normal(0, 1, n), r.normal(shift, 1, n)
-#         else:
-#             a = r.standard_t(2, n); b = r.standard_t(2, n) + shift
-#         p_ = (st.ttest_ind(a, b).pvalue if method == "t"
-#               else st.mannwhitneyu(a, b).pvalue)
-#         hits += p_ < 0.05
-#     return hits / NS
-#
-# print("  A 'benchmark' using only normal data:\n")
-# print(f"  {'scenario':<26}{'t-test':>10}{'Wilcoxon':>11}{'winner':>10}")
-# for sh in (0.4, 0.6, 0.8):
-#     t_ = power_of("t", 30, sh, "normal", 1); w_ = power_of("w", 30, sh, "normal", 1)
-#     print(f"  {f'normal, shift {sh}':<26}{t_:>10.3f}{w_:>11.3f}"
-#           f"{('t-test' if t_ > w_ else 'Wilcoxon'):>10}")
-# print("\n  The same comparison with a heavy-tailed scenario added:\n")
-# print(f"  {'scenario':<26}{'t-test':>10}{'Wilcoxon':>11}{'winner':>10}")
-# for sh in (0.4, 0.8):
-#     t_ = power_of("t", 30, sh, "t2", 2); w_ = power_of("w", 30, sh, "t2", 2)
-#     print(f"  {f'heavy-tailed, shift {sh}':<26}{t_:>10.3f}{w_:>11.3f}"
-#           f"{('t-test' if t_ > w_ else 'Wilcoxon'):>10}")
-#
-# # Restricted to normal data, the t-test wins every row, and a paper could
-# # report that table truthfully and conclude the t-test is superior.
-# #
-# # Add one heavy-tailed scenario and the ordering reverses. Nothing in the
-# # first table was false; it was incomplete, and incompleteness is how
-# # benchmarks mislead without anyone lying.
-# #
-# # Two defences when reading a benchmark: ask which scenarios are ABSENT, and
-# # ask whether the authors' own method was the one the scenarios were designed
-# # around. Two defences when writing one: pre-specify the scenarios, and
-# # include the case where your method should lose.
-
-# %% [markdown]
 # ## What to take away
 #
-# 1. Write **ADEMP** before code. Naming the **estimand** is what makes a
-#    comparison meaningful.
-# 2. Report **bias, EmpSE, RMSE and coverage**, and check
-#    MSE = bias$^2$ + EmpSE$^2$ as an arithmetic sanity test.
-# 3. Every simulated number needs an **MCSE** (40.3). Choose $n_{\text{sim}}$
-#    from the precision your claim requires (40.4).
-# 4. Use **common random numbers**: compare methods on shared datasets.
-# 5. A benchmark without a null, and without a case your method should fail,
-#    discriminates nothing.
+# 1. Write ADEMP before coding.
+# 2. Report the MCSE with every simulated performance number.
+# 3. Choose $n_{\text{sim}}$ from the precision you need (about 2,000 for a 5%
+#    error rate).
+# 4. Compare methods on the same simulated data sets.
+# 5. Include the null and scenarios where a method should fail.
 #
-# **You have finished the core track.** Continue with the applied
-# modules, starting with
-# **Next:** `../bioinformatics/20_bulk_rnaseq_differential_expression.py`
+# **Next:** [Module 20](../bioinformatics/20_bulk_rnaseq_differential_expression.ipynb) (the applied modules).

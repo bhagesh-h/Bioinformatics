@@ -11,404 +11,366 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 01: Statistical thinking: units, estimands, and pseudoreplication
 #
 # **Curriculum link:** `stats.md` -> Topic 1, equations (1.1)-(1.9)
+# ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
+# **Assumes:** `00`, `F1`-`F6`.
 #
-# ```bash
-# docker run --rm -v "$PWD":/work -w /work learn-stats-py:1.0 \
-#     python statsPy/core/01_study_design_and_estimands.py
-# ```
+# **Next:** [Module 02 Data structures and scales](02_data_structures_and_scales.ipynb).
 #
 # ## Why this module exists
 #
-# Every other module assumes you know what `n` is. This one proves, by
-# simulation, that getting it wrong is not a stylistic issue: it turns a 5%
-# false-positive rate into a 60% false-positive rate. If you internalise only
-# one module in this course, make it this one.
+# Every other module assumes you know what $n$ is. This one shows by simulation
+# that getting it wrong turns a 5% false-positive rate into 60% or more. If you
+# take one module seriously, make it this one.
 #
 # ## What you will learn
 #
-# 1. The variance decomposition $\operatorname{Var}(\bar Y) = \sigma_b^2/n + \sigma_e^2/(nm)$: eq. (1.5).
-# 2. Why more cells/reads per donor cannot rescue a study with 3 donors: eq. (1.6).
-# 3. The intraclass correlation and design effect: eq. (1.7)-(1.8).
-# 4. The effective sample size: eq. (1.9).
-# 5. How randomisation converts an unobservable causal contrast into an
-#    observable one: eq. (1.2)-(1.3).
-# 6. How to detect a design that *cannot* answer the question (rank deficiency).
+# | Statistics | Python |
+# |---|---|
+# | the two-level model $Y_{ij} = \mu + b_i + e_{ij}$ and eq. (1.5) | writing a simulation function |
+# | the floor $\sigma_b^2/n$ that more cells cannot beat, eq. (1.6) | summarising by group (`groupby`) |
+# | [ICC](../../../glossary.md#intraclass-correlation), [design effect](../../../glossary.md#design-effect), effective $n$, eqs. (1.7)-(1.9) | |
+# | naive per-cell tests vs [pseudobulk](../../../glossary.md#pseudobulk) | |
+# | the [estimand](../../../glossary.md#estimand) and why [randomisation](../../../glossary.md#randomisation) identifies it, eqs. (1.1)-(1.3) | |
+# | designs that cannot answer the question (confounded batch) | matrix rank |
+#
+# **Where this fits.** Before any analysis, the design decides what can be
+# learned: the [unit of replication](../../../glossary.md#unit-of-replication), the estimand, randomisation and
+# [pseudoreplication](../../../glossary.md#pseudoreplication). Modules 02-19 are about analysis; this module explains
+# why some designs cannot be rescued by any analysis.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "01_study_design_and_estimands"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-pd.set_option("display.width", 120)
-np.set_printoptions(precision=4, suppress=True)
-
-
-def header(title):
-    print("\n" + "=" * 72)
-    print(title)
-    print("=" * 72)
-
-
-# %% [markdown]
-# ## 1. The hierarchical data-generating process
-#
-# `stats.md` eq. (1.4) describes the two-level structure that essentially every
-# biological experiment has:
-#
-# $$Y_{ij} = \mu + b_i + e_{ij}, \qquad b_i \sim (0,\sigma_b^2),\ e_{ij}\sim(0,\sigma_e^2)$$
-#
-# * $b_i$ is the **donor** (or mouse, or patient) effect: *biological* variation.
-# * $e_{ij}$ is the **measurement** effect: cells, reads, technical replicates.
-#
-# The distinction is not philosophical. It determines which term in eq. (1.5)
-# your sample size divides.
-
-# %%
-def simulate_hierarchy(n_donors, m_per_donor, sigma_b, sigma_e, mu=0.0, rng=None):
-    """Simulate the two-level model of stats.md eq. (1.4).
-
-    Parameters
-    ----------
-    n_donors : int      number of INDEPENDENT biological units (this is `n`)
-    m_per_donor : int   measurements per donor (cells, reads, tech. replicates)
-    sigma_b : float     between-donor SD (biological)
-    sigma_e : float     within-donor SD (technical)
-
-    Returns
-    -------
-    DataFrame with columns donor, value - in long ("tidy") form.
-    """
-    rng = np.random.default_rng() if rng is None else rng
-    donor_effects = rng.normal(0.0, sigma_b, size=n_donors)      # b_i
-    noise = rng.normal(0.0, sigma_e, size=(n_donors, m_per_donor))  # e_ij
-    values = mu + donor_effects[:, None] + noise
-    return pd.DataFrame({
-        "donor": np.repeat(np.arange(n_donors), m_per_donor),
-        "value": values.ravel(),
-    })
-
-
-header("1. One simulated hierarchical dataset")
+OUT = setup("01_study_design_and_estimands")
 rng = np.random.default_rng(101)
-demo = simulate_hierarchy(n_donors=5, m_per_donor=200,
-                          sigma_b=1.0, sigma_e=1.0, rng=rng)
-print(demo.groupby("donor")["value"].agg(["count", "mean", "std"]).round(3))
-print("\nNote how the donor MEANS differ far more than sampling error alone")
-print("would allow: that spread is sigma_b, and no number of cells removes it.")
 
 # %% [markdown]
-# ## 2. Equation (1.5) verified numerically
+# ## 1. The two-level model behind almost every experiment
 #
-# $$\operatorname{Var}(\bar Y_{\cdot\cdot}) = \frac{\sigma_b^2}{n} + \frac{\sigma_e^2}{nm}$$
+# Donor (mouse, patient) $i$ has its own true level, and each measurement $j$ of
+# it (a cell, a read, a technical replicate) adds noise (eq. (1.4)):
 #
-# We estimate the left-hand side by repeatedly simulating whole experiments and
-# taking the variance of the grand mean across replications, then compare it to
-# the closed form.
+# $$Y_{ij} = \mu + b_i + e_{ij}, \qquad b_i \sim (0, \sigma_b^2), \quad e_{ij} \sim (0, \sigma_e^2)$$
+#
+# where $\mu$ is the population mean, $b_i$ donor $i$'s deviation (biological
+# variation, SD $\sigma_b$), and $e_{ij}$ the measurement noise (technical
+# variation, SD $\sigma_e$); "$\sim (0, \sigma^2)$" means "random with mean 0 and
+# [variance](../../../glossary.md#variance) $\sigma^2$".
+#
+# **What this cell does.** Defines a function that simulates $n$ donors x $m$
+# measurements, runs it for 5 donors x 200 cells, and summarises each donor.
+# **Output:** a per-donor table and a figure of all 1,000 cells.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `donor[:, None] + noise` | `rep(donor, each = m) + noise` | add each donor's level to all its cells |
+# | `df.groupby("donor")["value"].agg(["count", "mean", "std"])` | `aggregate(value ~ donor, df, function(v) c(n = length(v), mean = mean(v), sd = sd(v)))` | summarise each donor |
 
 # %%
-header("2. Verifying the pseudoreplication equation (1.5)")
+def simulate_hierarchy(n_donors, m, sigma_b, sigma_e, mu=0.0):
+    """Eq. (1.4): n donors x m measurements, in long form (one row per measurement)."""
+    b = rng.normal(0, sigma_b, n_donors)                       # b_i
+    values = mu + b[:, None] + rng.normal(0, sigma_e, (n_donors, m))
+    return pd.DataFrame({"donor": np.repeat(np.arange(n_donors), m), "value": values.ravel()})
 
-def empirical_var_of_grand_mean(n, m, sigma_b, sigma_e, n_sim=4000, seed=0):
-    """Monte-Carlo estimate of Var(grand mean) over repeated experiments."""
-    rng = np.random.default_rng(seed)
-    b = rng.normal(0, sigma_b, size=(n_sim, n))            # donor effects
-    e = rng.normal(0, sigma_e, size=(n_sim, n, m))         # measurement noise
-    grand_means = (b[:, :, None] + e).mean(axis=(1, 2))
-    return grand_means.var(ddof=1)
+demo = simulate_hierarchy(5, 200, sigma_b=1.0, sigma_e=1.0)
+show_table(demo.groupby("donor")["value"].agg(["count", "mean", "std"]))
+fig, ax = plt.subplots()
+for d_, dd in demo.groupby("donor"):
+    ax.scatter(np.full(len(dd), d_) + rng.uniform(-0.25, 0.25, len(dd)), dd["value"], s=4, alpha=0.4)
+    ax.plot([d_ - 0.35, d_ + 0.35], [dd["value"].mean()] * 2, color="black", lw=2)
+ax.set_xlabel("donor"); ax.set_ylabel("cell measurement")
+ax.set_title("1,000 cells, but only 5 donors (black = donor mean)")
+show(fig, "hierarchy")
 
+# %% [markdown]
+# **What you see.** The donor means differ far more than 200 cells' noise would
+# allow: that spread is $\sigma_b$, and no number of cells removes it.
+#
+# ## 2. The pseudoreplication equation and its floor
+#
+# The variance of the overall mean of $nm$ values is (eqs. (1.5)-(1.6))
+#
+# $$\operatorname{Var}(\bar{Y}_{\cdot\cdot}) = \frac{\sigma_b^2}{n} + \frac{\sigma_e^2}{nm}, \qquad
+# \lim_{m\to\infty}\operatorname{Var}(\bar{Y}_{\cdot\cdot}) = \frac{\sigma_b^2}{n}$$
+#
+# where $\bar Y_{\cdot\cdot}$ is the mean over all donors and measurements, $n$
+# the number of donors and $m$ measurements per donor. More measurements shrink
+# only the second term. The naive formula, which treats all $nm$ values as
+# independent, is $(\sigma_b^2 + \sigma_e^2)/(nm)$.
+#
+# **What this cell does.** Repeats whole experiments 4,000 times for several
+# $(n, m)$, takes the variance of their grand means, and compares it with eq.
+# (1.5) and the naive formula. **Output:** a table and a figure.
+
+# %%
+def var_grand_mean(n, m, sb=1.0, se=1.0, n_sim=4000):
+    b = rng.normal(0, sb, (n_sim, n)); e = rng.normal(0, se, (n_sim, n, m))
+    return (b[:, :, None] + e).mean(axis=(1, 2)).var(ddof=1)
 
 rows = []
-for (n, m) in [(3, 1), (3, 10), (3, 100), (3, 1000), (30, 1), (30, 100)]:
-    sb, se = 1.0, 1.0
-    theory = sb**2 / n + se**2 / (n * m)          # eq. (1.5)
-    naive = (sb**2 + se**2) / (n * m)             # what you get if you pretend
-                                                  # all n*m values are independent
-    empirical = empirical_var_of_grand_mean(n, m, sb, se, seed=n * 1000 + m)
-    rows.append({"n_donors": n, "m_per_donor": m,
-                 "eq(1.5) theory": theory, "simulated": empirical,
-                 "naive (wrong)": naive,
-                 "understated by": theory / naive})
-
-tab = pd.DataFrame(rows)
-print(tab.round(5).to_string(index=False))
-print("\n'simulated' tracks 'eq(1.5) theory', never the naive formula.")
-print("The last column is how many times too SMALL the naive variance is.")
-
-# %% [markdown]
-# ### Equation (1.6): the hard floor
-#
-# $$\lim_{m\to\infty}\operatorname{Var}(\bar Y) = \frac{\sigma_b^2}{n}$$
-#
-# Look at the rows with `n_donors = 3` above. As `m` goes 1 -> 10 -> 100 -> 1000,
-# the true variance falls to **0.333 and stops**: that is $\sigma_b^2/n = 1/3$.
-# The naive variance keeps shrinking toward zero, which is the lie.
-
-# %%
-header("Equation (1.6): the floor you cannot sequence past")
-sb, se, n = 1.0, 1.0, 3
-for m in [1, 10, 100, 1_000, 100_000]:
-    print(f"  m = {m:>7,}  Var(mean) = {sb**2/n + se**2/(n*m):.6f}"
-          f"   (floor = {sb**2/n:.6f})")
+for n, m in [(3, 1), (3, 10), (3, 100), (3, 1000), (30, 1), (30, 100)]:
+    theory, naive = 1 / n + 1 / (n * m), 2 / (n * m)
+    rows.append({"donors n": n, "cells m": m, "eq. (1.5)": theory, "simulated": var_grand_mean(n, m),
+                 "naive": naive, "naive too small by": theory / naive})
+show_table(pd.DataFrame(rows), digits=4)
+mm = np.logspace(0, 4, 100)
+fig, ax = plt.subplots()
+for n, c in [(3, "red"), (6, "orange"), (12, "blue")]:
+    ax.plot(mm, 1 / n + 1 / (n * mm), color=COLORS[c], lw=2, label=f"n = {n} donors, eq. (1.5)")
+    ax.plot(mm, 2 / (n * mm), color=COLORS[c], ls=":", lw=1.5)
+    ax.axhline(1 / n, color=COLORS[c], lw=0.8, ls="--")
+ax.set_xscale("log"); ax.set_yscale("log")
+ax.set_xlabel("cells per donor m"); ax.set_ylabel("variance of the grand mean")
+ax.set_title("Solid: truth, floors at sigma_b^2/n (dashed); dotted: naive formula")
+ax.legend(fontsize=8)
+show(fig, "variance_floor")
 
 # %% [markdown]
-# ## 3. ICC, design effect, and effective sample size
+# **What you see.** The simulation tracks eq. (1.5), not the naive formula. With
+# 3 donors the true variance falls to $1/3$ and stops, however many cells; the
+# naive line keeps falling toward 0, which is the lie. Only more donors lower the
+# floor.
 #
-# $$\rho = \frac{\sigma_b^2}{\sigma_b^2+\sigma_e^2} \quad (1.7), \qquad
-#   \mathrm{DE} = 1+(m-1)\rho \quad (1.8), \qquad
-#   n_{\text{eff}} = \frac{nm}{\mathrm{DE}} \quad (1.9)$$
+# ## 3. ICC, design effect, effective sample size
 #
-# The design effect is the single number that tells you how badly clustering
-# inflates the true variance relative to the naive independent-sample formula.
+# (eqs. (1.7)-(1.9)):
+#
+# $$\rho = \frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2}, \qquad \mathrm{DE} = 1 + (m - 1)\rho, \qquad n_{\text{eff}} = \frac{nm}{1 + (m-1)\rho}$$
+#
+# where $\rho$ is the intraclass correlation (share of variance between donors),
+# DE the factor by which clustering inflates the variance over the naive formula
+# ($\sqrt{\mathrm{DE}}$ for the SE), and $n_{\text{eff}}$ the number of
+# independent values the $nm$ measurements are worth.
+#
+# **What this cell does.** Tabulates DE and $n_{\text{eff}}$ for 3 donors at
+# several $\rho$ and $m$. **Output:** a table.
 
 # %%
-header("3. ICC, design effect, effective sample size")
-
-def icc(sigma_b, sigma_e):
-    """stats.md eq. (1.7)."""
-    return sigma_b**2 / (sigma_b**2 + sigma_e**2)
-
-
-def design_effect(m, rho):
-    """stats.md eq. (1.8)."""
-    return 1.0 + (m - 1) * rho
-
-
-def effective_n(n, m, rho):
-    """stats.md eq. (1.9)."""
-    return n * m / design_effect(m, rho)
-
-
-print(f"{'rho':>6} {'m':>7} {'design effect':>14} {'SE inflation':>13} "
-      f"{'n_eff (n=3)':>12} {'nominal n*m':>12}")
-for rho in [0.01, 0.02, 0.05, 0.20]:
+rows = []
+for rho in [0.01, 0.05, 0.2]:
     for m in [100, 500, 2000]:
-        de = design_effect(m, rho)
-        print(f"{rho:>6.2f} {m:>7,} {de:>14.2f} {np.sqrt(de):>13.2f} "
-              f"{effective_n(3, m, rho):>12.1f} {3*m:>12,}")
-
-print("\nWorked example from stats.md Topic 1: n=3 donors, m=500 cells, rho=0.05")
-print(f"  design effect  = {design_effect(500, 0.05):.2f}")
-print(f"  SE too small by= {np.sqrt(design_effect(500, 0.05)):.2f}x")
-print(f"  n_eff          = {effective_n(3, 500, 0.05):.1f}  (not 1500)")
+        de = 1 + (m - 1) * rho
+        rows.append({"rho": rho, "cells m": m, "design effect": de, "SE too small by": np.sqrt(de),
+                     "n_eff (n = 3)": 3 * m / de, "rows n*m": 3 * m})
+show_table(pd.DataFrame(rows), digits=2)
 
 # %% [markdown]
-# ## 4. The consequence: false-positive rate of a naive cell-level test
+# **What you see.** With 500 cells per donor and a modest $\rho = 0.05$ the naive
+# SE is 5 times too small, and 1,500 rows are worth about 58 independent values.
+# With $\rho = 0.2$ they are worth 15: essentially the 3 donors.
 #
-# This is the experiment that matters. We simulate a study with **no real
-# effect whatsoever**: two groups of donors drawn from the same distribution -
-# and test it two ways:
+# ## 4. The consequence: false positives from per-cell tests
 #
-# * **Naive:** pool all cells, t-test cells in group A vs cells in group B.
-# * **Correct:** average within donor, t-test the donor means (pseudobulk).
-#
-# Under a valid test, both should reject 5% of the time.
+# **What this cell does.** Simulates studies with **no real effect** (4 donors
+# per group, both groups from the same distribution) and tests each two ways:
+# (a) all cells as if independent, (b) one mean per donor
+# ([pseudobulk](../../../glossary.md#pseudobulk)). It counts how often each says
+# $p < 0.05$. **Output:** a table and a bar chart.
 
 # %%
-header("4. False-positive rate: naive cell-level vs donor-level testing")
-
-def false_positive_rate(n_per_group, m_per_donor, sigma_b, sigma_e,
-                        n_sim=2000, alpha=0.05, seed=42):
-    """Simulate a TRUE NULL and count rejections under two analysis strategies."""
-    rng = np.random.default_rng(seed)
-    naive_reject = 0
-    donor_reject = 0
-
+def false_positive_rates(sb, se, m, n_per_group=4, n_sim=1500):
+    naive = donor = 0
     for _ in range(n_sim):
-        # Both groups come from the SAME distribution: the null is true.
-        b = rng.normal(0, sigma_b, size=2 * n_per_group)
-        e = rng.normal(0, sigma_e, size=(2 * n_per_group, m_per_donor))
-        cells = b[:, None] + e                      # donor x cell matrix
+        cells = rng.normal(0, sb, 2 * n_per_group)[:, None] + rng.normal(0, se, (2 * n_per_group, m))
+        naive += st.ttest_ind(cells[:n_per_group].ravel(), cells[n_per_group:].ravel(), equal_var=False).pvalue < 0.05
+        means = cells.mean(axis=1)
+        donor += st.ttest_ind(means[:n_per_group], means[n_per_group:], equal_var=False).pvalue < 0.05
+    return naive / n_sim, donor / n_sim
 
-        g1_cells = cells[:n_per_group].ravel()
-        g2_cells = cells[n_per_group:].ravel()
-
-        # (a) NAIVE: every cell treated as an independent observation
-        p_naive = st.ttest_ind(g1_cells, g2_cells, equal_var=False).pvalue
-
-        # (b) CORRECT: aggregate to one value per donor, then test donors
-        donor_means = cells.mean(axis=1)
-        p_donor = st.ttest_ind(donor_means[:n_per_group],
-                               donor_means[n_per_group:],
-                               equal_var=False).pvalue
-
-        naive_reject += p_naive < alpha
-        donor_reject += p_donor < alpha
-
-    return naive_reject / n_sim, donor_reject / n_sim
-
-
-for (sb, se, m) in [(0.5, 1.0, 200), (1.0, 1.0, 200), (1.0, 1.0, 1000)]:
-    rho = icc(sb, se)
-    fp_naive, fp_donor = false_positive_rate(
-        n_per_group=4, m_per_donor=m, sigma_b=sb, sigma_e=se,
-        n_sim=1500, seed=int(sb * 100 + m))
-    print(f"  sigma_b={sb}, sigma_e={se}, m={m:>4}  (rho={rho:.2f}, "
-          f"DE={design_effect(m, rho):6.1f})")
-    print(f"      naive cell-level FPR : {fp_naive:6.1%}   <-- should be 5%")
-    print(f"      donor-level      FPR : {fp_donor:6.1%}   <-- is 5%\n")
-
-print("The naive test is not 'slightly liberal'. It is broken.")
-print("This is the mechanism behind documented false-discovery inflation in")
-print("naive per-cell single-cell differential expression (stats.md Topic 21).")
+rows = []
+for sb, se, m in [(0.5, 1.0, 200), (1.0, 1.0, 200), (1.0, 1.0, 1000)]:
+    fp_naive, fp_donor = false_positive_rates(sb, se, m)
+    rows.append({"setting": f"sigma_b={sb}, m={m}", "rho": sb ** 2 / (sb ** 2 + se ** 2),
+                 "per-cell test": fp_naive, "donor-level test": fp_donor})
+fpr = pd.DataFrame(rows)
+show_table(fpr)
+fig, ax = plt.subplots(figsize=(7, 3.4))
+xx = np.arange(len(fpr))
+ax.bar(xx - 0.2, fpr["per-cell test"], 0.4, color=COLORS["red"], label="per-cell test")
+ax.bar(xx + 0.2, fpr["donor-level test"], 0.4, color=COLORS["green"], label="donor-level test")
+ax.axhline(0.05, color="black", ls="--"); ax.set_xticks(xx, fpr["setting"])
+ax.set_ylabel("false positive rate"); ax.legend(); ax.set_title("No real effect in any study")
+show(fig, "false_positives")
 
 # %% [markdown]
-# ## 5. Estimands: what randomisation actually buys you
+# **What you see.** The donor-level test keeps its 5%. The per-cell test rejects
+# in most null studies: it is not "slightly liberal", it is broken. This is the
+# mechanism behind the false discoveries of naive single-cell differential
+# expression (Topic 21).
 #
-# Equation (1.1): we only ever see one potential outcome per unit.
-# Equation (1.2): the causal estimand is $\tau = \mathbb{E}[Y(1)-Y(0)]$.
-# Equation (1.3): randomisation makes the *observable* group contrast equal it.
+# ## 5. Estimands and randomisation
 #
-# Below we build a population where we (unusually) know **both** potential
-# outcomes, so we can compare the truth against what each design recovers.
+# We only see one [potential outcome](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments)
+# per unit; the causal estimand is the average treatment effect, identified by a
+# simple difference only under randomisation (eqs. (1.1)-(1.3)):
+#
+# $$Y_i = A_i Y_i(1) + (1 - A_i) Y_i(0), \qquad \tau = \mathbb{E}[Y(1) - Y(0)] = \mathbb{E}[Y \mid A=1] - \mathbb{E}[Y \mid A=0] \ \text{(if randomised)}$$
+#
+# where $A_i$ is 1 if unit $i$ is treated, $Y_i(1)$ and $Y_i(0)$ its outcomes
+# with and without treatment, and $\tau$ ("tau") the average treatment effect.
+#
+# **What this cell does.** Builds 20,000 patients whose *both* potential outcomes
+# we know (true effect 2), with a severity that raises the outcome. It estimates
+# the effect from (a) a randomised design, (b) an observational one where sicker
+# patients get treated more, and (c) the observational one adjusted for
+# severity. **Output:** a table and a bar chart.
 
 # %%
-header("5. ATE, randomisation, and confounding")
-
-rng = np.random.default_rng(2026)
-N = 20000
-
-# A confounder: baseline severity. It raises the outcome AND, in the
-# observational world, makes treatment more likely.
+N = 20_000
 severity = rng.normal(0, 1, N)
-
-# TRUE potential outcomes. The true ATE is exactly 2.0 by construction.
-TRUE_ATE = 2.0
-y0 = 10 + 3 * severity + rng.normal(0, 1, N)
-y1 = y0 + TRUE_ATE
-
-# --- Design A: randomised. Treatment is a coin flip, independent of severity.
+y0 = 10 + 3 * severity + rng.normal(0, 1, N); y1 = y0 + 2.0             # true effect 2
 a_rand = rng.binomial(1, 0.5, N)
-y_rand = np.where(a_rand == 1, y1, y0)              # eq. (1.1)
-est_rand = y_rand[a_rand == 1].mean() - y_rand[a_rand == 0].mean()
-
-# --- Design B: observational. Sicker patients are more likely to be treated.
-p_treat = 1 / (1 + np.exp(-(0.0 + 1.5 * severity)))
-a_obs = rng.binomial(1, p_treat)
-y_obs = np.where(a_obs == 1, y1, y0)
-est_obs_crude = y_obs[a_obs == 1].mean() - y_obs[a_obs == 0].mean()
-
-# --- Design B, adjusted for the confounder (the g-formula, stats.md eq. 32.2)
-#     Fit E[Y | A, severity] and average the contrast over the whole population.
+a_obs = rng.binomial(1, 1 / (1 + np.exp(-1.5 * severity)))              # sicker -> treated
+y_rand = np.where(a_rand == 1, y1, y0); y_obs = np.where(a_obs == 1, y1, y0)   # eq. (1.1)
 X = np.column_stack([np.ones(N), a_obs, severity])
-beta = np.linalg.lstsq(X, y_obs, rcond=None)[0]
-est_obs_adj = beta[1]
-
-print(f"  TRUE ATE (known by construction)      : {TRUE_ATE:.3f}")
-print(f"  Randomised design, crude difference   : {est_rand:.3f}   <-- unbiased")
-print(f"  Observational, crude difference       : {est_obs_crude:.3f}   <-- biased")
-print(f"  Observational, adjusted for severity  : {est_obs_adj:.3f}   <-- recovered")
-print("\nEq. (1.3) holds ONLY under randomisation. In the observational design")
-print("the same arithmetic estimates an association, and the gap from 2.0 is")
-print("confounding bias. Adjustment worked here only because we happened to")
-print("measure the confounder - see Topic 32 for when it does not.")
+adj = np.linalg.lstsq(X, y_obs, rcond=None)[0][1]
+est = pd.DataFrame({"design": ["randomised", "observational, crude", "observational, adjusted"],
+                    "estimate": [y_rand[a_rand == 1].mean() - y_rand[a_rand == 0].mean(),
+                                 y_obs[a_obs == 1].mean() - y_obs[a_obs == 0].mean(), adj]})
+show_table(est)
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.barh(est["design"], est["estimate"], color=[COLORS["blue"], COLORS["red"], COLORS["green"]])
+ax.axvline(2.0, color="black", lw=2); ax.set_xlabel("estimated treatment effect (truth = 2)")
+ax.set_title("Randomisation identifies the estimand")
+show(fig, "estimands")
 
 # %% [markdown]
+# **What you see.** The randomised difference recovers 2; the observational
+# difference is badly [biased](../../../glossary.md#bias), because the treated group is sicker; adjusting for
+# the (here, measured) [confounder](../../../glossary.md#confounder) recovers it. Unmeasured confounders cannot be
+# adjusted for (F6, Topic 32).
+#
 # ## 6. Designs that cannot answer the question
 #
-# Before any modelling, cross-tabulate your factor of interest against batch.
-# If the table is block-diagonal, the effects are *aliased*: the design matrix
-# is rank-deficient (`stats.md` eq. 16.5 / 19.3) and **no software can separate
-# them**. This check costs one line and saves entire projects.
+# If every control sample is in batch 1 and every treated sample in batch 2, the
+# design matrix has two identical columns and the condition effect is not
+# [identifiable](../../../glossary.md#design-matrix): no analysis can separate it
+# from batch. The **rank** of a matrix is the number of columns that are not
+# combinations of others.
+#
+# **What this cell does.** Builds the design matrix
+# [intercept, condition, batch] for a confounded and a balanced layout and checks
+# its rank. **Output:** the two layouts and their ranks.
 
 # %%
-header("6. Detecting a confounded (rank-deficient) design")
-
-def design_is_identifiable(condition, batch, verbose=True):
-    """Return True if condition and batch effects are separately estimable.
-
-    Builds the design matrix [1 | condition | batch dummies] and compares its
-    numerical rank to the number of columns.
-    """
-    cond = pd.get_dummies(pd.Series(condition), drop_first=True).astype(float)
-    bat = pd.get_dummies(pd.Series(batch), drop_first=True).astype(float)
-    X = np.column_stack([np.ones(len(condition)), cond.values, bat.values])
-    rank = np.linalg.matrix_rank(X)
-    ok = rank == X.shape[1]
-    if verbose:
-        print(pd.crosstab(pd.Series(condition, name="condition"),
-                          pd.Series(batch, name="batch")))
-        print(f"    design matrix: {X.shape[1]} columns, numerical rank {rank}"
-              f"  -> {'IDENTIFIABLE' if ok else 'CONFOUNDED (aliased)'}\n")
-    return ok
-
-
-print("Design A - conditions balanced across batches (good):")
-design_is_identifiable(condition=["ctrl", "trt"] * 6,
-                       batch=np.repeat(["b1", "b2", "b3"], 4))
-
-print("Design B - every control in batch 1, every treated in batch 2 (fatal):")
-design_is_identifiable(condition=["ctrl"] * 6 + ["trt"] * 6,
-                       batch=["b1"] * 6 + ["b2"] * 6)
+for name, cond, batch in [("confounded", [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]),
+                          ("balanced", [0, 0, 0, 1, 1, 1], [0, 1, 0, 1, 0, 1])]:
+    Xd = np.column_stack([np.ones(6), cond, batch])
+    print(f"{name:<11} condition {cond}  batch {batch}  rank {np.linalg.matrix_rank(Xd)} of 3")
 
 # %% [markdown]
-# ## 7. Figure: variance floor and false-positive inflation
+# **What you see.** The confounded design has rank 2 of 3: the batch column
+# equals the condition column. Check this *before* collecting data (Topic 19).
+#
+# # Problems
+#
+# ## Problem 1: How many cells, how many donors?
+#
+# The figure in section 2 showed the variance floor. Suppose you can afford 1,200
+# cells in total.
+#
+# **Your task.** For designs 3 x 400, 6 x 200, 12 x 100 and 24 x 50 (donors x
+# cells), compute eq. (1.5) with $\sigma_b = \sigma_e = 1$ and the SE.
+#
+# **Hint.** $\operatorname{Var} = \sigma_b^2/n + \sigma_e^2/(nm)$.
+#
+# **What you should see.** The same 1,200 cells give an SE of 0.58 with 3 donors
+# and 0.21 with 24.
 
 # %%
-fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-
-# Left: eq. (1.5) vs the naive formula as m grows.
-ms = np.logspace(0, 4, 60)
-for n_don, colour in [(3, "C0"), (10, "C1"), (30, "C2")]:
-    axes[0].loglog(ms, 1.0 / n_don + 1.0 / (n_don * ms),
-                   color=colour, label=f"eq.(1.5), n={n_don}")
-    axes[0].axhline(1.0 / n_don, color=colour, ls=":", lw=1)
-axes[0].loglog(ms, 2.0 / (3 * ms), "k--", label="naive, n=3 (wrong)")
-axes[0].set_xlabel("measurements per donor, m")
-axes[0].set_ylabel("Var(grand mean)")
-axes[0].set_title("Eq. (1.5)-(1.6): the floor is $\\sigma_b^2/n$")
-axes[0].legend(fontsize=7)
-
-# Right: design effect vs m for several ICCs.
-for rho in [0.01, 0.02, 0.05, 0.10, 0.20]:
-    axes[1].plot(ms, 1 + (ms - 1) * rho, label=f"$\\rho$={rho}")
-axes[1].set_xscale("log")
-axes[1].set_yscale("log")
-axes[1].axhline(1, color="k", lw=0.8)
-axes[1].set_xlabel("measurements per donor, m")
-axes[1].set_ylabel("design effect  $1+(m-1)\\rho$")
-axes[1].set_title("Eq. (1.8): variance inflation from clustering")
-axes[1].legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "pseudoreplication.png"), dpi=110,
-            bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/pseudoreplication.png")
+with exercise():
+    rows = []
+    for n, m in [(3, 400), (6, 200), (12, 100), (24, 50)]:
+        v = 1 / ___ + 1 / (n * ___)
+        rows.append({"donors": n, "cells per donor": m, "Var of mean": v, "SE": np.sqrt(v)})
+    show_table(pd.DataFrame(rows))
+## SOLUTION (uncomment to check)
+# rows = []
+# for n, m in [(3, 400), (6, 200), (12, 100), (24, 50)]:
+#     v = 1 / n + 1 / (n * m)
+#     rows.append({"donors": n, "cells per donor": m, "Var of mean": v, "SE": np.sqrt(v)})
+# show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# ## 8. Checklist to run before every analysis
+# **Explanation.** The between-donor term dominates, so spreading the same cells
+# across more donors is almost always better (Topic 9, eq. (9.7), and Topic 44).
 #
-# 1. **Unit.** What was independently randomised or independently sampled?
-#    That count is `n`. Cells, reads, wells, and technical replicates are not.
-# 2. **Estimand.** Write it as an equation before opening the data.
-# 3. **Structure.** Paired? Blocked? Nested? If it was designed in, it must be
-#    modelled in.
-# 4. **Identifiability.** Cross-tabulate the factor of interest against batch
-#    and check the rank (section 6).
-# 5. **ICC.** Estimate $\rho$ from pilot data and compute the design effect
-#    before trusting any cell-level p-value.
+# ## Problem 2: Aggregate before testing
 #
-# ## Self-check
+# Here is one null dataset of 4 vs 4 donors with 300 cells each, as a picture:
 #
-# * A study profiles 50,000 cells from 3 patients per arm. What is `n`?
-#   *(3 per arm. Eq. (1.6) says the extra cells cannot help.)*
-# * You measure ICC = 0.03 with 800 cells per donor. By what factor are naive
-#   standard errors too small? *(`sqrt(1 + 799*0.03) = 5.0`)*
-# * `table(condition, batch)` is diagonal. What should you do?
-#   *(Report the confounding. Do not "correct" it: eq. (19.3).)*
+# **What this cell does.** Simulates 8 donors (4 per group) with 300 cells
+# each. Every donor gets its own random [offset](../../../glossary.md#offset), shared by all its cells, plus
+# cell-to-cell noise; there is no group difference at all. Plots every cell by
+# donor. **Output:** a figure.
+
+# %%
+cells = rng.normal(0, 1, 8)[:, None] + rng.normal(0, 1, (8, 300))
+group = np.repeat([0, 1], 4)
+fig, ax = plt.subplots(figsize=(7, 3))
+for i in range(8):
+    ax.scatter(np.full(300, i) + rng.uniform(-0.3, 0.3, 300), cells[i], s=2,
+               color=[COLORS["blue"], COLORS["red"]][group[i]], alpha=0.3)
+ax.set_xlabel("donor (blue = group A, red = group B)"); ax.set_ylabel("cell value")
+ax.set_title("No true group difference")
+show(fig, "problem2_cells")
+
+# %% [markdown]
+# **Your task.** Compute the per-cell [t-test](../../../glossary.md#t-test) [p-value](../../../glossary.md#p-value) and the donor-level (mean
+# per donor) p-value.
 #
-# **Next:** `02_data_structures_and_scales.py`
+# **Hints.** Cells of group A: `cells[group == 0].ravel()`;
+# donor means: `cells.mean(axis=1)`.
+#
+# **What you should see.** The per-cell p-value is usually tiny; the donor-level
+# one is usually unremarkable.
+
+# %%
+with exercise():
+    p_cell = st.ttest_ind(cells[group == 0].ravel(), cells[group == 1].ravel()).pvalue
+    donor_means = ___
+    p_donor = st.ttest_ind(donor_means[group == 0], donor_means[___]).pvalue
+    print(f"per-cell p = {p_cell:.2e};  donor-level p = {p_donor:.3f}")
+## SOLUTION (uncomment to check)
+# p_cell = st.ttest_ind(cells[group == 0].ravel(), cells[group == 1].ravel()).pvalue
+# donor_means = cells.mean(axis=1)
+# p_donor = st.ttest_ind(donor_means[group == 0], donor_means[group == 1]).pvalue
+# print(f"per-cell p = {p_cell:.2e};  donor-level p = {p_donor:.3f}")
+
+# %% [markdown]
+# **Explanation.** The donors differ by chance; the per-cell test mistakes that
+# for a group effect because it thinks it has 2,400 independent values. The donor
+# test knows it has 8.
+#
+# ## What to take away
+#
+# 1. $n$ is the number of **independent units**; measurements within a unit are
+#    sub-samples.
+# 2. $\operatorname{Var}(\bar Y) = \sigma_b^2/n + \sigma_e^2/(nm)$: more
+#    measurements cannot beat the donor floor.
+# 3. The design effect $1 + (m - 1)\rho$ says how badly naive SEs lie.
+# 4. Test at the level of the unit (pseudobulk), or model it (Topic 14).
+# 5. Randomisation identifies the causal estimand; confounded designs cannot be
+#    rescued by analysis.
+#
+# **Next:** [Module 02](02_data_structures_and_scales.ipynb).

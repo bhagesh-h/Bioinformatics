@@ -1,511 +1,307 @@
 #' ---
-#' title: "Applied 29 - Gene set enrichment done honestly"
-#' output: html_document
+#' title: "Applied 29 - Functional enrichment and pathway statistics"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Applied 29: Functional enrichment and pathway statistics
+#'
 #' **Curriculum link:** `stats.md` -> Topic 29, equations (29.1)-(29.5)
+#' ([Topic 29](../../../stats.md#topic-29-functional-enrichment-and-pathway-statistics))
+#' **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 07 ([permutation](../../../glossary.md#permutation-test)), 08 (multiplicity), 20 (differential expression)
 #'
-#' ## The question
+#' **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.nb.html).
 #'
-#' A differential expression list is 400 genes long. Which **pathways** are
-#' involved? Almost every trap in this module comes from one fact: **genes in a
-#' pathway are correlated**, and the standard tests assume they are not.
+#' ## Dataset card
+#'
+#' | | |
+#' |---|---|
+#' | **Real analogue** | MSigDB Hallmark or GO sets applied to an RNA-seq comparison |
+#' | **Here** | 2,000 genes, 10 vs 10 samples, 20 [gene sets](../../../glossary.md#gene-set-and-enrichment) of 50 genes; 2 sets truly changed; 6 sets co-regulated but unchanged |
+#'
+#' **The single most important fact.** Genes in a pathway are correlated, so
+#' they are not independent evidence. Tests that assume [independence](../../../glossary.md#independence-of-observations) find
+#' "enriched" pathways in pure noise.
+#'
+#' ## What you will learn
+#'
+#' | Statistics | R |
+#' |---|---|
+#' | over-representation analysis, eq. (29.1), and the universe | `phyper` |
+#' | self-contained versus competitive nulls, eq. (29.2)-(29.3) | permuting samples versus genes |
+#' | the inter-gene [correlation](../../../glossary.md#correlation) [VIF](../../../glossary.md#variance-inflation-factor), eq. (29.5) | simulation of a test's error rate |
+#' | the GSEA running-sum enrichment score, eq. (29.4) | cumulative sums |
+#' | detectability [bias](../../../glossary.md#bias) | [power](../../../glossary.md#power) by gene length |
+#'
+#' **Where this fits.** Differential expression (Applied 20) produces a gene
+#' list; enrichment asks which pathways it points to. The key statistical issue
+#' is the design effect of Module 01 again, now among correlated genes.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-MODULE_NAME <- "29_gene_set_enrichment"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. Over-representation analysis, eq. (29.1)
+course_setup("29_gene_set_enrichment")
+set.seed(29)
+
+#' ## 1. Expression with co-regulated gene sets
 #'
-#' ORA asks: is the overlap between my DE list and a pathway bigger than chance?
-#' Under the null the overlap is **hypergeometric** - sampling `n` genes without
-#' replacement from `N`, of which `K` are in the set:
+#' **What this cell does.** Simulates 2,000 genes x 20 samples (10 per group).
+#' Gene sets are blocks of 50 genes. Sets 1-2: 20 of their genes shift by 0.8 SD
+#' in group 2 (real enrichment). Sets 3-8: genes share a common factor
+#' (correlation about 0.3) but do not change (co-regulated nulls). Other sets:
+#' independent, unchanged. Computes a t statistic per gene and each set's mean
+#' inter-gene correlation. **Output:** a figure.
+
+#+ simulate
+G <- 2000; n <- 20; m <- 50; grp <- rep(0:1, each = 10); nsets <- 20
+sets <- lapply(0:(nsets - 1), function(k) (k * m + 1):((k + 1) * m))
+simulate <- function(shift = TRUE, rho = 0.3) {
+  E <- matrix(rnorm(n * G), n)
+  for (k in 3:8) E[, sets[[k]]] <- sqrt(rho) * rnorm(n) + sqrt(1 - rho) * E[, sets[[k]]]   # co-regulated sets
+  if (shift) for (k in 1:2) E[grp == 1, sets[[k]][1:20]] <- E[grp == 1, sets[[k]][1:20]] + 0.8
+  E
+}
+E <- simulate()
+tstat <- apply(E, 2, function(v) t.test(v[grp == 1], v[grp == 0], var.equal = TRUE)$statistic)
+mean_corr <- function(Eg) { C <- cor(Eg); mean(C[upper.tri(C)]) }
+rbar <- sapply(sets, function(s) mean_corr(E[grp == 0, s]))              # within-group, so the shift does not count
+kind <- c(rep("changed", 2), rep("co-regulated null", 6), rep("independent null", 12))
+colmap <- c("changed" = COL[["red"]], "co-regulated null" = COL[["orange"]], "independent null" = COL[["grey"]])
+show_plot("set_correlation", function() {
+  barplot(rbar, names.arg = 1:nsets, col = colmap[kind], xlab = "gene set", ylab = "mean inter-gene correlation", main = "Some sets are co-regulated")
+  legend("topright", names(colmap), fill = colmap, bty = "n", cex = 0.8)
+}, width = 8, height = 3.6)
+
+#' **What you see.** Sets 3-8 have a mean within-set correlation around 0.3;
+#' the others are near 0. Correlation is estimated within one group so that the
+#' real shift in sets 1-2 does not inflate it.
 #'
-#' $$P(X = k) = \frac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}} \tag{29.1}$$
+#' ## 2. Over-representation analysis and the universe
+#'
+#' With $N$ genes in the universe, $K$ in the set, $n$ in the significant list
+#' and $k$ in the overlap (eq. (29.1)):
+#'
+#' $$\Pr(X=k) = \frac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}},\qquad p = \Pr(X\ge k)$$
+#'
+#' The universe must be the genes that **could have been detected and tested**.
+#' A larger $N$ lowers the expected overlap $nK/N$ and makes every overlap look
+#' more surprising.
+#'
+#' **What this cell does.** Takes genes with $|t| > 2.1$ ($p < 0.05$) as the
+#' list, and computes ORA [p-values](../../../glossary.md#p-value) with the correct universe (2,000 tested
+#' genes) and with a genome-sized one (20,000). **Output:** a figure.
 
 #+ ora
-header("1. ORA and the hypergeometric null (29.1)")
-N <- 20000; K <- 200; n <- 400; k <- 20
-## phyper(k-1, ..., lower.tail = FALSE) = P(X >= k). Using P(X > k) is an
-## off-by-one that silently makes every p-value too small.
-p_over <- phyper(k - 1, K, N - K, n, lower.tail = FALSE)
-cat(sprintf("  N = %d genes tested, K = %d in the pathway\n", N, K))
-cat(sprintf("  n = %d DE genes, k = %d of them in the pathway\n", n, k))
-cat(sprintf("  expected overlap under the null = n*K/N = %.1f\n", n*K/N))
-cat(sprintf("  fold enrichment = %.2f\n", k/(n*K/N)))
-cat(sprintf("  P(X >= %d) = %.3e   (one-sided hypergeometric, eq. 29.1)\n", k, p_over))
-cat(sprintf("  Fisher exact 2x2 agrees: p = %.3e\n",
-            fisher.test(matrix(c(k, n-k, K-k, N-K-n+k), 2), alternative = "greater")$p.value))
-cat("\n  The BACKGROUND (N) is the most abused choice in all of ORA.\n")
-for (Nb in c(20000, 12000, 6000)) {
-  pb <- phyper(k - 1, K, Nb - K, n, lower.tail = FALSE)
-  cat(sprintf("    background = %5d genes -> p = %.2e, fold = %.2f\n",
-              Nb, pb, k/(n*K/Nb)))
-}
-cat("  Same data, three different answers. The background must be the genes\n")
-cat("  that COULD have been detected - genes that passed your expression\n")
-cat("  filter - not all of Ensembl. Using the whole genome as background\n")
-cat("  manufactures enrichment for anything expressed in your tissue.\n")
+sig <- abs(tstat) > 2.1
+ora_p <- function(N_univ) sapply(sets, function(s) phyper(sum(sig[s]) - 1, m, N_univ - m, sum(sig), lower.tail = FALSE))   # P(X >= k)
+p_ok <- ora_p(G); p_big <- ora_p(20000)
+show_plot("ora_universe", function() {
+  barplot(rbind(-log10(p_ok), -log10(p_big)), beside = TRUE, names.arg = 1:nsets, col = rbind(colmap[kind], NA), xlab = "gene set",
+          ylab = "-log10 ORA p", main = "A too-large universe makes everything look enriched")
+  abline(h = -log10(0.05 / nsets), lty = 2, col = COL["blue"])
+  legend("topright", c("universe = 2,000 tested genes", "universe = 20,000 genes", "Bonferroni over 20 sets"), fill = c("grey70", NA, NA),
+         border = c("black", "black", NA), lty = c(NA, NA, 2), col = c(NA, NA, COL["blue"]), bty = "n", cex = 0.8)
+}, width = 8, height = 3.8)
 
-#' ## 2. ORA throws away the ranking
-
-#+ ora-threshold
-header("2. ORA depends on a threshold you chose arbitrarily")
-set.seed(3901)
-G <- 5000
-truth <- rep(0, G); pathway <- 1:100
-## A coordinated but MODEST shift across a whole pathway - the biologically
-## realistic case, and the one ORA is worst at.
-truth[pathway] <- 0.45
-stat <- rnorm(G, truth)
-pv <- 2*pnorm(-abs(stat))
-cat(sprintf("  Pathway of %d genes, each shifted by %.2f SD (a coordinated,\n",
-            length(pathway), 0.45))
-cat("  modest effect). Vary ONLY the DE-list cutoff:\n\n")
-cat(sprintf("  %-14s%10s%10s%14s\n", "p cutoff", "DE genes", "overlap", "ORA p"))
-for (cut in c(0.001, 0.01, 0.05, 0.1, 0.2)) {
-  de <- which(pv < cut); ov <- length(intersect(de, pathway))
-  pp <- phyper(ov - 1, length(pathway), G - length(pathway), length(de),
-               lower.tail = FALSE)
-  cat(sprintf("  %-14s%10d%10d%14.2e\n", sprintf("p < %g", cut), length(de), ov, pp))
-}
-cat("\n  The conclusion swings by orders of magnitude on a cutoff nobody can\n")
-cat("  justify, because ORA sees only in/out and discards the ranking. A\n")
-cat("  gene at p = 0.051 carries almost the same evidence as one at 0.049.\n")
-
-#' ## 3. GSEA: use the whole ranked list, eq. (29.4)
+#' **What you see.** With the correct universe the two changed sets stand out.
+#' With a 20,000-gene universe every set with a few significant genes looks
+#' enriched, just from the arithmetic of (29.1).
 #'
-#' Walk down the ranked list, adding when a gene is in the set and subtracting
-#' when it is not. The enrichment score is the maximum deviation from zero:
+#' ## 3. Correlation breaks the naive competitive test
 #'
-#' $$ES = \max_{i}\left|\sum_{j \le i} w_j\right| \tag{29.4}$$
+#' Two different nulls (eq. (29.2)-(29.3)):
+#' $H_0^{\text{self}}$: no gene in the set is associated with the phenotype;
+#' $H_0^{\text{comp}}$: genes in the set are no more associated than genes
+#' outside it. A naive competitive test treats the set's $m$ statistics as
+#' independent: $z = \sqrt m\,(\bar t_S - \bar t)/s_t$, with $\bar t_S$ the set's
+#' mean $t$, $\bar t$ and $s_t$ the mean and SD over all genes. Correlation
+#' inflates the [variance](../../../glossary.md#variance) of $\bar t_S$ by (eq. (29.5))
+#'
+#' $$\mathrm{VIF} = 1 + (m-1)\bar\rho$$
+#'
+#' where $\bar\rho$ is the mean inter-gene correlation; CAMERA divides by
+#' $\sqrt{\mathrm{VIF}}$.
+#'
+#' **What this cell does.** 200 simulated studies with **no** real change. For
+#' each, tests the 6 co-regulated sets and 12 independent sets with the naive
+#' $z$ and the VIF-corrected $z$ (with $\bar\rho$ estimated within groups), and
+#' records the false positive rate at 0.05. **Output:** a figure.
+
+#+ vif
+set_tests <- function(E_) {
+  t_ <- apply(E_, 2, function(v) { a <- v[grp == 1]; b <- v[grp == 0]; (mean(a) - mean(b)) / sqrt((var(a) + var(b)) / 10) })
+  mu_ <- mean(t_); sd_ <- sd(t_)
+  t(sapply(sets, function(s) {
+    z <- sqrt(m) * (mean(t_[s]) - mu_) / sd_
+    r_ <- mean(sapply(0:1, function(g_) mean_corr(E_[grp == g_, s])))
+    c(2 * pnorm(-abs(z)), 2 * pnorm(-abs(z) / sqrt(max(1, 1 + (m - 1) * r_))))
+  }))
+}
+sims <- replicate(200, set_tests(simulate(shift = FALSE)))              # 20 x 2 x 200
+fpr <- rbind("co-regulated sets" = apply(sims[3:8, , ] < 0.05, 2, mean),
+             "independent sets" = apply(sims[9:20, , ] < 0.05, 2, mean))
+show_plot("vif_correction", function() {
+  barplot(t(fpr), beside = TRUE, col = COL[c("red", "blue")], ylab = "false positive rate (no real change)", main = "Co-regulated sets fool the naive test")
+  abline(h = 0.05, lty = 2)
+  legend("topright", c("naive competitive z", "VIF-corrected (29.5)"), fill = COL[c("red", "blue")], bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
+
+#' **What you see.** For co-regulated sets the naive test rejects far more than
+#' 5% of the time with nothing changed: their genes move together, so the set
+#' mean varies much more than independence predicts. The VIF correction brings
+#' the rate back towards 5%; for independent sets both are fine.
+#'
+#' ## 4. The GSEA running-sum enrichment score
+#'
+#' Rank all genes by $t$. Walk down the list; step up at each set member (by
+#' $|r_j|^w/N_R$) and down at each non-member (by $1/(N - N_S)$). The
+#' enrichment score is the largest excursion (eq. (29.4)):
+#'
+#' $$\mathrm{ES} = \max_i\Big|\sum_{g_j\in S, j\le i}\frac{|r_j|^w}{N_R} - \sum_{g_j\notin S, j\le i}\frac{1}{N - N_S}\Big|,\qquad N_R = \sum_{g_j\in S}|r_j|^w$$
+#'
+#' where $r_j$ is the statistic of the gene at rank $j$, $N$ the number of
+#' genes, $N_S$ the set size and $w = 1$. Significance: permute sample labels.
+#'
+#' **What this cell does.** Draws the running sum for a changed set (1) and an
+#' independent null set (15), with sample-permutation p-values (200
+#' permutations). **Output:** a figure.
 
 #+ gsea
-header("3. GSEA running enrichment score (29.4)")
-running_es <- function(stat, in_set, p = 1) {
-  o <- order(stat, decreasing = TRUE)
-  s <- stat[o]; m <- in_set[o]
-  ## Hits are weighted by |stat|^p (p = 1 is the GSEA default); misses are
-  ## weighted uniformly so that the walk returns to zero at the end.
-  w <- abs(s)^p
-  hit <- ifelse(m, w/sum(w[m]), 0)
-  miss <- ifelse(m, 0, 1/sum(!m))
-  cumsum(hit - miss)
+running_sum <- function(t_, s, w = 1) {
+  ord <- order(-t_); ins <- ord %in% s
+  up <- ifelse(ins, abs(t_[ord])^w, 0); up <- up / sum(up); down <- ifelse(ins, 0, 1 / (length(t_) - length(s)))
+  cumsum(up - down)
 }
-in_set <- seq_len(G) %in% pathway
-res <- running_es(stat, in_set)
-es <- res[which.max(abs(res))]
-cat(sprintf("  observed ES = %+.4f (at rank %d of %d)\n",
-            es, which.max(abs(res)), G))
-## Permuting GENE LABELS keeps the ranked statistics fixed and reshuffles set
-## membership. It is a COMPETITIVE null: 'is this set more extreme than a
-## random set of the same size?'
-set.seed(3902)
-NPERM <- 2000
-null_es <- replicate(NPERM, {
-  r <- running_es(stat, sample(in_set))
-  r[which.max(abs(r))]
-})
-p_gsea <- (1 + sum(abs(null_es) >= abs(es)))/(NPERM + 1)
-nes <- es/mean(abs(null_es[sign(null_es) == sign(es)]))
-cat(sprintf("  gene-label permutation null: mean %+.4f, SD %.4f\n",
-            mean(null_es), sd(null_es)))
-cat(sprintf("  NES = %+.3f, permutation p = %.2e   (%d permutations)\n",
-            nes, p_gsea, NPERM))
-cat(sprintf("  ORA at p < 0.05 for comparison: p = %.2e\n",
-            {de <- which(pv < 0.05)
-             phyper(length(intersect(de, pathway)) - 1, length(pathway),
-                    G - length(pathway), length(de), lower.tail = FALSE)}))
-cat("\n  GSEA uses every gene's rank and needs no cutoff. At the conventional\n")
-cat("  p < 0.05 cutoff ORA misses this pathway completely (p = 0.38); at\n")
-cat("  p < 0.01 it scrapes in at 0.045. Its verdict is decided by the cutoff,\n")
-cat("  GSEA's is not - which is the whole argument for rank-based tests when\n")
-cat("  the effect is coordinated and modest rather than large in a few genes.\n")
-
-#' ## 4. Competitive vs self-contained, and why it matters
-#'
-#' * **Self-contained**: 'is ANY gene in this set differentially expressed?'
-#'   Null = no gene in the set changes. Permutes **sample labels**.
-#' * **Competitive**: 'is this set MORE differential than genes outside it?'
-#'   Null = set genes behave like the rest. Permutes **gene labels**.
-
-#+ competitive
-header("4. Competitive vs self-contained nulls (29.2)-(29.3)")
-## Vectorised Welch t-statistic - used from here on, so the simulations below
-## can afford enough replicates for the rates to be meaningful.
-tstat <- function(mat, g) {
-  a <- mat[, g == 1, drop = FALSE]; b <- mat[, g == 0, drop = FALSE]
-  (rowMeans(a) - rowMeans(b)) /
-    sqrt(apply(a, 1, var)/ncol(a) + apply(b, 1, var)/ncol(b))
+es <- function(t_, s) { rs <- running_sum(t_, s); rs[which.max(abs(rs))] }
+fast_t <- function(E_, g) { a <- E_[g == 1, ]; b <- E_[g == 0, ]; (colMeans(a) - colMeans(b)) / sqrt((apply(a, 2, var) + apply(b, 2, var)) / 10) }
+perm_p <- function(s, B = 200) {
+  obs <- es(tstat, s); null <- replicate(B, es(fast_t(E, sample(grp)), s))
+  (1 + sum(abs(null) >= abs(obs))) / (B + 1)
 }
-set.seed(3903)
-## A GLOBAL shift: EVERY gene moves a little (e.g. a change in library
-## composition or a global stress response). No set is special.
-R4 <- 200; m4 <- 100; G4 <- 4000
-hit_self <- hit_comp <- hit_ora <- 0
-for (i in 1:R4) {
-  sg <- rnorm(G4, 0.30)                     # every gene shifted, none special
-  ism <- seq_len(G4) %in% 1:m4
-  hit_self <- hit_self + (t.test(sg[ism])$p.value < 0.05)
-  rr <- running_es(sg, ism); ee <- rr[which.max(abs(rr))]
-  nl <- replicate(100, {q <- running_es(sg, sample(ism)); q[which.max(abs(q))]})
-  hit_comp <- hit_comp + ((1 + sum(abs(nl) >= abs(ee)))/101 < 0.05)
-  dd <- which(2*pnorm(-abs(sg)) < 0.05)
-  hit_ora <- hit_ora + (phyper(length(intersect(dd, which(ism))) - 1, m4,
-                               G4 - m4, max(length(dd), 1),
-                               lower.tail = FALSE) < 0.05)
-}
-cat(sprintf("  %d datasets in which EVERY gene is shifted by 0.30 SD.\n", R4))
-cat("  The set is in no way special, so a COMPETITIVE test should fire 5% of\n")
-cat("  the time and a SELF-CONTAINED test should fire almost always.\n\n")
-cat(sprintf("  %-46s%14s\n", "test", "fires"))
-cat(sprintf("  %-46s%13.0f%%   <- as designed\n", "self-contained (set mean vs 0)",
-            100*hit_self/R4))
-cat(sprintf("  %-46s%13.0f%%\n", "competitive GSEA (gene permutation)", 100*hit_comp/R4))
-cat(sprintf("  %-46s%13.0f%%\n", "competitive ORA (hypergeometric)", 100*hit_ora/R4))
-cat("\n  The self-contained test is RIGHT by its own definition - genes in the\n")
-cat("  set really did change - but it answers a question you did not ask. On\n")
-cat("  a global shift it declares essentially EVERY pathway significant, which\n")
-cat("  is useless for interpretation. Competitive tests correctly report that\n")
-cat("  nothing is special about this set. Know which one your tool runs:\n")
-cat("  limma's `roast` is self-contained, `camera` is competitive, `fgsea` is\n")
-cat("  competitive, and classic GSEA with sample permutation is self-contained.\n")
-
-#' ## 5. Inter-gene correlation, eq. (29.5) - the big one
-#'
-#' Gene-label permutation assumes genes are **exchangeable and independent**.
-#' They are not: pathway genes are co-regulated. The variance of the set's mean
-#' statistic is inflated by exactly the design effect from Topic 1:
-#'
-#' $$\mathrm{VIF} = 1 + (m-1)\bar\rho \tag{29.5}$$
-
-#+ correlation
-header("5. Inter-gene correlation inflates everything (29.5)")
-set.seed(3904)
-simulate_correlated <- function(G = 2000, m = 100, rho = 0.10, n = 20) {
-  ## Genes in the set share a latent factor -> exchangeable correlation rho.
-  z <- matrix(rnorm(G*n), G)
-  lat <- rnorm(n)
-  z[1:m, ] <- sqrt(rho)*matrix(rep(lat, each = m), m) + sqrt(1-rho)*z[1:m, ]
-  ## NO differential expression at all: both groups have the same distribution.
-  z
-}
-R5 <- 200; grp5 <- rep(0:1, each = 10)
-cat(sprintf("  %d null datasets per row; Monte Carlo SE on a 5%% rate is ~%.1f%%\n",
-            R5, 100*sqrt(0.05*0.95/R5)))
-cat(sprintf("  %-8s%12s%14s%18s%12s\n", "rho", "VIF (29.5)", "GSEA p<.05",
-            "self-cont. p<.05", "ORA p<.05"))
-for (rho in c(0.0, 0.02, 0.05, 0.10)) {
-  hg <- hs <- ho <- 0
-  for (i in 1:R5) {
-    z <- simulate_correlated(rho = rho)
-    s <- tstat(z, grp5); iset <- seq_len(nrow(z)) %in% 1:100
-    r <- running_es(s, iset); e <- r[which.max(abs(r))]
-    nl <- replicate(100, {q <- running_es(s, sample(iset)); q[which.max(abs(q))]})
-    hg <- hg + ((1 + sum(abs(nl) >= abs(e)))/101 < 0.05)
-    hs <- hs + (t.test(s[iset])$p.value < 0.05)
-    de <- which(2*pt(-abs(s), 18) < 0.05)
-    ho <- ho + (phyper(length(intersect(de, which(iset))) - 1, 100, nrow(z) - 100,
-                       max(length(de), 1), lower.tail = FALSE) < 0.05)
+show_plot("gsea_running_sum", function() {
+  par(mfrow = c(1, 2))
+  for (k in c(1, 15)) {
+    rs <- running_sum(tstat, sets[[k]]); pos <- which(order(-tstat) %in% sets[[k]])
+    plot(rs, type = "l", col = if (k == 1) COL["red"] else COL["grey"], ylim = c(-0.5, 0.8), xlab = "gene rank (by t)", ylab = "running sum",
+         main = sprintf("set %d: ES = %.2f, permutation p = %.3f", k, es(tstat, sets[[k]]), perm_p(sets[[k]])), cex.main = 0.9)
+    segments(pos, -0.45, pos, -0.38, lwd = 0.5); abline(h = 0, lwd = 0.5)
   }
-  cat(sprintf("  %-8.2f%12.1f%13.0f%%%17.0f%%%11.0f%%\n", rho, 1 + 99*rho,
-              100*hg/R5, 100*hs/R5, 100*ho/R5))
-}
-cat("\n  There is NO differential expression anywhere in these simulations, so\n")
-cat("  every column should read 5%. The rho = 0 row confirms the tests are\n")
-cat("  calibrated when genes really are independent. A correlation of just\n")
-cat("  rho = 0.05 - far below what real pathways show - already wrecks the\n")
-cat("  false positive rate, because VIF = 1 + (m-1)*rho grows with SET SIZE.\n")
-cat("  This is the design effect of eq. (1.8) under another name.\n")
-cat("\n  Note ORA stays roughly calibrated here: thresholding at p < 0.05\n")
-cat("  discards most of the shared latent signal, so ORA is less sensitive to\n")
-cat("  correlation than the rank-based tests - one of its very few advantages.\n")
-cat("\n  The fix is a test that estimates rho-bar and divides by sqrt(VIF) -\n")
-cat("  that is precisely what limma's `camera` does - or a null that permutes\n")
-cat("  SAMPLES, which preserves the correlation structure between genes.\n")
+}, width = 11, height = 3.6)
 
-#' ## 6. Sample permutation preserves gene-gene correlation
-
-#+ sample-perm
-header("6. Sample permutation: the null that respects correlation")
-set.seed(3905)
-G2 <- 2000; m <- 100; n <- 24; rho <- 0.10
-z <- matrix(rnorm(G2*n), G2)
-lat <- rnorm(n)
-z[1:m, ] <- sqrt(rho)*matrix(rep(lat, each = m), m) + sqrt(1-rho)*z[1:m, ]
-grp <- rep(0:1, each = n/2)
-s_obs <- tstat(z, grp); iset <- seq_len(G2) %in% 1:m
-## Two statistics, two nulls each.
-##   gene permutation  - reshuffles SET MEMBERSHIP, keeping the statistics fixed.
-##                       Destroys the correlation among set genes.
-##   sample permutation- reshuffles GROUP LABELS and recomputes the statistics.
-##                       Genes keep their correlations, so the null is correct.
-mean_gene <- replicate(1000, mean(s_obs[sample(iset)]))
-mean_samp <- replicate(1000, {sp <- tstat(z, sample(grp)); mean(sp[iset])})
-es_of <- function(s, i) {r <- running_es(s, i); r[which.max(abs(r))]}
-es_gene <- replicate(500, es_of(s_obs, sample(iset)))
-es_samp <- replicate(500, {sp <- tstat(z, sample(grp)); es_of(sp, iset)})
-m_obs <- mean(s_obs[iset]); e_obs <- es_of(s_obs, iset)
-cat(sprintf("  one null dataset: %d genes, set of %d, rho = %.2f, n = %d\n",
-            G2, m, rho, n))
-cat(sprintf("  VIF = 1 + (m-1)*rho = %.1f, so the correct null SD for the set\n",
-            1 + (m-1)*rho))
-cat(sprintf("  MEAN statistic is sqrt(VIF) = %.2f times the independence null.\n\n",
-            sqrt(1 + (m-1)*rho)))
-cat(sprintf("  %-22s%12s%10s%12s\n", "statistic", "null", "SD", "p-value"))
-cat(sprintf("  %-22s%12s%10.4f%12.3f\n", "set mean t", "gene perm", sd(mean_gene),
-            (1 + sum(abs(mean_gene) >= abs(m_obs)))/1001))
-cat(sprintf("  %-22s%12s%10.4f%12.3f\n", "set mean t", "sample perm", sd(mean_samp),
-            (1 + sum(abs(mean_samp) >= abs(m_obs)))/1001))
-cat(sprintf("  %-22s%12s%10.4f%12.3f\n", "GSEA ES", "gene perm", sd(es_gene),
-            (1 + sum(abs(es_gene) >= abs(e_obs)))/501))
-cat(sprintf("  %-22s%12s%10.4f%12.3f\n", "GSEA ES", "sample perm", sd(es_samp),
-            (1 + sum(abs(es_samp) >= abs(e_obs)))/501))
-cat(sprintf("\n  set mean t : observed SD ratio %.2f  vs sqrt(VIF) = %.2f  <- matches\n",
-            sd(mean_samp)/sd(mean_gene), sqrt(1 + (m-1)*rho)))
-cat(sprintf("  GSEA ES    : observed SD ratio %.2f\n", sd(es_samp)/sd(es_gene)))
-cat("\n  For the set MEAN the theory is exact: the correlation-respecting null\n")
-cat("  is wider by almost exactly sqrt(VIF), which is the whole content of\n")
-cat("  eq. (29.5). The ES is a maximum of a bounded random walk rather than a\n")
-cat("  mean, so its null widens too but by a smaller, non-analytic factor -\n")
-cat("  a useful reminder that VIF quantifies the variance of an AVERAGE, and\n")
-cat("  does not transfer unchanged to every other statistic.\n")
-cat("\n  Sample permutation needs enough samples to permute: with n per group\n")
-cat("  below ~7 there are too few distinct label assignments for a two-sided\n")
-cat("  p to even reach 0.05, which is why small studies are pushed towards\n")
-cat("  `camera`-style analytic corrections instead.\n")
-
-#' ## 7. Selection bias: length, expression and set size
-
-#+ bias
-header("7. Detection bias: long, highly expressed genes win by default")
-set.seed(3906)
-G3 <- 6000
-len <- exp(rnorm(G3, log(2000), 0.6))          # gene length, bp
-expr <- exp(rnorm(G3, log(200), 1.1))          # mean count per sample
-## EVERY gene has exactly the same true log2 fold change. The only thing that
-## differs is PRECISION: counts scale with length x expression, and a Poisson
-## count of size mu has relative SE 1/sqrt(mu). So the standard error of the
-## log fold change shrinks for long, highly expressed genes.
-LFC_TRUE <- 0.35
-counts <- expr*(len/2000)
-se_lfc <- sqrt(2/counts) + 0.05                # +0.05: irreducible biological CV
-lfc_hat <- rnorm(G3, LFC_TRUE, se_lfc)
-p3 <- 2*pnorm(-abs(lfc_hat/se_lfc))
-de3 <- p3 < 0.05
-cat(sprintf("  %d genes, ALL with the same true log2 FC of %.2f.\n", G3, LFC_TRUE))
-cat(sprintf("  %d (%.0f%%) reach p < 0.05.\n\n", sum(de3), 100*mean(de3)))
-cat(sprintf("  %-26s%12s%12s\n", "", "DE genes", "non-DE"))
-cat(sprintf("  %-26s%12.0f%12.0f\n", "median length (bp)",
-            median(len[de3]), median(len[!de3])))
-cat(sprintf("  %-26s%12.0f%12.0f\n", "median expression",
-            median(expr[de3]), median(expr[!de3])))
-cat(sprintf("  %-26s%12.3f%12.3f\n", "median SE of logFC",
-            median(se_lfc[de3]), median(se_lfc[!de3])))
-cat("\n  No gene is more differential than any other, yet the DE list is\n")
-cat("  systematically enriched for long, highly expressed genes - purely\n")
-cat("  because they are measured more precisely. A pathway made of such genes\n")
-cat("  (ribosome, spliceosome, oxidative phosphorylation) will look enriched\n")
-cat("  for reasons that have nothing to do with biology.\n")
-cat("\n  `goseq` fixes this by fitting a spline for P(DE | length) and using a\n")
-cat("  length-weighted null instead of the plain hypergeometric. GSEA on a\n")
-cat("  ranked list is less affected but not immune, since power still shapes\n")
-cat("  the ranking that GSEA walks down.\n")
-cat("\n  Set SIZE is the other systematic bias:\n")
-cat(sprintf("  %-14s%16s%18s\n", "set size m", "VIF at rho=0.05", "independent genes"))
-for (mm in c(10, 50, 200, 1000))
-  cat(sprintf("  %-14d%16.1f%18.1f\n", mm, 1 + (mm-1)*0.05, mm/(1 + (mm-1)*0.05)))
-cat("  A 1000-gene GO term carries only ~20 genes' worth of INDEPENDENT\n")
-cat("  information. Restrict to sets of ~15-500 genes: smaller sets are\n")
-cat("  unstable, larger ones are both correlation-inflated and too vague to\n")
-cat("  interpret even when real.\n")
-
-#' ## 8. Multiple testing across overlapping sets
-
-#+ multiple
-header("8. Thousands of OVERLAPPING sets")
-set.seed(3907)
-## Build a GO-like hierarchy: one broad parent term, split into children, split
-## again into grandchildren. A parent contains every gene of its descendants,
-## so these tests are not remotely independent.
-G8 <- 5000
-parent <- 1:600
-children <- split(parent, rep(1:6, each = 100))
-grandkids <- unlist(lapply(children, function(ch) split(ch, rep(1:4, each = 25))),
-                    recursive = FALSE)
-## Plus 1000 unrelated background terms, as a real MSigDB run would have.
-others <- lapply(1:1000, function(i) sample(601:G8, sample(20:200, 1)))
-sets <- c(list(parent = parent), children, grandkids, others)
-names(sets) <- c("parent", paste0("child", 1:6),
-                 paste0("grand", 1:24), paste0("bg", 1:1000))
-## ONE biological truth: a single child term (100 genes) is really affected.
-## Its 4 grandchildren are subsets of it, and `parent` contains it - so those
-## 5 other terms are enriched purely by inclusion, not by separate biology.
-truth8 <- rep(0, G8); truth8[children[[1]]] <- 2.0
-s8 <- rnorm(G8, truth8)
-p8 <- sapply(sets, function(g) {
-  ov <- intersect(which(2*pnorm(-abs(s8)) < 0.05), g)
-  de <- which(2*pnorm(-abs(s8)) < 0.05)
-  phyper(length(ov) - 1, length(g), G8 - length(g), length(de), lower.tail = FALSE)
-})
-padj8 <- p.adjust(p8, "BH")
-sig <- names(padj8)[padj8 < 0.05]
-cat(sprintf("  %d sets tested. TRUTH: exactly ONE 100-gene term (child1) is\n",
-            length(sets)))
-cat("  affected. Every other term is either disjoint from it or related to it\n")
-cat("  only by containment.\n")
-cat(sprintf("  %-40s%14s\n", "", "discoveries"))
-cat(sprintf("  %-40s%14d\n", "raw p < 0.05", sum(p8 < 0.05)))
-cat(sprintf("  %-40s%14d\n", "BH q < 0.05", sum(padj8 < 0.05)))
-cat(sprintf("  %-40s%14d\n", "BY q < 0.05", sum(p.adjust(p8, "BY") < 0.05)))
-cat(sprintf("  %-40s%14d\n", "Bonferroni", sum(p.adjust(p8, "bonferroni") < 0.05)))
-lineage <- c("parent", "child1", paste0("grand", 1:4))
-cat(sprintf("\n  BH-significant terms (%d): %s\n", length(sig),
-            paste(sig, collapse = ", ")))
-cat(sprintf("  in the child1 lineage : %d\n", sum(sig %in% lineage)))
-cat(sprintf("  outside it (genuine false positives): %d\n", sum(!sig %in% lineage)))
-cat("\n  Almost every discovery is the true term, one of its ANCESTORS, or one\n")
-cat("  of its CHILDREN - all significant only because they share genes with\n")
-cat("  child1. The FDR control is not wrong: these sets really are enriched.\n")
-cat("  But reporting them as separate discoveries multiplies ONE biological\n")
-cat("  finding into several, which is how enrichment tables end up with 40\n")
-cat("  rows that all say 'immune response'.\n")
-cat("\n  Two separate issues, often confused:\n")
-cat("    VALIDITY - BH assumes positive regression dependence (Topic 6). GO's\n")
-cat("      nesting induces exactly that, so BH is fine. BY is valid under any\n")
-cat("      dependence but is far too conservative to be worth it here.\n")
-cat("    INTERPRETATION - the discoveries are REDUNDANT. Collapse them before\n")
-cat("      counting: topGO's `elim`/`weight` algorithms test a term\n")
-cat("      conditional on its children, and REVIGO-style semantic clustering\n")
-cat("      groups terms after the fact. Report the most specific significant\n")
-cat("      term in each lineage, not the whole lineage.\n")
-
-#' ## 9. Figure
-
-#+ figure
-png(file.path(OUT, "gene_set_enrichment.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-plot(res, type = "l", col = "steelblue", lwd = 2, xlab = "rank in ordered list",
-     ylab = "running ES", main = sprintf("GSEA walk (ES = %+.3f)", es))
-abline(h = 0, lty = 3)
-rug(which(in_set[order(stat, decreasing = TRUE)]), col = "firebrick", lwd = 0.5)
-hist(null_es, breaks = 40, col = adjustcolor("grey60", 0.7), border = "white",
-     main = "Gene-permutation null", xlab = "ES")
-abline(v = es, col = "firebrick", lwd = 2)
-plot(density(mean_samp), col = "firebrick", lwd = 2, xlab = "set mean t",
-     main = "Correlation widens the null", ylim = c(0, max(density(mean_gene)$y)))
-lines(density(mean_gene), col = "steelblue", lwd = 2)
-legend("topright", c("sample perm.","gene perm."), col = c("firebrick","steelblue"),
-       lwd = 2, bty = "n", cex = 0.7)
-curve(1 + (x - 1)*0.05, 1, 500, col = "firebrick", lwd = 2, log = "x",
-      xlab = "set size m", ylab = "VIF", main = "Eq. (29.5): VIF = 1+(m-1)rho")
-curve(1 + (x - 1)*0.02, 1, 500, col = "steelblue", lwd = 2, add = TRUE)
-legend("topleft", c("rho = 0.05","rho = 0.02"), col = c("firebrick","steelblue"),
-       lwd = 2, bty = "n", cex = 0.7)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "gene_set_enrichment.png"), "\n")
-
-#' # PROBLEMS
+#' **What you see.** For the changed set, members cluster at the top of the
+#' ranking (ticks at the bottom) and the running sum climbs to a high peak; for
+#' the null set the members are spread out and the sum wanders near 0. Sample
+#' permutation keeps gene-gene correlation, so it gives a self-contained test
+#' (29.2) that is valid for co-regulated sets.
 #'
-#' ### Problem 1: The background set
+#' ## 5. Detectability bias
 #'
-#' You profile brain tissue; 12,000 of 20,000 genes are expressed. A neuronal
-#' pathway (200 genes, 190 expressed in brain) overlaps your 400-gene DE list
-#' in 20 genes. Compute ORA with the whole genome vs the expressed genes.
+#' **What this cell does.** Gives each gene a length; long genes have more
+#' reads and so less noise. Changes are placed at random, independent of
+#' length. Plots the fraction of truly changed genes detected by length decile,
+#' and the ORA p-value of a set made of the 50 longest genes. **Output:** a
+#' figure.
+
+#+ detect
+len_g <- rlnorm(G, 8, 0.8); sd_g <- 1 / sqrt(len_g / median(len_g))                  # longer gene, less noise
+true_de <- runif(G) < 0.1
+E5 <- sweep(matrix(rnorm(n * G), n), 2, sd_g, "*") + outer(grp, ifelse(true_de, 0.8, 0))
+t5 <- fast_t(E5, grp); sig5 <- abs(t5) > 2.1
+dec <- findInterval(len_g, quantile(len_g, seq(0.1, 0.9, 0.1)))
+det <- sapply(0:9, function(d) mean(sig5[true_de & dec == d]))
+longest <- order(-len_g)[1:50]
+p_long <- phyper(sum(sig5[longest]) - 1, 50, G - 50, sum(sig5), lower.tail = FALSE)
+show_plot("detectability", function() {
+  plot(1:10, det, type = "o", pch = 19, col = COL["purple"], xlab = "gene length decile (short to long)", ylab = "fraction of true changes detected",
+       main = sprintf("Long genes are easier to detect; 'longest 50' set ORA p = %.1e", p_long), cex.main = 0.85)
+}, width = 6.5, height = 3.8)
+cat(sprintf("true change rate: longest-50 set %.2f, all genes %.2f\n", mean(true_de[longest]), mean(true_de)))
+
+#' **What you see.** Power rises steeply with gene length, so a set of long
+#' genes collects more significant genes and can look "enriched" although its
+#' true change rate is the same as everyone else's. Tools such as `goseq`
+#' correct ORA for this.
+#'
+#' # Problems
+#'
+#' ## Problem 1: A hypergeometric p-value
+#'
+#' **Your task.** $N = 100$ genes, a set of $K = 10$, a list of $n = 20$, and
+#' an overlap of $k = 5$. Compute $p = \Pr(X \ge 5)$ (eq. (29.1)); what overlap
+#' is expected by chance?
+#'
+#' **What you should see.** Expected 2; $p = 0.0255$.
 
 #+ problem1
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  N1 <- 100; K1 <- 10; n1 <- 20; k1 <- 5
+  cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K1, N1 - K1, .___, lower.tail = FALSE)))
+})
+## SOLUTION (uncomment to check)
+# N1 <- 100; K1 <- 10; n1 <- 20; k1 <- 5
+# cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K1, N1 - K1, n1, lower.tail = FALSE)))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# k <- 20; n <- 400
-# cat(sprintf("  %-34s%8s%8s%12s%10s\n","background","N","K","expected","p"))
-# for (bg in list(c("whole genome", 20000, 200), c("expressed in brain", 12000, 190))) {
-#   Nb <- as.numeric(bg[2]); Kb <- as.numeric(bg[3])
-#   cat(sprintf("  %-34s%8.0f%8.0f%12.2f%10.2e\n", bg[1], Nb, Kb, n*Kb/Nb,
-#               phyper(k - 1, Kb, Nb - Kb, n, lower.tail = FALSE)))
-# }
-#
-# ## The genome background asks 'are these genes over-represented relative to
-# ## ALL human genes?' - and neuronal genes are, in brain, trivially. The
-# ## correct background is the set of genes that could have entered the DE list
-# ## at all: those that passed your expression filter and were actually tested.
-# ## The genome background is the commonest reason a pathway analysis
-# ## returns 'neuron differentiation' from a brain experiment.
-
-#' ### Problem 2: Set size and the VIF
+#' **Explanation.** "sf(k - 1)" / "lower.tail = FALSE at k - 1" gives
+#' $\Pr(X \ge k)$; forgetting the $-1$ gives $\Pr(X > k)$.
 #'
-#' Measure the false positive rate of a competitive test under a global null
-#' with rho = 0.05, for set sizes 20, 100 and 400. Compare to eq. (29.5).
+#' ## Problem 2: How much does correlation inflate the set statistic?
+#'
+#' **Your task.** A set of $m = 100$ genes has mean inter-gene correlation
+#' 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../glossary.md#test-statistic).
+#'
+#' **What you should see.** VIF 5.95; statistic inflated 2.44-fold.
 
 #+ problem2
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  m2 <- 100; rho2 <- 0.05
+  vif <- 1 + (m2 - 1) * .___
+  cat(sprintf("VIF = %.2f;  z inflated %.2fx\n", vif, sqrt(vif)))
+})
+## SOLUTION (uncomment to check)
+# m2 <- 100; rho2 <- 0.05
+# vif <- 1 + (m2 - 1) * rho2
+# cat(sprintf("VIF = %.2f;  z inflated %.2fx\n", vif, sqrt(vif)))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# set.seed(77)
-# cat(sprintf("  %-12s%12s%16s\n", "set size m", "VIF (29.5)", "self-cont. FPR"))
-# for (m_ in c(20, 100, 400)) {
-#   hits <- 0; R <- 120
-#   for (i in 1:R) {
-#     nn <- 20; Gg <- 2000
-#     zz <- matrix(rnorm(Gg*nn), Gg); la <- rnorm(nn)
-#     zz[1:m_, ] <- sqrt(0.05)*matrix(rep(la, each = m_), m_) + sqrt(0.95)*zz[1:m_, ]
-#     gg <- rep(0:1, each = nn/2)
-#     ss <- tstat(zz, gg)
-#     hits <- hits + (t.test(ss[1:m_])$p.value < 0.05)
-#   }
-#   cat(sprintf("  %-12d%12.1f%15.0f%%\n", m_, 1 + (m_-1)*0.05, 100*hits/R))
-# }
-#
-# ## The FPR climbs with set size exactly as VIF = 1 + (m-1)*rho predicts,
-# ## because the effective number of independent genes is m/VIF, not m. A
-# ## 400-gene set at rho = 0.05 carries only ~20 genes' worth of independent
-# ## information. This is why big, vague GO terms dominate enrichment results.
-
-#' ### Problem 3: Leading edge, and what it is not
+#' **Explanation.** A tiny average correlation matters because it multiplies
+#' $m - 1$: the same design effect as in Module 01.
 #'
-#' Extract the leading-edge genes (those before the ES peak) from section 3.
-#' What fraction of the true pathway do they recover, and how stable are they?
+#' ## Problem 3: Redundant sets
+#'
+#' **Your task.** Two significant pathways have 50 and 40 genes and share 30.
+#' Compute their Jaccard overlap $|A\cap B|/|A\cup B|$.
+#'
+#' **What you should see.** 0.50: largely the same finding, reported twice.
 
 #+ problem3
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  a3 <- 50; b3 <- 40; both <- 30
+  cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - .___)))
+})
+## SOLUTION (uncomment to check)
+# a3 <- 50; b3 <- 40; both <- 30
+# cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - both)))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# o <- order(stat, decreasing = TRUE)
-# peak <- which.max(abs(res))
-# lead <- o[1:peak][in_set[o[1:peak]]]
-# cat(sprintf("  ES peak at rank %d; leading edge = %d genes\n", peak, length(lead)))
-# cat(sprintf("  recovers %.0f%% of the %d true pathway genes\n",
-#             100*length(lead)/length(pathway), length(pathway)))
-# set.seed(5)
-# jac <- replicate(30, {
-#   s2 <- rnorm(G, truth)                     # a replicate experiment
-#   r2 <- running_es(s2, in_set); o2 <- order(s2, decreasing = TRUE)
-#   l2 <- o2[1:which.max(abs(r2))][in_set[o2[1:which.max(abs(r2))]]]
-#   length(intersect(lead, l2))/length(union(lead, l2))
-# })
-# cat(sprintf("  Jaccard overlap with 30 replicate experiments: %.2f (SD %.2f)\n",
-#             mean(jac), sd(jac)))
-#
-# ## The leading edge is UNSTABLE: repeat the experiment and you get a
-# ## substantially different gene list, because which genes fall before the peak
-# ## depends on noise in the ranking. Treat it as a hypothesis-generating
-# ## summary of WHY a set scored, never as 'the genes driving the pathway'.
-
+#' **Explanation.** Report leading-edge genes and collapse overlapping sets;
+#' pathway names are not independent discoveries.
+#'
 #' ## What to take away
 #'
-#' 1. The **background** is the genes you could have detected. Nothing else.
-#' 2. ORA discards the ranking and hinges on an arbitrary cutoff; prefer a
-#'    rank-based test when effects are coordinated and modest.
-#' 3. Know whether your test is **competitive** or **self-contained** - they
-#'    answer different questions and disagree on a global shift.
-#' 4. Inter-gene correlation inflates competitive tests by
-#'    $\mathrm{VIF} = 1+(m-1)\bar\rho$ - the design effect again. Use `camera`
-#'    or permute **samples**, not genes.
-#' 5. Length and expression bias the DE list; `goseq` reweights for it.
-#' 6. BH across overlapping GO terms is valid but the terms are redundant -
-#'    collapse before counting.
+#' 1. The universe for ORA is the tested, detectable genes.
+#' 2. Know which null you test: self-contained (permute samples) or competitive
+#'    (permute genes, with a correlation correction such as CAMERA).
+#' 3. Inter-gene correlation inflates naive set statistics by the VIF (29.5).
+#' 4. Prefer rank-based methods over thresholded lists; correct for
+#'    detectability; collapse redundant sets.
 #'
-#' **Next:** `30_networks_and_multiomics.R`
+#' **Next:** [Applied 30](30_networks_and_multiomics.nb.html).

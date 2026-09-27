@@ -1,587 +1,366 @@
 ---
-title: "Module 36 - Modern multiple testing: weighting, e-values, knockoffs"
-output: html_document
+title: "Module 36 - [Multiple testing](../../../glossary.md#multiple-testing) beyond Benjamini-Hochberg"
+output: html_notebook
 ---
 
+# Module 36: Multiple testing beyond Benjamini-Hochberg
+
 **Curriculum link:** `stats.md` -> Topic 36, equations (36.1)-(36.6)
-**Assumes:** Module 08.
+([Topic 36](../../../stats.md#topic-36-multiple-testing-beyond-benjamini-hochberg))
+**Assumes:** `08`.
+
+**Next:** [Module 37 Measurement error](37_measurement_error_and_regression.nb.html).
 
 ## What you will learn
 
-1. **Weighted BH (36.1)** and why the weights must not come from the p-values.
-2. **IHW (36.2)**: independent filtering is a blunt weight, and a smooth one
-   recovers the power the blunt one throws away.
-3. What BH actually promises under dependence, and what it does not.
-4. **E-values (36.3)** and **e-BH (36.4)**: FDR control under *any* dependence.
-5. **Knockoffs (36.5)-(36.6)**: FDR control when the features are correlated
-   and no p-value is available.
+| Statistics | R |
+|---|---|
+| [weighted BH](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (36.1); covariate-based weights with cross-fitting, eq. (36.2) | binning a [covariate](../../../glossary.md#covariate); per-bin estimates |
+| why weights must not peek at the [p-values](../../../glossary.md#p-value) | repeated simulation of an error rate |
+| what BH promises under dependence: the [FDP](../../../glossary.md#false-discovery-proportion) lottery | a shared factor to create [correlation](../../../glossary.md#correlation) |
+| [e-values](../../../glossary.md#e-value-multiple-testing) and e-BH, eq. (36.3)-(36.4) | likelihood-ratio e-values |
+| [knockoffs](../../../glossary.md#knockoff-filter), eq. (36.5)-(36.6) | building fake copies of features |
 
-```{r setup, message = FALSE}
-MODULE_NAME <- "36_modern_multiple_testing"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-ALPHA <- 0.05
+The story: [BH](../../../glossary.md#benjamini-hochberg) treats every gene alike and says nothing about how
+variable the realised false discovery proportion is. When some genes are more
+likely to be real, or tests are correlated, or features are selected in a
+regression, there are better tools.
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("36_modern_multiple_testing")
+set.seed(36)
+
+bh <- function(p, alpha = 0.05) p.adjust(p, "BH") <= alpha   # TRUE for rejected hypotheses
 ```
 
-Benjamini-Hochberg, returned as a logical vector rather than adjusted
-p-values, because everything below reasons about the REJECTION SET.
+## 1. A screen in which power depends on a covariate
 
-```{r}
-bh <- function(p, alpha = ALPHA) {
-  m <- length(p); o <- order(p)
-  passed <- p[o] <= alpha * seq_len(m) / m
-  k <- if (any(passed)) max(which(passed)) else 0L
-  rej <- logical(m); if (k > 0) rej[o[seq_len(k)]] <- TRUE
-  rej
-}
-```
+In RNA-seq, highly expressed genes have more reads, so a real change is easier
+to detect. Mean expression is known **before** testing and is unrelated to
+the p-value when the null is true: an ideal covariate.
 
-Weighted BH, eq. (36.1). Weights must average to 1 and be independent of
-the p-values. A weight of zero removes the hypothesis entirely.
-
-```{r}
-weighted_bh <- function(p, w, alpha = ALPHA) {
-  w <- w / mean(w)
-  pw <- ifelse(w > 0, p / pmax(w, 1e-12), Inf)
-  bh(pw, alpha)
-}
-
-fdp_tpr <- function(rej, truth)
-  c(fdp = sum(rej & !truth) / max(sum(rej), 1),
-    tpr = sum(rej & truth) / max(sum(truth), 1))
-```
-
-## 1. A screen where power depends on a covariate
-
-In RNA-seq a gene's mean expression predicts how much power it has, and is
-independent of its p-value when the gene is null. That is exactly the
-situation weighting is built for.
+**What this cell does.** Simulates 10,000 genes with log10 mean expression
+between 0 and 4; 10% are truly changed, with a signal that grows with
+expression; computes [two-sided](../../../glossary.md#one-sided-and-two-sided-tests) z-test p-values and draws their [histograms](../../../glossary.md#histogram) in
+three expression bands. **Output:** a figure.
 
 ```{r screen}
-header("1. A screen in which power varies with an observable covariate")
-simulate_screen <- function(m = 8000, pi1 = 0.10, seed = 0) {
-  set.seed(seed)
-  mu <- exp(rnorm(m, 3.0, 1.8))          # covariate: mean expression
-  se <- 1 / sqrt(mu) + 0.05              # precision improves with expression
-  is_de <- runif(m) < pi1
-  effect <- ifelse(is_de, rnorm(m, 0, 0.55), 0)
-  z <- (effect + rnorm(m, 0, se)) / se
-  list(p = 2 * pnorm(-abs(z)), truth = is_de, cov = mu)
-}
-S <- simulate_screen(seed = 1)
-p <- S$p; truth <- S$truth; cov_ <- S$cov
-cat(sprintf("  %s hypotheses, %s truly non-null (%.1f%%)\n",
-            format(length(p), big.mark = ","), format(sum(truth), big.mark = ","),
-            100 * mean(truth)))
-cat(sprintf("  covariate (mean expression) spans %.1f to %s\n",
-            min(cov_), format(round(max(cov_)), big.mark = ",")))
-cat("\n  power is not spread evenly across the covariate:\n")
-cat(sprintf("  %-22s%10s%10s%10s\n", "expression quartile", "features",
-            "true DE", "p<0.05"))
-qs <- quantile(cov_, c(0, .25, .5, .75, 1))
-for (i in 1:4) {
-  m_ <- cov_ >= qs[i] & cov_ <= qs[i + 1]
-  cat(sprintf("  %-22s%10s%10s%10.3f\n", paste0("Q", i),
-              format(sum(m_), big.mark = ","),
-              format(sum(truth[m_]), big.mark = ","), mean(p[m_] < 0.05)))
-}
-cat("\n  The covariate is informative about POWER but, for a null feature,
-  carries no information about the p-value. That is the condition eq. (36.1)
-  needs.\n")
+m <- 10000
+logmean <- runif(m, 0, 4); true <- runif(m) < 0.1
+z <- rnorm(m, ifelse(true, 0.5 + 0.9 * logmean, 0), 1)
+p <- 2 * pnorm(-abs(z))
+band <- findInterval(logmean, c(4 / 3, 8 / 3))
+show_plot("p_by_covariate", function() {
+  par(mfrow = c(1, 3))
+  for (b in 0:2) hist(p[band == b], breaks = 20, col = COL["blue"], border = "white", xlab = "p-value", ylab = "genes",
+                      main = paste(c("low", "middle", "high")[b + 1], "mean expression"))
+}, width = 11, height = 3.5)
 ```
 
-## 2. Independent filtering is a weight of zero or one
+**What you see.** All three bands have the same flat floor (the true nulls),
+but the spike near 0 grows with expression: the low band carries almost no
+detectable signal and only adds to the multiple-testing burden.
 
-```{r filtering}
-header("2. BH, filtering, and what filtering throws away")
-cat(sprintf("  %-40s%9s%8s%8s\n", "procedure", "discov.", "FDP", "power"))
-rej_bh <- bh(p); ft <- fdp_tpr(rej_bh, truth)
-cat(sprintf("  %-40s%9d%8.3f%8.3f\n", "BH on everything", sum(rej_bh),
-            ft[1], ft[2]))
-for (q in c(0.2, 0.4, 0.6)) {
-  keep <- as.numeric(cov_ >= quantile(cov_, q))
-  rj <- weighted_bh(p, keep); f_ <- fdp_tpr(rj, truth)
-  cat(sprintf("  %-40s%9d%8.3f%8.3f\n",
-              sprintf("independent filtering, drop bottom %.0f%%", 100 * q),
-              sum(rj), f_[1], f_[2]))
+## 2. Filtering and weighting
+
+**Weighted BH.** Give hypothesis $i$ a weight $w_i \ge 0$ with (eq. (36.1))
+
+$$\frac1m\sum_{i=1}^m w_i = 1$$
+
+where $m$ is the number of hypotheses, and apply BH to $p_i/w_i$. A weight of
+2 halves a p-value; the average must be 1 so the error budget balances. [FDR](../../../glossary.md#false-discovery-rate)
+control holds for any weights chosen **independently of the p-values**.
+
+**Independent filtering** is the special case of weights 0 (dropped) or a
+constant. **IHW** learns smooth weights by cross-weighting (eq. (36.2)):
+hypotheses are split into folds and the weights for fold $k$ are learned only
+from the other folds. IHW chooses weights that maximise rejections; to keep
+the code short we use a simpler rule with the same cross-fitting: weight each
+expression bin by its estimated fraction of real effects,
+$\hat\pi_1 = 1 - \hat\pi_0$ (Storey, eq. (8.9)), learned on the other fold.
+
+**What this cell does.** Compares plain BH, filtering out the lowest 40% of
+expression, and cross-fitted weights (10 bins, 2 folds). Because this is a
+simulation we know the truth and can compute each method's FDP.
+**Output:** a two-panel figure and a table.
+
+```{r weighting}
+bins <- findInterval(logmean, quantile(logmean, seq(0.1, 0.9, 0.1)))   # 10 bins, 0..9
+fold <- sample(0:1, m, replace = TRUE)
+w <- numeric(m)
+for (k in 0:1) {
+  other <- fold != k
+  pi1 <- sapply(0:9, function(b) max(0, 1 - mean(p[other & bins == b] > 0.5) / 0.5))
+  wk <- pi1[bins[fold == k] + 1] + 0.01
+  w[fold == k] <- wk / mean(wk)                          # mean weight 1 within the fold (36.1)
 }
-cat("\n  Filtering is weighted BH with weights in {0, c}: a hypothesis is either
-  in the family or removed from it. It helps, and the FDP stays controlled,
-  because the filter statistic is independent of the p-value under the null.
-
-  But a hard cut throws away the gradient. A feature just below the threshold
-  gets weight zero; one just above gets full weight. Nothing about the biology
-  changes at that line.\n")
+keep <- logmean > quantile(logmean, 0.4)
+filt <- rep(FALSE, m); filt[keep] <- bh(p[keep])
+res <- list("BH" = bh(p), "filter lowest 40%, then BH" = filt, "weighted BH (cross-fitted)" = bh(p / w))
+tab <- data.frame(discoveries = sapply(res, sum), true_discoveries = sapply(res, function(r) sum(r & true)),
+                  FDP = sapply(res, function(r) sum(r & !true) / max(1, sum(r))))
+show_plot("weighting", function() {
+  par(mfrow = c(1, 2)); par(mar = c(4.5, 4.5, 3, 1))
+  plot(logmean, w, pch = 19, cex = 0.2, col = ifelse(fold == 0, COL["blue"], COL["orange"]), xlab = "log10 mean expression",
+       ylab = "weight w_i", main = "Learned weights (colour = fold)")
+  par(mar = c(4.5, 13, 3, 1))
+  barplot(t(cbind(tab$true_discoveries, tab$discoveries - tab$true_discoveries)), horiz = TRUE, names.arg = rownames(tab), las = 1,
+          col = COL[c("green", "red")], xlab = "discoveries at FDR 0.05", main = "More power, same error rate", cex.names = 0.8)
+  legend("bottomright", c("true", "false"), fill = COL[c("green", "red")], bty = "n", cex = 0.8)
+}, width = 10, height = 3.8)
+show_table(tab)
 ```
 
-## 3. IHW: learn a smooth weight, eq. (36.2)
+**What you see.** The weights rise with expression, as the p-value histograms
+suggested. Filtering and weighting both find more real genes than plain BH,
+and their FDP stays near or below 0.05. Weighting keeps the low-expression
+genes in play with a small weight instead of discarding them.
 
-Stratify on the covariate, estimate how much signal each stratum carries,
-and weight accordingly. The estimate for each fold uses only the *other*
-folds, which keeps the weights independent of the p-values they act on.
+## 3. The trap: weights that peek at the p-values
 
-```{r ihw}
-header("3. Independent hypothesis weighting (36.2)")
-storey_pi0 <- function(pv, lam = 0.5) {
-  if (!length(pv)) return(1)
-  min(1, mean(pv > lam) / (1 - lam))
+**What this cell does.** On data with **no** real effects (1,000 genes, all
+null), a "clever" rule gives weight 5 to genes with $p < 0.1$ and rescales the
+rest so the mean is 1. Repeats 1,000 times and counts how often at least one
+gene is declared significant; with all nulls true this equals the FDR.
+**Output:** a figure.
+
+```{r peeking}
+any_rejection <- function(peek) {
+  p0 <- runif(1000)
+  if (!peek) return(any(bh(p0)))
+  small <- p0 < 0.1; w0 <- ifelse(small, 5, (1000 - 5 * sum(small)) / sum(!small))   # mean weight 1
+  any(bh(p0 / w0))
 }
-ihw <- function(p, covariate, alpha = ALPHA, n_strata = 8, n_folds = 5,
-                seed = 0) {
-  set.seed(seed)
-  m <- length(p)
-  edges <- quantile(covariate, seq(0, 1, length.out = n_strata + 1))
-  edges[length(edges)] <- edges[length(edges)] + 1e-9
-  stratum <- pmin(pmax(findInterval(covariate, edges), 1), n_strata)
-  fold <- sample(rep_len(1:n_folds, m))
-  w <- rep(1, m)
-  for (k in 1:n_folds) {
-    other <- fold != k
-    sig <- sapply(1:n_strata,
-                  function(g) 1 - storey_pi0(p[other & stratum == g]))
-    sig <- pmax(sig, 1e-3); sig <- sig / mean(sig)   # eq. (36.1): mean 1
-    w[fold == k] <- sig[stratum[fold == k]]
-  }
-  list(rej = weighted_bh(p, w, alpha), w = w, stratum = stratum)
-}
-I <- ihw(p, cov_, seed = 2); fi <- fdp_tpr(I$rej, truth)
-best_q <- c(0.2, 0.4, 0.6)[which.max(sapply(c(0.2, 0.4, 0.6), function(q)
-  fdp_tpr(weighted_bh(p, as.numeric(cov_ >= quantile(cov_, q))), truth)[2]))]
-kb <- weighted_bh(p, as.numeric(cov_ >= quantile(cov_, best_q)))
-fb <- fdp_tpr(kb, truth)
-cat(sprintf("  %-40s%9s%8s%8s\n", "procedure", "discov.", "FDP", "power"))
-cat(sprintf("  %-40s%9d%8.3f%8.3f\n", "BH", sum(rej_bh), ft[1], ft[2]))
-cat(sprintf("  %-40s%9d%8.3f%8.3f\n",
-            sprintf("best filter (drop bottom %.0f%%)", 100 * best_q),
-            sum(kb), fb[1], fb[2]))
-cat(sprintf("  %-40s%9d%8.3f%8.3f\n", "IHW (36.2)", sum(I$rej), fi[1], fi[2]))
-wm <- sapply(1:8, function(g) mean(I$w[I$stratum == g]))
-cat("\n  learned weights by covariate stratum (low to high expression):\n   ")
-cat(sprintf("%7.2f", wm), "\n", sep = "")
-cat("\n  The weights rise with expression, because that is where the signal is.
-  No hypothesis is discarded; the low-expression strata simply need stronger
-  evidence. IHW finds more than BH and more than the best hard filter, at the
-  same realised FDP.\n")
+fdr <- c("BH" = mean(replicate(1000, any_rejection(FALSE))),
+         "weights from the same p-values" = mean(replicate(1000, any_rejection(TRUE))))
+show_plot("peeking", function() {
+  par(mar = c(4.5, 14, 3, 1))
+  barplot(rev(fdr), horiz = TRUE, las = 1, col = COL[c("red", "blue")], xlab = "FDR when every null is true (target 0.05)",
+          main = "Peeking at the p-values breaks the guarantee")
+  abline(v = 0.05, lty = 2)
+}, width = 6, height = 3.2)
+print(fdr)
 ```
 
-## 4. The trap: weights that peek at the p-values
+**What you see.** BH holds 0.05; the peeking rule roughly quadruples the
+error rate. Covariates must be fixed before testing and independent of the
+p-values under the null (mean expression, not [fold change](../../../glossary.md#fold-change-and-log-fold-change) or [variance](../../../glossary.md#variance)
+computed with the group labels).
 
-```{r trap}
-header("4. Weights must not come from the p-values they weight")
-cheat_w <- 1 / pmax(p, 1e-8)
-rej_cheat <- weighted_bh(p, cheat_w); fc <- fdp_tpr(rej_cheat, truth)
-cat(sprintf("  %-42s%9d%8.3f\n", "weights from the covariate (IHW)",
-            sum(I$rej), fi[1]))
-cat(sprintf("  %-42s%9d%8.3f\n", "weights from the p-values themselves",
-            sum(rej_cheat), fc[1]))
-S0 <- simulate_screen(pi1 = 0, seed = 7)
-cat("\n  On a screen with NO non-null features at all:\n")
-cat(sprintf("  %-42s%9d discoveries\n", "BH", sum(bh(S0$p))))
-cat(sprintf("  %-42s%9d discoveries\n", "IHW",
-            sum(ihw(S0$p, S0$cov, seed = 3)$rej)))
-cat(sprintf("  %-42s%9d discoveries\n", "weights from the p-values",
-            sum(weighted_bh(S0$p, 1 / pmax(S0$p, 1e-8)))))
-cat("\n  Weighting by the p-value inflates the FDP, and on a pure null it
-  manufactures discoveries from nothing. The rule in eq. (36.1) is not a
-  technicality: the weights carry no information about the outcome, or the
-  guarantee is void.
+## 4. Under dependence, the FDP is a lottery
 
-  A covariate is admissible if, for a NULL feature, it tells you nothing about
-  the p-value. Mean expression, feature variance and prior published evidence
-  qualify. The observed effect size does not.\n")
-```
+BH controls the *expected* FDP (the FDR) under [independence](../../../glossary.md#independence-of-observations) and positive
+dependence. With strongly correlated tests the FDR can still be near its
+target on average while the FDP of any single experiment varies wildly.
 
-## 5. What BH promises under dependence
-
-BH controls the **expected** FDP. Under dependence the expectation still
-holds but the spread widens, and you only ever run the experiment once.
+**What this cell does.** 500 experiments of 1,000 tests (10% real, shift 3),
+once independent and once with a shared factor giving correlation 0.8 between
+[test statistics](../../../glossary.md#test-statistic). Plots the FDP distribution. **Output:** a figure.
 
 ```{r dependence}
-header("5. Under dependence, the FDP becomes a lottery")
-correlated_screen <- function(m = 2000, pi1 = 0.1, rho = 0, n_blocks = 40,
-                              seed = 0) {
-  set.seed(seed)
-  per <- m %/% n_blocks
-  shared <- rnorm(n_blocks)
-  z <- as.vector(sqrt(rho) * rep(shared, each = per) +
-                   sqrt(1 - rho) * rnorm(m))
-  is_de <- runif(m) < pi1
-  z <- z + is_de * rnorm(m, 3.0, 0.5)
-  list(p = 2 * pnorm(-abs(z)), truth = is_de)
+fdp_run <- function(rho) {
+  tr <- 1:1000 <= 100
+  zz <- 3 * tr + sqrt(rho) * rnorm(1) + sqrt(1 - rho) * rnorm(1000)
+  r <- bh(2 * pnorm(-abs(zz)))
+  sum(r & !tr) / max(1, sum(r))
 }
-cat(sprintf("  %-8s%11s%12s%12s%12s\n", "rho", "mean FDP", "SD of FDP",
-            "FDP > 0.10", "FDP > 0.20"))
-for (rho in c(0.0, 0.3, 0.7)) {
-  fdps <- sapply(1:300, function(i) {
-    cs <- correlated_screen(rho = rho, seed = 1000 + i)
-    fdp_tpr(bh(cs$p), cs$truth)[1]
-  })
-  cat(sprintf("  %-8.1f%11.3f%12.3f%11.1f%%%11.1f%%\n", rho, mean(fdps),
-              sd(fdps), 100 * mean(fdps > 0.10), 100 * mean(fdps > 0.20)))
-}
-cat("\n  The mean column stays controlled: BH is valid here, because
-  equicorrelated positive dependence satisfies PRDS. Read the other three
-  columns.
-
-  As dependence grows, the FDP of a SINGLE experiment becomes wildly variable.
-  At rho = 0.7 a substantial fraction of runs exceed twice the nominal rate.
-  \"FDR = 5%\" is a statement about the average over experiments you will never
-  run. Your gene list is one draw from that distribution.\n")
+fdps <- list("0" = replicate(500, fdp_run(0)), "0.8" = replicate(500, fdp_run(0.8)))
+show_plot("fdp_dependence", function() {
+  br <- seq(0, 1, length.out = 41)
+  h <- lapply(fdps, function(f) hist(f, br, plot = FALSE)$counts)
+  plot(NA, xlim = c(0, 1), ylim = c(1, 500), log = "y", xlab = "false discovery proportion in one experiment",
+       ylab = "experiments (log scale)", main = "Same FDR target, very different FDP spread")
+  for (i in 1:2) rect(br[-41], 1, br[-1], pmax(h[[i]], 1), col = adjustcolor(COL[c("blue", "red")[i]], 0.6), border = NA)
+  abline(v = 0.05, lty = 2)
+  legend("topright", sprintf("correlation %s: mean FDP %.3f", names(fdps), sapply(fdps, mean)),
+         fill = adjustcolor(COL[c("blue", "red")], 0.6), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
 ```
 
-## 6. E-values and e-BH, eq. (36.3)-(36.4)
+**What you see.** With independent tests the FDP is always close to 0.05 or
+below. With correlated tests most experiments have an FDP near 0 but some
+have a large one; the average still looks fine. An FDR guarantee is about the
+average over experiments, not about yours.
 
-An e-value is calibrated by its **mean** rather than its tail. That single
-change buys FDR control under arbitrary dependence.
+## 5. E-values and e-BH
 
-$$\mathbb{E}_{H_0}[e]\le 1 \qquad (36.3)$$
+An **e-value** is a non-negative statistic whose mean under the null is at
+most 1 (eq. (36.3)): $\mathbb E_{H_0}[e] \le 1$. By Markov's inequality
+$\Pr_{H_0}(e \ge 1/\alpha) \le \alpha$, so $e \ge 20$ is evidence at level
+0.05. A [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) ratio is an e-value: for $z\sim\mathcal N(0,1)$ under $H_0$
+and $\mathcal N(\mu, 1)$ under the alternative, $e = \exp(\mu z - \mu^2/2)$.
+**e-BH** sorts $e_{(1)} \ge \dots \ge e_{(m)}$ and rejects the $k^*$ largest
+(eq. (36.4)):
+
+$$k^* = \max\Big\{k : \frac{m}{k\,\alpha} \le e_{(k)}\Big\}$$
+
+where $\alpha$ is the target FDR. It controls FDR under **any** dependence.
+
+**What this cell does.** Checks numerically that the likelihood-ratio e-value
+has null mean 1; then, for one experiment from section 4 (independent, 1,000
+tests), computes e-values with $\mu = 3$ and compares e-BH with BH on the
+one-sided p-values. **Output:** a figure of the e-BH rule.
 
 ```{r ebh}
-header("6. e-BH: valid under any dependence (36.3)-(36.4)")
-p_to_e <- function(p, kappa = 0.5) kappa * pmax(p, 1e-300)^(kappa - 1)
-ebh <- function(e, alpha = ALPHA) {
-  m <- length(e); o <- order(e, decreasing = TRUE)
-  ok <- which(m / (seq_len(m) * alpha) <= e[o])
-  k <- if (length(ok)) max(ok) else 0L
-  rej <- logical(m); if (k > 0) rej[o[seq_len(k)]] <- TRUE
-  rej
+grid <- seq(-12, 12, length.out = 20001)
+cat(sprintf("null mean of exp(3z - 4.5): %.4f\n", sum(exp(3 * grid - 4.5) * dnorm(grid)) * diff(grid)[1]))
+tr5 <- 1:1000 <= 100; z5 <- 3 * tr5 + rnorm(1000)
+e5 <- exp(3 * z5 - 4.5)                                   # likelihood-ratio e-values
+ebh <- function(e, alpha = 0.05) {
+  m_ <- length(e); es <- sort(e, decreasing = TRUE); k <- seq_len(m_)
+  ok <- which(es >= m_ / (k * alpha)); if (length(ok)) max(ok) else 0
 }
-set.seed(25)
-cat(sprintf("  calibrator check: mean e-value under the null = %.3f",
-            mean(p_to_e(runif(200000)))))
-cat("  (must be <= 1, eq. 36.3)\n")
-cat(sprintf("\n  %-8s%10s%11s%10s%11s%11s%12s\n", "rho", "BH FDP", "BH power",
-            "BY FDP", "BY power", "e-BH FDP", "e-BH power"))
-for (rho in c(0.0, 0.7)) {
-  acc <- numeric(6); R <- 200
-  for (i in 1:R) {
-    cs <- correlated_screen(rho = rho, seed = 5000 + i)
-    m_ <- length(cs$p)
-    by <- bh(cs$p, ALPHA / sum(1 / seq_len(m_)))          # eq. (8.8)
-    rs <- list(bh(cs$p), by, ebh(p_to_e(cs$p)))
-    for (j in 1:3) acc[c(2 * j - 1, 2 * j)] <-
-      acc[c(2 * j - 1, 2 * j)] + fdp_tpr(rs[[j]], cs$truth)
-  }
-  acc <- acc / R
-  cat(sprintf("  %-8.1f%10.3f%11.3f%10.3f%11.3f%11.3f%12.3f\n", rho, acc[1],
-              acc[2], acc[3], acc[4], acc[5], acc[6]))
-}
-cat("\n  e-BH's power here is essentially ZERO, not merely reduced. Why:\n")
-cat(sprintf("  %-26s%18s%16s\n", "discoveries wanted (k)", "e-value needed",
-            "i.e. p below"))
-for (k_ in c(1, 100, 200))
-  cat(sprintf("  %-26d%18s%16.2e\n", k_,
-              format(round(2000 / (k_ * ALPHA)), big.mark = ","),
-              (0.5 * k_ * ALPHA / 2000)^2))
-cat("
-  To reject even one hypothesis out of 2000, e-BH needs a p-value below about
-  1e-10. The signal in this screen produces p-values near 0.003. So nothing is
-  rejected, and that is the calibrator's fault rather than e-BH's.
-
-  Turning a p-value into an e-value is LOSSY. The calibrator has to work for
-  every possible null distribution, so it throws away most of the evidence. An
-  e-value that comes directly from the analysis -- a likelihood ratio, a
-  betting martingale, a sequential test's wealth process -- is far sharper, and
-  that is the setting where e-BH is genuinely competitive.
-
-  BY is the fair comparison for \"the same input, a stronger guarantee\": it
-  halves BH's power (0.50 to 0.24) and holds under any dependence.
-
-  The practical reading: BH remains the right default for genomics, where
-  positive dependence is the norm. Reach for e-BH when the dependence is
-  unknown or negative, or when you need to combine evidence across analyses,
-  which e-values do by simple averaging and p-values do not.\n")
+k_e <- ebh(e5); k_p <- sum(bh(pnorm(-z5)))
+show_plot("ebh", function() {
+  kk <- 1:1000
+  plot(kk, sort(e5, decreasing = TRUE), type = "l", col = COL["blue"], log = "xy", xlab = "rank k", ylab = "e-value",
+       main = sprintf("e-BH rejects %d; BH on p-values rejects %d", k_e, k_p), ylim = c(1e-6, 1e8))
+  lines(kk, 1000 / (kk * 0.05), col = COL["red"], lty = 2); abline(v = max(k_e, 1), lty = 3, col = COL["grey"])
+  legend("topright", c("sorted e-values e_(k)", "threshold m / (k alpha)"), col = COL[c("blue", "red")], lty = c(1, 2), bty = "n", cex = 0.8)
+}, width = 6.5, height = 4)
 ```
 
-## 7. Knockoffs, eq. (36.5)-(36.6)
+**What you see.** The null mean is 1.0000. e-BH rejects where the sorted
+e-values stay above the threshold curve; it finds fewer genes than BH here:
+the price of a guarantee that holds under any dependence.
 
-Selecting features in a regression is not a p-value problem. Knockoffs give
-FDR control directly, with no independence assumption between features.
+## 6. Knockoffs: FDR control for feature selection
 
-$$W_j=|\hat\beta_j|-|\hat\beta_{\tilde j}| \qquad (36.5)$$
+For regression-style selection, create a **knockoff** copy $\tilde X_j$ of
+each feature that mimics its correlations but is unrelated to the outcome.
+Compare each feature with its copy (eq. (36.5)): $W_j = Z_j - \tilde Z_j$,
+where $Z_j$ and $\tilde Z_j$ are importance statistics of feature $j$ and its
+knockoff. Null $W_j$ are symmetric around 0. The knockoff+ threshold
+(eq. (36.6)) is
+
+$$\tau = \min\Big\{ t > 0 : \frac{1 + \#\{j : W_j \le -t\}}{\#\{j : W_j \ge t\}} \le \alpha \Big\}$$
+
+where $\#\{\cdot\}$ counts features, $t$ is a candidate threshold and $\alpha$
+the target FDR; select $\{j: W_j \ge \tau\}$. The negative side estimates how
+many selections on the positive side are false.
+
+**What this cell does.** Uses 200 independent [standard normal](../../../glossary.md#standard-normal-and-z-score) features (so a
+valid knockoff is simply a fresh independent copy; correlated features need
+a model-based construction), $n = 300$ samples, 20 true effects of 0.3. The
+importance is $Z_j = |\mathbf x_j^\top\mathbf y|/n$. **Output:** a figure of
+the $W_j$ with $\pm\tau$ at $\alpha = 0.1$.
 
 ```{r knockoffs}
-header("7. Knockoff filter for correlated feature selection (36.5)-(36.6)")
-```
-
-Equicorrelated model-X knockoffs for Gaussian features. Xt has the same
-covariance as X but is conditionally independent of y. s is chosen so that
-2*Sigma - diag(s) stays positive semi-definite, which is what makes the
-construction valid.
-
-```{r}
-gaussian_knockoffs <- function(X, Sigma) {
-  pdim <- ncol(X)
-  s <- rep(min(1, 2 * min(eigen(Sigma, symmetric = TRUE)$values)) * 0.99, pdim)
-  Sinv <- solve(Sigma); D <- diag(s)
-  mu_t <- X - X %*% Sinv %*% D
-  V <- 2 * D - D %*% Sinv %*% D
-  V <- (V + t(V)) / 2 + 1e-9 * diag(pdim)
-  mu_t + matrix(rnorm(length(X)), nrow(X)) %*% chol(V)
+n6 <- 300; p6 <- 200
+X6 <- matrix(rnorm(n6 * p6), n6); Xk <- matrix(rnorm(n6 * p6), n6)   # knockoffs
+beta6 <- ifelse(1:p6 <= 20, 0.3, 0); y6 <- drop(X6 %*% beta6) + rnorm(n6)
+W <- abs(drop(crossprod(X6, y6))) / n6 - abs(drop(crossprod(Xk, y6))) / n6   # (36.5)
+knockoff_tau <- function(W, alpha = 0.1) {
+  for (t in sort(abs(W[W != 0]))) if ((1 + sum(W <= -t)) / max(1, sum(W >= t)) <= alpha) return(t)   # (36.6)
+  Inf
 }
+tau <- knockoff_tau(W); sel <- W >= tau; real <- beta6 != 0
+show_plot("knockoffs", function() {
+  o <- order(-W)
+  barplot(W[o], col = ifelse(real[o], COL["red"], COL["grey"]), border = NA, space = 0, xlab = "feature (sorted by W)",
+          ylab = "W_j = Z_j - Z~_j", main = sprintf("Selected %d (red = real): false %d, tau = %.3f", sum(sel), sum(sel & !real), tau))
+  abline(h = c(tau, -tau), lty = 2, col = COL["blue"])
+}, width = 7, height = 4)
 ```
 
-The feature statistic. Python's module uses a lasso entry order; with no
-glmnet here we use the least-squares magnitude on the augmented design
-[X, Xt], which is a valid knockoff statistic whenever n > 2p because it
-obeys the same flip-sign symmetry.
+**What you see.** Real features (red) have large positive $W$; nulls
+scatter symmetrically around 0. Everything above $+\tau$ is selected; the
+count below $-\tau$ bounds the false selections. Knockoffs are random, so a
+rerun gives a slightly different set; derandomised knockoffs combine many
+runs through e-values.
 
-```{r}
-knockoff_filter <- function(X, y, Sigma, alpha = ALPHA) {
-  Xt <- gaussian_knockoffs(X, Sigma)
-  Z <- cbind(X, Xt)
-  Z <- sweep(Z, 2, sqrt(colSums(Z^2)), "/")
-  b <- qr.coef(qr(Z), y); b[is.na(b)] <- 0
-  pdim <- ncol(X)
-  W <- abs(b[1:pdim]) - abs(b[(pdim + 1):(2 * pdim)])    # eq. (36.5)
-  ts <- sort(abs(W[W != 0]))
-  sel <- logical(pdim)
-  for (t in ts) {
-    if ((1 + sum(W <= -t)) / max(sum(W >= t), 1) <= alpha) {  # eq. (36.6)
-      sel <- W >= t; break
-    }
-  }
-  list(sel = sel, W = W)
-}
-n <- 700; pdim <- 200; k_true <- 60; RHO <- 0.3
-Sigma <- RHO * matrix(1, pdim, pdim) + (1 - RHO) * diag(pdim)
-Lc <- chol(Sigma)
-truth_k <- c(rep(TRUE, k_true), rep(FALSE, pdim - k_true))
-cat(sprintf("  n = %d, p = %d, %d true signals, feature correlation %.1f\n",
-            n, pdim, k_true, RHO))
-cat(sprintf("\n  %-34s%10s%8s%8s\n", "method", "selected", "FDP", "power"))
-res_k <- res_b <- matrix(NA_real_, 10, 3)
-for (i in 1:10) {
-  set.seed(600 + i)
-  signal <- c(4.0 * sample(c(-1, 1), k_true, TRUE), rep(0, pdim - k_true))
-  X <- matrix(rnorm(n * pdim), n) %*% Lc
-  y <- as.vector(X %*% signal) + rnorm(n)
-  kf <- knockoff_filter(X, y, Sigma)
-  res_k[i, ] <- c(fdp_tpr(kf$sel, truth_k), sum(kf$sel))
-  pv <- apply(X, 2, function(x) cor.test(x, y)$p.value)
-  rb <- bh(pv)
-  res_b[i, ] <- c(fdp_tpr(rb, truth_k), sum(rb))
-}
-for (z in list(list("marginal p-values + BH", res_b),
-               list("knockoff filter (36.6)", res_k)))
-  cat(sprintf("  %-34s%10.1f%8.3f%8.3f\n", z[[1]], mean(z[[2]][, 3]),
-              mean(z[[2]][, 1]), mean(z[[2]][, 2])))
-cat("\n  Marginal testing has no chance here: with features correlated at 0.3,
-  a null feature correlates with y through its correlated neighbours, so BH on
-  marginal p-values selects a large number of them.
+# Problems
 
-  Knockoffs test each feature CONDITIONAL on all the others, and the symmetry
-  of W under the null (36.5) supplies the false-discovery estimate in (36.6)
-  without any p-value or independence assumption.
+## Problem 1: Normalise weights
 
-  The cost: knockoffs are randomised. Two runs on the same data give different
-  answers, which is what derandomised knockoffs fix by aggregating several
-  runs through e-values.\n")
+**Your task.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
+satisfy eq. (36.1) and compute the weighted p-values for
+$p = (0.01, 0.02, 0.03, 0.04)$.
 
-```
-```{r knockoff-floor}
-header("7b. Knockoffs cannot make fewer than 1/alpha discoveries")
-cat("  Look again at the threshold rule:
+**What you should see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
+0.025.
 
-      (1 + #{W <= -t}) / #{W >= t}  <=  alpha
-
-  The numerator is at least 1, always. So the rule can only be satisfied if
-  #{W >= t} >= 1/alpha. At alpha = 0.05 that is TWENTY selections. A knockoff
-  filter physically cannot report 5 discoveries at the 5% level: it reports at
-  least 20, or none at all.\n")
-for (z in list(c(0.05, 20), c(0.10, 10), c(0.20, 5)))
-  cat(sprintf("    alpha = %-5.2f -> minimum possible selection size = %d\n",
-              z[1], as.integer(z[2])))
-cat("\n  That is why the run below finds nothing. Same data-generating process,
-  only the number of true signals changed:\n")
-for (kk in c(8, 25, 60)) {
-  hits <- sapply(1:4, function(i) {
-    set.seed(770 + i)
-    sg <- c(4.0 * sample(c(-1, 1), kk, TRUE), rep(0, pdim - kk))
-    X <- matrix(rnorm(n * pdim), n) %*% Lc
-    y <- as.vector(X %*% sg) + rnorm(n)
-    sum(knockoff_filter(X, y, Sigma)$sel)
-  })
-  cat(sprintf("    %3d true signals -> mean selections = %.1f\n", kk,
-              mean(hits)))
-}
-cat("\n  With 8 real signals the filter is silent, not because it failed to
-  find them but because the guarantee forbids a small answer. Knockoffs are a
-  method for screens where you expect many discoveries. For a handful of
-  candidates, use a p-value procedure.\n")
+```{r problem1}
+exercise({
+  raw <- c(1, 2, 3, 4); p1 <- c(0.01, 0.02, 0.03, 0.04)
+  w1 <- raw / .___               # divide by the mean weight
+  cat("weights:", w1, " weighted p:", p1 / w1, "\n")
+})
+## SOLUTION (uncomment to check)
+# raw <- c(1, 2, 3, 4); p1 <- c(0.01, 0.02, 0.03, 0.04)
+# w1 <- raw / mean(raw)
+# cat("weights:", w1, " weighted p:", p1 / w1, "\n")
 ```
 
-## 8. Figure
+**Explanation.** Dividing by the mean makes the average weight 1, so the
+weights redistribute the error budget without enlarging it.
 
-```{r figure, fig.width = 13, fig.height = 4.5}
-png(file.path(OUT, "modern_multiple_testing.png"), width = 1300, height = 450)
-par(mfrow = c(1, 3), mar = c(4.5, 4.5, 3, 1))
-plot(log10(cov_), -log10(pmax(p, 1e-30)), pch = 16, cex = 0.25,
-     col = adjustcolor("grey40", 0.25), xlab = "log10 mean expression",
-     ylab = "-log10 p", main = "Power varies with an observable covariate")
-points(log10(cov_[truth]), -log10(pmax(p[truth], 1e-30)), pch = 16,
-       cex = 0.3, col = adjustcolor("firebrick", 0.5))
-plot(1:8, wm, type = "s", lwd = 2, col = "steelblue", xlab = "covariate stratum",
-     ylab = "learned weight", main = "IHW weights (36.2)")
-abline(h = 1, lty = 2, col = "grey40")
-fd0 <- sapply(1:200, function(i) {
-  cs <- correlated_screen(rho = 0, seed = 9000 + i); fdp_tpr(bh(cs$p), cs$truth)[1] })
-fd7 <- sapply(1:200, function(i) {
-  cs <- correlated_screen(rho = 0.7, seed = 9000 + i); fdp_tpr(bh(cs$p), cs$truth)[1] })
-br <- seq(0, max(c(fd0, fd7)) + 0.02, length.out = 25)
-hist(fd0, breaks = br, col = adjustcolor("steelblue", 0.6), border = NA,
-     xlab = "realised FDP in one experiment", main = "BH controls the mean, not your run")
-hist(fd7, breaks = br, col = adjustcolor("firebrick", 0.6), border = NA, add = TRUE)
-abline(v = ALPHA, lty = 2)
-legend("topright", c("rho = 0", "rho = 0.7"), bty = "n",
-       fill = adjustcolor(c("steelblue", "firebrick"), 0.6))
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "modern_multiple_testing.png"), "\n")
+## Problem 2: The cost of converting a p-value to an e-value
+
+**Your task.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
+$p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
+
+**What you should see.** $e = 15.8$, below 20: not significant as an e-value.
+
+```{r problem2}
+exercise({
+  p2 <- 0.001
+  e2 <- 0.5 * p2^(-.___)
+  cat(sprintf("e = %.1f;  significant at 0.05: %s\n", e2, e2 >= 1 / 0.05))
+})
+## SOLUTION (uncomment to check)
+# p2 <- 0.001
+# e2 <- 0.5 * p2^(-0.5)
+# cat(sprintf("e = %.1f;  significant at 0.05: %s\n", e2, e2 >= 1 / 0.05))
 ```
 
-# PROBLEMS
+**Explanation.** Calibrated e-values are much more conservative than
+p-values; e-values built directly as likelihood ratios (section 5) lose less.
 
-### Problem 1: Is your covariate admissible?
+## Problem 3: The knockoff+ ratio
 
-IHW needs a covariate independent of the p-value **under the null**. Test
-three candidates: mean expression, the observed effect size, and a random
-number. Measure the FDP each produces.
+**Your task.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
+$W_j \le -t$. Compute the knockoff+ estimate of the FDP (eq. (36.6)); is it
+$\le 0.1$? What is the smallest number of selections that could ever pass
+at $\alpha = 0.1$?
 
-```{r YOUR CODE HERE}
+**What you should see.** 0.167, not accepted; at least 10 selections.
 
-```
-```{r SOLUTION (uncomment to check)}
-# SS <- simulate_screen(pi1 = 0.10, seed = 99)
-# ps <- SS$p; ts <- SS$truth; cs2 <- SS$cov
-# eff <- abs(qnorm(ps / 2))                       # observed effect size
-# set.seed(4); rnd <- runif(length(ps))
-# cat(sprintf("  %-26s%20s%9s%8s%14s\n", "covariate", "corr with p | null",
-#             "FDP", "power", "verdict"))
-# for (z in list(list("mean expression", cs2), list("observed effect size", eff),
-#                list("a random number", rnd))) {
-#   rho_null <- cor(z[[2]][!ts], ps[!ts], method = "spearman")
-#   ft2 <- fdp_tpr(ihw(ps, z[[2]], seed = 5, n_strata = 40)$rej, ts)
-#   cat(sprintf("  %-26s%20.3f%9.3f%8.3f%14s\n", z[[1]], rho_null, ft2[1],
-#               ft2[2], if (abs(rho_null) > 0.1) "INADMISSIBLE" else "ok"))
-# }
-# cat(sprintf("\n  nominal FDR = %.2f\n", ALPHA))
-#
-# ## Read the correlation column first, because that is the actual condition in
-# ## eq. (36.1) and it is checkable before you look at any result. Mean
-# ## expression and the random number sit near zero among the nulls. The
-# ## observed effect size is perfectly rank-correlated with the p-value by
-# ## construction, because it IS the p-value in another coordinate.
-# ##
-# ## The FDP column shows the consequence: weighting by the effect size
-# ## concentrates weight exactly where the small p-values already are.
-# ##
-# ## Two further points. The random number is ADMISSIBLE but USELESS: it cannot
-# ## break FDR control, but it carries no information about power either.
-# ## Admissibility and usefulness are separate properties and you need both.
-# ##
-# ## The damage from an inadmissible covariate also depends on how FINE the
-# ## weighting is. With few strata the weights are coarse and the inflation is
-# ## mild; with many strata the procedure tracks the p-value closely and the
-# ## inflation is severe. Choose the covariate on principle, not by tuning the
-# ## stratification until the answer looks good.
+```{r problem3}
+exercise({
+  n_pos <- 12; n_neg <- 1; alpha <- 0.1
+  ratio <- (1 + .___) / n_pos
+  cat(sprintf("ratio = %.3f, accepted: %s;  minimum selections = %d\n", ratio, ratio <= alpha, ceiling(1 / alpha)))
+})
+## SOLUTION (uncomment to check)
+# n_pos <- 12; n_neg <- 1; alpha <- 0.1
+# ratio <- (1 + n_neg) / n_pos
+# cat(sprintf("ratio = %.3f, accepted: %s;  minimum selections = %d\n", ratio, ratio <= alpha, ceiling(1 / alpha)))
 ```
 
-### Problem 2: How much does e-BH cost you?
-
-Measure the power of BH, BY and e-BH across a range of signal strengths
-under independence, where BH is valid. What are you paying for the
-guarantee?
-
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# cat(sprintf("  %-14s%11s%11s%12s%9s%10s\n", "effect size", "BH power",
-#             "BY power", "e-BH power", "BH FDP", "e-BH FDP"))
-# for (eff2 in c(2, 3, 4, 5)) {
-#   acc <- numeric(5); R <- 150
-#   for (i in 1:R) {
-#     set.seed(7000 + i); m2 <- 2000
-#     de <- runif(m2) < 0.1
-#     z <- rnorm(m2) + de * eff2
-#     pv <- 2 * pnorm(-abs(z))
-#     byv <- bh(pv, ALPHA / sum(1 / seq_len(m2)))
-#     a <- fdp_tpr(bh(pv), de); b <- fdp_tpr(byv, de)
-#     cc <- fdp_tpr(ebh(p_to_e(pv)), de)
-#     acc <- acc + c(a[2], b[2], cc[2], a[1], cc[1])
-#   }
-#   acc <- acc / R
-#   cat(sprintf("  %-14.1f%11.3f%11.3f%12.3f%9.3f%10.3f\n", eff2, acc[1],
-#               acc[2], acc[3], acc[4], acc[5]))
-# }
-#
-# ## e-BH sits between BH and BY, and the gap closes as the signal strengthens:
-# ## when effects are obvious, the price of the stronger guarantee is small.
-# ## When effects are marginal, which is when you most want discoveries, the
-# ## price is large.
-# ##
-# ## This is the general shape of the trade. Stronger guarantees cost power
-# ## exactly in the regime where power is scarce. Choose the guarantee
-# ## deliberately rather than defaulting to the safest one, and report which
-# ## you used.
-```
-
-### Problem 3: Derandomising knockoffs
-
-Run the knockoff filter several times on the *same* data and count how much
-the selected set changes. Then aggregate the runs by selection frequency.
-
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# set.seed(321)
-# signal <- c(4.0 * sample(c(-1, 1), k_true, TRUE), rep(0, pdim - k_true))
-# Xf <- matrix(rnorm(n * pdim), n) %*% Lc
-# yf <- as.vector(Xf %*% signal) + rnorm(n)
-# runs <- t(sapply(1:15, function(i) {
-#   set.seed(900 + i); knockoff_filter(Xf, yf, Sigma)$sel
-# }))
-# jac <- c()
-# for (i in 1:14) for (j in (i + 1):15)
-#   jac <- c(jac, sum(runs[i, ] & runs[j, ]) / max(sum(runs[i, ] | runs[j, ]), 1))
-# cat("  15 runs on IDENTICAL data\n")
-# cat(sprintf("    selections per run : min %d, max %d\n",
-#             min(rowSums(runs)), max(rowSums(runs))))
-# cat(sprintf("    pairwise Jaccard   : %.2f\n", mean(jac)))
-# freq <- colMeans(runs)
-# for (thr in c(0.3, 0.5, 0.8)) {
-#   sel <- freq >= thr; ft3 <- fdp_tpr(sel, truth_k)
-#   cat(sprintf("    selected in >= %3.0f%% of runs: %3d  FDP %.3f  power %.3f\n",
-#               100 * thr, sum(sel), ft3[1], ft3[2]))
-# }
-#
-# ## The data never changed, only the knockoff draw, and the answer moves. That
-# ## is uncomfortable to report and impossible to reproduce exactly.
-# ##
-# ## Aggregating by selection frequency stabilises it, and this is the idea
-# ## behind derandomised knockoffs: each run contributes an e-value, and
-# ## e-values average legitimately (eq. 36.3), which a p-value cannot do.
-# ## Averaging p-values across runs would have no validity at all.
-# ##
-# ## The general lesson applies well beyond knockoffs: if a method is
-# ## randomised, report how much its output moves, and aggregate rather than
-# ## reporting one arbitrary draw.
-```
+**Explanation.** The "+1" makes knockoff+ valid but means it can never select
+fewer than $1/\alpha$ features: with few real signals it may select nothing.
 
 ## What to take away
 
-1. Weighted BH (36.1) is valid for any weights **independent of the
-   p-values**. That is the whole condition, and it is easy to violate.
-2. Independent filtering is a binary weight. **IHW** (36.2) is the smooth
-   version and recovers the power the binary cut discards.
-3. BH controls the **expected** FDP. Under dependence a single experiment's
-   FDP can be far from nominal, and you run one experiment.
-4. **E-values** (36.3) are calibrated by their mean, so they combine by
-   averaging and give FDR control under any dependence, at a power cost.
-5. **Knockoffs** (36.5)-(36.6) give conditional feature selection with FDR
-   control and no independence assumption, at the price of randomness.
+1. Use a covariate that predicts [power](../../../glossary.md#power) but is independent of the null
+   p-values (mean expression) to filter or weight; weight with cross-fitting.
+2. Never derive weights from the p-values being weighted.
+3. FDR is an average; under dependence your FDP can be far from it.
+4. e-BH controls FDR under any dependence, at a cost in power.
+5. Knockoffs control FDR for feature selection with correlated features.
 
-**Next:** `37_measurement_error_and_regression.R`
+**Next:** [Module 37](37_measurement_error_and_regression.nb.html).

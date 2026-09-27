@@ -1,225 +1,249 @@
 #' ---
-#' title: "Module 16 - Matrix algebra for high-dimensional biology"
-#' output: html_document
+#' title: "Module 16 - Matrix algebra for statistics"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 16: Matrix algebra for statistics
+#'
 #' **Curriculum link:** `stats.md` -> Topic 16, equations (16.1)-(16.11)
+#' ([Topic 16](../../../stats.md#topic-16-matrix-algebra-for-high-dimensional-biology))
+#' **Assumes:** `11`.
+#'
+#' **Next:** [Module 17 PCA](17_pca.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. Projection (16.2): regression, correlation and projection are ONE idea.
-#' 2. The centering matrix (16.3) and covariance/Gram duality (16.4).
-#' 3. Rank and identifiability (16.5).
-#' 4. SVD (16.6)-(16.7) and Eckart-Young (16.8).
-#' 5. Pseudoinverse (16.9) and condition number (16.10).
-#' 6. Quadratic forms (16.11): why ANOVA sums of squares are chi-squared.
+#' | Statistics | R |
+#' |---|---|
+#' | inner products, projection = regression = [correlation](../../../glossary.md#correlation), eqs. (16.1)-(16.2) | `sum(a * b)`, `%*%` |
+#' | the centring matrix; [covariance](../../../glossary.md#covariance) vs Gram matrix, eqs. (16.3)-(16.4) | `diag`, `matrix(1, ...)` |
+#' | rank and identifiability, eq. (16.5) | `qr(X)$rank` |
+#' | [SVD](../../../glossary.md#eigenvalue-and-singular-value) and the best low-rank approximation, eqs. (16.6)-(16.8) | `svd` |
+#' | pseudoinverse and condition number, eqs. (16.9)-(16.10) | `MASS::ginv` |
+#' | quadratic forms and $\chi^2$, eq. (16.11) | |
+#'
+#' **Where this fits.** With many features per sample, the natural language is
+#' matrices: [design matrices](../../../glossary.md#design-matrix) (Module 11), covariance matrices, projections and
+#' the singular value decomposition. This module builds that toolkit for [PCA](../../../glossary.md#principal-component-analysis)
+#' (17) and [clustering](../../../glossary.md#clustering) (18).
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "16_matrix_algebra"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. Projection = regression = correlation, eq. (16.1)-(16.2)
+course_setup("16_matrix_algebra")
+set.seed(16)
+
+#' ## 1. Projection, regression and correlation are one operation
+#'
+#' (eqs. (16.1)-(16.2)):
+#'
+#' $$\mathbf{a}^\top\mathbf{b} = \sum_k a_k b_k = \|\mathbf{a}\|\|\mathbf{b}\|\cos\theta, \qquad \mathrm{proj}_{\mathbf{x}}(\mathbf{y}) = \frac{\mathbf{x}^\top\mathbf{y}}{\mathbf{x}^\top\mathbf{x}}\,\mathbf{x}$$
+#'
+#' where $\theta$ is the angle between the vectors. For centred vectors,
+#' $\cos\theta$ is the correlation $r$, and the fraction in the projection is the
+#' regression slope.
+#'
+#' **What this cell does.** Centres two variables, computes the cosine of the angle
+#' and the projection coefficient, and compares them with the correlation and the
+#' [least-squares](../../../glossary.md#least-squares) slope. **Output:** a table.
 
 #+ projection
-header("1. Three names for one operation (16.1)-(16.2)")
-set.seed(1601)
-n <- 50; xv <- rnorm(n); yv <- 1.7*xv + rnorm(n)
-xc <- xv - mean(xv); yc <- yv - mean(yv)
-proj_coef <- sum(xc*yc) / sum(xc*xc)                            # eq. (16.2)
-ols_slope <- coef(lm(yv ~ xv))[2]
-rr <- sum(xc*yc) / (sqrt(sum(xc^2)) * sqrt(sum(yc^2)))
-cat(sprintf("  projection coefficient <x,y>/<x,x> = %.8f\n", proj_coef))
-cat(sprintf("  OLS slope                          = %.8f\n", ols_slope))
-cat(sprintf("  Pearson r                          = %.8f\n", rr))
-cat(sprintf("  r * ||y||/||x||                    = %.8f   <- equals the slope\n",
-            rr * sqrt(sum(yc^2)) / sqrt(sum(xc^2))))
-cat("\n  Correlation IS the cosine of the angle between the centred vectors.\n")
+x <- rnorm(50); y <- 0.6 * x + rnorm(50, 0, 0.8)
+xc <- x - mean(x); yc <- y - mean(y)
+cosang <- sum(xc * yc) / (sqrt(sum(xc^2)) * sqrt(sum(yc^2)))
+show_table(data.frame(quantity = c("cos(angle) of centred vectors", "correlation r", "projection coefficient x'y / x'x", "least-squares slope"),
+                      value = c(cosang, cor(x, y), sum(xc * yc) / sum(xc^2), coef(lm(y ~ x))[2])), digits = 6)
 
-#' ## 2. Centering matrix and covariance/Gram duality, eq. (16.3)-(16.4)
+#' **What you see.** Pairs of identical numbers: correlation is a cosine, and
+#' regression is a projection.
+#'
+#' ## 2. The centring matrix; covariance and Gram matrices
+#'
+#' (eqs. (16.3)-(16.4)):
+#'
+#' $$\mathbf{C} = \mathbf{I}_n - \tfrac{1}{n}\mathbf{1}_n\mathbf{1}_n^\top, \qquad \mathbf{S} = \tfrac{1}{n-1}\tilde{\mathbf{X}}^\top\tilde{\mathbf{X}} \ (p \times p), \qquad \mathbf{K} = \tilde{\mathbf{X}}\tilde{\mathbf{X}}^\top \ (n \times n)$$
+#'
+#' where $\mathbf I_n$ is the identity, $\mathbf 1_n$ a column of $n$ ones,
+#' $\tilde{\mathbf X} = \mathbf{C}\mathbf{X}$ the column-centred data, $\mathbf S$
+#' the covariance matrix and $\mathbf K$ the Gram matrix. They share their
+#' non-zero eigenvalues (up to the factor $n-1$), so with $p \gg n$ (genes x
+#' samples) compute with the small one.
+#'
+#' **What this cell does.** For 8 samples x 1,000 genes, compares the non-zero
+#' eigenvalues of $(n-1)\mathbf S$ and $\mathbf K$ and the time it takes.
 
-#+ duality
-header("2. S and K share eigenvalues - use the smaller one (16.3)-(16.4)")
-set.seed(1602)
-n_samp <- 12; p_feat <- 4000
-X <- matrix(rnorm(n_samp * p_feat), nrow = n_samp)
-C <- diag(n_samp) - matrix(1/n_samp, n_samp, n_samp)            # eq. (16.3)
-Xc <- C %*% X
-cat(sprintf("  C symmetric? %s   idempotent? %s   rank(C) = %d (= n-1 = %d)\n",
-            isTRUE(all.equal(C, t(C))), isTRUE(all.equal(C %*% C, C)),
-            qr(C)$rank, n_samp - 1))
-cat(sprintf("  column means after centering: max |mean| = %.2e\n",
-            max(abs(colMeans(Xc)))))
-t_S <- system.time({ S <- crossprod(Xc) / (n_samp - 1)          # p x p
-                     ev_S <- sort(eigen(S, only.values = TRUE)$values, TRUE)[1:n_samp] })
-t_K <- system.time({ K <- tcrossprod(Xc)                        # n x n
-                     ev_K <- sort(eigen(K, only.values = TRUE)$values, TRUE) / (n_samp-1) })
-cat(sprintf("\n  %d samples x %d features\n", n_samp, p_feat))
-cat(sprintf("  top 5 eigenvalues from the %dx%d covariance : %s\n", p_feat, p_feat,
-            paste(sprintf("%.3f", ev_S[1:5]), collapse = " ")))
-cat(sprintf("  top 5 eigenvalues from the %dx%d Gram matrix : %s\n", n_samp, n_samp,
-            paste(sprintf("%.3f", ev_K[1:5]), collapse = " ")))
-cat(sprintf("  max |difference| = %.2e\n",
-            max(abs(ev_S[1:(n_samp-1)] - ev_K[1:(n_samp-1)]))))
-cat(sprintf("\n  timing: covariance route %8.2f ms\n", 1000*t_S[["elapsed"]]))
-cat(sprintf("          Gram route       %8.2f ms   (%.0fx faster)\n",
-            1000*t_K[["elapsed"]], t_S[["elapsed"]]/max(t_K[["elapsed"]], 1e-9)))
-cat(sprintf("  At most min(n-1, p) = %d non-zero eigenvalues exist, no matter\n",
-            min(n_samp - 1, p_feat)))
-cat("  how many features you measured.\n")
+#+ gram
+n <- 8; p <- 1000
+Xg <- matrix(rnorm(n * p), n); C <- diag(n) - matrix(1, n, n) / n; Xt <- C %*% Xg
+t_S <- system.time(ev_S <- eigen(crossprod(Xt), symmetric = TRUE, only.values = TRUE)$values[1:(n - 1)])[3]
+t_K <- system.time(ev_K <- eigen(tcrossprod(Xt), symmetric = TRUE, only.values = TRUE)$values[1:(n - 1)])[3]
+cat("eigenvalues equal:", isTRUE(all.equal(ev_S, ev_K)), sprintf(";  1000 x 1000 took %.3f s, 8 x 8 took %.5f s\n", t_S, t_K))
 
-#' ## 3. Rank and identifiability, eq. (16.5)
+#' **What you see.** Same eigenvalues, very different cost. This is why PCA on
+#' genes x samples is fast.
+#'
+#' ## 3. Rank and identifiability
+#'
+#' (eq. (16.5)): $\operatorname{rank}(\mathbf X) \le \min(n, p)$, and if
+#' $\operatorname{rank}(\mathbf X) < p$ then $\mathbf X^\top \mathbf X$ is singular
+#' and some coefficients are not identifiable.
+#'
+#' **What this cell does.** Builds a design where batch equals condition and one
+#' where it does not, and reports ranks and the smallest eigenvalue of
+#' $\mathbf X^\top\mathbf X$.
 
 #+ rank
-header("3. Rank deficiency = an unanswerable design (16.5)")
-design_report <- function(condition, batch, label) {
-  Xd <- model.matrix(~ factor(condition) + factor(batch))
-  r <- qr(Xd)$rank; sv <- svd(Xd)$d
-  cat(label, "\n")
-  cat(sprintf("    shape %dx%d, rank %d, singular values %s\n", nrow(Xd), ncol(Xd), r,
-              paste(sprintf("%.4f", sv), collapse = " ")))
-  if (r < ncol(Xd)) {
-    V <- svd(Xd)$v
-    cat(sprintf("    -> RANK DEFICIENT: %d direction(s) unidentifiable\n", ncol(Xd) - r))
-    cat(sprintf("    null-space vector (the aliasing): %s\n",
-                paste(sprintf("%.4f", V[, ncol(V)]), collapse = " ")))
-  } else cat("    -> full rank: every effect is estimable\n")
-  cat("\n")
+cond <- rep(0:1, each = 4)
+for (nm in c("confounded", "crossed")) {
+  batch <- if (nm == "confounded") cond else rep(0:1, 4)
+  Xd <- cbind(1, cond, batch)
+  cat(sprintf("%-11s rank %d of 3;  smallest eigenvalue of X'X %.2e\n", nm, qr(Xd)$rank, min(eigen(crossprod(Xd))$values)))
 }
-design_report(rep(c("ctrl","trt"), 6), rep(c("b1","b2","b3"), each = 4),
-              "Balanced design:")
-design_report(rep(c("ctrl","trt"), each = 6), rep(c("b1","b2"), each = 6),
-              "Confounded design:")
-cat("  The null-space vector states the exact linear combination the data\n")
-cat("  cannot distinguish. No software resolves this - only a new design.\n")
 
-#' ## 4. SVD and Eckart-Young, eq. (16.6)-(16.8)
+#' **What you see.** The confounded design has rank 2 and a zero eigenvalue: no
+#' method can separate batch from condition (Module 19).
+#'
+#' ## 4. SVD and the best low-rank approximation
+#'
+#' (eqs. (16.6)-(16.8)):
+#'
+#' $$\mathbf{X} = \mathbf{U}\mathbf{D}\mathbf{V}^\top, \qquad \mathbf{X}_k = \sum_{j=1}^{k} d_j \mathbf{u}_j\mathbf{v}_j^\top, \qquad \|\mathbf{X}-\mathbf{X}_k\|_F^2 = \sum_{j>k} d_j^2$$
+#'
+#' where $\mathbf U$, $\mathbf V$ hold orthonormal sample and feature patterns,
+#' $d_j$ the singular values, $\mathbf X_k$ the best rank-$k$ approximation and
+#' $\|\cdot\|_F$ the root sum of squared entries.
+#'
+#' **What this cell does.** Builds a 60 x 40 matrix from 3 patterns plus noise,
+#' computes the SVD, checks the Eckart-Young identity for $k = 3$, and shows the
+#' original, the rank-3 reconstruction and the [residual](../../../glossary.md#residual). **Output:** numbers and a
+#' figure.
 
 #+ svd
-header("4. SVD properties and optimal low-rank approximation (16.6)-(16.8)")
-set.seed(1603)
-n_s <- 40; p_f <- 200; true_rank <- 3
-A <- matrix(rnorm(n_s*true_rank), n_s) %*% matrix(rnorm(true_rank*p_f), true_rank) +
-  matrix(rnorm(n_s*p_f, 0, 0.5), n_s)
-sv <- svd(A)                                                    # eq. (16.6)
-cat(sprintf("  A is %dx%d; SVD gives U%dx%d, d(%d), V%dx%d\n", n_s, p_f,
-            nrow(sv$u), ncol(sv$u), length(sv$d), nrow(sv$v), ncol(sv$v)))
-cat(sprintf("  U orthonormal? %s   V orthonormal? %s\n",
-            isTRUE(all.equal(crossprod(sv$u), diag(ncol(sv$u)))),
-            isTRUE(all.equal(crossprod(sv$v), diag(ncol(sv$v))))))
-cat(sprintf("  reconstruction error ||A - U D V'|| = %.2e\n",
-            norm(A - sv$u %*% diag(sv$d) %*% t(sv$v), "F")))
-cat(sprintf("\n  first 8 singular values: %s\n",
-            paste(sprintf("%.3f", sv$d[1:8]), collapse = " ")))
-cat("  The gap after the 3rd value reveals the true rank.\n")
-cat(sprintf("\n  eigenvalues of A'A : %s\n",
-            paste(sprintf("%.3f", sort(eigen(crossprod(A), only.values = TRUE)$values, TRUE)[1:5]),
-                  collapse = " ")))
-cat(sprintf("  d^2                : %s   <- eq. (16.7)\n",
-            paste(sprintf("%.3f", sv$d[1:5]^2), collapse = " ")))
-cat(sprintf("\n  Eckart-Young check - ||A - A_k||_F^2 vs sum_{j>k} d_j^2:\n"))
-cat(sprintf("  %4s%14s%18s%16s\n", "k", "actual", "sum d_j^2 (j>k)", "random rank-k"))
-for (k in c(1, 2, 3, 5, 10)) {
-  Ak <- sv$u[, 1:k, drop = FALSE] %*% diag(sv$d[1:k], k) %*% t(sv$v[, 1:k, drop = FALSE])
-  Q <- qr.Q(qr(matrix(rnorm(p_f*k), p_f)))
-  Arand <- A %*% Q %*% t(Q)
-  cat(sprintf("  %4d%14.3f%18.3f%16.3f\n", k, norm(A - Ak, "F")^2,
-              sum(sv$d[(k+1):length(sv$d)]^2), norm(A - Arand, "F")^2))
-}
-cat("  The truncated SVD is provably OPTIMAL; a random subspace is far worse.\n")
+U0 <- matrix(rnorm(180), 60); V0 <- matrix(rnorm(120), 40)
+Xs <- U0 %*% diag(c(8, 5, 3)) %*% t(V0) / 3 + matrix(rnorm(2400, 0, 0.5), 60)
+s <- svd(Xs)
+X3 <- s$u[, 1:3] %*% diag(s$d[1:3]) %*% t(s$v[, 1:3])
+cat(sprintf("||X - X3||_F^2 = %.3f;  sum of d_j^2 for j > 3 = %.3f\n", sum((Xs - X3)^2), sum(s$d[-(1:3)]^2)))
+show_plot("svd", function() {
+  par(mfrow = c(1, 4)); pal <- colorRampPalette(c(COL["blue"], "white", COL["red"]))(50)
+  for (k in 1:3) image(t(list(Xs, X3, Xs - X3)[[k]]), col = pal, zlim = c(-4, 4), axes = FALSE, main = c("X", "rank-3 approximation", "residual")[k])
+  barplot(s$d[1:15], col = c(rep(COL["red"], 3), rep("grey60", 12)), names.arg = 1:15, main = "singular values", xlab = "j")
+}, width = 14, height = 3.4)
 
-#' ## 5. Pseudoinverse and condition number, eq. (16.9)-(16.10)
-
-#+ pinv
-header("5. Pseudoinverse and numerical conditioning (16.9)-(16.10)")
-Xrd <- rbind(c(1,1,0), c(1,1,0), c(1,0,1), c(1,0,1))
-yrd <- c(2, 2.2, 3.1, 2.9)
-cat(sprintf("  design %dx%d, rank %d -> NOT full rank\n", nrow(Xrd), ncol(Xrd),
-            qr(Xrd)$rank))
-beta_pinv <- as.vector(ginv(Xrd) %*% yrd)                       # eq. (16.9)
-null_vec <- svd(Xrd)$v[, 3]
-alt <- beta_pinv + 3 * null_vec
-cat(sprintf("  minimum-norm solution: %s, norm = %.4f\n",
-            paste(sprintf("%.4f", beta_pinv), collapse = " "), sqrt(sum(beta_pinv^2))))
-cat(sprintf("  another exact solution: %s, norm = %.4f\n",
-            paste(sprintf("%.4f", alt), collapse = " "), sqrt(sum(alt^2))))
-cat(sprintf("  both fit equally well: RSS %.6f vs %.6f\n",
-            sum((yrd - Xrd %*% beta_pinv)^2), sum((yrd - Xrd %*% alt)^2)))
-cat("  ginv() picks the minimum-norm one - but if you needed it, your design\n")
-cat("  was rank-deficient and you should know why.\n")
-cat(sprintf("\n  %-26s%13s%14s%13s\n", "design", "kappa(X)", "kappa(X'X)", "digits lost"))
-set.seed(1604)
-bb <- rnorm(60)
-for (row_ in list(list("well-conditioned", matrix(rnorm(60*5), 60)),
-                  list("mild collinearity", cbind(1, bb, bb + rnorm(60, 0, 0.3))),
-                  list("severe collinearity", cbind(1, bb, bb + rnorm(60, 0, 0.002))))) {
-  Mk <- row_[[2]]; k <- kappa(Mk, exact = TRUE)
-  cat(sprintf("  %-26s%13.3e%14.3e%13.1f\n", row_[[1]], k,
-              kappa(crossprod(Mk), exact = TRUE), log10(k^2) - log10(k)))
-}
-cat("  kappa(X'X) = kappa(X)^2, so forming the normal equations DOUBLES the\n")
-cat("  exponent - you lose half your significant digits. Use QR or SVD.\n")
-
-#' ## 6. Quadratic forms, eq. (16.11)
-
-#+ quadratic
-header("6. Quadratic forms in projection matrices (16.11)")
-set.seed(1605)
-nq <- 30
-Xq <- cbind(1, rep(0:1, each = nq/2))
-H <- Xq %*% solve(crossprod(Xq)) %*% t(Xq)
-Mres <- diag(nq) - H
-cat(sprintf("  rank(H)   = %d = p = %d\n", qr(H)$rank, ncol(Xq)))
-cat(sprintf("  rank(I-H) = %d = n-p = %d\n", qr(Mres)$rank, nq - ncol(Xq)))
-cat(sprintf("  H idempotent? %s   (I-H) idempotent? %s   H(I-H) = 0? %s\n",
-            isTRUE(all.equal(H %*% H, H)), isTRUE(all.equal(Mres %*% Mres, Mres)),
-            isTRUE(all.equal(H %*% Mres, matrix(0, nq, nq)))))
-SIGMA <- 2
-qstats <- replicate(20000, { yq <- rnorm(nq, 5, SIGMA)
-                             as.numeric(t(yq) %*% Mres %*% yq) / SIGMA^2 })
-dfree <- nq - ncol(Xq)
-cat(sprintf("\n  simulated mean of y'(I-H)y/sigma^2 = %.4f   (chi2_%d mean = %d)\n",
-            mean(qstats), dfree, dfree))
-cat(sprintf("  simulated variance                 = %.4f   (chi2 variance = %d)\n",
-            var(qstats), 2*dfree))
-cat(sprintf("  KS test vs chi2_%d: p = %.3f\n", dfree,
-            suppressWarnings(ks.test(qstats, "pchisq", dfree)$p.value)))
-cat("\n  Cochran's theorem in action: SS terms are quadratic forms in\n")
-cat("  orthogonal projection matrices, their df are the ranks, and their\n")
-cat("  independence makes the ANOVA F-ratio an F (Module 12).\n")
-
-#' ## 7. Figure
-
-#+ figure
-png(file.path(OUT, "matrix_algebra.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-plot(1:20, sv$d[1:20], type = "b", pch = 16, col = "steelblue",
-     xlab = "component", ylab = "singular value",
-     main = "Eq. (16.6): the spectrum reveals rank")
-abline(v = true_rank + 0.5, col = "red", lty = 2)
-ks <- 1:20
-err <- sapply(ks, function(k) norm(A - sv$u[, 1:k, drop=FALSE] %*%
-                                     diag(sv$d[1:k], k) %*% t(sv$v[, 1:k, drop=FALSE]), "F")^2)
-plot(ks, err, log = "y", type = "b", pch = 16, col = "steelblue",
-     xlab = "rank k", ylab = "||A - A_k||_F^2", main = "Eq. (16.8): Eckart-Young")
-lines(ks, sapply(ks, function(k) sum(sv$d[(k+1):length(sv$d)]^2)),
-      type = "b", pch = 4, col = "darkorange")
-legend("topright", c("truncated SVD", "sum d_j^2"), col = c("steelblue", "darkorange"),
-       pch = c(16, 4), bty = "n", cex = 0.7)
-hist(qstats, breaks = 70, freq = FALSE, col = "lightsteelblue", border = "white",
-     main = "Eq. (16.11): quadratic form is chi^2", xlab = "y'(I-H)y / sigma^2")
-curve(dchisq(x, dfree), add = TRUE, col = "red", lwd = 2)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "matrix_algebra.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 16)
+#' **What you see.** The identity holds exactly. Three singular values stand out;
+#' the rank-3 reconstruction keeps the structure and the residual is noise. This
+#' is the logic of PCA denoising and "keep the top $k$ PCs".
 #'
-#' 1. Decide which dimension you are decomposing before interpreting output.
-#' 2. Use SVD/QR, never explicit inverses.
-#' 3. Check rank(X) and kappa(X) before fitting G feature-wise models.
-#' 4. Exploit the S <-> K duality when p >> n.
+#' ## 5. Pseudoinverse and conditioning
 #'
-#' **Next:** `17_pca.R`
+#' (eqs. (16.9)-(16.10)):
+#'
+#' $$\mathbf{X}^{+} = \mathbf{V}\mathbf{D}^{-1}\mathbf{U}^\top, \qquad \kappa(\mathbf{X}) = \frac{d_1}{d_r}$$
+#'
+#' where $\mathbf X^+$ is the pseudoinverse (inverting only non-zero singular
+#' values) and $\kappa$ the condition number; $\kappa(\mathbf X^\top\mathbf X) =
+#' \kappa(\mathbf X)^2$.
+#'
+#' **What this cell does.** For two nearly collinear predictors, reports $\kappa$
+#' of $\mathbf X$ and of $\mathbf X^\top \mathbf X$, and shows how much the
+#' coefficients move when $y$ changes by a tiny amount.
+
+#+ condition
+x1 <- rnorm(100); x2 <- x1 + rnorm(100, 0, 1e-3)
+Xc <- cbind(1, x1, x2); yv <- 1 + x1 + rnorm(100, 0, 0.1)
+dx <- svd(Xc)$d
+b1 <- MASS::ginv(Xc) %*% yv; b2 <- MASS::ginv(Xc) %*% (yv + rnorm(100, 0, 0.01))
+cat(sprintf("kappa(X) = %.0f;  kappa(X'X) = %.2e\n", dx[1] / dx[3], (dx[1] / dx[3])^2))
+cat("coefficients:", round(b1, 2), " ->  after a 1% nudge to y:", round(b2, 2), "\n")
+
+#' **What you see.** $\kappa$ in the thousands; the two collinear coefficients
+#' swing wildly after a tiny change in $y$ while their sum stays stable. Only the
+#' sum is identifiable.
+#'
+#' ## 6. Quadratic forms: why ANOVA sums of squares are $\chi^2$
+#'
+#' (eq. (16.11)): for $\mathbf y \sim \mathcal N(\boldsymbol\mu, \sigma^2\mathbf I)$
+#' and a symmetric idempotent $\mathbf A$ of rank $r$,
+#'
+#' $$\frac{\mathbf{y}^\top\mathbf{A}\mathbf{y}}{\sigma^2} \sim \chi^2_{r}$$
+#'
+#' when $\mathbf A\boldsymbol\mu = \mathbf 0$ (the null). The residual projection
+#' $\mathbf I - \mathbf H$ has rank $n - p$, giving RSS $/\sigma^2 \sim \chi^2_{n-p}$.
+#'
+#' **What this cell does.** Simulates RSS/$\sigma^2$ for a regression with $n = 20$,
+#' $p = 3$ 20,000 times and overlays the $\chi^2_{17}$ density.
+
+#+ quadform
+Xq <- cbind(1, matrix(rnorm(40), 20)); H <- Xq %*% solve(crossprod(Xq)) %*% t(Xq); A <- diag(20) - H
+rss <- replicate(20000, { e <- rnorm(20, 0, 2); as.numeric(t(e) %*% A %*% e) / 4 })
+show_plot("quadratic_form", function() {
+  hist(rss, breaks = 70, freq = FALSE, col = adjustcolor(COL["blue"], 0.6), border = NA, main = sprintf("rank of I - H = %d", qr(A)$rank),
+       xlab = "RSS / sigma^2"); curve(dchisq(x, 17), add = TRUE, col = COL["red"], lwd = 2)
+}, width = 6.5, height = 3.5)
+
+#' **What you see.** The [histogram](../../../glossary.md#histogram) follows $\chi^2_{17}$: [degrees of freedom](../../../glossary.md#degrees-of-freedom) are
+#' ranks of projection matrices.
+#'
+#' # Problems
+#'
+#' ## Problem 1: The centring matrix
+#'
+#' **Your task.** Check that $\mathbf C\mathbf x$ subtracts the mean, and that
+#' $\mathbf C$ is idempotent ($\mathbf{CC} = \mathbf C$) with rank $n - 1$.
+#'
+#' **What you should see.** `TRUE`, `TRUE`, and a rank of $n - 1$.
+
+#+ problem1
+exercise({
+  v <- rnorm(n, 5)
+  cat("C x equals x - mean:", isTRUE(all.equal(as.vector(C %*% v), v - mean(v))), "\n")
+  cat("idempotent:", isTRUE(all.equal(C %*% C, .___)), ";  rank:", qr(.___)$rank, "\n")
+})
+## SOLUTION (uncomment to check)
+# v <- rnorm(n, 5)
+# cat("C x equals x - mean:", isTRUE(all.equal(as.vector(C %*% v), v - mean(v))), "\n")
+# cat("idempotent:", isTRUE(all.equal(C %*% C, C)), ";  rank:", qr(C)$rank, "\n")
+
+#' **Explanation.** Centring is a projection that removes one dimension (the
+#' mean), which is why the sample [variance](../../../glossary.md#variance) has $n - 1$ degrees of freedom.
+#'
+#' ## Problem 2: How much variance does rank 3 keep?
+#'
+#' **Your task.** From the singular values of section 4, compute the fraction of
+#' $\|\mathbf X\|_F^2$ kept by the first 3 components.
+#'
+#' **What you should see.** A single fraction between 0 and 1: the share of the total sum of squares held by the first three components (close to 1 when the matrix is nearly rank 3).
+
+#+ problem2
+exercise({
+  kept <- sum(s$d[1:3]^2) / sum(.___^2)
+  cat(sprintf("fraction kept by rank 3: %.3f\n", kept))
+})
+## SOLUTION (uncomment to check)
+# kept <- sum(s$d[1:3]^2) / sum(s$d^2)
+# cat(sprintf("fraction kept by rank 3: %.3f\n", kept))
+
+#' **Explanation.** This is PCA's "percent variance explained" (Module 17).
+#'
+#' ## What to take away
+#'
+#' 1. Correlation is a cosine; regression is a projection.
+#' 2. Use the smaller of $\mathbf S$ and $\mathbf K$.
+#' 3. Rank deficiency = an unanswerable design.
+#' 4. SVD gives the best low-rank approximation (Eckart-Young).
+#' 5. Large condition numbers mean unstable coefficients.
+#' 6. Degrees of freedom are ranks of projections.
+#'
+#' **Next:** [Module 17](17_pca.nb.html).

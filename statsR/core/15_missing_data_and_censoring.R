@@ -1,348 +1,225 @@
 #' ---
-#' title: "Module 15 - Missing data, censoring, and measurement limits"
-#' output: html_document
+#' title: "Module 15 - Missing data, censoring, and detection limits"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 15: Missing data, censoring, and detection limits
+#'
 #' **Curriculum link:** `stats.md` -> Topic 15, equations (15.1)-(15.9)
+#' ([Topic 15](../../../stats.md#topic-15-missing-data-censoring-and-measurement-limits))
+#' **Assumes:** `11`, `13`.
+#'
+#' **Next:** [Module 16 Matrix algebra](16_matrix_algebra.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. MCAR / MAR / MNAR (15.1)-(15.3) simulated side by side.
-#' 2. Multiple imputation and **Rubin's rules (15.4)-(15.7)** from scratch.
-#' 3. Left-censoring as a **Tobit likelihood (15.8)**, not as missingness.
-#' 4. The one diagnostic plot every proteomics report needs.
-
-#+ setup, message = FALSE
-MODULE_NAME <- "15_missing_data_and_censoring"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-
-#' ## 1. The three mechanisms, eq. (15.1)-(15.3)
+#' | Statistics | R |
+#' |---|---|
+#' | MCAR, MAR, MNAR and what complete-case analysis does under each, eqs. (15.1)-(15.3) | missing values (`NA`, `complete.cases`) |
+#' | multiple imputation and Rubin's rules, eqs. (15.4)-(15.7) | a loop over imputed datasets |
+#' | detection limits: [censoring](../../../glossary.md#censoring), not missingness, eq. (15.8) | maximising a [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) |
+#' | inverse-probability weighting, eq. (15.9) | weighted means |
 #'
-#' Critically, **MAR and MNAR cannot be distinguished from the observed data.**
+#' **Where this fits.** The models so far assume complete data. Real data have
+#' missing values and censored ones (below a detection limit, or still alive at
+#' the end of follow-up). This module shows when that biases results and how to
+#' handle it, preparing for survival analysis (28a) and proteomics (25).
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
+
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("15_missing_data_and_censoring")
+set.seed(15)
+
+#' ## 1. The three mechanisms
+#'
+#' With data $\mathbf Y = (\mathbf Y_{\text{obs}}, \mathbf Y_{\text{mis}})$ and
+#' missingness indicators $\mathbf M$ (eqs. (15.1)-(15.3)):
+#'
+#' $$\textbf{MCAR: } \Pr(\mathbf{M}\mid\mathbf{Y}) = \Pr(\mathbf{M}), \qquad \textbf{MAR: } \Pr(\mathbf{M}\mid\mathbf{Y}) = \Pr(\mathbf{M}\mid\mathbf{Y}_{\text{obs}}), \qquad \textbf{MNAR: } \Pr(\mathbf{M}\mid\mathbf{Y}) \text{ depends on } \mathbf{Y}_{\text{mis}}$$
+#'
+#' where $\mathbf Y_{\text{obs}}$ are observed and $\mathbf Y_{\text{mis}}$ missing
+#' values. In words: missing by coin flip; missing because of something we see;
+#' missing because of the missing value itself.
+#'
+#' **What this cell does.** 5,000 patients with age and a biomarker $y$ that rises
+#' with age. It deletes 40% of $y$ by each mechanism and estimates the mean of $y$
+#' and its slope on age from the complete cases. **Output:** a table and a figure.
 
 #+ mechanisms
-header("1. Simulating MCAR, MAR and MNAR (15.1)-(15.3)")
-make_data <- function(n = 600) {
-  x <- rnorm(n); data.frame(x = x, y = 2 + 1.5*x + rnorm(n))
-}
-impose_missing <- function(df, mechanism, rate = 0.4) {
-  n <- nrow(df)
-  p <- switch(mechanism,
-    MCAR = rep(rate, n),                                      # eq. (15.1)
-    MAR  = plogis(2.2*df$x - log((1-rate)/rate)),             # eq. (15.2): on x
-    MNAR = plogis(2.2*scale(df$y)[, 1] - log((1-rate)/rate))) # eq. (15.3): on y
-  miss <- runif(n) < p
-  df$missing <- miss; df$y[miss] <- NA
-  df
-}
-TRUE_BETA <- 1.5
-set.seed(1501)
-cat(sprintf("  target estimand: beta_x = %.1f\n\n", TRUE_BETA))
-cat(sprintf("  %-12s%11s%21s%9s\n", "mechanism", "% missing",
-            "complete-case beta", "bias"))
-for (mech in c("MCAR", "MAR", "MNAR")) {
-  b <- replicate(200, {
-    obs <- impose_missing(make_data(), mech)
-    coef(lm(y ~ x, data = obs[!is.na(obs$y), ]))["x"]
-  })
-  obs1 <- impose_missing(make_data(), mech)
-  cat(sprintf("  %-12s%10.1f%%%21.4f%9.4f\n", mech, 100*mean(obs1$missing),
-              mean(b), mean(b) - TRUE_BETA))
-}
-cat("\n  MCAR: complete-case is unbiased (just wasteful).\n")
-cat("  MAR : unbiased HERE because missingness depends only on x, which is IN\n")
-cat("        the model. Not general - depend on an omitted covariate and it\n")
-cat("        would be biased.\n")
-cat("  MNAR: biased, and no imputation fixes it without an untestable\n")
-cat("        assumption.\n")
+N <- 5000
+age <- rnorm(N, 50, 10); y <- 10 + 0.1 * age + rnorm(N)
+miss <- list(MCAR = runif(N) < 0.4, `MAR (older skip)` = runif(N) < plogis((age - 52.5) / 3),
+             `MNAR (low y undetected)` = y < quantile(y, 0.4))
+res <- data.frame(mechanism = "full data", mean_y = mean(y), slope_on_age = coef(lm(y ~ age))[2])
+for (nm in names(miss)) { m <- miss[[nm]]; res <- rbind(res, data.frame(mechanism = nm, mean_y = mean(y[!m]), slope_on_age = coef(lm(y[!m] ~ age[!m]))[2])) }
+show_table(res)
+show_plot("mechanisms", function() {
+  par(mfrow = c(1, 3))
+  for (nm in names(miss)) { m <- miss[[nm]]
+    plot(age[m], y[m], pch = 16, cex = 0.3, col = adjustcolor("grey50", 0.3), xlab = "age", ylab = "biomarker", main = nm)
+    points(age[!m], y[!m], pch = 16, cex = 0.3, col = adjustcolor(COL["blue"], 0.4)) }
+}, width = 13, height = 3.6)
 
-#+ mar-covariate
-cat("\n--- MAR in a COVARIATE, depending on the outcome ---\n")
-set.seed(1502)
-bias_cc <- replicate(150, {
-  n <- 500
-  x <- rnorm(n); zz <- 0.8*x + rnorm(n)
-  y <- 2 + 1.5*x + 0.7*zz + rnorm(n)
-  x[runif(n) < plogis(1.5*scale(y)[, 1] - 0.4)] <- NA     # MAR: depends on y
-  d <- data.frame(x = x, z = zz, y = y)
-  cc <- d[complete.cases(d), ]
-  if (nrow(cc) > 30) coef(lm(y ~ x + z, data = cc))["x"] - 1.5 else NA
+#' **What you see.** MCAR: nothing [biased](../../../glossary.md#bias). MAR: the mean of $y$ is biased (older
+#' people are missing) but the slope on age is fine, because the analysis
+#' conditions on age. MNAR: both are biased, and the observed data alone cannot
+#' tell you by how much.
+#'
+#' ## 2. Multiple imputation and Rubin's rules
+#'
+#' Create $M$ completed datasets, analyse each, combine (eqs. (15.4)-(15.7)):
+#'
+#' $$\bar{Q} = \frac{1}{M}\sum_{m} \hat{Q}_m, \quad \bar{U} = \frac{1}{M}\sum_m U_m, \quad B = \frac{1}{M-1}\sum_m (\hat{Q}_m - \bar{Q})^2, \quad T = \bar{U} + \Big(1 + \frac{1}{M}\Big)B$$
+#'
+#' where $\hat Q_m$ is the estimate and $U_m$ its squared SE in dataset $m$, $B$
+#' the between-imputation [variance](../../../glossary.md#variance) and $T$ the total variance (SE $= \sqrt T$).
+#'
+#' **What this cell does.** Under the MAR scenario, imputes $y$ from a regression
+#' on age with *parameter and [residual](../../../glossary.md#residual)* uncertainty (proper imputation), $M = 20$
+#' times, estimates the mean of $y$ each time, and pools. Compares with
+#' complete-case and with single imputation. **Output:** a table.
+
+#+ mi
+m_ <- miss[["MAR (older skip)"]]
+impute_once <- function() {
+  obs <- which(!m_); boot <- sample(obs, replace = TRUE)
+  f <- lm(y[boot] ~ age[boot]); s <- sigma(f)
+  yy <- y; yy[m_] <- coef(f)[1] + coef(f)[2] * age[m_] + rnorm(sum(m_), 0, s); yy
+}
+Q <- U <- numeric(20)
+for (k in 1:20) { yy <- impute_once(); Q[k] <- mean(yy); U[k] <- var(yy) / N }
+Qbar <- mean(Q); Ubar <- mean(U); B <- var(Q); T <- Ubar + (1 + 1 / 20) * B
+f <- lm(y[!m_] ~ age[!m_]); single <- y; single[m_] <- coef(f)[1] + coef(f)[2] * age[m_]
+show_table(data.frame(method = c("truth (full data)", "complete cases", "single imputation", "multiple imputation (M = 20)"),
+                      mean_of_y = c(mean(y), mean(y[!m_]), mean(single), Qbar),
+                      SE = c(sd(y) / sqrt(N), sd(y[!m_]) / sqrt(sum(!m_)), sd(single) / sqrt(N), sqrt(T))), digits = 4)
+cat(sprintf("fraction of missing information: %.2f\n", (1 + 1 / 20) * B / T))
+
+#' **What you see.** Complete cases are biased under MAR. Single imputation fixes
+#' the bias but its SE is too small (it treats guesses as data). Multiple
+#' imputation fixes the bias *and* widens the SE honestly through $B$.
+#'
+#' ## 3. Detection limits are censoring, not missingness
+#'
+#' A value below the limit of detection $L$ is *known to be below $L$*. The
+#' correct likelihood uses that (eq. (15.8)):
+#'
+#' $$L(\mu,\sigma) = \prod_{i:\,y_i > L}\frac{1}{\sigma}\phi\!\left(\frac{y_i-\mu}{\sigma}\right) \prod_{i:\,y_i \le L}\Phi\!\left(\frac{L-\mu}{\sigma}\right)$$
+#'
+#' where $\phi$ and $\Phi$ are the [standard normal](../../../glossary.md#standard-normal-and-z-score) density and CDF: a detected
+#' value contributes its density, an undetected one the probability of being
+#' below $L$.
+#'
+#' **What this cell does.** Log concentrations from $\mathcal N(5, 1)$ with 35%
+#' below $L$; estimates $\mu$ and $\sigma$ by (a) dropping undetected values,
+#' (b) substituting $L/2$ on the original scale ($L - \log 2$ on the log scale),
+#' (c) the censored likelihood. **Output:** a table and a figure.
+
+#+ lod
+yc <- rnorm(400, 5, 1); L <- quantile(yc, 0.35); det <- yc > L
+negll <- function(par) -(sum(dnorm(yc[det], par[1], exp(par[2]), log = TRUE)) + sum(!det) * pnorm(L, par[1], exp(par[2]), log.p = TRUE))
+fit <- optim(c(4, 0), negll); mu_c <- fit$par[1]; sd_c <- exp(fit$par[2])
+sub <- ifelse(det, yc, L - log(2))
+show_table(data.frame(method = c("drop undetected", "substitute L/2", "censored likelihood (15.8)", "truth"),
+                      mu = c(mean(yc[det]), mean(sub), mu_c, 5), sigma = c(sd(yc[det]), sd(sub), sd_c, 1)), digits = 3)
+show_plot("censored_likelihood", function() {
+  hist(yc[det], breaks = 30, freq = FALSE, col = adjustcolor(COL["blue"], 0.7), border = NA, xlim = c(2, 8),
+       xlab = "log concentration", main = "The fit uses how many values fell below L, not what they were")
+  curve(dnorm(x, mu_c, sd_c), add = TRUE, col = COL["red"], lwd = 2); abline(v = L, lty = 2)
 })
-cat(sprintf("  complete-case bias in beta_x: %+.4f\n", mean(bias_cc, na.rm = TRUE)))
-cat("  Under MAR the fix is a method that CONDITIONS on the observed data\n")
-cat("  driving missingness - multiple imputation INCLUDING y.\n")
 
-#' ## 2. Multiple imputation and Rubin's rules, eq. (15.4)-(15.7)
+#' **What you see.** Dropping biases $\mu$ upward and $\sigma$ downward;
+#' substitution distorts both; the censored likelihood recovers about 5 and 1.
 #'
-#' $$\bar Q=\frac1M\sum\hat Q_m,\qquad T=\bar U+\Big(1+\frac1M\Big)B$$
+#' ## 4. Inverse-probability weighting
 #'
-#' The `(1+1/M)B` term is exactly what single imputation omits.
-
-#+ rubin
-header("2. Rubin's rules from scratch (15.4)-(15.7)")
-impute_once <- function(df, target, predictors) {
-  ## Stochastic regression imputation (the core step of MICE). Adding residual
-  ## noise AND drawing beta from its sampling distribution is what makes it
-  ## 'proper'; predicting the conditional mean alone shrinks variability.
-  cc <- df[complete.cases(df[, c(target, predictors), drop = FALSE]), ]
-  f <- lm(reformulate(predictors, target), data = cc)
-  miss <- is.na(df[[target]])
-  if (!any(miss)) return(df[[target]])
-  beta_draw <- MASS::mvrnorm(1, coef(f), vcov(f))
-  Xm <- model.matrix(reformulate(predictors), data = df[miss,, drop = FALSE])
-  out <- df[[target]]
-  out[miss] <- as.vector(Xm %*% beta_draw) + rnorm(sum(miss), 0, sigma(f))
-  out
-}
-rubin_pool <- function(est, vars, M) {
-  Q <- mean(est); U <- mean(vars)                      # eq. (15.4)-(15.5)
-  B <- if (M > 1) var(est) else 0
-  Tt <- U + (1 + 1/M) * B                              # eq. (15.6)
-  gamma <- if (Tt > 0) (1 + 1/M) * B / Tt else 0
-  nu <- if (B > 0) (M - 1) * (1 + U / ((1 + 1/M) * B))^2 else Inf   # eq. (15.7)
-  list(estimate = Q, se = sqrt(Tt), df = nu, fmi = gamma)
-}
-run_mi <- function(df, M) {
-  est <- numeric(M); vars <- numeric(M)
-  for (m in seq_len(M)) {
-    d <- df; d$y <- impute_once(d, "y", "x")
-    f <- lm(y ~ x, data = d)
-    est[m] <- coef(f)["x"]; vars[m] <- coef(summary(f))["x", "Std. Error"]^2
-  }
-  rubin_pool(est, vars, M)
-}
-set.seed(1503)
-cat("  Coverage of a nominal 95% CI for beta_x, MCAR with 40% of y missing:\n")
-cover <- c(`complete case` = 0, `single imputation` = 0, `MI (M=20)` = 0)
-width <- list(a = c(), b = c(), c = c())
-N_REP <- 200
-for (rep in seq_len(N_REP)) {
-  obs <- impose_missing(make_data(n = 300), "MCAR")
-  f_cc <- lm(y ~ x, data = obs[!is.na(obs$y), ])
-  ci <- confint(f_cc)["x", ]
-  cover[1] <- cover[1] + (ci[1] <= TRUE_BETA && TRUE_BETA <= ci[2])
-  width$a <- c(width$a, diff(ci))
-  r1 <- run_mi(obs, 1)
-  ci1 <- r1$estimate + c(-1, 1) * 1.96 * r1$se
-  cover[2] <- cover[2] + (ci1[1] <= TRUE_BETA && TRUE_BETA <= ci1[2])
-  width$b <- c(width$b, diff(ci1))
-  r20 <- run_mi(obs, 20)
-  ci20 <- r20$estimate + c(-1, 1) * qt(0.975, min(r20$df, 1e6)) * r20$se
-  cover[3] <- cover[3] + (ci20[1] <= TRUE_BETA && TRUE_BETA <= ci20[2])
-  width$c <- c(width$c, diff(ci20))
-}
-cat(sprintf("  %-22s%11s%16s\n", "method", "coverage", "mean CI width"))
-for (i in 1:3)
-  cat(sprintf("  %-22s%10.1f%%%16.4f\n", names(cover)[i], 100*cover[i]/N_REP,
-              mean(width[[i]])))
-cat("\n  Single imputation treats imputed values as OBSERVED, so its CI is too\n")
-cat("  narrow and UNDERCOVERS. Multiple imputation adds (1+1/M)B and recovers\n")
-cat("  nominal coverage.\n")
-set.seed(99)
-r <- run_mi(impose_missing(make_data(n = 300), "MCAR"), 20)
-cat(sprintf("\n  Example pooled result: beta = %.4f, SE = %.4f, df = %.1f\n",
-            r$estimate, r$se, r$df))
-cat(sprintf("  fraction of missing information = %.3f   (eq. 15.7)\n", r$fmi))
-cat("  Use M >= 20 when the FMI is substantial.\n")
-
-#' ## 3. Left-censoring is NOT missingness, eq. (15.8)
-
-#+ tobit
-header("3. Limit of detection: censored likelihood vs substitution (15.8)")
-tobit_mle <- function(y_obs, censored, L) {
-  n_cen <- sum(censored)
-  nll <- function(par) {
-    mu <- par[1]; sigma <- exp(par[2])
-    ll_obs <- sum(dnorm(y_obs[!censored], mu, sigma, log = TRUE))
-    ## Each censored point contributes log Phi((L-mu)/sigma). Multiplying by
-    ## n_cen is essential - the term is identical for every censored point.
-    ll_cen <- n_cen * pnorm((L - mu) / sigma, log.p = TRUE)
-    -(ll_obs + ll_cen)
-  }
-  st <- c(mean(y_obs[!censored]), log(max(sd(y_obs[!censored]), 1e-3)))
-  o <- optim(st, nll, method = "Nelder-Mead",
-             control = list(reltol = 1e-12, maxit = 5000))
-  c(mu = o$par[1], sigma = exp(o$par[2]))
-}
-set.seed(1504)
-TRUE_MU <- 20; TRUE_SD <- 3; L <- 18
-res <- t(replicate(400, {
-  z <- rnorm(120, TRUE_MU, TRUE_SD); cen <- z < L
-  y_half <- ifelse(cen, L/2, z); y_sq2 <- ifelse(cen, L/sqrt(2), z)
-  y_lod <- ifelse(cen, L, z)
-  tob <- tobit_mle(ifelse(cen, L, z), cen, L)
-  c(drop_mu = mean(z[!cen]), drop_sd = sd(z[!cen]),
-    half_mu = mean(y_half), half_sd = sd(y_half),
-    sq2_mu = mean(y_sq2), sq2_sd = sd(y_sq2),
-    lod_mu = mean(y_lod), lod_sd = sd(y_lod),
-    ## unname(): tob carries names, and replicate() would otherwise mangle
-    ## the column labels into "tobit_mu.mu".
-    tobit_mu = unname(tob["mu"]), tobit_sd = unname(tob["sigma"]),
-    pct = mean(cen))
-}))
-cat(sprintf("  truth: mu = %g, sigma = %g, LOD = %g; mean censored %.1f%%\n\n",
-            TRUE_MU, TRUE_SD, L, 100*mean(res[, "pct"])))
-cat(sprintf("  %-28s%13s%9s%16s%9s\n", "strategy", "mean mu_hat", "bias",
-            "mean sigma_hat", "bias"))
-for (row_ in list(c("drop", "drop censored values"), c("half", "substitute L/2"),
-                  c("sq2", "substitute L/sqrt(2)"), c("lod", "substitute L"),
-                  c("tobit", "censored MLE (15.8)"))) {
-  mu_m <- mean(res[, paste0(row_[1], "_mu")]); sd_m <- mean(res[, paste0(row_[1], "_sd")])
-  cat(sprintf("  %-28s%13.4f%9.4f%16.4f%9.4f\n", row_[2], mu_m, mu_m - TRUE_MU,
-              sd_m, sd_m - TRUE_SD))
-}
-cat("\n  Every substitution rule is biased in BOTH the mean and the SD. The\n")
-cat("  censored likelihood recovers both essentially without bias.\n")
-
-#' ## 4. The diagnostic every proteomics report needs
-
-#+ diagnostic
-header("4. Diagnosing the mechanism from missingness vs abundance")
-set.seed(1505)
-G <- 1500; n <- 20
-true_abundance <- rnorm(G, 22, 2.5)
-Y <- matrix(rnorm(G * n, true_abundance, 0.8), nrow = G)
-is_mnar <- runif(G) < 0.7
-p_missing <- ifelse(is_mnar, plogis(-(true_abundance - 20.5) / 0.6), 0.15)
-M <- matrix(runif(G * n), nrow = G) < p_missing
-Yobs <- Y; Yobs[M] <- NA
-miss_rate <- rowMeans(is.na(Yobs))
-mean_obs <- rowMeans(Yobs, na.rm = TRUE)
-ok <- is.finite(mean_obs)
-sp <- cor(mean_obs[ok], miss_rate[ok], method = "spearman")
-cat(sprintf("  Spearman(mean observed abundance, missingness rate) = %+.3f\n", sp))
-cat("  A strong NEGATIVE correlation => abundance-dependent (MNAR) missingness.\n")
-qs <- cut(mean_obs[ok], quantile(mean_obs[ok], 0:5/5), include.lowest = TRUE,
-          labels = paste0("Q", 1:5))
-cat(sprintf("\n  %-26s%18s\n", "mean-abundance quintile", "mean missingness"))
-for (lv in levels(qs))
-  cat(sprintf("  %-26s%18.3f\n", lv, mean(miss_rate[ok][qs == lv])))
-cat("\n  Treat MNAR and MAR features DIFFERENTLY. Applying one imputer to both\n")
-cat("  is the standard mistake (stats.md Topic 25, Module 25).\n")
-
-#' ## 5. Imputing before cross-validation leaks information
+#' Weight each observed unit by the inverse of its chance of being observed
+#' (eq. (15.9)):
 #'
-#' Imputation is a LEARNED step. Fit it on all the rows and the held-out rows
-#' have already contributed to how they themselves are filled.
-
-#+ impute-leak
-header("5. Imputing before cross-validation leaks information")
-impute_mean <- function(X) {
-  cm <- colMeans(X, na.rm = TRUE); cm[!is.finite(cm)] <- 0
-  for (j in seq_len(ncol(X))) X[is.na(X[, j]), j] <- cm[j]
-  X
-}
-#' kNN imputation: fill each missing cell from the k most similar ROWS. This
-#' is what makes it leak - the neighbours can include the test rows.
-impute_knn <- function(X, k = 5) {
-  cm <- colMeans(X, na.rm = TRUE); cm[!is.finite(cm)] <- 0
-  Xf <- impute_mean(X)
-  out <- X
-  D <- as.matrix(dist(Xf))
-  for (i in seq_len(nrow(X))) {
-    miss <- which(is.na(X[i, ]))
-    if (!length(miss)) next
-    nb <- order(D[i, ])[2:(k + 1)]
-    for (j in miss) {
-      v <- X[nb, j]; v <- v[!is.na(v)]
-      out[i, j] <- if (length(v)) mean(v) else cm[j]
-    }
-  }
-  out
-}
-cv_r2 <- function(X, y, impute_inside, imputer, seed = 0) {
-  set.seed(seed)
-  fold <- sample(rep_len(1:5, nrow(X)))
-  if (!impute_inside) X <- imputer(X)     # LEAKY: uses every row, then CV
-  sc <- numeric(5)
-  for (k in 1:5) {
-    tr <- fold != k; te <- !tr
-    Xtr <- X[tr, , drop = FALSE]; Xte <- X[te, , drop = FALSE]
-    if (impute_inside) {
-      ## Fit the imputer on the training rows, then apply it to the test rows
-      ## WITHOUT letting them influence each other.
-      Xtr <- imputer(Xtr)
-      cm <- colMeans(Xtr); cm[!is.finite(cm)] <- 0
-      for (j in seq_len(ncol(Xte))) Xte[is.na(Xte[, j]), j] <- cm[j]
-    }
-    m <- lm(y[tr] ~ ., data.frame(Xtr))
-    pr <- predict(m, data.frame(Xte))
-    sc[k] <- 1 - sum((y[te] - pr)^2) / sum((y[te] - mean(y[tr]))^2)
-  }
-  mean(sc)
-}
-n <- 120; p <- 40
-cat("  Data contain NO signal; honest R^2 should be <= 0.\n")
-cat("  Averaged over 20 datasets, so the comparison is not one draw:\n\n")
-cat(sprintf("  %-34s%19s%18s%11s\n", "imputer", "before CV (leaky)",
-            "inside the fold", "optimism"))
-for (z in list(list("column mean (no row borrowing)", impute_mean),
-               list("kNN, k=5 (borrows across ROWS)", impute_knn))) {
-  lk <- hn <- numeric(20)
-  for (rep_ in 1:20) {
-    set.seed(1600 + rep_)
-    Xr <- matrix(rnorm(n * p), n)
-    yr <- rnorm(n)                                # NO real signal at all
-    Xr[matrix(runif(n * p), n) < 0.3] <- NA
-    lk[rep_] <- cv_r2(Xr, yr, FALSE, z[[2]], seed = rep_)
-    hn[rep_] <- cv_r2(Xr, yr, TRUE, z[[2]], seed = rep_)
-  }
-  cat(sprintf("  %-34s%19.4f%18.4f%+11.4f\n", z[[1]], mean(lk), mean(hn),
-              mean(lk) - mean(hn)))
-}
-cat("
-  Both rows should be at or below zero, because there is nothing to predict.
-
-  Mean imputation leaks little: it only ever uses COLUMN statistics, so a
-  held-out row contributes almost nothing to how it is filled.
-
-  kNN imputation leaks more, and the reason is structural: it fills a cell by
-  copying from the most similar ROWS, and when it is fitted on all the data
-  those neighbours include the test rows themselves. The test row is partly
-  reconstructed from its own values before the model ever sees it.
-
-  This is the rule behind the classification in Module 31: what matters is not
-  whether a step is 'preprocessing' but whether it BORROWS ACROSS ROWS. Fit
-  every learned step inside the fold so the boundary is enforced structurally
-  rather than by discipline.\n")
-
-#' ## 6. Figure
-
-#+ figure
-png(file.path(OUT, "missing_data.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-set.seed(77)
-full <- make_data(n = 800)
-plot(NA, xlim = range(full$x), ylim = range(full$y), xlab = "x",
-     ylab = "y (true value)", main = "Which points go missing")
-cols <- c("steelblue", "darkorange", "firebrick")
-for (i in seq_along(c("MCAR", "MAR", "MNAR"))) {
-  obs <- impose_missing(full, c("MCAR", "MAR", "MNAR")[i])
-  points(full$x[obs$missing], full$y[obs$missing], pch = 16, cex = 0.4,
-         col = adjustcolor(cols[i], 0.5))
-}
-legend("topleft", c("MCAR", "MAR", "MNAR"), col = cols, pch = 16, bty = "n", cex = 0.7)
-zz <- rnorm(3000, TRUE_MU, TRUE_SD)
-hist(zz, breaks = 60, col = adjustcolor("steelblue", 0.5), border = "white",
-     main = "Eq. (15.8): left-censoring", xlab = "value")
-hist(zz[zz >= L], breaks = 60, col = adjustcolor("darkorange", 0.7), border = "white",
-     add = TRUE)
-abline(v = L, col = "red", lwd = 2)
-plot(mean_obs[ok], miss_rate[ok], pch = ".", col = "steelblue",
-     xlab = "mean observed abundance", ylab = "missingness rate",
-     main = sprintf("MNAR signature (Spearman %+.2f)", sp))
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "missing_data.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 15)
+#' $$\hat\theta_{\mathrm{IPW}} = \frac{\sum_i \mathbb{1}\{M_i=0\}\,h(Y_i)/\hat\pi_i}{\sum_i \mathbb{1}\{M_i=0\}/\hat\pi_i}$$
 #'
-#' 1. Name the mechanism for each variable; you cannot TEST MAR vs MNAR.
-#' 2. Never impute the outcome to create observations.
-#' 3. Use M >= 20 imputations, and INCLUDE the outcome in the imputation model.
-#' 4. Model detection limits as CENSORING (15.8), not as missingness.
-#' 5. Report a sensitivity analysis over plausible MNAR departures.
+#' where $\hat\pi_i$ is the estimated probability that unit $i$ is observed given
+#' its [covariates](../../../glossary.md#covariate) and $h(Y) = Y$ for a mean.
 #'
-#' **Next:** `16_matrix_algebra.R`
+#' **What this cell does.** Under the MAR scenario, fits a logistic model for
+#' "observed" on age and computes the weighted mean of $y$.
+
+#+ ipw
+obs <- as.integer(!m_)
+pi_hat <- fitted(glm(obs ~ age, family = binomial))
+w <- obs / pi_hat
+cat(sprintf("complete-case mean %.3f;  IPW mean %.3f;  truth %.3f\n", mean(y[!m_]), sum(w * y) / sum(w), mean(y)))
+
+#' **What you see.** Weighting the under-represented (older) observed patients up
+#' removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
+#'
+#' # Problems
+#'
+#' ## Problem 1: Rubin's total variance
+#'
+#' **Your task.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
+#' [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
+#'
+#' **What you should see.** The same total variance and SE as section 2, and the pooled degrees of freedom $\nu$ (large when the imputations agree).
+
+#+ problem1
+exercise({
+  M <- 20
+  T2 <- Ubar + (1 + 1 / M) * .___
+  nu <- (M - 1) * (1 + Ubar / ((1 + 1 / M) * B))^.___
+  cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
+})
+## SOLUTION (uncomment to check)
+# M <- 20
+# T2 <- Ubar + (1 + 1 / M) * B
+# nu <- (M - 1) * (1 + Ubar / ((1 + 1 / M) * B))^2
+# cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
+
+#' **Explanation.** A large $\nu$ means the imputations agree (little missing
+#' information); a small $\nu$ means the missing values matter.
+#'
+#' ## Problem 2: How much does substitution distort the SD?
+#'
+#' **Your task.** Recompute the substitution estimate with $L$ itself instead of
+#' $L/2$, and compare the SD with the truth (1).
+#'
+#' **What you should see.** Substituting $L$ shrinks the SD even more (all
+#' undetected values collapse onto one point).
+
+#+ problem2
+exercise({
+  sub_L <- ifelse(det, yc, .___)
+  cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
+})
+## SOLUTION (uncomment to check)
+# sub_L <- ifelse(det, yc, L)
+# cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
+
+#' **Explanation.** Any single substituted value removes the spread that the
+#' undetected values really have; use the censored likelihood (or a model built
+#' for it, Topic 25).
+#'
+#' ## What to take away
+#'
+#' 1. Name the mechanism: MCAR, MAR or MNAR; MAR vs MNAR cannot be tested.
+#' 2. Complete-case analysis is biased unless MCAR (or MAR on conditioned
+#'    covariates).
+#' 3. Multiple imputation with Rubin's rules gives honest SEs; single imputation
+#'    does not.
+#' 4. Values below a detection limit are censored: use the censored likelihood.
+#' 5. IPW re-weights observed units by their chance of being observed.
+#'
+#' **Next:** [Module 16](16_matrix_algebra.nb.html).

@@ -11,352 +11,264 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
-# # Module 09: Power, sample size, and design optimisation
+# # Module 09: Power, sample size, and design
 #
 # **Curriculum link:** `stats.md` -> Topic 9, equations (9.1)-(9.10)
+# ([Topic 9](../../../stats.md#topic-9-power-sample-size-and-design-optimisation))
+# **Assumes:** `06`, `07`, `08`, `01`.
+#
+# **Next:** [Module 10 Correlation and dependence](10_correlation_and_dependence.ipynb).
 #
 # ## What you will learn
 #
-# 1. Closed-form power (9.1)-(9.4) and **Lehr's rule $n\approx16/d^2$** (9.3).
-# 2. Why post-hoc power is a deterministic function of the p-value and must
-#    never be reported.
-# 3. Gains from pairing (9.5) and losses from clustering (9.6).
-# 4. **The donors-vs-cells optimum (9.7)** and the depth-vs-replicates
-#    argument for RNA-seq (9.8)-(9.9).
-# 5. Simulation-based power (9.10): the only honest tool for real pipelines.
+# | Statistics | Python |
+# |---|---|
+# | [power](../../../glossary.md#power) and sample size by formula, eqs. (9.1)-(9.4) | `st.norm.ppf`, `st.nct` |
+# | why "observed power" is useless | |
+# | pairing gains and [clustering](../../../glossary.md#clustering) losses, eqs. (9.5)-(9.6) | |
+# | donors versus cells, eq. (9.7); depth versus replicates, eqs. (9.8)-(9.9) | |
+# | power by simulation, eq. (9.10) | a simulation loop |
+#
+# **Where this fits.** Tests (Modules 06-08) can only find effects the design
+# has power for. This module computes power and sample size, including
+# clustered and count data, closing the testing arc. Module 10 turns from
+# differences between groups to associations between variables.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "09_power_and_sample_size"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("09_power_and_sample_size")
+rng = np.random.default_rng(9)
 
 # %% [markdown]
-# ## 1. Closed-form power and sample size, eq. (9.1)-(9.4)
+# ## 1. Power and sample size by formula
+#
+# For a difference $\delta$ with SD $\sigma$ and $n$ per group (eqs.
+# (9.1)-(9.4)):
+#
+# $$1 - \beta \approx \Phi\!\left( \frac{\delta}{\sigma\sqrt{2/n}} - z_{1-\alpha/2} \right), \qquad n = \frac{2\big(z_{1-\alpha/2} + z_{1-\beta}\big)^2}{d^{2}} \approx \frac{16}{d^2}, \quad d = \frac{\delta}{\sigma}$$
+#
+# where $\Phi$ is the normal CDF, $z_q$ the normal $q$ [quantile](../../../glossary.md#quantile), $1 - \beta$ the
+# power, $d$ Cohen's [effect size](../../../glossary.md#effect-size), and 16 the value of $2(1.96 + 0.84)^2$ for 80%
+# power at $\alpha = 0.05$. The exact version uses the non-central [t distribution](../../../glossary.md#t-distribution)
+# with non-centrality $\lambda = d\sqrt{n/2}$.
+#
+# **What this cell does.** Computes power curves against $n$ for $d$ = 0.5, 0.8
+# and 1.2, by the normal formula and the exact non-central t, and prints the $n$
+# for 80% power. **Output:** a table and a figure.
 
 # %%
-header("1. Normal approximation (9.1)-(9.2) vs exact non-central t (9.4)")
-
-def power_z(d, n, alpha=0.05):
-    """stats.md eq. (9.1): normal approximation, two-sided."""
-    lam = d / np.sqrt(2.0 / n)
-    z = st.norm.ppf(1 - alpha / 2)
-    return st.norm.sf(z - lam) + st.norm.cdf(-z - lam)
-
-
-def n_from_z(d, power=0.8, alpha=0.05):
-    """stats.md eq. (9.2): invert the normal approximation."""
-    return 2 * (st.norm.ppf(1 - alpha / 2) + st.norm.ppf(power)) ** 2 / d**2
-
-
-def power_t(d, n, alpha=0.05):
-    """stats.md eq. (9.4): exact, using the non-central t distribution."""
-    df = 2 * n - 2
-    lam = d * np.sqrt(n / 2.0)                 # non-centrality parameter
-    crit = st.t.ppf(1 - alpha / 2, df)
-    return st.nct.sf(crit, df, lam) + st.nct.cdf(-crit, df, lam)
-
-
-print(f"  {'d':>6}{'n/group (9.2)':>15}{'Lehr 16/d^2':>14}"
-      f"{'exact n (9.4)':>15}{'power@exact n':>15}")
-for d in [0.2, 0.3, 0.5, 0.8, 1.0, 1.5, 2.0]:
-    n_norm = n_from_z(d)
-    n_exact = next(n for n in range(2, 5000) if power_t(d, n) >= 0.80)
-    print(f"  {d:>6.1f}{n_norm:>15.1f}{16/d**2:>14.1f}"
-          f"{n_exact:>15d}{power_t(d, n_exact):>15.3f}")
-
-print("\n  Lehr's rule (9.3) is accurate to within a sample or two and is worth")
-print("  memorising: d=1 needs 16/group, d=0.5 needs 64, d=0.2 needs 400.")
-print("  It instantly exposes 'a small but significant effect with n=4'.")
+def power_normal(d, n, alpha=0.05):
+    return st.norm.cdf(d / np.sqrt(2 / n) - st.norm.ppf(1 - alpha / 2))
+def power_exact(d, n, alpha=0.05):
+    nu = 2 * n - 2; crit = st.t.ppf(1 - alpha / 2, nu); lam = d * np.sqrt(n / 2)
+    return st.nct.sf(crit, nu, lam) + st.nct.cdf(-crit, nu, lam)
+ns = np.arange(3, 61)
+rows = []
+fig, ax = plt.subplots()
+for d, c in [(0.5, "red"), (0.8, "orange"), (1.2, "blue")]:
+    ax.plot(ns, power_exact(d, ns), color=COLORS[c], lw=2, label=f"d = {d}, exact t")
+    ax.plot(ns, power_normal(d, ns), color=COLORS[c], ls=":", lw=1.5)
+    n80 = ns[np.argmax(power_exact(d, ns) >= 0.8)]
+    rows.append({"d": d, "16 / d^2": 16 / d ** 2, "formula (9.2)": 2 * (1.96 + 0.8416) ** 2 / d ** 2, "exact n for 80%": n80})
+ax.axhline(0.8, color="black", ls="--"); ax.set_xlabel("n per group"); ax.set_ylabel("power"); ax.legend()
+ax.set_title("Power curves (dotted: normal approximation)")
+show_table(pd.DataFrame(rows))
+show(fig, "power_curves")
 
 # %% [markdown]
-# ## 2. Post-hoc power is not information
+# **What you see.** A "large" effect ($d = 0.8$) needs about 26 per group for 80%
+# power; $d = 0.5$ needs about 64. The normal formula underestimates $n$ by 1-2
+# at small sizes. Typical biology ($n = 3$-6) only detects very large effects.
 #
-# Power computed from the *observed* effect is a one-to-one function of the
-# p-value. It tells you nothing new: it just re-expresses the p-value on a
-# confusing scale.
+# ## 2. "Observed power" adds nothing
+#
+# Power computed from the observed effect is a fixed function of the [p-value](../../../glossary.md#p-value).
+# **What this cell does.** Computes observed power for p-values from 0.001 to
+# 0.5 and plots it. **Output:** a figure.
 
 # %%
-header("2. Why 'observed power' must never be reported")
-
-rng = np.random.default_rng(901)
-records = []
-for _ in range(400):
-    n = 12
-    a = rng.normal(0.35, 1, n)
-    b = rng.normal(0.0, 1, n)
-    tt = st.ttest_ind(a, b, equal_var=True)
-    d_obs = cohend = (a.mean() - b.mean()) / np.sqrt(
-        ((n - 1) * a.var(ddof=1) + (n - 1) * b.var(ddof=1)) / (2 * n - 2))
-    records.append({"p": tt.pvalue, "observed_power": power_t(abs(d_obs), n)})
-rec = pd.DataFrame(records)
-print(f"  Spearman correlation between p-value and 'observed power': "
-      f"{st.spearmanr(rec['p'], rec['observed_power']).statistic:+.4f}")
-print("  It is exactly -1: observed power is a relabelling of the p-value.")
-print("\n  Report instead the MINIMUM DETECTABLE EFFECT of the design you ran:")
-for n in [4, 6, 10, 20]:
-    mde = next(d for d in np.arange(0.05, 5, 0.01) if power_t(d, n) >= 0.80)
-    print(f"    n = {n:>3}/group -> 80% power only for d >= {mde:.2f}")
+pv = np.linspace(0.001, 0.5, 100)
+obs_power = st.norm.cdf(st.norm.ppf(1 - pv / 2) - 1.96) + st.norm.cdf(-st.norm.ppf(1 - pv / 2) - 1.96)
+fig, ax = plt.subplots(figsize=(6.5, 3.3))
+ax.plot(pv, obs_power, color=COLORS["purple"], lw=2); ax.axvline(0.05, color="black", ls=":")
+ax.set_xlabel("p-value"); ax.set_ylabel("'observed power'"); ax.set_title("p = 0.05 always gives observed power 0.5")
+show(fig, "observed_power")
 
 # %% [markdown]
-# ## 3. Pairing gains and clustering losses, eq. (9.5)-(9.6)
+# **What you see.** A one-to-one curve: observed power restates the p-value. Plan
+# power before the experiment, from a scientifically meaningful effect.
+#
+# ## 3. Pairing gains, clustering losses
+#
+# (eqs. (9.5)-(9.6)):
+#
+# $$n_{\text{pairs}} = \frac{\big(z_{1-\alpha/2}+z_{1-\beta}\big)^2 \cdot 2(1-r)\sigma^2}{\delta^2}, \qquad n_{\text{clustered}} = n_{\text{indep}} \times \big[1 + (m-1)\rho\big]$$
+#
+# where $r$ is the within-pair [correlation](../../../glossary.md#correlation), $m$ the cluster size and $\rho$ the
+# [ICC](../../../glossary.md#intraclass-correlation).
+#
+# **What this cell does.** Tabulates the sample size for $d = 0.8$ under pairing
+# (several $r$) and clustering (several $m$, $\rho = 0.05$).
 
 # %%
-header("3. Pairing (9.5) and clustering (9.6)")
-
-def n_pairs_needed(d_raw, r, power=0.8, alpha=0.05):
-    """stats.md eq. (9.5): d_raw = delta/sigma on the ORIGINAL scale."""
-    return (st.norm.ppf(1 - alpha/2) + st.norm.ppf(power))**2 * 2*(1-r) / d_raw**2
-
-
-print("  Paired design - subjects needed for 80% power, delta/sigma = 0.5:")
-for r in [0.0, 0.3, 0.5, 0.7, 0.9]:
-    n_p = n_pairs_needed(0.5, r)
-    print(f"    within-pair correlation r = {r:.1f} -> {n_p:6.1f} pairs "
-          f"({100*n_p/n_pairs_needed(0.5, 0.0):5.1f}% of the unpaired design)")
-
-print("\n  Clustered design - multiply by the design effect (9.6):")
-n_indep = n_from_z(0.5)
-print(f"    independent-observation requirement: {n_indep:.0f} per arm")
-for rho in [0.01, 0.05, 0.20]:
-    for m in [10, 100]:
-        de = 1 + (m - 1) * rho
-        print(f"    rho={rho:.2f}, m={m:>3} obs/cluster: DE={de:6.2f} -> "
-              f"{n_indep*de:8.0f} observations = {n_indep*de/m:6.1f} clusters")
-
-print("""
-  Read the CLUSTERS column, not the observations column. Two things follow.
-
-  A design needing "1.2 clusters" is not a design. The degrees of freedom for
-  a cluster-randomised comparison come from the number of CLUSTERS, not the
-  number of observations, so a study with one or two clusters per arm has no
-  usable inference however many observations sit inside them. Treat any row
-  below roughly 8 clusters per arm as telling you the design is infeasible
-  rather than cheap.
-
-  Adding observations per cluster has a ceiling. As m grows, DE grows with it,
-  so the required cluster count tends to n_indep * rho and stops falling: at
-  rho = 0.20 you need about 13 clusters whether each holds 10 observations or
-  100. Beyond that point only more CLUSTERS buy power. This is eq. (1.5)'s
-  variance floor in design units, and Module 44 locates the same plateau for
-  cells per donor.""")
+base = 2 * (1.96 + 0.8416) ** 2 / 0.8 ** 2
+show_table(pd.DataFrame({"design": [f"paired, r = {r}" for r in [0, 0.5, 0.8]] + [f"clustered, m = {m}, rho = 0.05" for m in [1, 10, 50]],
+                         "units needed": [base * (1 - r) for r in [0, 0.5, 0.8]] + [base * (1 + (m - 1) * 0.05) for m in [1, 10, 50]]}), digits=1)
 
 # %% [markdown]
-# ## 4. More donors or more cells? Equation (9.7)
+# **What you see.** Pairing with $r = 0.8$ needs a fifth of the subjects;
+# clusters of 50 with $\rho = 0.05$ need 3.45 times as many measurements as
+# independent sampling.
 #
-# $$m^{*}=\sqrt{\frac{\sigma_e^2}{\sigma_b^2}\cdot\frac{c_{\text{donor}}}{c_{\text{cell}}}}$$
+# ## 4. More donors or more cells?
 #
-# Minimising $\sigma_b^2/n+\sigma_e^2/(nm)$ subject to a fixed budget
-# $C=n(c_{\text{donor}}+m\,c_{\text{cell}})$.
+# With cost $n(c_{\text{donor}} + m\,c_{\text{cell}})$, the [variance](../../../glossary.md#variance)
+# $\sigma_b^2/n + \sigma_e^2/(nm)$ is smallest at (eq. (9.7))
+#
+# $$m^{*} = \sqrt{\frac{\sigma_e^2}{\sigma_b^2}\cdot\frac{c_{\text{donor}}}{c_{\text{cell}}}}$$
+#
+# where $c_{\text{donor}}$ and $c_{\text{cell}}$ are the costs of one donor and one
+# cell.
+#
+# **What this cell does.** For a budget of 50,000 units, donor cost 1,000 and
+# cell cost 2, $\sigma_b^2 = 0.2$, $\sigma_e^2 = 4$, computes the variance for
+# every $m$ and marks $m^*$. **Output:** a figure.
 
 # %%
-header("4. The donors-vs-cells optimum (9.7)")
-
-def optimal_cells(sigma_b, sigma_e, cost_donor, cost_cell):
-    """stats.md eq. (9.7)."""
-    return np.sqrt((sigma_e**2 / sigma_b**2) * (cost_donor / cost_cell))
-
-
-def variance_at(n, m, sigma_b, sigma_e):
-    """stats.md eq. (1.5)."""
-    return sigma_b**2 / n + sigma_e**2 / (n * m)
-
-
-BUDGET, C_DONOR, C_CELL = 20000.0, 800.0, 0.40
-print(f"  budget = {BUDGET:,.0f}; cost per donor = {C_DONOR}, per cell = {C_CELL}")
-print(f"\n  {'sigma_b':>9}{'sigma_e':>9}{'m* (9.7)':>11}{'n at m*':>9}"
-      f"{'Var at m*':>12}{'best grid m':>13}")
-for sb, se in [(1.0, 1.0), (1.0, 2.0), (0.5, 2.0), (2.0, 1.0)]:
-    m_star = optimal_cells(sb, se, C_DONOR, C_CELL)
-    n_star = BUDGET / (C_DONOR + m_star * C_CELL)
-    # Brute-force check over a grid of m.
-    grid = np.arange(5, 4000)
-    n_grid = BUDGET / (C_DONOR + grid * C_CELL)
-    v_grid = variance_at(n_grid, grid, sb, se)
-    best_m = grid[np.argmin(v_grid)]
-    print(f"  {sb:>9.1f}{se:>9.1f}{m_star:>11.1f}{n_star:>9.1f}"
-          f"{variance_at(n_star, m_star, sb, se):>12.5f}{best_m:>13d}")
-
-print("\n  The closed form matches the brute-force optimum. Because donor")
-print("  variability (sigma_b) is large in human studies, m* is modest and the")
-print("  budget is better spent on MORE DONORS. Eqs. (1.6), (9.7) and (9.9)")
-print("  all deliver the same verdict.")
+budget, cd, cc, sb2, se2 = 50_000, 1000, 2, 0.2, 4
+m = np.arange(1, 1001)
+n_d = budget / (cd + m * cc)
+var = sb2 / n_d + se2 / (n_d * m)
+m_star = np.sqrt(se2 / sb2 * cd / cc)
+fig, ax = plt.subplots()
+ax.plot(m, var, color=COLORS["blue"], lw=2); ax.axvline(m_star, color=COLORS["red"], ls="--", label=f"m* = {m_star:.0f} cells per donor")
+ax.set_xscale("log"); ax.set_xlabel("cells per donor m (budget fixed)"); ax.set_ylabel("variance of the estimate"); ax.legend()
+ax.set_title(f"Fixed budget: the optimum is {m_star:.0f} cells x {budget / (cd + m_star * cc):.0f} donors")
+show(fig, "donors_vs_cells")
 
 # %% [markdown]
-# ## 5. RNA-seq: depth versus replicates, eq. (9.8)-(9.9)
+# **What you see.** A flat-bottomed curve: about 100 cells per donor is optimal
+# here, and going to 1,000 cells per donor wastes most of the budget.
 #
-# $$\operatorname{Var}(\hat\lambda)\approx\frac{2}{n}\Big(\frac1\mu+\phi\Big)$$
+# ## 5. Depth versus replicates in RNA-seq
 #
-# Sequencing deeper raises $\mu$ and shrinks $1/\mu$: but **cannot touch
-# $\phi$**. Once $\mu\gg1/\phi$, extra reads buy nothing.
+# (eqs. (9.8)-(9.9)):
+#
+# $$\operatorname{Var}(\hat\lambda) \approx \frac{2}{n}\left(\frac{1}{\mu} + \phi\right), \qquad n \approx \frac{2\big(z_{1-\alpha/2} + z_{1-\beta}\big)^2 \left(\tfrac{1}{\mu} + \phi\right)}{\lambda^2}$$
+#
+# where $\lambda$ is the [log fold change](../../../glossary.md#fold-change-and-log-fold-change), $\mu$ the mean count (set by sequencing
+# depth) and $\phi$ the [dispersion](../../../glossary.md#dispersion).
+#
+# **What this cell does.** Plots power against depth for several $n$
+# (1.5-fold change, $\phi = 0.1$). **Output:** a figure.
 
 # %%
-header("5. Depth cannot substitute for replicates (9.8)-(9.9)")
+mu = np.logspace(-0.5, 3, 200); lam = np.log(1.5)
+fig, ax = plt.subplots()
+for n, c in [(3, "red"), (5, "orange"), (10, "blue"), (20, "green")]:
+    se = np.sqrt(2 / n * (1 / mu + 0.1))
+    ax.plot(mu, st.norm.cdf(lam / se - 1.96), color=COLORS[c], lw=2, label=f"n = {n}")
+ax.set_xscale("log"); ax.set_xlabel("mean count (depth)"); ax.set_ylabel("power"); ax.legend()
+ax.set_title("Depth helps only until 1/mu is small next to phi")
+show(fig, "depth_vs_replicates")
 
-def n_rnaseq(fold_change, mu, phi, power=0.8, alpha=0.05):
-    """stats.md eq. (9.9): samples per group for an NB log fold change."""
-    lam = np.log(fold_change)
-    z = st.norm.ppf(1 - alpha / 2) + st.norm.ppf(power)
-    return 2 * z**2 * (1.0 / mu + phi) / lam**2
+# %% [markdown]
+# **What you see.** Each curve plateaus: beyond about 50 reads per gene, more
+# depth buys nothing and only more replicates raise the ceiling.
+#
+# ## 6. Power by simulation
+#
+# (eq. (9.10)):
+#
+# $$\widehat{\text{power}} = \frac{1}{B}\sum_{b=1}^{B}\mathbb{1}\{\text{analysis of simulated dataset } b \text{ rejects}\}$$
+#
+# where $B$ is the number of simulated datasets. This works for any design and
+# analysis, including clustered ones where formulas fail.
+#
+# **What this cell does.** Simulates 4 vs 4 donors x 50 cells ($\rho = 0.2$,
+# true shift 1 SD of donor means) analysed by [pseudobulk](../../../glossary.md#pseudobulk) [t-test](../../../glossary.md#t-test), for $B = 1000$.
 
-
-PHI = 0.16                                  # human bulk RNA-seq, BCV = 0.4
-print(f"  dispersion phi = {PHI} (BCV = {np.sqrt(PHI):.2f}); "
-      f"floor at mu ~ 1/phi = {1/PHI:.1f} counts\n")
-print(f"  {'mean count mu':>15}" + "".join(f"{f'FC={fc}':>10}"
-                                           for fc in [1.5, 2.0, 3.0]))
-for mu in [1, 3, 6, 20, 100, 1000, 10000]:
-    row = "".join(f"{n_rnaseq(fc, mu, PHI):>9.1f} " for fc in [1.5, 2.0, 3.0])
-    print(f"  {mu:>15,}{row}")
-
-print("\n  Read DOWN a column: from mu=100 to mu=10,000 (100x more sequencing)")
-print(f"  the requirement barely moves ({n_rnaseq(2.0, 100, PHI):.1f} -> "
-      f"{n_rnaseq(2.0, 10000, PHI):.1f} samples).")
-print("  Read the mu=1 row: for genuinely low-count genes, depth DOES help.")
-print("  So: filter low counts, then spend on replicates.")
-
-# Verify (9.9) against a simulation with an actual NB GLM test.
-import statsmodels.api as sm
-print("\n  Verifying eq. (9.9) by simulation (NB Wald test):")
-rng = np.random.default_rng(902)
-for fc, mu in [(2.0, 50), (1.5, 50)]:
-    n_pred = int(np.ceil(n_rnaseq(fc, mu, PHI)))
+# %%
+def sim_power(n_donors, m, shift, rho=0.2, B=1000):
     hits = 0
-    n_sim = 800
-    for _ in range(n_sim):
-        size = 1 / PHI
-        a = rng.negative_binomial(size, size / (size + mu * fc), n_pred)
-        b = rng.negative_binomial(size, size / (size + mu), n_pred)
-        yv = np.concatenate([a, b]).astype(float)
-        Xd = np.column_stack([np.ones(2 * n_pred),
-                              np.r_[np.ones(n_pred), np.zeros(n_pred)]])
-        try:
-            f = sm.GLM(yv, Xd,
-                       family=sm.families.NegativeBinomial(alpha=PHI)).fit()
-            hits += f.pvalues[1] < 0.05
-        except Exception:
-            pass
-    print(f"    FC={fc}, mu={mu}: eq.(9.9) predicts n={n_pred} -> "
-          f"simulated power = {hits/n_sim:.2f}  (target 0.80)")
+    for _ in range(B):
+        b = rng.normal(0, np.sqrt(rho), 2 * n_donors) + np.r_[np.zeros(n_donors), np.full(n_donors, shift)]
+        cells = b[:, None] + rng.normal(0, np.sqrt(1 - rho), (2 * n_donors, m))
+        mm = cells.mean(1); hits += st.ttest_ind(mm[:n_donors], mm[n_donors:]).pvalue < 0.05
+    return hits / B
+rows = [{"donors per group": n, "power (simulated)": sim_power(n, 50, 0.5)} for n in [3, 4, 6, 10]]
+show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# ## 6. Multiplicity burden grows only logarithmically
+# **What you see.** With a shift of 0.5 (about 1 SD of donor means) you need
+# about 10 donors per group for 80% power, however many cells.
+#
+# # Problems
+#
+# ## Problem 1: The 16/d^2 rule
+#
+# **Your task.** Use the rule to find $n$ per group for $d = 1$ and $d = 2$, then
+# check the exact power at that $n$ with `power_exact` / `power.t.test`.
+#
+# **What you should see.** 16 and 4 per group, with exact power a little below
+# 80% (the rule is slightly optimistic at small $n$).
 
 # %%
-header("6. Genome-wide testing: the cost of multiplicity")
-
-print(f"  {'G tests':>12}{'alpha/G':>12}{'z threshold':>13}{'n inflation':>13}")
-z_base = st.norm.ppf(1 - 0.05 / 2) + st.norm.ppf(0.8)
-for G in [1, 20, 1000, 20000, 1_000_000]:
-    a = 0.05 / G
-    z = st.norm.ppf(1 - a / 2) + st.norm.ppf(0.8)
-    print(f"  {G:>12,}{a:>12.2e}{st.norm.ppf(1-a/2):>13.3f}"
-          f"{(z/z_base)**2:>13.2f}x")
-print("\n  Going from 1 test to a million multiplies the required n by only ~5,")
-print("  because n grows with (z_{1-alpha/2G})^2 and z grows like sqrt(log G).")
+with exercise():
+    for d in [1.0, 2.0]:
+        n = int(np.ceil(16 / d ** ___))
+        print(f"d = {d}: n = {n} per group, exact power {power_exact(d, ___):.3f}")
+## SOLUTION (uncomment to check)
+# for d in [1.0, 2.0]:
+#     n = int(np.ceil(16 / d ** 2))
+#     print(f"d = {d}: n = {n} per group, exact power {power_exact(d, n):.3f}")
 
 # %% [markdown]
-# ## 7. Simulation-based power, eq. (9.10)
+# **Explanation.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution); with few samples the
+# t distribution's heavier tails cost a little power, so add one or two.
 #
-# For anything with clustering, filtering, or a multi-step pipeline, simulate.
-# Run the **exact** analysis you will use, including the multiplicity step.
+# ## Problem 2: Simulated power versus cells
+#
+# **Your task.** With 4 donors per group, compute simulated power for 10, 50 and
+# 500 cells per donor.
+#
+# **What you should see.** Power barely changes with cells: the donor variance
+# dominates.
 
 # %%
-header("7. Simulation-based power for a clustered design (9.10)")
-
-def simulate_power_clustered(n_donors_per_arm, cells_per_donor, effect,
-                             sigma_b=1.0, sigma_e=1.0, n_sim=600, seed=0):
-    """Pseudobulk analysis of a two-arm, donor-clustered study."""
-    rng = np.random.default_rng(seed)
-    hits = 0
-    for _ in range(n_sim):
-        nb = 2 * n_donors_per_arm
-        b = rng.normal(0, sigma_b, nb)
-        mu = b + np.r_[np.full(n_donors_per_arm, effect),
-                       np.zeros(n_donors_per_arm)]
-        cells = mu[:, None] + rng.normal(0, sigma_e, (nb, cells_per_donor))
-        dm = cells.mean(axis=1)                       # pseudobulk
-        hits += st.ttest_ind(dm[:n_donors_per_arm], dm[n_donors_per_arm:],
-                             equal_var=False).pvalue < 0.05
-    p = hits / n_sim
-    return p, np.sqrt(p * (1 - p) / n_sim)            # power +/- Monte Carlo SE
-
-
-print(f"  effect = 1.0 sigma_b, sigma_e = 1.0")
-print(f"  {'donors/arm':>12}{'cells/donor':>13}{'power':>9}{'MC SE':>9}")
-for nd in [3, 5, 8, 12]:
-    for mc in [20, 500]:
-        pw, se = simulate_power_clustered(nd, mc, 1.0, seed=nd * 10 + mc)
-        print(f"  {nd:>12}{mc:>13}{pw:>9.3f}{se:>9.3f}")
-
-print("\n  Compare rows within a donor count: going from 20 to 500 cells per")
-print("  donor changes power very little. Compare down the donor column: it")
-print("  changes power a lot. Eq. (1.6), demonstrated end to end.")
+with exercise():
+    show_table(pd.DataFrame({"cells per donor": [10, 50, 500],
+                             "power": [sim_power(4, m, 0.5, B=500) for m in [10, 50, ___]]}))
+## SOLUTION (uncomment to check)
+# show_table(pd.DataFrame({"cells per donor": [10, 50, 500],
+#                          "power": [sim_power(4, m, 0.5, B=500) for m in [10, 50, 500]]}))
 
 # %% [markdown]
-# ## 8. Figure
-
-# %%
-fig, axes = plt.subplots(1, 3, figsize=(14, 4))
-
-ds = np.linspace(0.1, 2.0, 100)
-for n in [4, 8, 16, 32]:
-    axes[0].plot(ds, [power_t(d, n) for d in ds], label=f"n={n}/group")
-axes[0].axhline(0.8, color="k", ls="--")
-axes[0].set_xlabel("standardised effect $d$"); axes[0].set_ylabel("power")
-axes[0].set_title("Eq. (9.4): exact t power", fontsize=9)
-axes[0].legend(fontsize=7)
-
-mus = np.logspace(0, 4, 100)
-for fc in [1.5, 2.0, 3.0]:
-    axes[1].loglog(mus, [n_rnaseq(fc, m, PHI) for m in mus], label=f"FC={fc}")
-axes[1].axvline(1 / PHI, color="k", ls=":", label="$\\mu=1/\\phi$")
-axes[1].set_xlabel("mean count $\\mu$ (sequencing depth)")
-axes[1].set_ylabel("samples per group")
-axes[1].set_title("Eq. (9.9): depth saturates", fontsize=9)
-axes[1].legend(fontsize=7)
-
-grid = np.arange(5, 4000)
-for sb, se, c in [(1.0, 1.0, "C0"), (0.5, 2.0, "C1"), (2.0, 1.0, "C2")]:
-    n_grid = BUDGET / (C_DONOR + grid * C_CELL)
-    v = variance_at(n_grid, grid, sb, se)
-    axes[2].semilogx(grid, v / v.min(), color=c,
-                     label=f"$\\sigma_b$={sb}, $\\sigma_e$={se}")
-    axes[2].axvline(optimal_cells(sb, se, C_DONOR, C_CELL), color=c, ls=":")
-axes[2].set_xlabel("cells per donor, $m$")
-axes[2].set_ylabel("Var(mean) / minimum")
-axes[2].set_title("Eq. (9.7): optimal allocation", fontsize=9)
-axes[2].legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "power.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/power.png")
-
-# %% [markdown]
-# ## Decision rules (from `stats.md` Topic 9)
+# **Explanation.** As eq. (1.5) predicts, more cells shrink only the within-donor
+# term.
 #
-# 1. Power analysis is prospective. Report the **minimum detectable effect** for
-#    the design you actually ran, never post-hoc power.
-# 2. State every input ($\delta$, $\sigma$ or $\phi$, $\rho$, $\alpha$, $G$) and
-#    show a sensitivity curve: pilot variance estimates are biased downward.
-# 3. Spend on biological replicates before depth, cells, or technical
-#    replicates.
-# 4. For clustering or non-standard models, simulate (9.10).
+# ## What to take away
 #
-# **Next:** `10_correlation_and_dependence.py`
+# 1. $n \approx 16/d^2$ per group for 80% power; small studies see only huge effects.
+# 2. Observed power restates the p-value.
+# 3. Pairing divides the needed $n$ by $1/(1-r)$; clustering multiplies it by
+#    the [design effect](../../../glossary.md#design-effect).
+# 4. Optimise cells per donor with eq. (9.7); depth plateaus, replicates do not.
+# 5. Simulate power for anything non-standard.
+#
+# **Next:** [Module 10](10_correlation_and_dependence.ipynb).

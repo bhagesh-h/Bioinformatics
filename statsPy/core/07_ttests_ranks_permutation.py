@@ -11,364 +11,249 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 07: t-tests, rank tests, and permutation tests
 #
-# **Curriculum link:** `stats.md` -> Topic 7, equations (7.1)-(7.7)
+# **Curriculum link:** `stats.md` -> Topic 7, equations (7.1)-(7.7a)
+# ([Topic 7](../../../stats.md#topic-7-t-tests-rank-tests-and-permutation-tests))
+# **Assumes:** `06`.
+#
+# **Next:** [Module 08 Multiple testing](08_multiple_testing.ipynb).
 #
 # ## What you will learn
 #
-# 1. Pooled vs Welch (7.2)-(7.4), and **why Welch should be your default**.
-# 2. That a t-test *is* a linear model (7.5): verified to machine precision.
-# 3. What Mann-Whitney actually tests (7.6)-(7.7): a probabilistic index, which
-#    equals the ROC AUC: **not** a median difference.
-# 4. Permutation tests as the exact reference (4.12), and when exchangeability
-#    fails.
+# | Statistics | Python |
+# |---|---|
+# | paired, pooled and Welch [t-tests](../../../glossary.md#t-test) from their formulas, eqs. (7.1)-(7.4) | writing a test function |
+# | why Welch is the safe default | `st.ttest_ind(..., equal_var=False)` |
+# | a t-test is a [linear model](../../../glossary.md#linear-regression), eq. (7.5) | `smf.ols` |
+# | what [Mann-Whitney](../../../glossary.md#mann-whitney-test) tests: $P(Y_1 > Y_2)$, eqs. (7.6)-(7.7) | ranks (`st.rankdata`) |
+# | exact sign-flip [permutation](../../../glossary.md#permutation-test) for pairs, eq. (7.7a) | enumerating all sign patterns |
+#
+# **Where this fits.** Module 06 built the general logic of tests; here it is
+# applied to two-group comparisons with t-tests, rank tests and permutation
+# tests, with their assumptions. Omics runs thousands of such tests at once,
+# which is the problem of Module 08.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
+import sys, pathlib, itertools
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
-import matplotlib
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "07_ttests_ranks_permutation"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("07_ttests_ranks_permutation")
+rng = np.random.default_rng(7)
 
 # %% [markdown]
-# ## 1. The three t-tests, from scratch, eq. (7.1)-(7.4)
+# ## 1. The three t-tests from their formulas
+#
+# Paired (7.1), pooled (7.2) and Welch (7.3)-(7.4):
+#
+# $$t = \frac{\bar{d}}{s_d/\sqrt{n}}, \qquad t = \frac{\bar{y}_1 - \bar{y}_2}{s_p\sqrt{1/n_1 + 1/n_2}}, \qquad t_W = \frac{\bar{y}_1 - \bar{y}_2}{\sqrt{s_1^2/n_1 + s_2^2/n_2}}, \quad \nu = \frac{\left(s_1^2/n_1 + s_2^2/n_2\right)^{2}}{\frac{(s_1^2/n_1)^2}{n_1-1} + \frac{(s_2^2/n_2)^2}{n_2-1}}$$
+#
+# where $\bar d$, $s_d$ are the mean and SD of $n$ paired differences, $s_p$ the
+# pooled SD, $s_1^2, s_2^2$ the group [variances](../../../glossary.md#variance) and $\nu$ Welch's degrees of
+# freedom (non-integer).
+#
+# **What this cell does.** Writes Welch's test from the formula and checks it
+# against the built-in function; also shows that a paired t-test is a one-sample
+# test on differences. **Output:** a table.
 
 # %%
-header("1. Implementing the t-tests from their formulas (7.1)-(7.4)")
-
-def t_pooled(x, y):
-    """stats.md eq. (7.2): equal-variance two-sample t."""
-    n1, n2 = len(x), len(y)
-    sp2 = ((n1 - 1) * x.var(ddof=1) + (n2 - 1) * y.var(ddof=1)) / (n1 + n2 - 2)
-    se = np.sqrt(sp2 * (1 / n1 + 1 / n2))
-    t = (x.mean() - y.mean()) / se
-    df = n1 + n2 - 2
-    return t, df, 2 * st.t.sf(abs(t), df)
-
-
-def t_welch(x, y):
-    """stats.md eq. (7.3)-(7.4): Welch-Satterthwaite."""
-    n1, n2 = len(x), len(y)
-    v1, v2 = x.var(ddof=1) / n1, y.var(ddof=1) / n2
-    se = np.sqrt(v1 + v2)
-    t = (x.mean() - y.mean()) / se
-    df = (v1 + v2) ** 2 / (v1**2 / (n1 - 1) + v2**2 / (n2 - 1))
-    return t, df, 2 * st.t.sf(abs(t), df)
-
-
-rng = np.random.default_rng(701)
-x = rng.normal(0.0, 1.0, 8)
-y = rng.normal(0.8, 2.5, 20)           # different mean AND different variance
-
-tp, dfp, pp = t_pooled(x, y)
-tw, dfw, pw = t_welch(x, y)
-print(f"  pooled (7.2): t={tp:+.4f}  df={dfp:.0f}      p={pp:.4f}")
-print(f"  Welch  (7.3): t={tw:+.4f}  df={dfw:.2f}   p={pw:.4f}")
-print(f"  scipy  check: t={st.ttest_ind(x,y,equal_var=False).statistic:+.4f}  "
-      f"p={st.ttest_ind(x,y,equal_var=False).pvalue:.4f}")
-print(f"\n  Welch df lies between min(n)-1={min(len(x),len(y))-1} and "
-      f"n1+n2-2={len(x)+len(y)-2}, as the theory requires.")
+def welch(a, b):
+    va, vb = a.var(ddof=1) / len(a), b.var(ddof=1) / len(b)
+    t = (a.mean() - b.mean()) / np.sqrt(va + vb)
+    nu = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1))
+    return t, nu, 2 * st.t.sf(abs(t), nu)
+a = rng.normal(1, 1, 8); b = rng.normal(0, 2, 20)
+t_, nu_, p_ = welch(a, b)
+pre = rng.normal(10, 2, 10); post = pre + rng.normal(0.8, 0.7, 10)
+show_table(pd.DataFrame({"test": ["Welch by hand", "Welch built in", "paired", "one-sample on differences"],
+                         "t": [t_, st.ttest_ind(a, b, equal_var=False).statistic, st.ttest_rel(post, pre).statistic,
+                               st.ttest_1samp(post - pre, 0).statistic],
+                         "p": [p_, st.ttest_ind(a, b, equal_var=False).pvalue, st.ttest_rel(post, pre).pvalue,
+                               st.ttest_1samp(post - pre, 0).pvalue]}), digits=5)
+print(f"Welch df = {nu_:.2f} (not an integer)")
 
 # %% [markdown]
+# **What you see.** The hand-written test matches the library exactly, and the
+# paired test *is* the one-sample test on differences.
+#
 # ### Why Welch should be the default
 #
-# The pooled test is badly anticonservative when the **smaller** group has the
-# **larger** variance: a common situation (a small treated arm that also
-# responds heterogeneously).
+# **What this cell does.** With $n_1 = 5$, $n_2 = 20$ and no true difference,
+# varies the SD of the small group and records the false positive rates of the
+# pooled t, Welch and Mann-Whitney tests. **Output:** a figure.
 
 # %%
-header("Calibration under unequal variances and unequal n")
-
-def fpr(n1, n2, sd1, sd2, n_sim=6000, seed=0):
-    """False-positive rate of each test under a TRUE null (equal means)."""
-    rng = np.random.default_rng(seed)
-    pooled_hits = welch_hits = 0
-    for _ in range(n_sim):
-        a = rng.normal(0, sd1, n1)
-        b = rng.normal(0, sd2, n2)
-        pooled_hits += t_pooled(a, b)[2] < 0.05
-        welch_hits += t_welch(a, b)[2] < 0.05
-    return pooled_hits / n_sim, welch_hits / n_sim
-
-
-print(f"{'n1':>4}{'n2':>4}{'sd1':>6}{'sd2':>6}{'pooled FPR':>13}{'Welch FPR':>12}")
-for (n1, n2, s1, s2) in [(10, 10, 1, 1), (10, 10, 1, 3),
-                         (5, 25, 3, 1), (5, 25, 1, 3), (25, 5, 1, 3)]:
-    fp, fw = fpr(n1, n2, s1, s2, seed=n1 * 100 + n2 + int(s1 * 10))
-    flag = "  <-- BROKEN" if fp > 0.08 else ""
-    print(f"{n1:>4}{n2:>4}{s1:>6}{s2:>6}{fp:>12.1%}{fw:>12.1%}{flag}")
-
-print("\n  Welch holds ~5% everywhere. Pooled fails badly when the SMALL group")
-print("  has the LARGE variance. Cost of using Welch when variances are equal:")
-print("  essentially nothing. This is why R's t.test() defaults to Welch.")
-print("\n  DO NOT pre-test variances and then choose: the two-stage procedure")
-print("  has its own distorted error rate.")
+ratios = [1, 1.5, 2, 3, 4]; res = {"pooled t": [], "Welch": [], "Mann-Whitney": []}
+for r in ratios:
+    A = rng.normal(0, r, (4000, 5)); B = rng.normal(0, 1, (4000, 20))
+    res["pooled t"].append((st.ttest_ind(A, B, axis=1).pvalue < .05).mean())
+    res["Welch"].append((st.ttest_ind(A, B, axis=1, equal_var=False).pvalue < .05).mean())
+    res["Mann-Whitney"].append((st.mannwhitneyu(A, B, axis=1).pvalue < .05).mean())
+fig, ax = plt.subplots(figsize=(7, 3.5))
+for (k, v), c in zip(res.items(), ["red", "blue", "orange"]):
+    ax.plot(ratios, v, "o-", color=COLORS[c], label=k)
+ax.axhline(0.05, color="black", ls="--"); ax.set_xlabel("SD of the small group / SD of the large group")
+ax.set_ylabel("false positive rate"); ax.legend(); ax.set_title("Unequal spread and unequal n: only Welch holds 5%")
+show(fig, "welch_calibration")
 
 # %% [markdown]
-# ## 2. A t-test IS a linear model, eq. (7.5)
+# **What you see.** When the small group is the noisier one, the pooled t-test
+# and Mann-Whitney reject far more than 5%; Welch stays at 5%. Welch costs almost
+# nothing when variances are equal, so use it by default.
 #
-# $$y_i=\beta_0+\beta_1 x_i+\varepsilon_i, \qquad \hat\beta_1=\bar y_2-\bar y_1$$
+# ## 2. A t-test is a linear model
 #
-# Once you see this, ANOVA, covariate adjustment, blocking, interactions and
-# `limma` are all the same object.
+# Coding $x_i = 1$ for group 2 and 0 for group 1 (eq. (7.5)):
+#
+# $$y_i = \beta_0 + \beta_1 x_i + \varepsilon_i, \qquad \hat\beta_1 = \bar{y}_2 - \bar{y}_1$$
+#
+# **What this cell does.** Fits the regression and the pooled t-test on the same
+# data. **Output:** estimate, t and p from both.
 
 # %%
-header("2. t-test == lm == ANOVA, to machine precision (7.5)")
-
-rng = np.random.default_rng(702)
-g1 = rng.normal(5.0, 1.0, 15)
-g2 = rng.normal(6.2, 1.0, 15)
-df = pd.DataFrame({"y": np.concatenate([g1, g2]),
-                   "g": ["A"] * 15 + ["B"] * 15})
-
-fit = smf.ols("y ~ g", data=df).fit()
-tt = st.ttest_ind(g1, g2, equal_var=True)
-anova_f = st.f_oneway(g1, g2)
-
-print(f"  lm coefficient beta1        = {fit.params['g[T.B]']:.10f}")
-print(f"  difference of means         = {g2.mean() - g1.mean():.10f}")
-print(f"  lm t-statistic              = {fit.tvalues['g[T.B]']:.10f}")
-print(f"  pooled t-test statistic     = {-tt.statistic:.10f}")
-print(f"  lm p-value                  = {fit.pvalues['g[T.B]']:.10e}")
-print(f"  t-test p-value              = {tt.pvalue:.10e}")
-print(f"\n  F from one-way ANOVA        = {anova_f.statistic:.10f}")
-print(f"  t^2                         = {tt.statistic**2:.10f}   <- eq. (B.6)")
-assert np.isclose(fit.tvalues["g[T.B]"], -tt.statistic)
-assert np.isclose(anova_f.statistic, tt.statistic ** 2)
-print("\n  Assertions passed: they are the same computation.")
-
-# A paired t-test is a one-sample t-test on the differences (eq. 7.1):
-rng = np.random.default_rng(703)
-subj = rng.normal(0, 2, 14)
-pre = subj + rng.normal(0, 0.7, 14)
-post = subj + rng.normal(0, 0.7, 14) + 0.9
-print(f"\n  paired t-test p             = {st.ttest_rel(post, pre).pvalue:.6f}")
-print(f"  one-sample t on differences = {st.ttest_1samp(post - pre, 0).pvalue:.6f}")
+g = pd.DataFrame({"x": np.repeat([0, 1], 12)}); g["y"] = 5 + 1.0 * g["x"] + rng.normal(0, 1.5, 24)
+f = smf.ols("y ~ x", g).fit(); tt = st.ttest_ind(g.y[g.x == 1], g.y[g.x == 0])
+show_table(pd.DataFrame({"method": ["regression slope", "pooled t-test"],
+                         "estimate": [f.params["x"], g.y[g.x == 1].mean() - g.y[g.x == 0].mean()],
+                         "t": [f.tvalues["x"], tt.statistic], "p": [f.pvalues["x"], tt.pvalue]}), digits=6)
 
 # %% [markdown]
-# ## 3. What Mann-Whitney actually tests, eq. (7.6)-(7.7)
+# **What you see.** Identical to machine precision. Everything that follows
+# ([ANOVA](../../../glossary.md#anova), [covariates](../../../glossary.md#covariate), limma) extends this model.
 #
-# $$\frac{U_1}{n_1n_2}=\widehat{\Pr}(Y_1>Y_2)+\tfrac12\widehat{\Pr}(Y_1=Y_2)=\widehat{\mathrm{AUC}}$$
+# ## 3. What Mann-Whitney actually tests
 #
-# It estimates a **probabilistic index**, identical to the ROC AUC. It tests
-# medians *only* under the extra assumption of a pure location shift with
-# identical shapes.
+# Rank all $N = n_1 + n_2$ values; $R_1$ is the rank sum of group 1
+# (eqs. (7.6)-(7.7)):
+#
+# $$U_1 = R_1 - \frac{n_1(n_1+1)}{2}, \qquad \frac{U_1}{n_1 n_2} = \widehat{\Pr}(Y_1 > Y_2) + \tfrac{1}{2}\widehat{\Pr}(Y_1 = Y_2) = \widehat{\mathrm{AUC}}$$
+#
+# where $U_1$ counts the pairs in which the group-1 value is larger. It tests
+# $P(Y_1 > Y_2) = 0.5$, which is a median test only if the two shapes are
+# identical.
+#
+# **What this cell does.** Two groups with the **same median** (0) but different
+# shapes (one symmetric, one [skewed](../../../glossary.md#skewness) right with a long tail), $n = 200$ each.
+# Computes the medians, $\widehat{\Pr}(Y_1 > Y_2)$ and the Mann-Whitney [p-value](../../../glossary.md#p-value),
+# and plots both distributions. **Output:** a table and a figure.
 
 # %%
-header("3. Mann-Whitney = AUC, not a median test (7.6)-(7.7)")
-
-def mann_whitney_from_scratch(x, y):
-    """stats.md eq. (7.6)-(7.7) computed directly from ranks."""
-    n1, n2 = len(x), len(y)
-    pooled = np.concatenate([x, y])
-    ranks = st.rankdata(pooled)
-    R1 = ranks[:n1].sum()
-    U1 = R1 - n1 * (n1 + 1) / 2
-    return {"U1": U1, "AUC": U1 / (n1 * n2),
-            "E_U": n1 * n2 / 2,
-            "Var_U": n1 * n2 * (n1 + n2 + 1) / 12,
-            "rank_biserial": 2 * U1 / (n1 * n2) - 1}
-
-
-rng = np.random.default_rng(704)
-a = rng.normal(0, 1, 40)
-b = rng.normal(0.7, 1, 50)
-res = mann_whitney_from_scratch(a, b)
-scipy_u = st.mannwhitneyu(a, b, alternative="two-sided")
-# AUC computed the direct way: proportion of (a,b) pairs with a > b.
-direct_auc = np.mean(a[:, None] > b[None, :]) + 0.5 * np.mean(a[:, None] == b[None, :])
-
-print(f"  U1 from ranks (7.6)       = {res['U1']:.1f}")
-print(f"  U from scipy              = {scipy_u.statistic:.1f}")
-print(f"  AUC = U1/(n1*n2)  (7.7)   = {res['AUC']:.6f}")
-print(f"  direct P(a > b)           = {direct_auc:.6f}   <- identical")
-print(f"  rank-biserial correlation = {res['rank_biserial']:+.4f}")
+y1 = rng.normal(0, 1, 200)
+y2 = rng.exponential(1, 200) - np.log(2)                 # median exactly 0, right-skewed
+U = st.mannwhitneyu(y1, y2)
+show_table(pd.DataFrame({"quantity": ["median group 1", "median group 2", "P(Y1 > Y2) = U / (n1 n2)", "Mann-Whitney p"],
+                         "value": [np.median(y1), np.median(y2), U.statistic / (200 * 200), U.pvalue]}), digits=4)
+fig, ax = plt.subplots()
+bins = np.linspace(-3.5, 4, 60)
+ax.hist(y1, bins=bins, alpha=0.6, color=COLORS["blue"], label="group 1 (normal)")
+ax.hist(y2, bins=bins, alpha=0.6, color=COLORS["red"], label="group 2 (skewed)")
+ax.axvline(0, color="black", lw=2, label="both medians = 0"); ax.legend()
+ax.set_title("Same medians, different shapes"); ax.set_xlabel("value")
+show(fig, "mann_whitney")
 
 # %% [markdown]
-# ### The counterexample: identical medians, tiny Wilcoxon p-value
+# **What you see.** The medians agree, yet $P(Y_1 > Y_2)$ is not 0.5 and the
+# p-value may be small: Mann-Whitney detected a difference in *distribution*,
+# not in medians. Report it as a probabilistic index (an [AUC](../../../glossary.md#auc)), not as "the
+# medians differ".
+#
+# ## 4. Exact permutation for paired data
+#
+# Under $H_0$ each paired difference is equally likely to be positive or
+# negative, so flipping signs gives the null distribution (eq. (7.7a)):
+#
+# $$p = \frac{\#\big\{\mathbf{s} \in \{-1,+1\}^n : \big|\sum_i s_i d_i\big| \ge \big|\sum_i d_i\big|\big\}}{2^n}$$
+#
+# where $d_i$ are the $n$ differences and $\mathbf s$ a choice of sign for each.
+#
+# **What this cell does.** For 8 paired differences, enumerates all $2^8 = 256$
+# sign patterns, plots the null distribution of $\sum s_i d_i$ and compares the
+# exact p-value with the paired t-test.
+#
+# **New code.** `itertools.product([-1, 1], repeat=8)` lists all 256 sign patterns.
 
 # %%
-print("\n--- Two distributions with the SAME median but different shape ---")
-rng = np.random.default_rng(705)
-# Group 1: symmetric. Group 2: same median, but heavily right-skewed.
-g1 = rng.normal(0, 1, 300)
-g2 = np.concatenate([rng.normal(-0.55, 0.30, 150), rng.normal(1.8, 1.2, 150)])
-g2 = g2 - np.median(g2) + np.median(g1)          # force medians to match exactly
-
-print(f"  median group 1 = {np.median(g1):+.4f}")
-print(f"  median group 2 = {np.median(g2):+.4f}   (matched by construction)")
-print(f"  mean   group 1 = {g1.mean():+.4f}")
-print(f"  mean   group 2 = {g2.mean():+.4f}")
-print(f"\n  Mann-Whitney p = {st.mannwhitneyu(g1, g2).pvalue:.2e}"
-      f"   <- 'significant' despite identical medians")
-print(f"  AUC            = {mann_whitney_from_scratch(g1, g2)['AUC']:.4f}")
-print(f"  Welch t-test p = {st.ttest_ind(g1, g2, equal_var=False).pvalue:.4f}")
-print("\n  CONCLUSION: 'use Wilcoxon to compare medians' is FALSE in general.")
-print("  Report what it estimates: P(Y1 > Y2), i.e. the AUC.")
+d = post[:8] - pre[:8]
+signs = np.array(list(itertools.product([-1, 1], repeat=8)))
+null = signs @ d
+p_exact = np.mean(np.abs(null) >= abs(d.sum()))
+print(f"exact sign-flip p = {p_exact:.4f};  paired t-test p = {st.ttest_1samp(d, 0).pvalue:.4f}")
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.hist(null, bins=40, color=COLORS["grey"]); ax.axvline(d.sum(), color=COLORS["red"], lw=2, label="observed sum")
+ax.axvline(-d.sum(), color=COLORS["red"], ls="--"); ax.legend(); ax.set_xlabel("sum of signed differences")
+ax.set_title("All 256 sign patterns: the exact null distribution")
+show(fig, "sign_flip")
 
 # %% [markdown]
-# ## 4. Choosing a test: a power comparison
+# **What you see.** The exact p-value is close to the t-test's. With 8 pairs the
+# smallest possible [two-sided](../../../glossary.md#one-sided-and-two-sided-tests) p is $2/256$: exact tests have a granular set of
+# possible p-values. Permutation is exact only when the permuted units are
+# exchangeable under $H_0$ (never shuffle cells across donors).
 #
-# Neither test dominates. The right choice follows the estimand and the shape.
+# # Problems
+#
+# ## Problem 1: Welch degrees of freedom
+#
+# **Your task.** Using `welch()`, compute $\nu$ for (a) two groups of 10 with
+# equal SD and (b) $n_1 = 5$ with SD 4 and $n_2 = 30$ with SD 1.
+#
+# **What you should see.** About 18 in (a); close to 4 in (b): Welch uses the
+# small, noisy group's [degrees of freedom](../../../glossary.md#degrees-of-freedom).
 
 # %%
-header("4. Relative power under three data-generating processes")
-
-def compare_power(sampler_a, sampler_b, n=15, n_sim=3000, seed=0):
-    rng = np.random.default_rng(seed)
-    t_hits = w_hits = p_hits = 0
-    for _ in range(n_sim):
-        a, b = sampler_a(rng, n), sampler_b(rng, n)
-        t_hits += st.ttest_ind(a, b, equal_var=False).pvalue < 0.05
-        w_hits += st.mannwhitneyu(a, b).pvalue < 0.05
-        # Permutation on the difference of means (exact under exchangeability)
-        pooled = np.concatenate([a, b])
-        obs = abs(a.mean() - b.mean())
-        cnt = sum(abs(np.mean(pr[:n]) - np.mean(pr[n:])) >= obs
-                  for pr in (rng.permutation(pooled) for _ in range(199)))
-        p_hits += (1 + cnt) / 200 < 0.05
-    return t_hits / n_sim, w_hits / n_sim, p_hits / n_sim
-
-
-cases = {
-    "Normal, shift 0.8": (lambda r, k: r.normal(0, 1, k),
-                          lambda r, k: r.normal(0.8, 1, k)),
-    "Log-normal, ratio 2": (lambda r, k: r.lognormal(0, 1, k),
-                            lambda r, k: 2 * r.lognormal(0, 1, k)),
-    "Heavy tails (t3), shift 0.8": (lambda r, k: r.standard_t(3, k),
-                                    lambda r, k: r.standard_t(3, k) + 0.8),
-    "TRUE NULL (calibration)": (lambda r, k: r.normal(0, 1, k),
-                                lambda r, k: r.normal(0, 1, k)),
-}
-print(f"{'scenario':<30}{'Welch t':>10}{'Wilcoxon':>11}{'permutation':>13}")
-for name, (fa, fb) in cases.items():
-    a_, b_, c_ = compare_power(fa, fb, n=15, n_sim=1200, seed=abs(hash(name)) % 997)
-    print(f"{name:<30}{a_:>10.1%}{b_:>11.1%}{c_:>13.1%}")
-
-print("\n  Normal data      -> t wins slightly.")
-print("  Log-normal ratio -> Wilcoxon wins substantially (it is scale-free,")
-print("                      and the estimand is a stochastic ordering).")
-print("  Heavy tails      -> Wilcoxon wins (ranks are robust).")
-print("  TRUE NULL        -> all three hold ~5%: all are valid, just differently")
-print("                      powerful. Choose by ESTIMAND, not by a pre-test.")
+with exercise():
+    nu_a = welch(rng.normal(0, 1, 10), rng.normal(0, 1, 10))[1]
+    nu_b = welch(rng.normal(0, ___, 5), rng.normal(0, 1, ___))[1]
+    print(f"(a) nu = {nu_a:.1f};  (b) nu = {nu_b:.1f}")
+## SOLUTION (uncomment to check)
+# nu_a = welch(rng.normal(0, 1, 10), rng.normal(0, 1, 10))[1]
+# nu_b = welch(rng.normal(0, 4, 5), rng.normal(0, 1, 30))[1]
+# print(f"(a) nu = {nu_a:.1f};  (b) nu = {nu_b:.1f}")
 
 # %% [markdown]
-# ## 5. Permutation and the limits of exchangeability
+# **Explanation.** When one group dominates the SE, its degrees of freedom
+# dominate $\nu$, and the critical value widens accordingly.
 #
-# Permutation tests are exact for Type I error under exchangeability: but
-# exchangeability is destroyed by clustering and batch effects.
+# ## Problem 2: Mann-Whitney as an AUC
+#
+# **Your task.** Compute $\widehat{\Pr}(Y_1 > Y_2)$ directly by comparing every
+# pair (for `y1`, `y2` of section 3) and check it equals $U/(n_1 n_2)$.
+#
+# **Hint.** All pairwise comparisons: `y1[:, None] > y2[None, :]`.
+#
+# **What you should see.** Two identical numbers: the pairwise proportion equals $U/(n_1 n_2)$.
 
 # %%
-header("5. Permutation is exact ONLY under exchangeability")
-
-rng = np.random.default_rng(706)
-
-def perm_p(a, b, B=499, rng=None):
-    pooled = np.concatenate([a, b])
-    n = len(a)
-    obs = abs(a.mean() - b.mean())
-    cnt = sum(abs(np.mean(p[:n]) - np.mean(p[n:])) >= obs
-              for p in (rng.permutation(pooled) for _ in range(B)))
-    return (1 + cnt) / (B + 1)
-
-
-# (a) Valid: independent observations under a true null.
-hits_valid = 0
-for _ in range(800):
-    hits_valid += perm_p(rng.normal(0, 1, 8), rng.normal(0, 1, 8), rng=rng) < 0.05
-
-# (b) Invalid: observations are CELLS from clustered donors; the permutation
-#     null destroys the donor structure that is actually present.
-hits_clustered = 0
-for _ in range(800):
-    b_eff = rng.normal(0, 1.0, 8)                       # 8 donors, 4 per arm
-    cells = b_eff[:, None] + rng.normal(0, 1.0, (8, 30))
-    hits_clustered += perm_p(cells[:4].ravel(), cells[4:].ravel(), B=199,
-                             rng=rng) < 0.05
-
-print(f"  permuting independent observations : FPR = {hits_valid/800:.1%}  (valid)")
-print(f"  permuting CELLS from clustered data: FPR = {hits_clustered/800:.1%}  "
-      f"(broken)")
-print("\n  Permutation does not rescue pseudoreplication. To stay valid you must")
-print("  permute at the level that was randomised - here, permute DONOR labels")
-print("  and carry all of a donor's cells with them.")
-
-# Correct version: permute donor labels.
-hits_fixed = 0
-for _ in range(800):
-    b_eff = rng.normal(0, 1.0, 8)
-    cells = b_eff[:, None] + rng.normal(0, 1.0, (8, 30))
-    donor_means = cells.mean(axis=1)
-    obs = abs(donor_means[:4].mean() - donor_means[4:].mean())
-    cnt = sum(abs(pm[:4].mean() - pm[4:].mean()) >= obs
-              for pm in (rng.permutation(donor_means) for _ in range(199)))
-    hits_fixed += (1 + cnt) / 200 < 0.05
-print(f"  permuting DONOR labels             : FPR = {hits_fixed/800:.1%}  (valid)")
+with exercise():
+    auc = np.mean(y1[:, None] > ___[None, :])
+    print(f"pairwise P(Y1 > Y2) = {auc:.4f};  U / (n1 n2) = {st.mannwhitneyu(y1, y2).statistic / 40000:.4f}")
+## SOLUTION (uncomment to check)
+# auc = np.mean(y1[:, None] > y2[None, :])
+# print(f"pairwise P(Y1 > Y2) = {auc:.4f};  U / (n1 n2) = {st.mannwhitneyu(y1, y2).statistic / 40000:.4f}")
 
 # %% [markdown]
-# ## 6. Figure
-
-# %%
-fig, axes = plt.subplots(1, 3, figsize=(14, 4))
-
-axes[0].hist(g1, bins=50, alpha=0.55, density=True, label="group 1")
-axes[0].hist(g2, bins=50, alpha=0.55, density=True, label="group 2")
-axes[0].axvline(np.median(g1), color="C0", ls="--")
-axes[0].axvline(np.median(g2), color="C1", ls=":")
-axes[0].set_title("Identical medians, tiny Wilcoxon p", fontsize=9)
-axes[0].legend(fontsize=7)
-
-# ROC curve = the Mann-Whitney statistic, visualised
-scores = np.concatenate([a, b])
-labels = np.concatenate([np.zeros(len(a)), np.ones(len(b))])
-order = np.argsort(-scores)
-tpr = np.cumsum(labels[order]) / labels.sum()
-fpr_ = np.cumsum(1 - labels[order]) / (1 - labels).sum()
-axes[1].plot(fpr_, tpr, lw=2)
-axes[1].plot([0, 1], [0, 1], "k--", lw=1)
-auc = np.trapezoid(tpr, fpr_) if hasattr(np, "trapezoid") else np.trapz(tpr, fpr_)
-axes[1].set_title(f"Eq. (7.7): AUC = {auc:.3f} = U/(n1 n2)", fontsize=9)
-axes[1].set_xlabel("false positive rate"); axes[1].set_ylabel("true positive rate")
-
-# Welch df as a function of the variance ratio
-ratios = np.logspace(-1.5, 1.5, 100)
-for (n1, n2) in [(5, 25), (15, 15), (25, 5)]:
-    dfs = [(1/n1 + r**2/n2)**2 / ((1/n1)**2/(n1-1) + (r**2/n2)**2/(n2-1))
-           for r in ratios]
-    axes[2].semilogx(ratios, dfs, label=f"n1={n1}, n2={n2}")
-axes[2].set_xlabel("sd2 / sd1"); axes[2].set_ylabel("Welch df")
-axes[2].set_title("Eq. (7.4): Welch-Satterthwaite df", fontsize=9)
-axes[2].legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "two_group_tests.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/two_group_tests.png")
-
-# %% [markdown]
-# ## Decision rules (from `stats.md` Topic 7)
+# **Explanation.** They are identical: the Mann-Whitney statistic is the ROC AUC
+# of Topic 31.
 #
-# 1. Pairing comes from the design, never from a normality test.
-# 2. Default to Welch for independent two-group comparisons.
-# 3. Use a rank test when the *estimand* is rank-based, and then report
-#    $\Pr(Y_1>Y_2)$ (7.7), not a median difference.
-# 4. Normality applies to the sampling distribution of the estimate, not the raw
-#    values.
+# ## What to take away
 #
-# **Next:** `08_multiple_testing.py`
+# 1. Paired t = one-sample t on differences; Welch is the safe two-sample default.
+# 2. A t-test is a linear model with a 0/1 predictor.
+# 3. Mann-Whitney tests $P(Y_1 > Y_2)$, not medians.
+# 4. Permutation tests are exact under exchangeability.
+#
+# **Next:** [Module 08](08_multiple_testing.ipynb).

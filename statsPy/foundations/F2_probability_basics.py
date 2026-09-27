@@ -11,453 +11,650 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Foundations 2: Probability, independence, and conditional probability
 #
-# **Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.1)-(0.9)
+# **Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.5)-(0.16)
+# ([0.4 Probability from scratch](../../../stats.md#04-probability-from-scratch))
 # **Assumes:** `F1`.
+#
+# **Next:** [F3 Distributions](F3_distributions.ipynb).
 #
 # ## Why you need this
 #
-# Your sample could have come out otherwise. Probability is the mathematics of
-# "could have come out otherwise", which is why it sits underneath every
-# p-value, every confidence interval, and every error rate in this course.
+# Your [sample](../../../glossary.md#sample) could have come out otherwise: F1 showed a different sample [mean](../../../glossary.md#mean)
+# every time. **[Probability](../../../glossary.md#probability)** is the
+# mathematics of "could have come out otherwise", and it sits underneath every
+# [p-value](../../../glossary.md#p-value), [confidence interval](../../../glossary.md#confidence-interval) and error rate in this course.
 #
-# You need surprisingly little of it. This module covers all of it:
+# ## What you will learn
 #
-# * probability as a long-run frequency,
-# * the two combining rules, and the assumption one of them needs,
-# * **independence**: the assumption that fails most often in biology,
-# * **conditional probability**, and why $P(A \mid B) \neq P(B \mid A)$,
-# * expectation and variance, and the one variance rule that explains why
-#   averaging works at all.
+# | Statistics | Python |
+# |---|---|
+# | probability as a long-run frequency | comparisons that give TRUE/FALSE (`x == 1`) |
+# | the "or" and "and" rules, and the assumption the "and" rule needs | combining conditions (`&`, `\|`) |
+# | [independence](../../../glossary.md#independent-events), the assumption biology breaks most often | the mean of TRUE/FALSE is a proportion |
+# | [conditional probability](../../../glossary.md#conditional-probability) and [Bayes' theorem](../../../glossary.md#bayes-theorem) | picking rows that meet a condition |
+# | [expected value](../../../glossary.md#expected-value), [variance](../../../glossary.md#variance), and why averaging works | running totals (`np.cumsum`) |
+#
+# **Where this fits.** F1 showed that a sample only approximates its
+# [population](../../../glossary.md#population). To say how far off it can be we need probability: the rules of
+# chance, [independence](../../../glossary.md#independence-of-observations) (which pseudoreplication breaks), conditional
+# probability, and expected value and variance. F3 turns these rules into
+# whole [distributions](../../../glossary.md#distribution).
+#
+# ## 0. Setup
+#
+# **What this cell does.** Loads the course helpers (explained in F1), creates
+# `results/python/F2_probability_basics/` and fixes the random seed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "F2_probability_basics"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
+OUT = setup("F2_probability_basics")
 rng = np.random.default_rng(1)
 
 # %% [markdown]
 # ## 1. A probability is a long-run frequency
 #
 # "The probability of heads is 0.5" is a claim about what happens if you keep
-# flipping: not a claim about the next flip. Watch it converge.
+# flipping, not about the next flip. If you repeat a process $n$ times and the
+# [outcome](../../../glossary.md#outcome) $A$ happens $n_A$ times,
+#
+# $$P(A) \approx \frac{n_A}{n} \quad\text{for large } n, \qquad \sum_{\text{all outcomes } o} P(o) = 1$$
+#
+# where $P(A)$ is the probability of $A$, $n_A$ the number of times it happened
+# in $n$ tries, and the second formula (eq. (0.5)) says the probabilities of all
+# possible outcomes add up to 1.
+#
+# **What this cell does.** Flips a fair coin 20,000 times and prints the
+# proportion of heads after 10, 100, ... flips.
+# **Inputs:** 20,000 random 0s and 1s (1 = heads). **Output:** a table.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `flips[:n]` | `flips[1:n]` | the first `n` values (Python counts from 0, R from 1) |
+# | `np.cumsum(x)` | `cumsum(x)` | running total: 1st, 1st+2nd, 1st+2nd+3rd, ... |
+# | `np.arange(1, n + 1)` | `1:n` | the numbers 1, 2, ..., n |
 
 # %%
-header("1. Probability is what happens in the long run")
-
-flips = rng.integers(0, 2, 20_000)          # 0 = tails, 1 = heads
-print(f"  {'after this many flips':<26}{'proportion heads':>20}")
-for n in (10, 100, 1_000, 10_000, 20_000):
-    print(f"  {n:<26,}{flips[:n].mean():>20.4f}")
-
-print("""
-  The proportion wanders a lot early on and settles down later. That is all a
-  probability is: the value the proportion settles to.
-
-  Note what it does NOT tell you - whether the next flip is heads. A
-  probability is a statement about a PROCESS repeated, never about a single
-  outcome. This is exactly the distinction that makes confidence intervals
-  and p-values so easy to misread (F5).""")
+flips = rng.integers(0, 2, 20_000)            # 0 = tails, 1 = heads
+checkpoints = [10, 100, 1_000, 10_000, 20_000]
+show_table(pd.DataFrame({"flips so far": checkpoints,
+                         "proportion heads": [flips[:n].mean() for n in checkpoints]}), digits=4)
 
 # %% [markdown]
-# ## 2. The two combining rules, eq. (0.2)-(0.3)
+# **What you see.** Early on the proportion can be far from 0.5; later it
+# settles. A picture shows this better.
 #
-# Everything in elementary probability is these two rules.
+# **What this cell does.** Computes the running proportion after every flip for
+# four separate sequences (running total of heads / flips so far) and plots them
+# on a log scale so early and late flips both get room. **Output:** one figure.
 
 # %%
-header("2. 'or' adds; 'and' multiplies (but only if independent)")
-
-die = rng.integers(1, 7, 200_000)
-p_1 = np.mean(die == 1)
-p_2 = np.mean(die == 2)
-p_1or2 = np.mean((die == 1) | (die == 2))
-print("  OR rule, eq. (0.2) - for outcomes that cannot both happen:")
-print(f"    P(1) = {p_1:.4f},  P(2) = {p_2:.4f}")
-print(f"    P(1) + P(2)   = {p_1 + p_2:.4f}   <- the rule")
-print(f"    P(1 or 2)     = {p_1or2:.4f}   <- simulated")
-
-a = rng.integers(0, 2, 200_000)             # coin A
-b = rng.integers(0, 2, 200_000)             # coin B, flipped separately
-print("\n  AND rule, eq. (0.3) - for INDEPENDENT events:")
-print(f"    P(A heads) = {a.mean():.4f},  P(B heads) = {b.mean():.4f}")
-print(f"    product       = {a.mean() * b.mean():.4f}   <- the rule")
-print(f"    P(both heads) = {np.mean((a == 1) & (b == 1)):.4f}   <- simulated")
+fig, ax = plt.subplots()
+for c in ["blue", "orange", "green", "purple"]:
+    seq = rng.integers(0, 2, 20_000)
+    running = np.cumsum(seq) / np.arange(1, seq.size + 1)
+    ax.plot(np.arange(1, seq.size + 1), running, color=COLORS[c], lw=1)
+ax.axhline(0.5, color=COLORS["red"], ls="--", lw=1.5)
+ax.set_xscale("log"); ax.set_ylim(0, 1)
+ax.set_xlabel("number of flips (log scale)"); ax.set_ylabel("proportion of heads so far")
+ax.set_title("Four sequences of coin flips settle on P(heads) = 0.5")
+show(fig, "long_run_frequency")
 
 # %% [markdown]
-# ## 3. Independence, and what happens when it fails
+# **What you see.** All four lines wander over the first 100 flips and then
+# pinch together around 0.5: that value is the probability. It says nothing about
+# the *next* flip. A probability describes a repeated process, never a single
+# outcome, which is exactly what makes confidence intervals and p-values easy to
+# misread (F5).
 #
-# Two events are **independent** when knowing one happened tells you nothing
-# about the other. This is the assumption behind eq. (0.3): and the one that
-# biology breaks constantly.
+# ## 2. "Or" adds
+#
+# If two outcomes cannot happen together (a die cannot show 1 and 2 at once), the
+# chance of one *or* the other is the sum (eq. (0.6)):
+#
+# $$P(A \text{ or } B) = P(A) + P(B) \qquad \text{(if } A, B \text{ cannot both happen)}$$
+#
+# where $A$ = "the die shows 1" and $B$ = "the die shows 2", each with
+# probability $1/6 \approx 0.167$.
+#
+# **What this cell does.** Rolls a die 200,000 times and compares the rule with
+# the simulated frequency. **Output:** three probabilities.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `die == 1` | `die == 1` | TRUE where the roll is 1, FALSE elsewhere |
+# | `np.mean(die == 1)` | `mean(die == 1)` | TRUE counts as 1 and FALSE as 0, so this is the proportion |
+# | `(die == 1) \| (die == 2)` | `(die == 1) \| (die == 2)` | TRUE if either is TRUE ("or") |
 
 # %%
-header("3. When independence fails, multiplying gives the wrong answer")
+die = rng.integers(1, 7, 200_000)             # whole numbers 1 to 6
+p1, p2 = np.mean(die == 1), np.mean(die == 2)
+print(f"P(1) = {p1:.4f}   P(2) = {p2:.4f}")
+print(f"P(1) + P(2)        = {p1 + p2:.4f}   <- the rule")
+print(f"P(1 or 2) observed = {np.mean((die == 1) | (die == 2)):.4f}")
 
-# Two coins welded together: they always land the same way. Each is still a
-# perfectly fair coin - P(heads) = 0.5 for each, separately.
-welded = rng.integers(0, 2, 200_000)
-c, d = welded, welded
+# %% [markdown]
+# **What you see.** Both are about $2/6 = 0.333$. In the picture "1 or 2" is the
+# two red bars together.
+#
+# **What this cell does.** Plots the proportion of the simulated die rolls
+# that show each face, with faces 1 and 2 in red; the dotted line is the
+# theoretical 1/6. **Input:** the rolls simulated above. **Output:** a figure.
 
-print(f"  Two coins that are NOT independent (they always match):")
-print(f"    P(C heads) = {c.mean():.4f}   <- still a fair coin")
-print(f"    P(D heads) = {d.mean():.4f}   <- still a fair coin")
-print(f"    product (what eq. 0.3 would give) = {c.mean() * d.mean():.4f}")
-print(f"    P(both heads), actually           = {np.mean((c == 1) & (d == 1)):.4f}")
-print(f"    the rule is wrong by a factor of  "
-      f"{np.mean((c == 1) & (d == 1)) / (c.mean() * d.mean()):.1f}x")
+# %%
+fig, ax = plt.subplots(figsize=(6, 3.2))
+freq = [np.mean(die == k) for k in range(1, 7)]
+ax.bar(range(1, 7), freq, color=[COLORS["red"]] * 2 + [COLORS["grey"]] * 4)
+ax.axhline(1 / 6, color="black", ls=":", lw=1)
+ax.set_xlabel("die shows"); ax.set_ylabel("proportion of rolls")
+ax.set_title("P(1 or 2) = red + red = 1/6 + 1/6")
+show(fig, "die")
 
-print("""
-  Each coin is individually fair. The rule still fails, because the rule was
-  never about the individual coins - it was about their INDEPENDENCE.
+# %% [markdown]
+# ## 3. "And" multiplies, but only for independent events
+#
+# Two [events](../../../glossary.md#event) are **independent** when knowing one happened tells you nothing
+# about the other. Then the chance of both is the product (eq. (0.7)):
+#
+# $$P(A \text{ and } B) = P(A) \times P(B) \qquad \text{(if } A, B \text{ are independent)}$$
+#
+# where $A$ = "coin 1 lands heads" and $B$ = "coin 2 lands heads".
+#
+# **What this cell does.** Flips two separate coins 200,000 times, and then two
+# coins *welded together* (they always land the same way). Each coin on its own
+# is fair in both cases. It compares the product rule with the observed chance
+# of two heads. **Output:** a table, one row per pair.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `(a == 1) & (b == 1)` | `(a == 1) & (b == 1)` | TRUE only if both are TRUE ("and") |
+# | `c = a` | `cc <- a` | a second name for the same values (so it always equals `a`) |
 
-  Now scale that up. This is the whole of pseudoreplication:""")
+# %%
+a = rng.integers(0, 2, 200_000)               # coin 1
+b = rng.integers(0, 2, 200_000)               # coin 2, flipped separately
+c = a                                         # "coin 3" welded to coin 1
+rows = []
+for name, x, y in [("two separate coins", a, b), ("two welded coins", a, c)]:
+    rows.append({"pair": name, "P(first heads)": x.mean(), "P(second heads)": y.mean(),
+                 "product rule": x.mean() * y.mean(),
+                 "P(both heads) observed": np.mean((x == 1) & (y == 1))})
+coins = pd.DataFrame(rows)
+show_table(coins)
 
-# Now the same point at the scale of a real experiment. Two designs, both
-# producing 120 numbers:
-#   (a) 120 genuinely independent measurements
-#   (b) 6 mice x 20 cells, where the 20 cells from one mouse share that
-#       mouse's own level - so they are NOT independent of each other.
-N_UNITS, N_SUB, SD_UNIT, SD_CELL = 6, 20, 1.0, 1.0
-REPS = 4000
+# %% [markdown]
+# **What you see.** For separate coins the product (0.25) matches. For welded
+# coins each coin is still fair, but two heads happen half the time, not a
+# quarter: the rule is wrong by a factor of 2. The rule was never about the
+# individual coins; it was about their **independence**.
+#
+# **What this cell does.** For each pair of coins in the table above, compares
+# the product-rule prediction $P(A)P(B)$ with the observed proportion of
+# double heads. **Output:** a two-panel figure.
 
-indep_means, clust_means, clust_naive_se = [], [], []
+# %%
+fig, ax = plt.subplots(1, 2, figsize=(9, 3.2), sharey=True)
+for a_, (i, row) in zip(ax, coins.iterrows()):
+    a_.bar(["product rule", "observed"], [row["product rule"], row["P(both heads) observed"]],
+           color=[COLORS["grey"], COLORS["blue"] if i == 0 else COLORS["red"]])
+    a_.set_title(row["pair"]); a_.set_ylim(0, 0.6)
+ax[0].set_ylabel("P(both heads)")
+show(fig, "independence")
+
+# %% [markdown]
+# ## 4. Independence at the scale of an experiment
+#
+# Scale the welded coins up to a real design. Two designs each produce 120
+# numbers: **(a)** 120 independent measurements; **(b)** 6 mice x 20 cells, where
+# the cells of one mouse share that mouse's level, so they are *not*
+# independent. For (b), `stats.md` eq. (0.33) gives the variance of the mean:
+#
+# $$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n m}\big[1 + (m - 1)\rho\big]$$
+#
+# where $n = 6$ mice, $m = 20$ cells per mouse, $\sigma^2$ the total variance of
+# one measurement, and $\rho$ the
+# [intraclass correlation](../../../glossary.md#intraclass-correlation): the
+# share of the variance that is between mice. The naive formula $s/\sqrt{nm}$
+# drops the bracket, which is the product rule used where independence fails.
+#
+# **What this cell does.** Repeats each design 4,000 times, keeps each
+# experiment's mean, and records what $s/\sqrt{120}$ claims for design (b).
+# **Inputs:** SD 1 between mice and SD 1 between cells ($\rho = 0.5$).
+# **Output:** the true spread of the mean in each design and the naive claim.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `np.repeat(x, 20)` | `rep(x, each = 20)` | repeat each value 20 times: one mouse level per cell |
+# | `for _ in range(REPS):` | `for (r in 1:REPS) {...}` | repeat an experiment `REPS` times |
+
+# %%
+N_MICE, N_CELLS, REPS = 6, 20, 4000
+mean_a, mean_b, naive_b = [], [], []
 for _ in range(REPS):
-    # (a) 120 independent draws
-    indep_means.append(rng.normal(0, SD_CELL, N_UNITS * N_SUB).mean())
-    # (b) 6 mouse levels, then 20 cells around each mouse level
-    mouse_level = rng.normal(0, SD_UNIT, N_UNITS)
-    cells = np.repeat(mouse_level, N_SUB) + rng.normal(0, SD_CELL, N_UNITS * N_SUB)
-    clust_means.append(cells.mean())
-    # what the naive formula would CLAIM the uncertainty is, for design (b)
-    clust_naive_se.append(cells.std(ddof=1) / np.sqrt(N_UNITS * N_SUB))
-
-true_sd_indep = np.std(indep_means)
-true_sd_clust = np.std(clust_means)
-naive_se_clust = np.mean(clust_naive_se)
-
-print(f"\n  {'design':<40}{'rows':>6}{'TRUE SD of the mean':>22}")
-print(f"  {'(a) 120 independent measurements':<40}{N_UNITS*N_SUB:>6}"
-      f"{true_sd_indep:>22.4f}")
-print(f"  {'(b) 6 mice x 20 cells':<40}{N_UNITS*N_SUB:>6}"
-      f"{true_sd_clust:>22.4f}")
-print(f"\n  For design (b), what s/sqrt(120) CLAIMS : {naive_se_clust:>8.4f}")
-print(f"  What the uncertainty actually IS       : {true_sd_clust:>8.4f}")
-print(f"  The naive formula is too small by      : "
-      f"{true_sd_clust / naive_se_clust:>8.1f}x")
-print(f"  For comparison, s/sqrt(6) would give   : "
-      f"{np.mean([np.std(rng.normal(0, np.sqrt(SD_UNIT**2 + SD_CELL**2/N_SUB), N_UNITS), ddof=1) for _ in range(2000)]) / np.sqrt(N_UNITS):>8.4f}")
-
-print("""
-  Both designs produce 120 numbers. Design (b) is far less informative,
-  because its 120 rows contain only 6 independent facts about the population.
-
-  The naive formula divides by sqrt(120) as if there were 120. The last line
-  shows what you get by treating the mouse as the unit and dividing by
-  sqrt(6) instead - and that number matches the truth.
-
-  This is not a subtle effect. In exercise E1 it turns p = 0.06 into
-  p = 2e-12. Independence is not a technicality - it is the load-bearing
-  assumption of applied statistics, and eq. (0.3) is where it enters.""")
+    mean_a.append(rng.normal(0, np.sqrt(2), N_MICE * N_CELLS).mean())   # same total variance, 2
+    mouse = rng.normal(0, 1, N_MICE)                                   # one level per mouse
+    cells = np.repeat(mouse, N_CELLS) + rng.normal(0, 1, N_MICE * N_CELLS)
+    mean_b.append(cells.mean())
+    naive_b.append(cells.std(ddof=1) / np.sqrt(N_MICE * N_CELLS))
+rho = 1 / (1 + 1)
+formula = np.sqrt(2 / (N_MICE * N_CELLS) * (1 + (N_CELLS - 1) * rho))
+show_table(pd.DataFrame({
+    "quantity": ["(a) 120 independent: true SD of the mean",
+                 "(b) 6 mice x 20 cells: true SD of the mean",
+                 "(b) what s / sqrt(120) claims", "(b) eq. (0.33)"],
+    "value": [np.std(mean_a), np.std(mean_b), np.mean(naive_b), formula]}), digits=4)
 
 # %% [markdown]
-# ## 4. Conditional probability, eq. (0.4)
+# **What you see.** Both designs have 120 rows, but the mean of (b) is about 3
+# times more [variable](../../../glossary.md#variable), exactly as eq. (0.33) predicts, and the naive formula
+# reports the precision of (a) for data from (b).
 #
-# $P(A \mid B)$: "the probability of $A$ **given** $B$" - is the probability of
-# $A$ in the restricted world where you already know $B$ happened.
+# **What this cell does.** Overlays the [histograms](../../../glossary.md#histogram) of experiment means from
+# the two designs simulated above, (a) 120 independent values and (b) 6 mice x
+# 20 cells, and draws the 95% range that the naive formula (treating all 120
+# values as independent) claims for (b). **Output:** a figure.
 
 # %%
-header("4. P(A given B) is not P(B given A)")
+fig, ax = plt.subplots()
+bins = np.linspace(-1.6, 1.6, 60)
+ax.hist(mean_a, bins=bins, color=COLORS["blue"], alpha=0.6, label="(a) 120 independent")
+ax.hist(mean_b, bins=bins, color=COLORS["red"], alpha=0.5, label="(b) 6 mice x 20 cells")
+nb = np.mean(naive_b)
+ax.annotate("", xy=(1.96 * nb, 330), xytext=(-1.96 * nb, 330),
+            arrowprops=dict(arrowstyle="<->", color="black"))
+ax.text(0, 345, "what the naive 95% range claims for (b)", ha="center", fontsize=9)
+ax.set_ylim(0, 400)
+ax.set_xlabel("mean of one experiment"); ax.set_ylabel("experiments (of 4000)")
+ax.set_title("Same number of rows, very different uncertainty")
+ax.legend(loc="upper left")
+show(fig, "pseudoreplication")
 
-# A screening test for a disease that 1% of people have.
+# %% [markdown]
+# **What you see.** The blue histogram (independent data) is narrow; the red one
+# (clustered data) is about three times wider. The arrow is the range the naive
+# formula would report for red: it fits blue, not red. This is
+# [pseudoreplication](../../../glossary.md#pseudoreplication); in exercise E1 it
+# turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
+#
+# ## 5. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
+#
+# $P(A \mid B)$, "the probability of $A$ given $B$", is the probability of $A$
+# among only the cases where $B$ happened (eq. (0.8)). Turning it around needs
+# **Bayes' theorem** (eq. (0.9)):
+#
+# $$P(A \mid B) = \frac{P(A \text{ and } B)}{P(B)}, \qquad
+# P(A \mid B) = \frac{P(B \mid A)\,P(A)}{P(B)}$$
+#
+# where $P(A \text{ and } B)$ is the chance both happen and $P(B)$ the overall
+# chance of $B$. In a screening test $A$ = "has the disease", $B$ = "tests
+# positive"; $P(B \mid A)$ is the **sensitivity**, $P(A)$ the **prevalence**, and
+# $P(A \mid B)$ is what a patient with a positive result wants to know.
+#
+# **What this cell does.** Simulates one million people, 1% with the disease, and
+# a test that is 99% sensitive and 95% specific (5% of healthy people test
+# positive). It computes both conditional probabilities by selecting rows.
+# **Output:** a 2 x 2 table of counts and two probabilities.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `rng.random(N) < 0.01` | `runif(N) < 0.01` | TRUE for about 1% of the N people |
+# | `np.where(cond, x, y)` | `ifelse(cond, x, y)` | take `x` where `cond` is TRUE, else `y` |
+# | `positive[diseased]` | `positive[diseased]` | only the rows where `diseased` is TRUE |
+# | `pd.crosstab(a, b)` | `table(a, b)` | count every combination of two variables |
+
+# %%
 N = 1_000_000
-PREVALENCE = 0.01
-SENSITIVITY = 0.99      # P(test positive | diseased)
-SPECIFICITY = 0.95      # P(test negative | healthy)
-
+PREVALENCE, SENSITIVITY, SPECIFICITY = 0.01, 0.99, 0.95
 diseased = rng.random(N) < PREVALENCE
-positive = np.where(diseased,
-                    rng.random(N) < SENSITIVITY,        # true positives
-                    rng.random(N) < (1 - SPECIFICITY))  # false positives
-
+positive = np.where(diseased, rng.random(N) < SENSITIVITY,        # sick: positive 99% of the time
+                              rng.random(N) < 1 - SPECIFICITY)    # healthy: positive 5% of the time
+print(pd.crosstab(pd.Series(diseased, name="diseased"), pd.Series(positive, name="test positive")))
 p_pos_given_dis = positive[diseased].mean()
 p_dis_given_pos = diseased[positive].mean()
-
-print(f"  A disease {PREVALENCE:.0%} of people have.")
-print(f"  A test that is {SENSITIVITY:.0%} sensitive and {SPECIFICITY:.0%} specific.\n")
-print(f"  {'quantity':<46}{'value':>10}")
-print(f"  {'P(test positive | you have it)':<46}{p_pos_given_dis:>10.3f}")
-print(f"  {'P(you have it | test positive)':<46}{p_dis_given_pos:>10.3f}   <- !")
-print(f"\n  of {positive.sum():,} positive tests, only "
-      f"{(positive & diseased).sum():,} are real cases")
-
-print("""
-  The test is 99% accurate at detecting the disease, and yet a positive result
-  means you probably do NOT have it. Nothing is wrong with the test. The
-  reason is that healthy people vastly outnumber sick ones, so even a small
-  false-positive RATE produces a large NUMBER of false positives.
-
-  This asymmetry - P(A|B) is not P(B|A) - is the most misread idea in
-  statistics, and it is exactly the mistake people make with p-values:
-
-    a p-value is   P(data this extreme | no real effect)
-    people read it P(no real effect | data this extreme)
-
-  Those are as different as the two rows above. F5 returns to this.""")
+print(f"\nP(test positive | diseased) = {p_pos_given_dis:.3f}   (sensitivity)")
+print(f"P(diseased | test positive) = {p_dis_given_pos:.3f}   <- what a patient wants to know")
 
 # %% [markdown]
-# ## 5. Expectation and variance, eq. (0.5)-(0.7)
+# **What you see.** The test catches 99% of sick people, yet only about 17% of
+# positives are real. Bayes gives the same number:
+# $0.99 \times 0.01 / (0.99 \times 0.01 + 0.05 \times 0.99) = 0.167$. Healthy
+# people outnumber sick ones 99 to 1, so a 5% false-positive *rate* produces
+# many more false positives than true ones:
 #
-# Two numbers summarise a distribution: where it sits, and how spread out it
-# is.
+# **What this cell does.** Counts the true positives (ill and test positive)
+# and false positives (healthy and test positive) in the simulated screen and
+# draws them as bars; the title computes $P(\text{diseased} \mid
+# \text{positive}) = \text{TP}/(\text{TP}+\text{FP})$. **Output:** a figure.
 
 # %%
-header("5. Expectation (where it sits) and variance (how spread out)")
+tp = int((positive & diseased).sum()); fp = int((positive & ~diseased).sum())
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.bar(["true positives\n(ill)", "false positives\n(healthy)"], [tp, fp],
+       color=[COLORS["green"], COLORS["red"]])
+for x_, v in enumerate([tp, fp]):
+    ax.text(x_, v + 800, f"{v:,}", ha="center")
+ax.set_ylim(0, fp * 1.2); ax.set_ylabel("people with a positive test")
+ax.set_title(f"P(diseased | positive) = {tp:,} / {tp + fp:,} = {tp / (tp + fp):.2f}")
+show(fig, "screening")
 
+# %% [markdown]
+# This asymmetry is the p-value mistake (F5): a p-value is
+# $P(\text{data this extreme} \mid \text{no effect})$, but people read it as
+# $P(\text{no effect} \mid \text{data this extreme})$. Those are as different as
+# 0.99 and 0.17.
+#
+# ## 6. Expected value and variance
+#
+# Two numbers summarise a random quantity $X$ (eqs. (0.10)-(0.13)):
+#
+# $$E[X] = \mu, \qquad \operatorname{Var}(X) = E\big[(X - \mu)^2\big] = \sigma^2, \qquad \sigma = \sqrt{\operatorname{Var}(X)}$$
+#
+# where $E[\cdot]$ is the [expected value](../../../glossary.md#expected-value)
+# (the long-run average), $\mu$ the mean, $\operatorname{Var}(X)$ the variance
+# (the long-run average *squared* distance from $\mu$) and $\sigma$ the
+# [standard deviation](../../../glossary.md#standard-deviation) in the original
+# units.
+#
+# **What this cell does.** Draws 500,000 values with $\mu = 10$, $\sigma = 3$ and
+# computes three "average distances" from the mean, to show why variance
+# squares them. **Output:** a table.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `x - MU` | `x - MU` | subtract from every value at once (no loop needed) |
+# | `np.abs(x)` | `abs(x)` | absolute value |
+# | `x ** 2` | `x^2` | square every value |
+
+# %%
 MU, SIGMA = 10.0, 3.0
 x = rng.normal(MU, SIGMA, 500_000)
-
-print(f"  {'quantity':<40}{'formula':<22}{'value':>10}")
-print(f"  {'expected value E[X] = mu':<40}{'mean of X':<22}{x.mean():>10.4f}")
-print(f"  {'variance = E[(X - mu)^2]':<40}{'mean squared distance':<22}"
-      f"{np.mean((x - MU) ** 2):>10.4f}")
-print(f"  {'standard deviation = sqrt(variance)':<40}{'back to original units':<22}"
-      f"{np.sqrt(np.mean((x - MU) ** 2)):>10.4f}")
-
-print(f"""
-  Why square the distances (eq. 0.6)? Because without squaring, the positives
-  and negatives cancel exactly:
-
-    mean of (X - mu)          = {np.mean(x - MU):>9.5f}   <- always ~0, useless
-    mean of |X - mu|          = {np.mean(np.abs(x - MU)):>9.5f}   <- works, but awkward algebra
-    mean of (X - mu)^2        = {np.mean((x - MU)**2):>9.5f}   <- the variance
-
-  Squaring makes the units wrong (squared grams), so we take the square root
-  at the end and get the STANDARD DEVIATION - a spread in the original units.
-
-  Rule of thumb for a bell-shaped variable: about 68% of values fall within
-  1 SD of the mean and 95% within 2 SD. Check it:
-    within 1 SD: {np.mean(np.abs(x - MU) < SIGMA):.1%}
-    within 2 SD: {np.mean(np.abs(x - MU) < 2 * SIGMA):.1%}""")
+show_table(pd.DataFrame({
+    "average of": ["(X - mu)", "|X - mu|", "(X - mu)^2  = variance", "sqrt of the variance = SD"],
+    "value": [np.mean(x - MU), np.mean(np.abs(x - MU)), np.mean((x - MU) ** 2),
+              np.sqrt(np.mean((x - MU) ** 2))]}), digits=4)
 
 # %% [markdown]
-# ## 6. The variance rule that explains everything, eq. (0.9)
+# **What you see.** The plain average distance is 0 (positive and negative
+# distances cancel). The squared distance gives the variance, 9; its square root,
+# 3, is the SD. For a bell-shaped variable about 68% of values lie within 1 SD
+# and 95% within 2 SD:
 #
-# $\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y)$ -
-# **but only when $X$ and $Y$ are independent.** This one line is why averaging
-# reduces noise, and therefore why larger samples are more precise.
+# **What this cell does.** Draws the histogram of the simulated values (mean
+# 10, SD 3) and colours those within 1 SD and within 2 SD of the mean; the
+# legend gives the fraction inside each band. **Output:** a figure.
 
 # %%
-header("6. Variances add - for independent things (0.9)")
-
-n = 200_000
-X = rng.normal(0, 1, n)
-Y = rng.normal(0, 1, n)                 # independent of X
-Z = X.copy()                            # perfectly dependent on X
-
-print(f"  {'':<34}{'Var(X)+Var(Y)':>16}{'Var(X+Y) actual':>18}")
-print(f"  {'X, Y independent':<34}{X.var() + Y.var():>16.4f}{(X + Y).var():>18.4f}")
-print(f"  {'X, Z identical (dependent)':<34}{X.var() + Z.var():>16.4f}"
-      f"{(X + Z).var():>18.4f}   <- rule fails")
-
-print("\n  Now the consequence. Average n independent values and the variance")
-print("  of the average is divided by n, so its SD is divided by sqrt(n):\n")
-print(f"  {'n':<8}{'SD of one value':>18}{'SD of the average':>20}{'sigma/sqrt(n)':>16}")
-for k in (1, 4, 16, 64, 256):
-    avgs = rng.normal(0, 1, (20_000, k)).mean(axis=1)
-    print(f"  {k:<8}{1.0:>18.4f}{avgs.std():>20.4f}{1 / np.sqrt(k):>16.4f}")
-
-print("""
-  The last two columns match. That is eq. (0.11), the STANDARD ERROR, and it
-  falls straight out of eq. (0.9).
-
-  Two consequences worth carrying with you:
-
-    * To halve your uncertainty you must QUADRUPLE your sample. Precision is
-      expensive, and gets more expensive the more you have.
-
-    * The rule required INDEPENDENCE. If your n values are 20 cells from each
-      of 6 mice, the variance does not divide by 120, and dividing by 120
-      anyway is exactly the error in section 3.
-
-  Everything in F4 is this table.""")
+fig, ax = plt.subplots()
+bins = np.linspace(-2, 22, 80)
+ax.hist(x, bins=bins, color=COLORS["grey"], alpha=0.35)
+ax.hist(x[np.abs(x - MU) < 2 * SIGMA], bins=bins, color=COLORS["orange"], alpha=0.5,
+        label=f"within 2 SD: {np.mean(np.abs(x - MU) < 2 * SIGMA):.1%}")
+ax.hist(x[np.abs(x - MU) < SIGMA], bins=bins, color=COLORS["red"], alpha=0.6,
+        label=f"within 1 SD: {np.mean(np.abs(x - MU) < SIGMA):.1%}")
+ax.set_xlabel("x"); ax.set_ylabel("count"); ax.legend()
+ax.set_title("mu = 10, sigma = 3")
+show(fig, "sd_bands")
 
 # %% [markdown]
-# ## 7. Figure
+# ## 7. Variances add, for independent things; so averaging works
+#
+# The variance of a sum has a covariance term (eq. (0.15)):
+#
+# $$\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)$$
+#
+# where $\operatorname{Cov}(X, Y)$, the [covariance](../../../glossary.md#covariance)
+# (eq. (0.16)), is 0 when $X$ and $Y$ are independent. Averaging $n$ independent
+# values then divides the variance by $n$ (eqs. (0.27)-(0.28)):
+#
+# $$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n}, \qquad \mathrm{SE}(\bar Y) = \frac{\sigma}{\sqrt n}$$
+#
+# where $\bar Y$ is the average of $n$ values each with SD $\sigma$, and SE the
+# [standard error](../../../glossary.md#standard-error).
+#
+# **What this cell does.** Checks the sum rule for an independent pair and a
+# perfectly dependent pair ($Z$ is a copy of $X$); then averages $k$ independent
+# values 20,000 times for each $k$ and compares the SD of the averages with
+# $1/\sqrt k$. **Output:** two tables.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `x.var()` | `var(x)` | the variance |
+# | `rng.normal(0, 1, (20000, k)).mean(axis=1)` | `rowMeans(matrix(rnorm(20000 * k), ncol = k))` | 20,000 averages of `k` values each (one per row) |
 
 # %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-running = np.cumsum(flips) / np.arange(1, len(flips) + 1)
-ax[0].plot(running, lw=0.8, color="steelblue")
-ax[0].axhline(0.5, color="firebrick", ls="--", lw=1.5)
-ax[0].set_xscale("log"); ax[0].set_ylim(0, 1)
-ax[0].set_xlabel("number of flips"); ax[0].set_ylabel("proportion heads")
-ax[0].set_title("A probability is a long-run frequency")
-
-labels = ["true\npositives", "false\npositives"]
-vals = [(positive & diseased).sum(), (positive & ~diseased).sum()]
-ax[1].bar(labels, vals, color=["seagreen", "firebrick"])
-ax[1].set_ylabel("people testing positive")
-ax[1].set_title(f"P(disease | positive) = {p_dis_given_pos:.2f}")
-
-ks = np.array([1, 2, 4, 8, 16, 32, 64, 128, 256])
-sds = [rng.normal(0, 1, (8000, k)).mean(axis=1).std() for k in ks]
-ax[2].plot(ks, sds, "o-", color="steelblue", label="simulated")
-ax[2].plot(ks, 1 / np.sqrt(ks), "--", color="firebrick",
-           label=r"$\sigma/\sqrt{n}$")
-ax[2].set_xscale("log"); ax[2].set_yscale("log")
-ax[2].set_xlabel("n averaged"); ax[2].set_ylabel("SD of the average")
-ax[2].set_title("Eq. (0.9) $\\Rightarrow$ eq. (0.11)")
-ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "probability_basics.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'probability_basics.png')}")
+X = rng.normal(0, 1, 200_000); Y = rng.normal(0, 1, 200_000); Z = X.copy()
+show_table(pd.DataFrame({"pair": ["X, Y independent", "X, Z identical"],
+                         "Var(X) + Var(second)": [X.var() + Y.var(), X.var() + Z.var()],
+                         "Var(X + second) observed": [(X + Y).var(), (X + Z).var()]}))
+ks = [1, 4, 16, 64, 256]
+sd_avg = [rng.normal(0, 1, (20_000, k)).mean(axis=1).std() for k in ks]
+show_table(pd.DataFrame({"k values averaged": ks, "SD of the average": sd_avg,
+                         "sigma / sqrt(k)": [1 / np.sqrt(k) for k in ks]}), digits=4)
 
 # %% [markdown]
-# # PROBLEMS
+# **What you see.** Independent: the variances add (1 + 1 = 2). Identical: the
+# sum has variance 4, the extra 2 being the covariance term. In the second table
+# the SD of an average matches $1/\sqrt k$; on log-log axes that is a straight
+# line:
 #
-# ### Problem 1: The base rate
-#
-# Re-run the screening example with a disease that 30% of people have (a test
-# used in a high-risk clinic rather than the general population). What happens
-# to $P(\text{disease} \mid \text{positive})$, and why?
+# **What this cell does.** Plots the simulated SD of an average of $k$ values
+# (red dots, computed above) against $k$, with the theoretical curve
+# $\sigma/\sqrt{k}$ (blue). Both axes are logarithmic, so the curve becomes a
+# straight line. **Output:** a figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.plot(ks, sd_avg, "o", color=COLORS["red"], ms=8, label="simulated SD of the average")
+kk = np.logspace(0, np.log10(256), 50)
+ax.plot(kk, 1 / np.sqrt(kk), color=COLORS["blue"], label="sigma / sqrt(k)")
+ax.set_xscale("log", base=2); ax.set_yscale("log", base=2)
+ax.set_xlabel("k values averaged"); ax.set_ylabel("SD of the average")
+ax.set_title("Quadruple the sample, halve the standard error")
+ax.legend()
+show(fig, "se_vs_n")
 
+# %% [markdown]
+# To halve your uncertainty you must **quadruple** your sample, and the rule
+# needs **independence**: 20 cells from each of 6 mice do not divide the
+# variance by 120 (section 4).
+#
+# # Problems
+#
+# Replace every `___` and run the cell; the solution is commented out
+# below each problem.
+#
+# ## Problem 1: The same test in a different population
+#
+# The screening figure showed most positives are false at 1% prevalence. Tests
+# are often moved from the general population to a high-risk clinic.
+#
+# **Your task.** Compute $P(\text{diseased} \mid \text{positive})$ for several
+# prevalences with the same test (99% sensitive, 95% specific), and plot it.
+#
+# **Hints.** Reuse the two lines that made `diseased` and `positive` in section
+# 5, with `prev` in place of 0.01. $P(\text{diseased} \mid \text{positive})$ is
+# the proportion of `dis` among rows where `pos` is TRUE.
+#
+# **What you should see.** The sensitivity column never moves; the last column
+# climbs from near 0 to near 1.
 
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  {'prevalence':<14}{'P(pos | disease)':>18}{'P(disease | pos)':>18}")
-# for prev in (0.001, 0.01, 0.10, 0.30, 0.60):
+# %%
+with exercise():
+    rows = []
+    for prev in [0.001, 0.01, 0.1, 0.3, 0.6]:
+        dis = rng.random(400_000) < ___
+        pos = np.where(dis, rng.random(400_000) < 0.99, rng.random(400_000) < 0.05)
+        rows.append({"prevalence": prev, "P(pos | diseased)": pos[dis].mean(),
+                     "P(diseased | pos)": ___})
+    ppv = pd.DataFrame(rows)
+    show_table(ppv)
+    fig, ax = plt.subplots(figsize=(6, 3.4))
+    ax.plot(ppv["prevalence"], ppv["P(diseased | pos)"], "o-", color=COLORS["red"])
+    ax.set_xscale("log"); ax.set_xlabel("prevalence"); ax.set_ylabel("P(diseased | positive)")
+    ax.set_title("Same test, different populations")
+    show(fig, "problem1_prevalence")
+## SOLUTION (uncomment to check)
+# rows = []
+# for prev in [0.001, 0.01, 0.1, 0.3, 0.6]:
 #     dis = rng.random(400_000) < prev
 #     pos = np.where(dis, rng.random(400_000) < 0.99, rng.random(400_000) < 0.05)
-#     print(f"  {prev:<14.1%}{pos[dis].mean():>18.3f}{dis[pos].mean():>18.3f}")
-#
-# # The middle column never moves: the TEST has not changed. The right column
-# # swings from almost 0 to almost 1, purely because of how common the disease
-# # is in the population being tested.
-# #
-# # The same test is nearly useless for screening the general population and
-# # very informative in a high-risk clinic. This is why screening programmes
-# # target risk groups, and why "the test is 99% accurate" is not a meaningful
-# # statement on its own.
-# #
-# # The statistical version: your interpretation of a positive RESULT depends
-# # on how plausible the thing was BEFORE you tested. That is Bayes' theorem,
-# # and it is why a p-value of 0.04 means something quite different for a
-# # pre-registered hypothesis than for the 500th gene you looked at.
+#     rows.append({"prevalence": prev, "P(pos | diseased)": pos[dis].mean(),
+#                  "P(diseased | pos)": dis[pos].mean()})
+# ppv = pd.DataFrame(rows)
+# show_table(ppv)
+# fig, ax = plt.subplots(figsize=(6, 3.4))
+# ax.plot(ppv["prevalence"], ppv["P(diseased | pos)"], "o-", color=COLORS["red"])
+# ax.set_xscale("log"); ax.set_xlabel("prevalence"); ax.set_ylabel("P(diseased | positive)")
+# ax.set_title("Same test, different populations")
+# show(fig, "problem1_prevalence")
 
 # %% [markdown]
-# ### Problem 2: How much does dependence cost you?
+# **Explanation.** The test has not changed, so $P(\text{positive} \mid
+# \text{diseased})$ stays 0.99. What changes is how plausible the disease was
+# *before* testing: at 0.1% prevalence a positive is almost always false, at 60%
+# almost always real. That is Bayes' theorem, and it is why $p = 0.04$ means
+# something different for a pre-registered hypothesis than for the 500th gene
+# you looked at (Topic 8).
 #
-# Generate 120 measurements as 6 groups of 20 that share a group effect. Vary
-# how strong the group effect is, and compare the true SD of the mean with what
-# the naive $s/\sqrt{n}$ formula claims.
+# ## Problem 2: How much does dependence cost?
+#
+# Section 4 used one strength of mouse effect. Now vary it.
+#
+# **Your task.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
+# cells and compare the true SD of the mean with the naive $s/\sqrt{120}$.
+#
+# **Hints.** Mouse levels: `rng.normal(0, sd_mouse, 6)`.
+# Naive SE of one experiment: sample SD divided by $\sqrt{120}$
+# (`y.std(ddof=1) / np.sqrt(120)`).
+#
+# **What you should see.** Ratio 1 with no mouse effect; about 4 with mouse SD
+# 1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# n_groups, per_group = 6, 20
-# print(f"  {'group SD':<12}{'ICC':>8}{'true SD of mean':>18}"
-#       f"{'naive s/sqrt(120)':>20}{'too small by':>14}")
-# for sd_group in (0.0, 0.3, 0.7, 1.5):
+with exercise():
+    rows = []
+    for sd_mouse in [0.0, 0.3, 0.7, 1.5]:
+        truth, naive = [], []
+        for _ in range(2000):
+            mouse = rng.normal(0, ___, 6)
+            y = np.repeat(mouse, 20) + rng.normal(0, 1, 120)
+            truth.append(y.mean())
+            naive.append(___)
+        rho = sd_mouse ** 2 / (sd_mouse ** 2 + 1)
+        rows.append({"mouse SD": sd_mouse, "ICC rho": rho, "true SD of mean": np.std(truth),
+                     "naive s/sqrt(120)": np.mean(naive),
+                     "too small by": np.std(truth) / np.mean(naive),
+                     "sqrt(1 + 19 rho)": np.sqrt(1 + 19 * rho)})
+    show_table(pd.DataFrame(rows))
+## SOLUTION (uncomment to check)
+# rows = []
+# for sd_mouse in [0.0, 0.3, 0.7, 1.5]:
 #     truth, naive = [], []
 #     for _ in range(2000):
-#         g = rng.normal(0, sd_group, n_groups)
-#         y = np.repeat(g, per_group) + rng.normal(0, 1.0, n_groups * per_group)
+#         mouse = rng.normal(0, sd_mouse, 6)
+#         y = np.repeat(mouse, 20) + rng.normal(0, 1, 120)
 #         truth.append(y.mean())
-#         naive.append(y.std(ddof=1) / np.sqrt(len(y)))
-#     icc = sd_group**2 / (sd_group**2 + 1.0**2)
-#     print(f"  {sd_group:<12.1f}{icc:>8.2f}{np.std(truth):>18.4f}"
-#           f"{np.mean(naive):>20.4f}{np.std(truth)/np.mean(naive):>13.1f}x")
-#
-# # With no group effect the two columns agree - the 120 values really are
-# # independent. As the group effect grows they diverge fast, and the naive
-# # formula understates the uncertainty several-fold.
-# #
-# # The ICC column is the fraction of total variance that lives BETWEEN groups.
-# # Even an ICC of 0.1 - which sounds negligible - does real damage, because
-# # the penalty depends on the GROUP SIZE too: it is 1 + (m-1) x ICC, the
-# # "design effect" of eq. (1.8). With m = 20 cells per mouse, an ICC of 0.1
-# # means each mouse contributes about a third of what you thought.
-# #
-# # The fix is never a better formula. It is to analyse at the level of the
-# # unit you randomised (F1, Problem 3) or to model the grouping explicitly
-# # with a mixed model (Topic 14).
+#         naive.append(y.std(ddof=1) / np.sqrt(120))
+#     rho = sd_mouse ** 2 / (sd_mouse ** 2 + 1)
+#     rows.append({"mouse SD": sd_mouse, "ICC rho": rho, "true SD of mean": np.std(truth),
+#                  "naive s/sqrt(120)": np.mean(naive),
+#                  "too small by": np.std(truth) / np.mean(naive),
+#                  "sqrt(1 + 19 rho)": np.sqrt(1 + 19 * rho)})
+# show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# ### Problem 3: Does the rule of thumb survive a skewed variable?
+# **Explanation.** With $\rho = 0$ the cells really are independent and the
+# naive formula is right. As $\rho$ grows the "too small by" column follows
+# $\sqrt{1 + (m - 1)\rho}$, the square root of the
+# [design effect](../../../glossary.md#design-effect) (Topic 1, eq. (1.8)). Even
+# $\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the level of the
+# [unit](../../../glossary.md#unit) (F1, problem 3) or model the grouping with a
+# [mixed model](../../../glossary.md#mixed-model) (Topic 14).
 #
-# The "68% within 1 SD, 95% within 2 SD" rule assumes a bell shape. Check it on
-# a strongly right-skewed variable, like a gene expression level.
+# ## Problem 3: Does the 68-95 rule survive skew?
+#
+# Gene expression and concentrations are usually right-skewed. Here is such a
+# variable:
+#
+# **What this cell does.** Draws 200,000 values from a [log-normal](../../../glossary.md#log-normal-distribution)
+# distribution, a right-skewed shape typical of expression data, and marks the
+# mean and the [median](../../../glossary.md#median). **Output:** a figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# normal_x = rng.normal(100, 20, 200_000)
-# skewed_x = rng.lognormal(mean=np.log(100), sigma=0.9, size=200_000)
-# print(f"  {'variable':<22}{'mean':>9}{'median':>9}{'within 1 SD':>14}"
-#       f"{'within 2 SD':>14}{'below the mean':>16}")
-# for name, v in (("normal", normal_x), ("skewed (lognormal)", skewed_x)):
-#     m, sd = v.mean(), v.std()
-#     print(f"  {name:<22}{m:>9.1f}{np.median(v):>9.1f}"
-#           f"{np.mean(np.abs(v - m) < sd):>14.1%}"
-#           f"{np.mean(np.abs(v - m) < 2 * sd):>14.1%}"
-#           f"{np.mean(v < m):>16.1%}")
-# print(f"\n  after taking logs of the skewed variable:")
-# lv = np.log(skewed_x); m, sd = lv.mean(), lv.std()
-# print(f"  {'log(skewed)':<22}{m:>9.1f}{np.median(lv):>9.1f}"
-#       f"{np.mean(np.abs(lv - m) < sd):>14.1%}"
-#       f"{np.mean(np.abs(lv - m) < 2 * sd):>14.1%}"
-#       f"{np.mean(lv < m):>16.1%}")
-#
-# # For the skewed variable the rule of thumb breaks, and note the last column:
-# # far MORE than half the values sit below the mean. A few large values drag
-# # the mean above the typical value, so "the average gene expression" is not a
-# # description of a typical gene.
-# #
-# # Taking logs restores the bell shape, and with it the rule of thumb and the
-# # entire standard toolkit. This is why expression, concentrations and
-# # survival times are analysed on a log scale - not tradition, but because
-# # the log turns multiplicative, skewed variation into additive, symmetric
-# # variation. Topic 2 covers when a transformation is appropriate and what it
-# # does to the interpretation of your effect size.
+skewed = rng.lognormal(np.log(100), 0.9, 200_000)
+fig, ax = plt.subplots()
+ax.hist(skewed[skewed < 800], bins=80, color=COLORS["purple"], alpha=0.7)
+ax.axvline(skewed.mean(), color=COLORS["red"], lw=2, label=f"mean {skewed.mean():.0f}")
+ax.axvline(np.median(skewed), color=COLORS["orange"], lw=2, ls="--", label=f"median {np.median(skewed):.0f}")
+ax.set_xlabel("expression"); ax.set_ylabel("count"); ax.legend()
+ax.set_title("A right-skewed variable (log-normal)")
+show(fig, "skewed")
 
 # %% [markdown]
+# **Your task.** For the [skewed](../../../glossary.md#skewness) variable and its logarithm, compute the fraction
+# within 1 SD and 2 SD of the mean, and the fraction below the mean.
+#
+# **Hint.** "Within 1 SD" is `np.abs(v - m) < sd`; its mean is
+# the fraction. "Below the mean" is `v < m`.
+#
+# **What you should see.** Raw: more than 68% within 1 SD and about two thirds
+# below the mean. Logged: 68%, 95% and 50%.
+
+# %%
+with exercise():
+    rows = []
+    for name, v in [("skewed", skewed), ("log(skewed)", np.log(skewed))]:
+        m, sd = v.mean(), v.std()
+        rows.append({"variable": name, "within 1 SD": np.mean(np.abs(v - m) < ___),
+                     "within 2 SD": np.mean(np.abs(v - m) < 2 * sd),
+                     "below the mean": np.mean(___)})
+    show_table(pd.DataFrame(rows))
+## SOLUTION (uncomment to check)
+# rows = []
+# for name, v in [("skewed", skewed), ("log(skewed)", np.log(skewed))]:
+#     m, sd = v.mean(), v.std()
+#     rows.append({"variable": name, "within 1 SD": np.mean(np.abs(v - m) < sd),
+#                  "within 2 SD": np.mean(np.abs(v - m) < 2 * sd),
+#                  "below the mean": np.mean(v < m)})
+# show_table(pd.DataFrame(rows))
+
+# %% [markdown]
+# **Explanation.** On the raw scale about two thirds of values sit *below* the
+# mean: a few huge values drag the mean above the typical value. Taking logs
+# turns multiplicative, skewed variation into additive, symmetric variation, and
+# the rule works again. This is why expression and concentrations are analysed on
+# a [log scale](../../../glossary.md#log-transform) (Topic 2).
+#
 # ## What to take away
 #
-# 1. A probability is a **long-run frequency**, a statement about a repeated
-#    process: never about one outcome.
+# 1. A probability is a **long-run frequency** of a repeated process.
 # 2. "Or" adds; "and" multiplies **only under independence**.
-# 3. **Independence is the assumption biology breaks**, and eq. (0.3) is where
-#    the damage begins.
-# 4. $P(A \mid B) \neq P(B \mid A)$. This is the p-value misreading, and the
-#    reason a 99%-accurate test can still mostly produce false positives.
-# 5. Variance is the average **squared** distance from the mean; its square
-#    root, the SD, is the spread in original units.
-# 6. Variances **add for independent things**: and that single fact is why
-#    averaging works, and why $\mathrm{SE} = \sigma/\sqrt{n}$.
+# 3. **Independence is the assumption biology breaks**: clustered measurements
+#    make the naive SE too small by $\sqrt{1 + (m - 1)\rho}$.
+# 4. $P(A \mid B) \neq P(B \mid A)$: the p-value misreading, and why a
+#    99%-sensitive test can give mostly false positives.
+# 5. Variance is the average **squared** distance from the mean; SD is its root.
+# 6. Variances **add for independent things**, so $\mathrm{SE} = \sigma/\sqrt n$.
 #
-# **Next:** `F3_distributions.py`
+# **Next:** [F3 Distributions](F3_distributions.ipynb).

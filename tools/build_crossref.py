@@ -127,6 +127,7 @@ def table_track(mods, sub, header):
     return "\n".join(rows)
 
 
+
 def splice(path, name, body):
     p = os.path.join(ROOT, path)
     src = open(p).read()

@@ -43,7 +43,7 @@ run_one() {                        # $1 = source path, $2 = image, $3 = runner
   local start; start=$(date +%s)
   # Mount the repo read-only at /work for any data the module reads, and the
   # rewritten module at /solution so we never execute from the repo itself.
-  if docker run --rm \
+  if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e MPLCONFIGDIR=/tmp \
         -e STATS_OUT=/tmp/out \
         -v "$ROOT":/work:ro \
         -v "$WORK":/solution:ro \

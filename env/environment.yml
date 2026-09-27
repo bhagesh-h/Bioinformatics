@@ -1,0 +1,48 @@
+# ============================================================================
+# Conda environment for "Statistics for Bioinformatics" (Python AND R tracks)
+# ----------------------------------------------------------------------------
+# The Docker images (docker/Dockerfile.python, docker/Dockerfile.r) are the
+# supported, tested path. This file reproduces the same toolset with conda for
+# people who prefer it:
+#     conda env create -f env/environment.yml
+#     conda activate statsbio
+# Versions are lower bounds matching the tested images; env/VERSIONS.md lists
+# the exact versions every module and notebook was last run with.
+# ============================================================================
+name: statsbio
+channels:
+  - conda-forge
+dependencies:
+  # --- Python track ---------------------------------------------------------
+  - python=3.12
+  - numpy>=1.26
+  - scipy>=1.11
+  - pandas>=2.1
+  - matplotlib>=3.8
+  - seaborn>=0.13
+  - statsmodels>=0.14
+  - scikit-learn>=1.3
+  - lifelines>=0.27
+  - jupytext>=1.16
+  - nbformat>=5.9
+  - nbclient>=0.9
+  - nbconvert>=7.10
+  - ipykernel>=6.29
+  - jupyterlab>=4.0
+  # --- R track --------------------------------------------------------------
+  - r-base=4.5
+  - r-mass
+  - r-nlme
+  - r-mgcv
+  - r-survival
+  - r-cluster
+  - r-boot
+  - r-matrix
+  - r-lattice
+  - r-knitr
+  - r-rmarkdown
+  - r-lme4
+  - r-emmeans
+  - r-pwr
+  - r-ggplot2
+  - r-irkernel          # optional: run R inside Jupyter

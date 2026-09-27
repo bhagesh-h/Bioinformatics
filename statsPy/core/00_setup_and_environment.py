@@ -11,159 +11,143 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 00: Setup, environment check, and house rules
 #
 # **Curriculum link:** `stats.md` -> Topic 35 (Reproducible statistical workflows)
+# **Assumes:** the foundations `F1`-`F6`.
 #
-# **Run this first.** It verifies that every package the course uses is present
-# and that the random-number machinery behaves deterministically. If this module
-# prints `ALL CHECKS PASSED`, every other module in `statsPy/` will run.
+# **Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.ipynb).
 #
-# ```bash
-# docker run --rm -v "$PWD":/work -w /work learn-stats-py:1.0 \
-#     python statsPy/core/00_setup_and_environment.py
-# ```
+# **Run this first.** It checks that every package the course uses is present and
+# that random numbers are reproducible. If it ends with `ALL CHECKS PASSED`, every
+# other module will run.
 #
 # ## What you will learn
 #
-# 1. How to capture an environment so a result can be regenerated (Topic 35).
-# 2. Why `numpy.random.default_rng` is preferred over the legacy `np.random.seed`.
-# 3. How to seed *at the point of use* rather than once per script.
-# 4. The output convention used by every later module.
-
-# %% [markdown]
-# ## 1. Environment capture
+# | Idea | Python |
+# |---|---|
+# | recording the environment that produced a result | `importlib.metadata.version` |
+# | reproducible random numbers: seeds and independent streams | `np.random.default_rng`, `SeedSequence.spawn` |
+# | where figures and results go | `results/python/<module>/` |
+# | a smoke test of every library later modules use | |
 #
-# `stats.md` Topic 35 makes the point that statistical results genuinely change
-# across package versions: default multiple-testing methods, optimiser defaults,
-# and RNG algorithms have all changed historically. So the first thing any
-# analysis should emit is *what produced it*.
+# **Where this fits.** The foundations track (F1-F6) introduced the ideas; the
+# core track makes them rigorous, one topic per module. This module checks the
+# software and sets the house rules (seeds, saved figures, notebooks) that
+# every later module relies on.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import platform
-import sys
 from importlib.metadata import version, PackageNotFoundError
 
-REQUIRED = [
-    "numpy",         # arrays, linear algebra, random number generation
-    "scipy",         # distributions and classical hypothesis tests
-    "pandas",        # tabular data handling
-    "matplotlib",    # plotting
-    "seaborn",       # statistical graphics convenience layer
-    "statsmodels",   # OLS / GLM / GEE / MixedLM / multipletests / power
-    "scikit-learn",  # cross-validation, pipelines, penalised regression
-    "lifelines",     # Kaplan-Meier, log-rank, Cox proportional hazards
-]
-
-
-def environment_report():
-    """Print an environment record of the kind every analysis should emit."""
-    print("=" * 70)
-    print("ENVIRONMENT RECORD")
-    print("=" * 70)
-    print(f"Python      : {sys.version.split()[0]}")
-    print(f"Platform    : {platform.platform()}")
-    print("-" * 70)
-    missing = []
-    for pkg in REQUIRED:
-        try:
-            print(f"{pkg:<14}: {version(pkg)}")
-        except PackageNotFoundError:
-            print(f"{pkg:<14}: *** MISSING ***")
-            missing.append(pkg)
-    print("=" * 70)
-    return missing
-
-
-missing_packages = environment_report()
+OUT = setup("00_setup_and_environment")
 
 # %% [markdown]
-# ## 2. Random number generation, done properly
+# ## 1. Record the environment
 #
-# Two rules from `stats.md` Topic 35:
+# Results can change across package versions (default multiple-testing methods,
+# optimiser settings and random-number algorithms have all changed historically),
+# so an analysis should first record **what produced it**.
 #
-# * **Use a `Generator` object, not the legacy global state.** `np.random.seed()`
-#   mutates a single hidden global stream. If any library you call also draws
-#   from it, your "reproducible" result silently depends on library internals.
-#   A `Generator` you pass around explicitly cannot be disturbed by anyone else.
-# * **Seed at the point of use.** Seeding once at the top of a script is fragile:
-#   inserting a new cell above shifts every downstream draw. Anything whose value
-#   you will *report* should get its own seeded generator.
+# **What this cell does.** Prints the language version, the platform, and the
+# version of every package the course uses; it lists any that are missing.
+# **Output:** a table of versions.
 
 # %%
-import numpy as np
-
-# The course convention: every module creates named generators for each
-# stochastic step, so that inserting or reordering code cannot change results.
-rng_demo = np.random.default_rng(seed=20260919)
-
-sample_a = rng_demo.normal(loc=0.0, scale=1.0, size=5)
-print("draw with a fresh generator:", np.round(sample_a, 4))
-
-# Re-creating the generator with the same seed reproduces the draw exactly.
-sample_b = np.random.default_rng(seed=20260919).normal(0.0, 1.0, 5)
-print("same seed, new generator  :", np.round(sample_b, 4))
-print("identical?                :", np.array_equal(sample_a, sample_b))
+REQUIRED = ["numpy", "scipy", "pandas", "matplotlib", "statsmodels", "scikit-learn", "lifelines"]
+rows, missing = [], []
+for pkg in REQUIRED:
+    try:
+        rows.append({"package": pkg, "version": version(pkg)})
+    except PackageNotFoundError:
+        rows.append({"package": pkg, "version": "MISSING"}); missing.append(pkg)
+print(f"Python {sys.version.split()[0]} on {platform.platform()}")
+show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# ### Parallel-safe streams
+# **What you see.** One row per package with its version. Keep this table with
+# any result you report; `requirements.txt` / `environment.yml` (Python) and
+# `requirements_R.txt` (R) at the top of the repository rebuild the environment.
 #
-# If you ever parallelise a simulation (Topic 9 power analysis, Topic 34
-# calibration checks), workers must **not** share a stream. `SeedSequence.spawn`
-# creates provably independent child streams.
+# ## 2. Reproducible random numbers
+#
+# Simulations use pseudo-random numbers: a deterministic sequence that looks
+# random, started from a **seed**. The same seed gives the same sequence.
+#
+# Python's recommended tool is a `Generator` object from `np.random.default_rng(seed)`, which you pass around explicitly; the older `np.random.seed()` changes one hidden global stream that any library can disturb.
+#
+# **What this cell does.** Draws 5 numbers, re-creates the same seed and draws
+# again, and checks they are identical. **Output:** two rows of numbers and
+# TRUE/FALSE.
 
 # %%
-parent_seq = np.random.SeedSequence(entropy=12345)
-child_seqs = parent_seq.spawn(4)  # four independent worker streams
-worker_rngs = [np.random.default_rng(s) for s in child_seqs]
-
-first_draws = [float(r.normal()) for r in worker_rngs]
-print("four independent worker streams:", np.round(first_draws, 4))
-print("all distinct?                  :", len(set(first_draws)) == 4)
+a = np.random.default_rng(20260919).normal(0, 1, 5)
+b = np.random.default_rng(20260919).normal(0, 1, 5)
+print("first draw :", np.round(a, 4))
+print("second draw:", np.round(b, 4))
+print("identical  :", np.array_equal(a, b))
 
 # %% [markdown]
-# ## 3. Output convention
+# ### Independent streams for parallel work
 #
-# Every module writes figures to `results/<module_name>/` **relative to the
-# directory you launch from**, which is why the documented way to run these
-# scripts is from the repository root. Numeric results are printed to stdout so
-# that the automated test runner (`tools/run_all_tests.sh`) can check them.
+# If a simulation runs on several workers, they must not share a stream or their
+# "independent" replicates overlap. **What this cell does.** Creates four
+# independent streams and draws 2,000 numbers from each; the plot shows the
+# [correlation](../../../glossary.md#correlation) between every pair of streams (it should be near 0).
 
 # %%
-import os
-
-MODULE_NAME = "00_setup_and_environment"
-
-
-def results_dir(module_name=MODULE_NAME):
-    """Create and return the output directory for a module.
-
-    Uses ``STATS_OUT`` if set (the test runner sets it to a scratch path),
-    otherwise ``results/`` under the current working directory.
-    """
-    base = os.environ.get("STATS_OUT", "results")
-    path = os.path.join(base, module_name)
-    os.makedirs(path, exist_ok=True)
-    return path
-
-
-OUT = results_dir()
-print(f"figures for this module would be written to: {OUT}")
+children = np.random.SeedSequence(12345).spawn(4)
+streams = np.array([np.random.default_rng(s).normal(0, 1, 2000) for s in children])
+corr = np.corrcoef(streams)
+fig, ax = plt.subplots(figsize=(4.5, 3.8))
+im = ax.imshow(corr, vmin=-1, vmax=1, cmap="coolwarm")
+for i in range(4):
+    for j in range(4):
+        ax.text(j, i, f"{corr[i, j]:.2f}", ha="center", va="center", fontsize=9)
+ax.set_xticks(range(4)); ax.set_yticks(range(4)); ax.grid(False)
+ax.set_title("Correlation between 4 worker streams")
+plt.colorbar(im, ax=ax)
+show(fig, "streams")
 
 # %% [markdown]
-# ## 4. A smoke test of every library the course uses
+# **What you see.** 1 on the diagonal (each stream with itself) and about 0
+# elsewhere: the streams are independent.
 #
-# Each check below exercises the *specific* API that later modules depend on, so
-# a failure here points at a real incompatibility rather than a missing import.
+# ## 3. Where output goes
+#
+# Every module saves its figures to `results/python/<module name>/` at the
+# top of the repository (or under `$STATS_OUT` if that variable is set) and, in a
+# notebook, also shows them under the cell that drew them.
+#
+# **What this cell does.** Prints the folder where this module's figures are
+# saved, which the setup step created. **Output:** one path.
 
 # %%
-import matplotlib
+print("this module's results folder:", OUT)
 
-matplotlib.use("Agg")  # head-less backend: never tries to open a window
-import matplotlib.pyplot as plt
-import pandas as pd
-import scipy.stats as st
+# %% [markdown]
+# ## 4. Smoke test of every library
+#
+# Each check exercises the specific function later modules rely on.
+# **What this cell does.** Runs eight small checks and records PASS/FAIL.
+# **Output:** a table of checks.
+
+# %%
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from statsmodels.stats.multitest import multipletests
@@ -171,103 +155,100 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from lifelines import KaplanMeierFitter
 
-checks = []
-
-
-def check(name, condition, detail=""):
-    """Record a boolean check; later modules reuse this pattern for assertions."""
-    checks.append((name, bool(condition), detail))
-    status = "PASS" if condition else "FAIL"
-    print(f"[{status}] {name}{(' - ' + detail) if detail else ''}")
-
-
 rng = np.random.default_rng(7)
+results = []
+def record(name, ok):
+    results.append({"check": name, "status": "PASS" if ok else "FAIL"})
 
-# --- scipy: the t distribution and a Welch t-test (stats.md eq. 7.3-7.4) -----
-x = rng.normal(0, 1, 30)
-y = rng.normal(0.5, 1.5, 30)
-welch = st.ttest_ind(x, y, equal_var=False)
-check("scipy Welch t-test", np.isfinite(welch.pvalue), f"p = {welch.pvalue:.4f}")
-
-# --- pandas: DataFrame round-trip -------------------------------------------
-df = pd.DataFrame({"y": np.concatenate([x, y]),
-                   "g": ["a"] * 30 + ["b"] * 30})
-check("pandas groupby", df.groupby("g")["y"].mean().shape == (2,))
-
-# --- statsmodels: OLS is the same thing as a t-test (stats.md eq. 7.5) ------
-ols_fit = smf.ols("y ~ g", data=df).fit()
-pooled = st.ttest_ind(x, y, equal_var=True)
-check(
-    "OLS t-statistic == pooled t-test",
-    np.isclose(abs(ols_fit.tvalues["g[T.b]"]), abs(pooled.statistic)),
-    f"{ols_fit.tvalues['g[T.b]']:.6f} vs {pooled.statistic:.6f}",
-)
-
-# --- statsmodels: Benjamini-Hochberg (stats.md eq. 8.5) ---------------------
-pvals = rng.uniform(0, 1, 100)
-_, padj, _, _ = multipletests(pvals, method="fdr_bh")
-check("BH adjustment monotone", np.all(np.diff(np.sort(padj)) >= -1e-12))
-
-# --- statsmodels: GLM with a log link and offset (stats.md eq. 13.8) --------
-counts = rng.poisson(20, 40)
-exposure = rng.uniform(0.8, 1.2, 40)
-glm_fit = sm.GLM(counts, sm.add_constant(np.ones(40)),
-                 family=sm.families.Poisson(),
-                 offset=np.log(exposure)).fit()
-check("statsmodels Poisson GLM with offset", glm_fit.converged)
-
-# --- scikit-learn: group-aware splitting (stats.md Topic 31) ----------------
+x = rng.normal(0, 1, 30); y = rng.normal(0.5, 1.5, 30)
+record("scipy Welch t-test", np.isfinite(st.ttest_ind(x, y, equal_var=False).pvalue))
+df = pd.DataFrame({"y": np.concatenate([x, y]), "g": ["a"] * 30 + ["b"] * 30})
+fit = smf.ols("y ~ g", df).fit()
+record("OLS t equals pooled t-test (eq. 7.5)",
+       np.isclose(abs(fit.tvalues["g[T.b]"]), abs(st.ttest_ind(x, y).statistic)))
+padj = multipletests(rng.uniform(size=100), method="fdr_bh")[1]
+record("Benjamini-Hochberg adjustment", np.all(padj <= 1))
+glm = sm.GLM(rng.poisson(20, 40), np.ones((40, 1)), family=sm.families.Poisson(),
+             offset=np.log(rng.uniform(0.8, 1.2, 40))).fit()
+record("Poisson GLM with offset", glm.converged)
 groups = np.repeat(np.arange(10), 6)
-gkf = GroupKFold(n_splits=5)
-splits = list(gkf.split(np.zeros((60, 3)), np.zeros(60), groups))
-leak = any(set(groups[tr]) & set(groups[te]) for tr, te in splits)
-check("GroupKFold keeps donors intact", not leak)
-
-# --- scikit-learn: a model fits ---------------------------------------------
-clf = LogisticRegression(max_iter=500).fit(rng.normal(size=(60, 3)),
-                                           rng.integers(0, 2, 60))
-check("sklearn LogisticRegression fits", hasattr(clf, "coef_"))
-
-# --- lifelines: Kaplan-Meier (stats.md eq. 28.6) ----------------------------
-km = KaplanMeierFitter().fit(rng.exponential(10, 50),
-                             rng.binomial(1, 0.7, 50))
-check("lifelines KaplanMeierFitter", km.survival_function_.shape[0] > 1)
-
-# --- matplotlib: a figure can be written head-less --------------------------
-fig, ax = plt.subplots(figsize=(4, 3))
-ax.plot([0, 1], [0, 1])
-fig.savefig(os.path.join(OUT, "smoke_test.png"), dpi=80, bbox_inches="tight")
-plt.close(fig)
-check("matplotlib head-less save",
-      os.path.exists(os.path.join(OUT, "smoke_test.png")))
+splits = list(GroupKFold(5).split(np.zeros((60, 1)), np.zeros(60), groups))
+record("GroupKFold keeps donors intact", not any(set(groups[a]) & set(groups[b]) for a, b in splits))
+record("LogisticRegression fits",
+       hasattr(LogisticRegression(max_iter=500).fit(rng.normal(size=(60, 3)), rng.integers(0, 2, 60)), "coef_"))
+km = KaplanMeierFitter().fit(rng.exponential(10, 50), rng.binomial(1, 0.7, 50))
+record("lifelines Kaplan-Meier", km.survival_function_.shape[0] > 1)
+fig, ax = plt.subplots(figsize=(4, 2.5)); ax.plot([0, 1], [0, 1]); ax.set_title("plotting works")
+show(fig, "smoke_test")
+record("matplotlib figure saved", (OUT / "smoke_test.png").exists())
+checks = pd.DataFrame(results)
+show_table(checks)
 
 # %% [markdown]
-# ## 5. Verdict
+# **What you see.** Every row should read PASS.
+#
+# **What this cell does.** Summarises the check table above: if any package is
+# missing or failed it prints how to rebuild the image, otherwise it confirms
+# the environment is ready. **Input:** the check table. **Output:** one line.
 
 # %%
-n_failed = sum(1 for _, ok, _ in checks if not ok)
-print("\n" + "=" * 70)
-if missing_packages:
-    print(f"MISSING PACKAGES: {', '.join(missing_packages)}")
-if n_failed == 0 and not missing_packages:
-    print("ALL CHECKS PASSED - the environment is ready for the whole course.")
+if missing or (checks["status"] == "FAIL").any():
+    print("SOME CHECKS FAILED. Rebuild the image: docker build -f docker/Dockerfile.python -t learn-stats-py:1.0 .")
 else:
-    print(f"{n_failed} check(s) failed. Rebuild the image:")
-    print("  docker build -f docker/Dockerfile.python -t learn-stats-py:1.0 .")
-print("=" * 70)
+    print("ALL CHECKS PASSED - the environment is ready for the whole course.")
 
 # %% [markdown]
-# ## Where to go next
+# # Problems
 #
-# | Next | Topic |
-# |---|---|
-# | `01_study_design_and_estimands.py` | What is `n`? The pseudoreplication equation |
-# | `02_data_structures_and_scales.py` | Counts vs intensities vs proportions |
+# ## Problem 1: Does the seed really fix the answer?
 #
-# **House rules used throughout the course**
+# A simulation result depends on the seed only through noise. Here is the mean
+# of 1,000 standard-normal draws for one seed:
 #
-# 1. Every stochastic step gets an explicitly seeded `Generator`.
-# 2. Every claim in a comment cites the equation number in `stats.md`.
-# 3. Nothing is installed at runtime; the container *is* the environment.
-# 
-# **Next:** `01_study_design_and_estimands.py`
+# **What this cell does.** Creates a random number generator with seed 1,
+# draws 1,000 values from a [standard normal](../../../glossary.md#standard-normal-and-z-score) distribution and prints their
+# mean. Run it twice: the same seed gives exactly the same numbers.
+# **Output:** one line.
+
+# %%
+print(f"seed 1: mean = {np.random.default_rng(1).normal(0, 1, 1000).mean():+.4f}")
+
+# %% [markdown]
+# **Your task.** Compute the same mean for seeds 1 to 20, confirm that seed 1
+# gives the value above, and plot the 20 means.
+#
+# **Hint.** Re-create the generator (`np.random.default_rng(s)`)
+# inside the loop.
+#
+# **What you should see.** Seed 1 reproduces the value exactly; the 20 means
+# scatter around 0 with SD about $1/\sqrt{1000} = 0.03$: the *conclusion* ("the
+# mean is about 0") does not depend on the seed.
+
+# %%
+with exercise():
+    means = [np.random.default_rng(___).normal(0, 1, 1000).mean() for s in range(1, 21)]
+    print(f"seed 1 again: {means[0]:+.4f};  SD of the 20 means: {np.std(means):.4f}")
+    fig, ax = plt.subplots(figsize=(6, 3))
+    ax.plot(range(1, 21), means, "o", color=COLORS["blue"]); ax.axhline(0, color="black")
+    ax.set_xlabel("seed"); ax.set_ylabel("mean of 1000 draws"); ax.set_title("Different seeds, same conclusion")
+    show(fig, "problem1_seeds")
+## SOLUTION (uncomment to check)
+# means = [np.random.default_rng(s).normal(0, 1, 1000).mean() for s in range(1, 21)]
+# print(f"seed 1 again: {means[0]:+.4f};  SD of the 20 means: {np.std(means):.4f}")
+# fig, ax = plt.subplots(figsize=(6, 3))
+# ax.plot(range(1, 21), means, "o", color=COLORS["blue"]); ax.axhline(0, color="black")
+# ax.set_xlabel("seed"); ax.set_ylabel("mean of 1000 draws"); ax.set_title("Different seeds, same conclusion")
+# show(fig, "problem1_seeds")
+
+# %% [markdown]
+# **Explanation.** A seed fixes the numbers, not the truth. If a conclusion
+# changes when you change the seed, the simulation was too small, which is the
+# [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic 40.
+#
+# ## What to take away
+#
+# 1. Record package versions with every result (Topic 35).
+# 2. Seed right before results you report; use independent streams in parallel.
+# 3. Figures are shown inline and saved under `results/python/<module>/`.
+#
+# **Next:** [Module 01](01_study_design_and_estimands.ipynb).

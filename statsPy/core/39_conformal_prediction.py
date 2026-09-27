@@ -11,524 +11,339 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 39: Conformal prediction and distribution-free uncertainty
 #
-# **Curriculum link:** `stats.md` -> Topic 39, equations (39.1)-(39.5)
-# **Assumes:** Module 31.
+# **Curriculum link:** `stats.md` -> Topic 39, equations (39.1)-(39.5a)
+# ([Topic 39](../../../stats.md#topic-39-conformal-prediction-and-distribution-free-uncertainty))
+# **Assumes:** `31`.
+#
+# **Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.ipynb).
 #
 # ## What you will learn
 #
-# 1. **Split conformal** (39.1)-(39.3): a finite-sample coverage guarantee for
-#    any model, with no distributional assumption.
-# 2. Why the $n+1$ and the ceiling in (39.2) are load-bearing.
-# 3. Coverage is **marginal**, not conditional, and what that costs you.
-# 4. **CQR** (39.4) gives intervals that widen where the model is uncertain.
-# 5. **Prediction sets** for classification (39.5), including the empty set.
-# 6. Exchangeability is the assumption, and grouped data breaks it exactly as
-#    it breaks cross-validation.
+# | Statistics | Python |
+# |---|---|
+# | split [conformal prediction](../../../glossary.md#conformal-prediction) intervals, eq. (39.1)-(39.3) | [residual](../../../glossary.md#residual) scores and an order statistic |
+# | why the $\lceil (n+1)(1-\alpha)\rceil$ correction matters | simulation of coverage |
+# | marginal versus conditional coverage | coverage within bins |
+# | conformalised [quantile](../../../glossary.md#quantile) regression, eq. (39.4) | nearest-neighbour quantiles |
+# | prediction sets for classification, eq. (39.5) | class probabilities and sets |
+# | exchangeability, eq. (39.5a), and what breaks it | [covariate](../../../glossary.md#covariate) shift |
+#
+# The story: any model, even a wrong one, can be wrapped to give prediction
+# intervals with a guaranteed coverage, using only a held-out calibration set.
+# The guarantee is real but narrow: it is on average over cases, and only if
+# new cases resemble the calibration cases.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-import warnings
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier
-from sklearn.linear_model import LinearRegression
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "39_conformal_prediction"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
-rng = np.random.default_rng(28)
-ALPHA = 0.10                       # target 90% coverage
-
-
-def conformal_quantile(scores, alpha=ALPHA):
-    """Eq. (39.2). The ceiling and the n+1 are what make it exact."""
-    n = len(scores)
-    k = int(np.ceil((n + 1) * (1 - alpha)))
-    if k > n:
-        return np.inf              # too few calibration points to promise this
-    return np.sort(scores)[k - 1]
-
+OUT = setup("39_conformal_prediction")
+rng = np.random.default_rng(39)
 
 # %% [markdown]
-# ## 1. A regression problem where the model is wrong
+# ## 1. Split conformal on a deliberately wrong model
+#
+# Split the data: fit any model $\hat f$ on a training set; on a separate
+# **calibration** set of size $n$ compute scores (eq. (39.1))
+# $s_i = |y_i - \hat f(x_i)|$; take (eq. (39.2))
+#
+# $$\hat q = \text{the } \big\lceil (n+1)(1-\alpha)\big\rceil\text{-th smallest of } \{s_i\}$$
+#
+# and predict $\hat f(x_{\text{new}}) \pm \hat q$. Then (eq. (39.3))
+# $\Pr\big(y_{\text{new}} \in \hat C(x_{\text{new}})\big) \ge 1-\alpha$,
+# where $1-\alpha$ is the target coverage (0.9 here) and $\lceil\cdot\rceil$
+# rounds up. The only assumption is **exchangeability** (eq. (39.5a)): the
+# calibration cases and the new case are like draws from the same
+# distribution, so the new score is equally likely to take any rank.
+#
+# **What this cell does.** Generates a curved relationship whose noise grows
+# with $x$, fits a straight line (a wrong model on purpose), calibrates on 500
+# cases and checks coverage on 2,000 new ones. **Output:** a figure.
 
 # %%
-header("1. Split conformal on a deliberately misspecified model")
-
-
-def make_data(n, seed=0):
-    """Heteroscedastic and nonlinear, so a linear model is genuinely wrong."""
-    r = np.random.default_rng(seed)
-    x = r.uniform(-3, 3, n)
-    noise = 0.3 + 0.9 * np.abs(x)              # spread grows with |x|
-    y = np.sin(1.5 * x) * 2.0 + 0.5 * x + r.normal(0, noise)
-    return x.reshape(-1, 1), y
-
-
-Xtr, ytr = make_data(500, 1)
-Xcal, ycal = make_data(500, 2)
-Xte, yte = make_data(4000, 3)
-
-model = LinearRegression().fit(Xtr, ytr)       # the wrong model, on purpose
-s_cal = np.abs(ycal - model.predict(Xcal))     # eq. (39.1)
-q = conformal_quantile(s_cal)                  # eq. (39.2)
-lo, hi = model.predict(Xte) - q, model.predict(Xte) + q
-cov = np.mean((yte >= lo) & (yte <= hi))
-
-# The textbook alternative: a Gaussian interval from the residual SD.
-sd = np.std(ytr - model.predict(Xtr), ddof=2)
-z = st.norm.ppf(1 - ALPHA / 2)
-cov_g = np.mean(np.abs(yte - model.predict(Xte)) <= z * sd)
-
-print(f"  model: linear. truth: sinusoidal with heteroscedastic noise.")
-print(f"  target coverage = {1-ALPHA:.0%}\n")
-print(f"  {'interval':<34}{'coverage':>11}{'mean width':>13}")
-print(f"  {'Gaussian, residual SD':<34}{cov_g:>11.1%}{2*z*sd:>13.3f}")
-print(f"  {'split conformal (39.1)-(39.3)':<34}{cov:>11.1%}{2*q:>13.3f}")
-print("""
-  The model is badly misspecified and the conformal interval still covers at
-  the advertised rate. It does not need the model to be right; it only needs
-  the calibration and test data to be exchangeable.
-
-  The Gaussian interval happens to be close here, but its validity rests on
-  normal, homoscedastic residuals, neither of which holds. It is right by
-  luck, and it has no guarantee to fall back on.""")
+def gen(n, lo=0.0, hi=3.0):
+    x = rng.uniform(lo, hi, n)
+    return x, 2 * np.sin(2 * x) + x + rng.normal(0, 0.2 + 0.4 * x)
+def conformal_q(scores, alpha):
+    """The ceil((n+1)(1-alpha))-th smallest score (39.2); infinite if that exceeds n."""
+    n_ = len(scores); k = int(np.ceil((n_ + 1) * (1 - alpha)))
+    return np.inf if k > n_ else np.sort(scores)[k - 1]
+xtr, ytr = gen(500); xcal, ycal = gen(500); xte, yte = gen(2000)
+b = np.polyfit(xtr, ytr, 1); f = lambda x: np.polyval(b, x)      # the (wrong) model
+q = conformal_q(np.abs(ycal - f(xcal)), 0.1)                       # (39.1)-(39.2)
+covered = np.abs(yte - f(xte)) <= q
+fig, ax = plt.subplots(figsize=(6.5, 4))
+ax.scatter(xte, yte, s=4, c=np.where(covered, COLORS["grey"], COLORS["red"]), alpha=0.6)
+xs = np.linspace(0, 3, 100)
+ax.plot(xs, f(xs), color=COLORS["blue"], label="linear fit (wrong model)")
+ax.fill_between(xs, f(xs) - q, f(xs) + q, color=COLORS["blue"], alpha=0.15, label=f"conformal 90% band (q = {q:.2f})")
+ax.set_xlabel("x"); ax.set_ylabel("y"); ax.legend(fontsize=8, loc="upper left")
+ax.set_title(f"Test coverage {covered.mean():.3f} (red = outside)")
+show(fig, "split_conformal")
 
 # %% [markdown]
+# **What you see.** The line misses the curve badly, yet about 90% of new
+# points fall inside the band: conformal prediction does not need the model to
+# be right. But look where the red points are: nearly all at large $x$, where
+# the noise is big. Hold that thought for section 3.
+#
 # ## 2. The finite-sample correction is not cosmetic
-
-# %%
-header("2. Why (39.2) uses ceil((n+1)(1-alpha)) and not a plain quantile")
-
-print(f"  {'calibration n':<16}{'naive quantile':>17}{'conformal (39.2)':>19}")
-for n_cal in (10, 20, 50, 200, 1000):
-    c_naive, c_conf = [], []
-    for i in range(400):
-        Xc, yc = make_data(n_cal, 500 + i)
-        Xt, yt = make_data(600, 9000 + i)
-        s = np.abs(yc - model.predict(Xc))
-        qn = np.quantile(s, 1 - ALPHA)                     # naive
-        qc = conformal_quantile(s)                         # eq. (39.2)
-        pr = model.predict(Xt)
-        c_naive.append(np.mean(np.abs(yt - pr) <= qn))
-        c_conf.append(np.mean(np.abs(yt - pr) <= qc))
-    print(f"  {n_cal:<16}{np.mean(c_naive):>17.1%}{np.mean(c_conf):>19.1%}")
-
-print(f"""
-  Target is {1-ALPHA:.0%}. The naive empirical quantile undercovers at small n, and
-  the shortfall is worst exactly when you have least data to spare. The
-  correction in (39.2) fixes it at every sample size.
-
-  Note the top row. With n = 10, ceil(11 x 0.9) = 10, so the rule uses the
-  LARGEST of the ten calibration scores and has nothing in reserve. Ask for
-  95% from those same ten points and ceil(11 x 0.95) = 11 > 10: there is no
-  score extreme enough, and the function returns infinity rather than
-  pretending.""")
-print(f"  smallest calibration set that can promise a given level:")
-for a_ in (0.20, 0.10, 0.05, 0.01):
-    need = int(np.ceil(1 / a_)) - 1
-    print(f"    {1-a_:.0%} coverage needs n >= {need}")
-print("""
-  A method that says 'I cannot do this with the data you gave me' is more
-  useful than one that quietly undercovers. Note the practical consequence:
-  a 99% conformal interval needs at least 99 calibration points, whatever the
-  model.""")
-
-# %% [markdown]
-# ## 3. Marginal is not conditional
-
-# %%
-header("3. The guarantee is marginal, and that matters")
-
-bins = np.quantile(Xte.ravel(), np.linspace(0, 1, 6))
-print(f"  Overall coverage {cov:.1%}. By region of the predictor:\n")
-print(f"  {'x range':<20}{'coverage':>11}{'width':>9}")
-for i in range(5):
-    m = (Xte.ravel() >= bins[i]) & (Xte.ravel() <= bins[i + 1])
-    print(f"  {f'[{bins[i]:+.1f}, {bins[i+1]:+.1f}]':<20}"
-          f"{np.mean((yte[m] >= lo[m]) & (yte[m] <= hi[m])):>11.1%}"
-          f"{2*q:>9.3f}")
-
-print("""
-  The average is right and the parts are not. Where the noise is small the
-  interval is far too wide; where it is large the interval undercovers badly.
-
-  This is exactly what eq. (39.3) promises and no more: coverage averaged over
-  the population. If your decision is made per patient, an interval that is
-  90% correct on average but 60% correct for the patients who matter is not
-  fit for purpose. The next section fixes it.""")
-
-# %% [markdown]
-# ## 4. CQR: let the width follow the data, eq. (39.4)
-
-# %%
-header("4. Conformalised quantile regression (39.4)")
-
-lo_m = GradientBoostingRegressor(loss="quantile", alpha=ALPHA / 2,
-                                 n_estimators=200, max_depth=3,
-                                 random_state=0).fit(Xtr, ytr)
-hi_m = GradientBoostingRegressor(loss="quantile", alpha=1 - ALPHA / 2,
-                                 n_estimators=200, max_depth=3,
-                                 random_state=0).fit(Xtr, ytr)
-s_cqr = np.maximum(lo_m.predict(Xcal) - ycal, ycal - hi_m.predict(Xcal))  # (39.4)
-q_cqr = conformal_quantile(s_cqr)
-lo_c, hi_c = lo_m.predict(Xte) - q_cqr, hi_m.predict(Xte) + q_cqr
-cov_c = np.mean((yte >= lo_c) & (yte <= hi_c))
-
-print(f"  {'method':<26}{'coverage':>11}{'mean width':>13}{'width at |x|<1':>16}"
-      f"{'width at |x|>2':>16}")
-near = np.abs(Xte.ravel()) < 1
-far = np.abs(Xte.ravel()) > 2
-print(f"  {'split conformal':<26}{cov:>11.1%}{2*q:>13.3f}{2*q:>16.3f}{2*q:>16.3f}")
-print(f"  {'CQR (39.4)':<26}{cov_c:>11.1%}{np.mean(hi_c-lo_c):>13.3f}"
-      f"{np.mean((hi_c-lo_c)[near]):>16.3f}{np.mean((hi_c-lo_c)[far]):>16.3f}")
-
-print(f"\n  CQR coverage by region:")
-for i in range(5):
-    m = (Xte.ravel() >= bins[i]) & (Xte.ravel() <= bins[i + 1])
-    print(f"    [{bins[i]:+.1f}, {bins[i+1]:+.1f}]  "
-          f"{np.mean((yte[m] >= lo_c[m]) & (yte[m] <= hi_c[m])):.1%}")
-
-print("""
-  Same marginal guarantee, far better behaviour within regions, and a narrower
-  interval on average. The width now reports where the model is genuinely
-  uncertain, which is the information a reader wants.
-
-  Conformal prediction never makes a model better. It makes the model's
-  uncertainty honest, and a better model gives tighter honest intervals.""")
-
-# %% [markdown]
-# ## 5. Classification: prediction sets, eq. (39.5)
-
-# %%
-header("5. Prediction sets, including the empty one (39.5)")
-
-SEP = 3.5                     # well separated, so the model is confident
-
-
-def make_cls(n, seed, shift=0.0):
-    r = np.random.default_rng(seed)
-    y = r.integers(0, 3, n)
-    X = r.normal(0, 1, (n, 4)) + shift
-    X[:, 0] += y * SEP                      # classes 0/1/2 separated on x0
-    X[:, 1] += (y == 2) * 1.0
-    return X, y
-
-
-Xa, ya = make_cls(1200, 11)
-Xb, yb = make_cls(1200, 12)
-Xc, yc = make_cls(3000, 13)
-clf = RandomForestClassifier(n_estimators=250, random_state=0).fit(Xa, ya)
-s_cls = 1 - clf.predict_proba(Xb)[np.arange(len(yb)), yb]
-q_cls = conformal_quantile(s_cls)
-sets = (1 - clf.predict_proba(Xc)) <= q_cls                # eq. (39.5)
-sizes = sets.sum(1)
-covered = sets[np.arange(len(yc)), yc]
-
-print(f"  target {1-ALPHA:.0%} coverage, 3 classes\n")
-print(f"  coverage of the true label : {covered.mean():.1%}")
-print(f"  mean set size              : {sizes.mean():.2f}")
-print(f"\n  {'set size':<12}{'share':>10}{'coverage in that group':>26}")
-for k in range(4):
-    m = sizes == k
-    if m.sum():
-        print(f"  {k:<12}{m.mean():>10.1%}"
-              f"{(covered[m].mean() if m.sum() else float('nan')):>26.1%}")
-
-print(f"\n  the calibrated threshold is: include class k when p_k >= "
-      f"{1 - q_cls:.3f}")
-print("""
-  A set of size 1 is a confident call. Size 2 or 3 would mean the model cannot
-  separate those classes for this sample, which a single predicted label would
-  have concealed.
-
-  Size 0 is the interesting one: no class reaches the threshold, so the sample
-  does not look like anything the model was calibrated on. That is an outlier
-  flag you get for free, and a point prediction can never produce it.""")
-
-# A point deliberately placed midway between two class centres is exactly the
-# case where no label should be asserted.
-amb = rng.normal(0, 1, (500, 4))
-amb[:, 0] = SEP * 0.5                       # halfway between class 0 and 1
-p_amb = clf.predict_proba(amb)
-s_amb = (1 - p_amb) <= q_cls
-print(f"\n  500 samples placed halfway between two class centres:")
-print(f"    mean set size {s_amb.sum(1).mean():.2f}, "
-      f"empty sets {np.mean(s_amb.sum(1) == 0):.0%}")
-print(f"    a plain classifier would label every one of them, with mean "
-      f"confidence {p_amb.max(1).mean():.2f}")
-print("""
-  The conformal rule abstains on nearly all of them. The plain classifier
-  cannot:
-  its class probabilities are forced to sum to 1, so SOMETHING always wins,
-  however implausible the sample.""")
-
-# %% [markdown]
-# ## 6. Exchangeability is the assumption that breaks
-
-# %%
-header("6. Distribution shift and grouped data")
-
-# (a) covariate shift: the test set is drawn from a shifted distribution
-for sh in (0.0, 0.5, 1.5):
-    Xs, ys = make_cls(3000, 14, shift=sh)
-    st_ = (1 - clf.predict_proba(Xs)) <= q_cls
-    print(f"  covariate shift {sh:<4} -> coverage {st_[np.arange(len(ys)), ys].mean():.1%}")
-
-# (b) grouped data calibrated the wrong way
-header("6b. Calibrating across groups you will not see again")
-
-
-def grouped(n_groups, per, seed):
-    """Each group (donor, batch, site) has its own offset AND occupies its own
-    region of the predictor, which is what lets a flexible model memorise the
-    offsets of groups it has seen."""
-    r = np.random.default_rng(seed)
-    g = np.repeat(np.arange(n_groups), per)
-    centre = r.permutation(np.linspace(-3, 3, n_groups))[g]
-    offset = r.normal(0, 2.0, n_groups)[g]          # a per-group shift
-    x = r.normal(centre, 0.06)
-    y = np.sin(1.5 * x) * 2 + offset + r.normal(0, 0.5, n_groups * per)
-    return x.reshape(-1, 1), y, g
-
-
-NG, PER, N_FIT, N_CAL = 80, 40, 30, 15
-Xg, yg, gg = grouped(NG, PER, 21)
-# ONE model, fit on groups 0..N_FIT-1. Only the CALIBRATION differs between the
-# two rows below, so nothing else can explain the gap.
-fit_rows = np.nonzero(gg < N_FIT)[0]
-held = np.random.default_rng(7).choice(fit_rows, 300, replace=False)
-fitset = np.setdiff1d(fit_rows, held)
-mod = GradientBoostingRegressor(n_estimators=400, max_depth=4,
-                                random_state=0).fit(Xg[fitset], yg[fitset])
-# WRONG: calibrate on held-out ROWS, whose groups the model trained on.
-q_row = conformal_quantile(np.abs(yg[held] - mod.predict(Xg[held])))
-# RIGHT: calibrate on whole held-out GROUPS, matching how the model is used.
-cal_g = (gg >= N_FIT) & (gg < N_FIT + N_CAL)
-q_grp = conformal_quantile(np.abs(yg[cal_g] - mod.predict(Xg[cal_g])))
-new_g = gg >= N_FIT + N_CAL                        # groups never seen before
-err = np.abs(yg[new_g] - mod.predict(Xg[new_g]))
-
-print(f"  target {1-ALPHA:.0%}, evaluated on groups never seen in training\n")
-print(f"  {'calibration set':<42}{'coverage':>11}{'width':>9}")
-print(f"  {'held-out ROWS from the training groups':<42}"
-      f"{np.mean(err <= q_row):>11.1%}{2*q_row:>9.2f}")
-print(f"  {'whole held-out GROUPS':<42}"
-      f"{np.mean(err <= q_grp):>11.1%}{2*q_grp:>9.2f}")
-
-print("""
-  Both rows use the SAME model, so the model is not what differs. The
-  row-calibrated interval is several times too narrow and covers around half
-  the time instead of 90%.
-
-  The reason: those calibration rows came from groups the model had already
-  fitted, so their residuals measure how well it INTERPOLATES within a known
-  group, not how well it handles a new one. Calibrating on whole held-out
-  groups measures the right thing and restores coverage.
-
-  This is the same error as leaking donors across cross-validation folds
-  (Module 31), and it has the same fix. Note also what supplies the precision
-  of the calibration: the number of GROUPS, not the number of rows. Three
-  calibration groups give an unreliable quantile however many cells each one
-  contains.
-
-  Conformal prediction is only as valid as the exchangeability you arrange,
-  and an interval that is too narrow is worse than no interval, because it
-  looks authoritative.""")
-
-# %% [markdown]
-# ## 7. Figure
-
-# %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-o = np.argsort(Xte.ravel())
-xs = Xte.ravel()[o]
-ax[0].scatter(Xte.ravel(), yte, s=3, alpha=0.12, color="grey")
-ax[0].fill_between(xs, lo[o], hi[o], alpha=0.25, color="steelblue",
-                   label="split conformal")
-ax[0].plot(xs, model.predict(Xte)[o], color="firebrick", lw=1.5)
-ax[0].set_title(f"Constant width, {cov:.0%} marginal")
-ax[0].set_xlabel("x"); ax[0].legend(fontsize=8)
-
-ax[1].scatter(Xte.ravel(), yte, s=3, alpha=0.12, color="grey")
-ax[1].fill_between(xs, lo_c[o], hi_c[o], alpha=0.3, color="seagreen", label="CQR")
-ax[1].set_title(f"CQR width follows the noise, {cov_c:.0%}")
-ax[1].set_xlabel("x"); ax[1].legend(fontsize=8)
-
-ns = [10, 20, 30, 50, 100, 200, 500, 1000]
-naive_c, conf_c = [], []
-for n_cal in ns:
-    a_, b_ = [], []
-    for i in range(250):
-        Xc, yc2 = make_data(n_cal, 700 + i)
-        Xt, yt2 = make_data(400, 7700 + i)
-        s = np.abs(yc2 - model.predict(Xc))
-        pr = model.predict(Xt)
-        a_.append(np.mean(np.abs(yt2 - pr) <= np.quantile(s, 1 - ALPHA)))
-        b_.append(np.mean(np.abs(yt2 - pr) <= conformal_quantile(s)))
-    naive_c.append(np.mean(a_)); conf_c.append(np.mean(b_))
-ax[2].plot(ns, naive_c, "o-", color="firebrick", label="naive quantile")
-ax[2].plot(ns, conf_c, "o-", color="steelblue", label="eq. (39.2)")
-ax[2].axhline(1 - ALPHA, color="black", ls="--", lw=1)
-ax[2].set_xscale("log"); ax[2].set_xlabel("calibration set size")
-ax[2].set_ylabel("coverage"); ax[2].set_title("The finite-sample correction")
-ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "conformal.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'conformal.png')}")
-
-# %% [markdown]
-# # PROBLEMS
 #
-# ### Problem 1: Does a better model give better guarantees?
-#
-# Compare conformal intervals from a badly wrong model, a reasonable model and
-# a nearly perfect one. What changes and what does not?
+# **What this cell does.** For calibration sizes 10, 20, 50 and 100, repeats
+# the calibration 1,000 times and measures the average coverage of the band
+# built from (a) the $\lceil(n+1)(1-\alpha)\rceil$-th score and (b) the plain
+# 90% sample quantile of the scores. **Output:** a figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# from sklearn.neighbors import KNeighborsRegressor
-# print(f"  target coverage {1-ALPHA:.0%}\n")
-# print(f"  {'model':<34}{'train R2':>10}{'coverage':>11}{'mean width':>13}")
-# for lab, m in (("linear (wrong)", LinearRegression()),
-#                ("gradient boosting", GradientBoostingRegressor(random_state=0)),
-#                ("k-NN, k=3 (overfits)", KNeighborsRegressor(n_neighbors=3))):
-#     m.fit(Xtr, ytr)
-#     s = np.abs(ycal - m.predict(Xcal))
-#     qq = conformal_quantile(s)
-#     pr = m.predict(Xte)
-#     c_ = np.mean(np.abs(yte - pr) <= qq)
-#     print(f"  {lab:<34}{m.score(Xtr, ytr):>10.3f}{c_:>11.1%}{2*qq:>13.3f}")
-#
-# # The coverage column is essentially constant. That is the guarantee doing
-# # its job: it does not care how good the model is, only that calibration and
-# # test data are exchangeable.
-# #
-# # The width column is where model quality shows up. A better model produces
-# # smaller residuals on the calibration set, so the interval is tighter at the
-# # same coverage.
-# #
-# # This is the right way to read conformal prediction. It converts model
-# # quality into interval WIDTH rather than into a coverage claim you cannot
-# # check. Note the k-NN row in particular: it overfits the training data, so
-# # its train R2 looks excellent while its calibration residuals, and therefore
-# # its interval, are not.
+def avg_coverage(n_cal, rule, reps=1000):
+    cov = []
+    for _ in range(reps):
+        xc, yc = gen(n_cal); xt, yt = gen(200); s = np.abs(yc - f(xc))
+        qq = conformal_q(s, 0.1) if rule == "conformal" else np.quantile(s, 0.9)
+        cov.append(np.mean(np.abs(yt - f(xt)) <= qq))
+    return np.mean(cov)
+ns = [10, 20, 50, 100]
+res2 = {rule: [avg_coverage(n_, rule) for n_ in ns] for rule in ("conformal", "plain")}
+fig, ax = plt.subplots(figsize=(6, 3.6))
+ax.plot(ns, res2["conformal"], "o-", color=COLORS["blue"], label="ceil((n+1)(1-alpha))-th score (39.2)")
+ax.plot(ns, res2["plain"], "s-", color=COLORS["red"], label="plain 90% quantile")
+ax.axhline(0.9, ls="--", color="black"); ax.set_xscale("log"); ax.set_xticks(ns, [str(n_) for n_ in ns])
+ax.set_xlabel("calibration set size n"); ax.set_ylabel("average test coverage"); ax.legend(fontsize=8)
+ax.set_title("The plain quantile undercovers at small n")
+show(fig, "finite_sample")
 
 # %% [markdown]
-# ### Problem 2: How bad does shift have to be?
+# **What you see.** The conformal rule stays at or above 0.9 at every $n$ (a
+# little above at small $n$, by design). The plain quantile falls short, most
+# at $n = 10$. The "+1" accounts for the new case being one more exchangeable
+# draw.
 #
-# Conformal coverage assumes exchangeability. Quantify how quickly it degrades
-# under covariate shift, and check whether a wider nominal level rescues it.
+# ## 3. The guarantee is marginal, not conditional
+#
+# Eq. (39.3) holds **on average over all new cases**. It says nothing about
+# coverage for cases with a particular $x$ (conditional coverage).
+#
+# **What this cell does.** Splits the test set into 6 bins of $x$ and computes
+# the coverage of the section 1 band in each. **Output:** a figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# def shifted(n, seed, shift):
-#     r = np.random.default_rng(seed)
-#     x = r.uniform(-3 + shift, 3 + shift, n)
-#     noise = 0.3 + 0.9 * np.abs(x)
-#     y = np.sin(1.5 * x) * 2.0 + 0.5 * x + r.normal(0, noise)
-#     return x.reshape(-1, 1), y
-#
-# print(f"  {'shift':<10}" + "".join(f"{f'alpha={a}':>13}" for a in (0.10, 0.05, 0.01)))
-# for sh in (0.0, 0.25, 0.5, 1.0, 2.0):
-#     row = ""
-#     for a_ in (0.10, 0.05, 0.01):
-#         qs = conformal_quantile(np.abs(ycal - model.predict(Xcal)), a_)
-#         Xs, ys = shifted(3000, 31, sh)
-#         row += f"{np.mean(np.abs(ys - model.predict(Xs)) <= qs):>13.1%}"
-#     print(f"  {sh:<10.2f}{row}")
-#
-# # Coverage falls steadily as the test distribution moves away from the
-# # calibration distribution, and asking for a stricter nominal level does not
-# # rescue it: every column degrades together. The guarantee was conditional on
-# # exchangeability, and no choice of alpha restores an assumption that is
-# # false.
-# #
-# # This is the honest limitation. Conformal prediction is not robust to
-# # distribution shift, it is exact under exchangeability. In practice that
-# # means recalibrating on data from the new site, batch or platform, which
-# # requires labelled examples from it. Weighted conformal methods exist for
-# # known covariate shift, but they need the shift to be estimable.
+edges = np.linspace(0, 3, 7); mids = (edges[:-1] + edges[1:]) / 2
+bin_te = np.clip(np.digitize(xte, edges) - 1, 0, 5)
+by_bin = [covered[bin_te == j].mean() for j in range(6)]
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.bar(mids, by_bin, width=0.4, color=COLORS["blue"]); ax.axhline(0.9, ls="--", color="black")
+ax.set_xlabel("x (bin centre)"); ax.set_ylabel("coverage in bin"); ax.set_ylim(0, 1.05)
+ax.set_title(f"Overall {covered.mean():.2f}, but from {min(by_bin):.2f} to {max(by_bin):.2f} by x")
+show(fig, "conditional_coverage")
 
 # %% [markdown]
-# ### Problem 3: Conformal risk for a decision
+# **What you see.** Near $x = 0$ (little noise) the band covers almost every
+# case; at large $x$ it covers far fewer than 90%. For a patient in the noisy
+# region the "90% interval" is not a 90% interval.
 #
-# A prediction set is only useful if it changes what you do. Build a rule that
-# treats a patient when the set contains only "responder", defers when the set
-# is ambiguous, and measure the error rate among the acted-on cases.
+# ## 4. Conformalised quantile regression (CQR)
+#
+# Fit models for the lower and upper quantiles, $\hat q_{\alpha/2}(x)$ and
+# $\hat q_{1-\alpha/2}(x)$, and calibrate them with the score (eq. (39.4))
+#
+# $$s_i = \max\big(\hat q_{\alpha/2}(x_i) - y_i,\ y_i - \hat q_{1-\alpha/2}(x_i)\big)$$
+#
+# (positive when $y_i$ falls outside the fitted band); the interval is
+# $[\hat q_{\alpha/2}(x) - \hat Q,\ \hat q_{1-\alpha/2}(x) + \hat Q]$ with $\hat Q$
+# from (39.2). The width now follows the data.
+#
+# **What this cell does.** Uses a simple quantile model: the 5% and 95%
+# quantiles of $y$ among the 50 training points nearest in $x$. Calibrates it,
+# draws the band and compares coverage by bin with section 3. **Output:** a
+# two-panel figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# Xa2, ya2 = make_cls(1500, 41); Xb2, yb2 = make_cls(1500, 42)
-# Xc2, yc2 = make_cls(4000, 43)
-# clf2 = RandomForestClassifier(n_estimators=300, random_state=1).fit(Xa2, ya2)
-# print(f"  {'alpha':<9}{'acted on':>11}{'deferred':>11}{'error | acted on':>19}"
-#       f"{'error if forced':>18}")
-# for a_ in (0.20, 0.10, 0.05, 0.01):
-#     s2 = 1 - clf2.predict_proba(Xb2)[np.arange(len(yb2)), yb2]
-#     qq = conformal_quantile(s2, a_)
-#     sets2 = (1 - clf2.predict_proba(Xc2)) <= qq
-#     singleton = sets2.sum(1) == 1
-#     pred_single = sets2[singleton].argmax(1)
-#     err_act = np.mean(pred_single != yc2[singleton]) if singleton.any() else np.nan
-#     err_all = np.mean(clf2.predict(Xc2) != yc2)
-#     print(f"  {a_:<9.2f}{singleton.mean():>11.1%}{1-singleton.mean():>11.1%}"
-#           f"{err_act:>19.1%}{err_all:>18.1%}")
-#
-# # The last column is the error rate if you force a single label for every
-# # sample, which is what a normal classifier does. The fourth column is the
-# # error rate among the cases the conformal rule was willing to act on.
-# #
-# # Acting only on singleton sets buys a much lower error rate, paid for by
-# # deferring the hard cases. As alpha shrinks, fewer cases get a singleton set
-# # and the error among those falls further.
-# #
-# # That trade is the practical value of conformal prediction in a clinical or
-# # screening setting: it identifies WHICH predictions are trustworthy rather
-# # than reporting one confidence number for all of them. The deferred cases
-# # are not a failure, they are the cases that should go to a human.
+def knn_quantile(x0, tau, k=50):
+    idx = np.argsort(np.abs(xtr[None, :] - np.asarray(x0)[:, None]), axis=1)[:, :k]
+    return np.quantile(ytr[idx], tau, axis=1)
+lo_c, hi_c = knn_quantile(xcal, 0.05), knn_quantile(xcal, 0.95)
+Qc = conformal_q(np.maximum(lo_c - ycal, ycal - hi_c), 0.1)        # (39.4)
+lo_t, hi_t = knn_quantile(xte, 0.05) - Qc, knn_quantile(xte, 0.95) + Qc
+cov_cqr = (yte >= lo_t) & (yte <= hi_t)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.8))
+o = np.argsort(xte)
+ax1.scatter(xte, yte, s=4, c=np.where(cov_cqr, COLORS["grey"], COLORS["red"]), alpha=0.6)
+ax1.fill_between(xte[o], lo_t[o], hi_t[o], color=COLORS["green"], alpha=0.2, label="CQR 90% band")
+ax1.set_xlabel("x"); ax1.set_ylabel("y"); ax1.legend(fontsize=8, loc="upper left"); ax1.set_title(f"CQR: coverage {cov_cqr.mean():.3f}")
+by_cqr = [cov_cqr[bin_te == j].mean() for j in range(6)]
+ax2.bar(mids - 0.1, by_bin, 0.2, color=COLORS["blue"], label="split conformal")
+ax2.bar(mids + 0.1, by_cqr, 0.2, color=COLORS["green"], label="CQR")
+ax2.axhline(0.9, ls="--", color="black"); ax2.set_ylim(0, 1.15); ax2.set_xlabel("x (bin centre)"); ax2.set_ylabel("coverage in bin")
+ax2.legend(fontsize=8, ncol=2, loc="upper right"); ax2.set_title("Adaptive width evens out coverage")
+show(fig, "cqr")
 
 # %% [markdown]
+# **What you see.** The CQR band is narrow where the data are tight and wide
+# where they are noisy, and coverage is close to 0.9 in every bin, while still
+# carrying the same overall guarantee.
+#
+# ## 5. Classification: prediction sets
+#
+# With predicted class probabilities $\hat\pi_y(x)$, use the score
+# $1 - \hat\pi_{y_i}(x_i)$ of the **true** class on the calibration set, get
+# $\hat q$ from (39.2), and report the set (eq. (39.5))
+#
+# $$\hat C(x) = \{y : 1 - \hat\pi_y(x) \le \hat q\}$$
+#
+# of all labels that are not too surprising. Ambiguous cells get several
+# labels; a very unusual cell can get none.
+#
+# **What this cell does.** Three overlapping cell types in a 2-D marker space;
+# a simple [Gaussian](../../../glossary.md#normal-distribution) classifier (class means from training data, SD 0.8);
+# calibrates at 90% and summarises set sizes on 1,000 test cells. **Output:** a
+# two-panel figure.
+
+# %%
+centres = np.array([[0, 0], [1.5, 0], [0.75, 1.3]]); names = np.array(["T cell", "NK cell", "B cell"])
+def cells(n_):
+    lab = rng.integers(0, 3, n_); return centres[lab] + rng.normal(0, 0.8, (n_, 2)), lab
+Xtr_c, ltr = cells(300); Xcal_c, lcal = cells(300); Xte_c, lte = cells(1000)
+mu_hat = np.array([Xtr_c[ltr == c].mean(0) for c in range(3)])
+def probs(X):
+    d2 = ((X[:, None, :] - mu_hat[None, :, :]) ** 2).sum(2)
+    e = np.exp(-d2 / (2 * 0.8 ** 2)); return e / e.sum(1, keepdims=True)
+qc = conformal_q(1 - probs(Xcal_c)[np.arange(300), lcal], 0.1)
+sets = (1 - probs(Xte_c)) <= qc                                   # (39.5): one row per cell, one column per class
+size = sets.sum(1)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+cmap = {0: COLORS["red"], 1: COLORS["green"], 2: COLORS["orange"], 3: COLORS["purple"]}
+for s_ in range(4):
+    m_ = size == s_
+    if m_.any(): ax1.scatter(Xte_c[m_, 0], Xte_c[m_, 1], s=8, color=cmap[s_], label=f"set size {s_}")
+for c, nm in enumerate(names):
+    ax1.annotate(nm, centres[c], fontsize=9, fontweight="bold", ha="center")
+ax1.set_xlabel("marker 1"); ax1.set_ylabel("marker 2"); ax1.legend(fontsize=8, loc="lower right"); ax1.set_title("Ambiguous cells get larger sets")
+ax2.bar(range(4), [np.mean(size == s_) for s_ in range(4)], color=[cmap[s_] for s_ in range(4)])
+ax2.set_xlabel("prediction set size"); ax2.set_ylabel("fraction of test cells")
+ax2.set_title(f"Coverage {sets[np.arange(1000), lte].mean():.3f} (target 0.9)")
+show(fig, "prediction_sets")
+
+# %% [markdown]
+# **What you see.** Cells near one centre get a single label; cells between
+# types get two or three. Coverage of the true type is about 0.9. A set of size
+# 3 is an honest "cannot tell", which a single predicted label would hide.
+#
+# ## 6. When exchangeability breaks
+#
+# If new cases differ systematically from the calibration cases (a new site,
+# a different patient group, **covariate shift**), eq. (39.3) no longer holds.
+#
+# **What this cell does.** Tests both methods on new cases drawn only from
+# $2.4 \le x \le 3$ (the noisy region), as if the deployment population were
+# older or sicker than the calibration one. **Output:** a figure.
+
+# %%
+xs_s, ys_s = gen(2000, 2.4, 3.0)
+shift = {"split conformal": [covered.mean(), np.mean(np.abs(ys_s - f(xs_s)) <= q)],
+         "CQR": [cov_cqr.mean(), np.mean((ys_s >= knn_quantile(xs_s, 0.05) - Qc) & (ys_s <= knn_quantile(xs_s, 0.95) + Qc))]}
+fig, ax = plt.subplots(figsize=(6, 3.6))
+xp = np.arange(2)
+for j, (k_, v) in enumerate(shift.items()):
+    ax.bar(xp + (j - 0.5) * 0.35, v, 0.35, color=COLORS[["blue", "green"][j]], label=k_)
+ax.axhline(0.9, ls="--", color="black"); ax.set_xticks(xp, ["same population", "shifted to x >= 2.4"])
+ax.set_ylim(0, 1.1); ax.set_ylabel("coverage"); ax.legend(fontsize=8, loc="lower left"); ax.set_title("Covariate shift breaks the marginal guarantee")
+show(fig, "shift")
+
+# %% [markdown]
+# **What you see.** The constant-width band loses a large part of its coverage
+# in the shifted population. CQR degrades less because its width already
+# depends on $x$, but nothing guarantees that. Calibrate on data like the data
+# you will predict for (same sites, platforms, patient groups); with grouped
+# data (cells within patients), calibrate at the patient level.
+#
+# # Problems
+#
+# ## Problem 1: Which score is the threshold?
+#
+# **Your task.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
+# $n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
+#
+# **What you should see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
+# exceeds $n$, so the interval must be infinite.
+
+# %%
+with exercise():
+    for n_ in (19, 8):
+        rank = int(np.ceil((n_ + 1) * (1 - ___)))
+        print(f"n = {n_}: rank {rank}{'  -> exceeds n: infinite interval' if rank > n_ else ''}")
+## SOLUTION (uncomment to check)
+# for n_ in (19, 8):
+#     rank = int(np.ceil((n_ + 1) * (1 - 0.1)))
+#     print(f"n = {n_}: rank {rank}{'  -> exceeds n: infinite interval' if rank > n_ else ''}")
+
+# %% [markdown]
+# **Explanation.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
+# guarantee is impossible: no finite interval can promise it.
+#
+# ## Problem 2: A conformal interval by hand
+#
+# **Your task.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
+# 0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
+# prediction $\hat f(x) = 5$.
+#
+# **What you should see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
+
+# %%
+with exercise():
+    s2 = np.array([0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8])
+    q2 = conformal_q(s2, ___)
+    print(f"q = {q2};  interval {5 - q2:.1f} to {5 + q2:.1f}")
+## SOLUTION (uncomment to check)
+# s2 = np.array([0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8])
+# q2 = conformal_q(s2, 0.2)
+# print(f"q = {q2};  interval {5 - q2:.1f} to {5 + q2:.1f}")
+
+# %% [markdown]
+# **Explanation.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
+# 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
+#
+# ## Problem 3: Which labels enter the set?
+#
+# **Your task.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
+# and $\hat q = 0.75$. Apply eq. (39.5).
+#
+# **What you should see.** The set {T, NK}.
+
+# %%
+with exercise():
+    pr = {"T": 0.6, "NK": 0.3, "B": 0.1}; q3 = 0.75
+    print("set:", [lab for lab, p_ in pr.items() if 1 - p_ <= ___])
+## SOLUTION (uncomment to check)
+# pr = {"T": 0.6, "NK": 0.3, "B": 0.1}; q3 = 0.75
+# print("set:", [lab for lab, p_ in pr.items() if 1 - p_ <= q3])
+
+# %% [markdown]
+# **Explanation.** A label enters when its probability is at least
+# $1 - \hat q = 0.25$; B (0.1) is too surprising.
+#
 # ## What to take away
 #
-# 1. Split conformal gives **finite-sample, distribution-free, model-agnostic**
-#    coverage (39.3). The only requirement is exchangeability.
-# 2. The $n+1$ and the ceiling in (39.2) are what make it exact. A plain
-#    empirical quantile undercovers.
-# 3. Coverage is **marginal**. Use CQR (39.4) when you need the width to
-#    reflect local uncertainty.
-# 4. **Prediction sets** (39.5) express ambiguity, and the empty set flags a
-#    sample unlike anything you calibrated on.
-# 5. A better model does not improve coverage, it narrows the interval.
-# 6. Grouped data and distribution shift break exchangeability, and no choice
-#    of $\alpha$ repairs it.
+# 1. Split conformal wraps any model and guarantees marginal coverage from a
+#    calibration set, with the $\lceil (n+1)(1-\alpha)\rceil$ rank.
+# 2. The guarantee is on average over cases, not for each kind of case; use
+#    CQR (or group-wise calibration) when noise varies.
+# 3. For classification, report prediction sets; large sets flag ambiguity.
+# 4. Everything rests on exchangeability; calibrate on data like the target
+#    population.
 #
-# **Next:** `40_simulation_and_benchmarking.py`
+# **Next:** [Module 40](40_simulation_and_benchmarking.ipynb).

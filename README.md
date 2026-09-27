@@ -16,6 +16,10 @@ each other. Open it locally, or publish it with GitHub Pages
 ([section 14](#14-the-interactive-diagram)).
 
 
+> **Need a symbol or a formula?** [`cheatsheet.md`](cheatsheet.md) is the
+> lookup card: notation, definitions, and every numbered equation, with the
+> same equation numbers as `stats.md`.
+
 ## Table of contents
 
 1. [What is in here](#1-what-is-in-here)
@@ -40,14 +44,17 @@ each other. Open it locally, or publish it with GitHub Pages
 
 | Component | Count | What it is |
 |---|---|---|
-| `stats.md` | Part 0 + 46 topics, 346 numbered equations | The mathematical companion. **Part 0 starts from zero and assumes no maths at all**; Topics 1-46 are the full treatment |
+| [`cheatsheet.md`](cheatsheet.md) | 1 reference card | Notation, 165 definitions and 392 key equations with their symbols explained, generated from `stats.md` and `glossary.md` by `tools/build_cheatsheet.py` |
+| `stats.md` | Part 0 + 46 topics, 402 numbered equations | The mathematical companion. **Part 0 starts from zero and assumes no maths at all**; Topics 1-46 are the full treatment. Every equation is followed by a "where" clause defining each symbol, and key terms link to the glossary |
+| [`glossary.md`](glossary.md) | 165 entries | Plain-language definitions with a formula, a worked example and (for many) a figure: variance, p-value, negative binomial, dispersion, pseudobulk, and the coding terms used in the modules |
+| `statsPy/course.py`, `statsR/course.R` | 2 helper files | The small shared toolkit every module loads: `setup`, `show` / `show_plot` (draw a figure inline **and** save it), `show_table`, and the fill-in-the-blank machinery (`___`, `exercise`, `check`) |
 | `statsPy/foundations/`, `statsR/foundations/` | 6 modules each | Statistics from scratch for absolute beginners: variables, probability, distributions, standard errors, p-values, causal roles |
 | `statsPy/core/`, `statsR/core/` | 30 modules each | Statistical foundations, from study design to reproducibility, then modern multiple testing, measurement error, meta-analysis, conformal prediction and simulation design |
 | `statsPy/bioinformatics/`, `statsR/bioinformatics/` | 17 modules each | Applied analyses: RNA-seq, single-cell, methylation, GWAS, proteomics, microbiome, spatial, survival, enrichment, networks, trajectories, deconvolution, statistical genetics, omics design, longitudinal causal inference, interpretability |
 | `statsPy/exercises/`, `statsR/exercises/` | 4 exercises each | Integrative problem sets combining several topics, with full worked solutions |
-| `statsPy/notebooks/`, `statsR/notebooks/` | 57 each | Generated `.ipynb` / `.Rmd` views of every script |
-| `tools/` | 9 scripts | Test runners, solution checker, notebook builder, site builder, cross-reference generator, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](data/README.md)) |
-| `docs/` | 1 page | A single-page map of all 57 modules and their dependencies, for GitHub Pages |
+| `statsPy/notebooks/`, `statsR/notebooks/` | 57 each | **Executed** notebooks generated from every script: `.ipynb` with all tables and figures embedded; `.Rmd` plus a rendered R Notebook (`.nb.html`) |
+| `tools/` | 12 scripts | Test runners, solution checker, notebook builder, site builder, cross-reference generator, cheatsheet and figure builders, glossary linker, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](data/README.md)) |
+| `docs/` | 1 page + figures | A single-page map of all 57 modules and their dependencies, for GitHub Pages; `docs/figures/` holds the 96 figures used in `stats.md` and `glossary.md` (built by `tools/build_figures.py`) |
 | `env/`, `docker/` | - | Pinned environment manifests and Dockerfiles |
 
 The R and Python tracks are **parallel but not identical**. They cover the same
@@ -115,6 +122,8 @@ runr  statsR/core/08_multiple_testing.R
 .
 +-- README.md                      <- you are here
 +-- stats.md                       <- the mathematical companion (read alongside)
++-- glossary.md                    <- every term defined, with formula and example
++-- cheatsheet.md                  <- generated reference card
 +-- CURRICULUM.md                  <- the decision-centred syllabus this grew from
 |
 +-- statsPy/                       -- PYTHON TRACK --------------------------
@@ -122,7 +131,8 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
 |   +-- bioinformatics/            17 applied modules       (20-30, 41-46)
 |   +-- exercises/                 4 integrative problem sets (E1 ... E4)
-|   \-- notebooks/                 generated .ipynb, mirroring the above
+|   +-- course.py                  shared helpers: setup, show, ___, exercise, check
+|   \-- notebooks/                 generated, EXECUTED .ipynb, mirroring the above
 |       +-- foundations/  core/  bioinformatics/  exercises/
 |
 +-- statsR/                        -- R TRACK -------------------------------
@@ -130,12 +140,15 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
 |   +-- bioinformatics/            17 applied modules       (20-30, 41-46)
 |   +-- exercises/                 4 integrative problem sets (E1 ... E4)
-|   \-- notebooks/                 generated .Rmd, mirroring the above
+|   +-- course.R                   shared helpers: course_setup, show_plot, .___, exercise, check
+|   \-- notebooks/                 generated .Rmd + rendered .nb.html, mirroring the above
 |       +-- foundations/  core/  bioinformatics/  exercises/
 |
 +-- env/
 |   +-- requirements.txt           Python dependencies, pinned by lower bound
-|   \-- r-packages.R               R dependencies - documentation AND installer
+|   +-- r-packages.R               R dependencies - documentation AND installer
+|   +-- environment.yml            conda environment for both tracks
+|   \-- VERSIONS.md                exact versions last tested
 |
 +-- docker/
 |   +-- Dockerfile.python          python:3.12-slim + env/requirements.txt
@@ -148,18 +161,24 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- uncomment_solutions.py     helper used by check_solutions.sh
 |   +-- build_notebooks.sh         regenerate all notebooks from the scripts
 |   +-- build_site.py              regenerate docs/index.html from the headers
+|   +-- build_crossref.py          regenerate the module tables in stats.md
+|   +-- build_cheatsheet.py        regenerate cheatsheet.md
+|   +-- build_figures.py           regenerate docs/figures/ (with an overlap check)
+|   +-- link_glossary.py           link glossary terms in stats.md
+|   +-- fetch_data.py              optional: fetch the real public datasets
 |   \-- check_docs.py              fast consistency checks, no Docker needed
 |
 +-- docs/
 |   +-- index.html                 the module map (GitHub Pages entry point)
-|   \-- _template.html             its source, with the data injected
+|   +-- _template.html             its source, with the data injected
+|   \-- figures/                   figures for stats.md and glossary.md
 |
 +-- data/
 |   +-- README.md                  where to get the REAL public dataset for
 |   |                              each applied module (see §13)
 |   +-- raw/                       (empty - all data is simulated in-module)
 |   \-- derived/
-\-- results/                       figures, created on first run
+\-- results/                       figures saved on every run: results/python/<module>/, results/r/<module>/
 ```
 
 ### Naming
@@ -187,7 +206,8 @@ they are read after the core track. The order is in
 ## 5. The four kinds of file
 
 **1. `stats.md` - the mathematics.** Part 0 (statistics from zero, no maths
-assumed) plus 35 topics, 305 numbered equations in total, a
+assumed) plus 46 topics, 402 numbered equations in total (each followed by a
+definition of every symbol in it), 54 topic figures, a
 notation table, three appendices (a distribution reference sheet, the
 identities worth memorising, and a symbol-to-code dictionary showing the same
 quantity in R and Python). Every script cross-references it by equation
@@ -198,19 +218,24 @@ plain scripts: no notebook JSON, no hidden state, diffable and greppable. They
 are what the tests execute. Every module has the same shape:
 
 ```
-header comment      title, curriculum link, the question being answered
-setup               imports, output directory, a `header()` helper
-numbered sections   the statistical content, each printing its result
-PROBLEMS            2-3 exercises with commented-out worked solutions
-                    (foundations, applied modules and exercises - the
-                     core modules 00-24 are worked demonstrations
-                     throughout)
-figure              written to results/<module>/
-what to take away   the module in five or six lines
+header              title, curriculum link (topic and equation numbers),
+                    what the module assumes, a "What you will learn" table
+                    pairing each statistical idea with the Python/R skill
+setup               loads statsPy/course.py or statsR/course.R
+numbered sections   the formula (with every symbol defined), then
+                    "What this cell does / Inputs / Output", the code,
+                    the figure drawn right under it, and "What you see"
+Problems            2-4 fill-in-the-blank problems, each preceded by the
+                    plot or table it is about, with the expected result,
+                    a commented worked solution and an explanation
+what to take away   the module in four to six lines
 ```
 
-Across both languages that is **142 problems**, each with a full worked
-solution and an explanation of why the obvious alternative is wrong.
+Every figure is shown inline in the notebook **and** saved as a PNG under
+`results/python/<module>/` or `results/r/<module>/`.
+
+Across both languages that is **308 problems**, each with a worked solution
+and an explanation of why the obvious alternative is wrong.
 
 **3. The notebooks - `.ipynb` and `.Rmd`.** Generated from the scripts by
 `tools/build_notebooks.sh`; see [§10](#10-building-the-notebooks). They are a
@@ -292,34 +317,42 @@ Run these six, in this order. They contain most of what goes wrong in practice:
 
 ## 7. How to solve the problems
 
-Every foundations module (`F1`-`F6`), applied module (`20`-`30`, `41`-`46`) and
-exercise (`E1`-`E4`) ends with a
-`PROBLEMS` section - 142 problems in total across the two languages. Each
-problem has two blocks:
+Every module ends with **fill-in-the-blank problems** - 308 in total across
+the two languages. You do not need to know Python or R to start: each problem
+is almost complete code with one or two blanks to fill, so the task is the
+statistical decision, and the code teaches you the language as you go.
 
 ```python
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# result = ...
-# print(...)
-#
-# # Why this is the right answer, and what it would have looked like if you
-# # had done it the other way.
+with exercise():
+    vif = 1 / (1 - ___)                      # Python: replace ___
+    print(f"VIF = {vif:.1f}")
+## SOLUTION (uncomment to check)
+# vif = 1 / (1 - R2)
+# print(f"VIF = {vif:.1f}")
 ```
 
-The R version is identical apart from the comment marker (`##`).
+```r
+exercise({
+  vif <- 1 / (1 - .___)                      # R: replace .___
+  cat(sprintf("VIF = %.1f\n", vif))
+})
+## SOLUTION (uncomment to check)
+# vif <- 1 / (1 - R2)
+# cat(sprintf("VIF = %.1f\n", vif))
+```
+
+While a blank is still there, the cell prints *"Not yet: replace every ___ in
+this cell"* instead of failing, so the rest of the notebook keeps running.
 
 **The workflow:**
 
-1. Write your attempt in the `YOUR CODE HERE` block and run the module.
-2. When you are done - or genuinely stuck - uncomment the solution block and
-   run it again. In most editors: select the block and press
-   `Ctrl+/` (VS Code), or `Ctrl+Shift+C` (RStudio).
-3. Read the prose at the end of the solution. **That is the actual answer.**
-   The code shows *what* to compute; the comment explains *why*, and usually
-   what the common wrong approach would have given you.
+1. Look at the figure or table above the problem and read "Your task" and
+   "What you should see".
+2. Replace the blank(s) and run the cell; compare with "What you should see".
+3. If stuck, uncomment the solution block (select it and press `Ctrl+/` in
+   VS Code or Jupyter, `Ctrl+Shift+C` in RStudio) and run it.
+4. Read the **Explanation** under the problem: it says why the answer is
+   right and what the common wrong approach gives.
 
 To check every shipped solution still runs:
 
@@ -474,10 +507,17 @@ in CI on every push; the Docker suites are too slow for that.
 ## 10. Building the notebooks
 
 ```bash
-bash tools/build_notebooks.sh            # both languages, 92 notebooks
-bash tools/build_notebooks.sh python     # .py -> .ipynb
-bash tools/build_notebooks.sh r          # .R  -> .Rmd
+bash tools/build_notebooks.sh                     # both languages, executed
+bash tools/build_notebooks.sh python              # .py -> executed .ipynb
+bash tools/build_notebooks.sh r                   # .R  -> .Rmd + rendered .nb.html
+bash tools/build_notebooks.sh r F4                # only modules matching F4
+bash tools/build_notebooks.sh all "" --no-execute # convert only (fast)
 ```
+
+The notebooks are **executed** when built: every table and figure is embedded
+under the cell that produced it, so a notebook can be read like a book before
+running anything. Open `.ipynb` files in Jupyter or VS Code and `.nb.html`
+files in any browser (or RStudio, which also extracts the `.Rmd`).
 
 Both tracks use a **single-source literate format**, so the script and the
 notebook can never disagree:
@@ -530,13 +570,16 @@ Determinism:
 
 ### If you would rather use conda
 
-The Docker images are the supported path, but the Python side maps directly:
+The Docker images are the supported path. For conda, one file sets up both
+tracks (Python and R, from conda-forge):
 
 ```bash
-conda create -n statsbio python=3.12
+conda env create -f env/environment.yml
 conda activate statsbio
-pip install -r env/requirements.txt
 ```
+
+[`env/VERSIONS.md`](env/VERSIONS.md) lists the exact package versions every
+module and notebook was last run with.
 
 You are then responsible for your own environment, and exact numbers may
 differ slightly with different library versions.
@@ -628,9 +671,11 @@ in.
 **`Unable to find image 'learn-stats-py:1.0'`**: build the images first
 ([§3](#3-quick-start)). The tag must match exactly.
 
-**Figures do not appear**: they are written to `results/<module>/`, not
-displayed; the containers are headless. Set `STATS_OUT` to change the
-location.
+**Figures do not appear**: when a module runs as a plain script (for example
+in the test runners) figures are saved, not displayed, because the containers
+are headless; the path of each saved file is printed. They are written to
+`results/python/<module>/` or `results/r/<module>/`; set `STATS_OUT` to change
+the location. In the notebooks every figure also appears under its cell.
 
 **A module writes nothing to `results/`**: check you mounted the repository
 (`-v "$PWD":/work -w /work`) and that you are in the repository root.

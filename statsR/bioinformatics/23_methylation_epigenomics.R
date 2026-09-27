@@ -1,413 +1,337 @@
 #' ---
 #' title: "Applied 23 - DNA methylation and epigenomics"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
-#' **Curriculum link:** `stats.md` -> Topic 23, equations (23.1)-(23.3)
+
+#' # Applied 23: DNA methylation and epigenomics
+#'
+#' **Curriculum link:** `stats.md` -> Topic 23, equations (23.1)-(23.3b)
+#' ([Topic 23](../../../stats.md#topic-23-dna-methylation-and-epigenomics))
+#' **Core modules used:** 02 (M-values), 11 ([linear models](../../../glossary.md#linear-regression)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 32 ([confounder](../../../glossary.md#confounder) or [mediator](../../../glossary.md#mediator)), 33 (beta-binomial)
+#'
+#' **Next:** [Applied 24 GWAS](24_gwas_association.nb.html).
 #'
 #' ## Dataset card
 #'
 #' | | |
 #' |---|---|
-#' | **Real analogue** | Illumina EPIC whole-blood case/control cohort |
-#' | **Key confounder** | **Blood cell composition** - usually the dominant signal |
+#' | **Real analogue** | Illumina EPIC whole-blood case/control cohort; a bisulfite-sequencing counterpart |
+#' | **Key confounder** | **Blood cell composition**, usually the largest signal |
+#' | **Here** | Simulated: 60 people, 2,000 CpGs, 2 blood cell types, and a known truth |
 #'
-#' ## The three decisions that dominate a methylation analysis
+#' **The three decisions.** Which scale to model on (beta or M), what to do about
+#' cell composition, and whether to test single [CpGs](../../../glossary.md#cpg) or regions.
 #'
-#' 1. **Scale**: model on M, report on beta (23.1).
-#' 2. **Cell composition**: confounder, mediator, or outcome? (23.3)
-#' 3. **Region vs position**: neighbouring CpGs are correlated.
+#' ## What you will learn
+#'
+#' | Statistics | R |
+#' |---|---|
+#' | [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (23.1) | logit base 2 and its inverse |
+#' | probe-wise linear models, with and without adjustment | vectorised [least squares](../../../glossary.md#least-squares) over many CpGs |
+#' | reference-based [deconvolution](../../../glossary.md#deconvolution), eq. (23.3) | constrained least squares |
+#' | [beta-binomial](../../../glossary.md#beta-binomial-distribution) models for bisulfite counts, eq. (23.2) | maximising a [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) with `optim` |
+#' | regions versus positions | running means and label [permutation](../../../glossary.md#permutation-test) |
+#'
+#' **Where this fits.** Methylation brings bounded proportions (beta values)
+#' and a dominant confounder, cell composition, whose causal role must be
+#' decided (Module 32). It also uses deconvolution (Applied 42) and region-
+#' level testing.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "23_methylation_epigenomics"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-beta_to_m <- function(b, eps = 1e-6) { b <- pmin(pmax(b, eps), 1-eps); log2(b/(1-b)) }
-m_to_beta <- function(m) 2^m/(2^m + 1)
-CELL_TYPES <- c("CD4T","CD8T","NK","Bcell","Mono","Gran")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. Beta and M-values, eq. (23.1)
+course_setup("23_methylation_epigenomics")
+set.seed(23)
+to_beta <- function(M) 2^M / (2^M + 1)              # inverse of (23.1)
+to_M <- function(b) log2(b / (1 - b))               # (23.1)
 
-#+ beta-m
-header("1. Beta values are heteroscedastic; M-values are not (23.1)")
-set.seed(3301)
-cat(sprintf("  %11s%11s%9s\n", "mean beta", "SD(beta)", "SD(M)"))
-for (target in c(0.02, 0.10, 0.30, 0.50, 0.75, 0.95)) {
-  m_draws <- rnorm(40000, log2(target/(1-target)), 0.5)
-  cat(sprintf("  %11.2f%11.4f%9.4f\n", target, sd(m_to_beta(m_draws)), sd(m_draws)))
-}
-cat("\n  Probes near 0 or 1 are STRUCTURALLY less variable. A linear model on\n")
-cat("  beta gives them standard errors that are too small, so they dominate a\n")
-cat("  hit list for a purely mathematical reason. MODEL ON M, REPORT BETA.\n")
+#' ## 1. Beta values and M-values
+#'
+#' From methylated and unmethylated intensities (eq. (23.1)):
+#'
+#' $$\beta = \frac{M_{\text{int}}}{M_{\text{int}} + U_{\text{int}} + \alpha},\qquad M = \log_2\frac{\beta}{1-\beta}$$
+#'
+#' where $M_{\text{int}}$ and $U_{\text{int}}$ are the methylated and
+#' unmethylated intensities, $\alpha$ (about 100) stabilises dim probes, $\beta$
+#' is the fraction methylated and $M$ the M-value. $\beta$ is bounded by 0 and
+#' 1, so its spread shrinks near the bounds.
+#'
+#' **What this cell does.** Simulates 3,000 CpGs x 20 samples with the same
+#' noise on the M scale, then plots each CpG's SD against its mean on both
+#' scales. **Output:** a two-panel figure.
 
-#' ## 2. Simulate an array cohort with cell-composition confounding
+#+ betam
+Mmu <- rnorm(3000, 0, 2.5); Mx <- Mmu + matrix(rnorm(3000 * 20, 0, 0.4), 3000); Bx <- to_beta(Mx)
+show_plot("beta_vs_m", function() {
+  par(mfrow = c(1, 2))
+  plot(rowMeans(Bx), apply(Bx, 1, sd), pch = 19, cex = 0.3, col = COL["orange"], xlab = "mean beta", ylab = "SD across samples",
+       main = "Beta scale: spread depends on the mean")
+  plot(rowMeans(Mx), apply(Mx, 1, sd), pch = 19, cex = 0.3, col = COL["blue"], ylim = c(0, 0.8), xlab = "mean M-value", ylab = "SD across samples",
+       main = "M scale: roughly constant spread")
+}, width = 10, height = 3.8)
 
-#+ simulate
-header("2. A whole-blood EPIC-like cohort")
-simulate_methylation <- function(n = 120, n_probes = 3000, n_dmp = 150) {
-  ref_M <- matrix(rnorm(n_probes*length(CELL_TYPES), 0, 2), n_probes) +
-    rnorm(n_probes, 0, 1.5)
-  case <- rbinom(n, 1, 0.5); age <- rnorm(n, 55, 12); sex <- rbinom(n, 1, 0.5)
-  ## Cases have MORE granulocytes and fewer CD4T -> composition is a CONFOUNDER.
-  base_logit <- c(1.1, 0.5, 0.2, 0.3, 0.8, 1.9)
-  shift <- c(-0.35, 0, 0, 0, 0.10, 0.30)
-  W <- t(sapply(seq_len(n), function(i) {
-    lg <- base_logit + case[i]*shift + rnorm(length(CELL_TYPES), 0, 0.22)
-    exp(lg)/sum(exp(lg))
-  }))
-  colnames(W) <- CELL_TYPES
-  true_eff <- numeric(n_probes)
-  dmp <- sample(n_probes, n_dmp); true_eff[dmp] <- rnorm(n_dmp, 0, 0.85)
-  M <- ref_M %*% t(W) + outer(true_eff, case) +
-    outer(rnorm(n_probes, 0, 0.012), age - mean(age)) +
-    matrix(rnorm(n_probes*n, 0, 0.45), n_probes)
-  probes <- sprintf("cg%07d", seq_len(n_probes))
-  samples <- sprintf("S%03d", seq_len(n))
-  dimnames(M) <- list(probes, samples)
-  meta <- data.frame(case = case, age = age, sex = sex, W, row.names = samples)
-  list(beta = m_to_beta(M), M = M, meta = meta,
-       truth = data.frame(true_eff = true_eff, is_dmp = true_eff != 0, row.names = probes),
-       ref_M = `dimnames<-`(ref_M, list(probes, CELL_TYPES)))
-}
-set.seed(3302)
-sim <- simulate_methylation()
-beta_df <- sim$beta; M_df <- sim$M; meta <- sim$meta; truth <- sim$truth
-stopifnot(identical(colnames(beta_df), rownames(meta)))
-cat(sprintf("  %d probes x %d samples\n", nrow(beta_df), ncol(beta_df)))
-cat(sprintf("  %d probes have a TRUE direct effect of case status\n", sum(truth$is_dmp)))
-cat("\n  mean cell proportions by group:\n")
-print(round(aggregate(meta[, CELL_TYPES], by = list(case = meta$case), mean), 3))
-cat(sprintf("\n  Granulocytes differ by %+.3f between groups -> cell composition is\n",
-            diff(tapply(meta$Gran, meta$case, mean))))
-cat("  associated with the outcome, i.e. a CONFOUNDER for any probe whose\n")
-cat("  methylation differs between cell types.\n")
+#' **What you see.** On the beta scale an arch: CpGs near 0 or 1 barely vary,
+#' mid-range CpGs vary a lot, which breaks the equal-variance assumption of a
+#' linear model. On the M scale the spread is flat. **Model on M, report on
+#' beta.**
+#'
+#' ## 2. A whole-blood cohort where cell composition confounds
+#'
+#' **What this cell does.** Simulates 60 people (30 cases) whose blood is a mix
+#' of neutrophils (fraction $w$) and lymphocytes; cases have about 10 points more
+#' neutrophils. 300 CpGs differ strongly between the two cell types; 60 other
+#' CpGs are directly changed by disease (+0.8 on the M scale); the rest do
+#' nothing. Each sample's beta is the mixture of the two cell-type profiles.
+#' **Output:** a figure of $w$ by group.
 
-#' ## 3. Probe-wise testing: what the M scale actually buys you
+#+ cohort
+n <- 60; P <- 2000
+case <- rep(0:1, each = 30)
+w <- pmin(pmax(rnorm(n, 0.55 + 0.10 * case, 0.08), 0.2), 0.9)      # neutrophil fraction
+Mb <- rnorm(P, 0, 2); dcell <- ifelse(1:P <= 300, 1.5, 0)
+B_neu <- to_beta(Mb + dcell); B_lym <- to_beta(Mb - dcell)          # cell-type reference profiles
+mix <- outer(w, B_neu) + outer(1 - w, B_lym)                        # 60 x 2000 betas
+direct <- numeric(P); direct[301:360] <- 0.8
+M <- to_M(mix) + outer(case, direct) + matrix(rnorm(n * P, 0, 0.4), n)
+cls <- ifelse(1:P <= 300, "cell-type CpG", ifelse(direct > 0, "disease CpG", "null CpG"))
+show_plot("composition", function() {
+  boxplot(w ~ factor(case, labels = c("control", "case")), xlab = "", ylab = "neutrophil fraction w", main = "Cases have more neutrophils",
+          col = COL[c("blue", "red")])
+}, width = 5, height = 3.6)
+
+#' **What you see.** Composition differs between groups, so every CpG that
+#' differs between neutrophils and lymphocytes will also differ between cases
+#' and controls, whether or not the disease touches it directly.
+#'
+#' ## 3. Reference-based deconvolution
+#'
+#' With a reference matrix $\mathbf R$ of sorted-cell methylation (one column per
+#' cell type), eq. (23.3) estimates each sample's proportions:
+#'
+#' $$\hat{\mathbf w}_j = \arg\min_{\mathbf w\ge0,\ \sum_c w_c = 1}\big\|\mathbf y_j - \mathbf R\mathbf w\big\|_2^2$$
+#'
+#' where $\mathbf y_j$ is sample $j$'s beta profile over the reference CpGs. With
+#' two cell types, $\mathbf w = (w, 1-w)$ and the solution has a closed form:
+#' $\hat w = \langle \mathbf y - \mathbf r_2,\ \mathbf r_1 - \mathbf r_2\rangle / \|\mathbf r_1 - \mathbf r_2\|^2$,
+#' clipped to $[0, 1]$ (a projection; more cell types need quadratic
+#' programming).
+#'
+#' **What this cell does.** Estimates $w$ from the 300 cell-type CpGs using the
+#' known reference profiles and compares with the truth. **Output:** a figure.
+
+#+ deconv
+ref <- 1:300; d_ref <- B_neu[ref] - B_lym[ref]
+Bobs <- to_beta(M)
+w_hat <- pmin(pmax(drop(sweep(Bobs[, ref], 2, B_lym[ref]) %*% d_ref) / sum(d_ref^2), 0), 1)   # (23.3), two cell types
+show_plot("deconvolution", function() {
+  plot(w, w_hat, pch = 19, col = ifelse(case == 1, COL["red"], COL["blue"]), xlab = "true neutrophil fraction", ylab = "estimated (23.3)",
+       main = sprintf("Deconvolution: r = %.3f", cor(w, w_hat)))
+  abline(0, 1, lty = 2)
+}, width = 5, height = 4.2)
+
+#' **What you see.** The estimates track the truth closely (red cases sit to
+#' the right). With real data the reference comes from sorted cells (for
+#' example the FlowSorted packages).
+#'
+#' ## 4. Probe-wise tests, with and without the composition
+#'
+#' **What this cell does.** For every CpG fits $M \sim \text{case}$ and
+#' $M \sim \text{case} + \hat w$ by least squares (all CpGs at once), applies [BH](../../../glossary.md#benjamini-hochberg),
+#' and counts discoveries by CpG class. **Output:** a figure.
 
 #+ probewise
-header("3. Probe-wise linear models on M vs beta")
-probewise <- function(Y, meta, rhs_cols, coef_index = 2) {
-  X <- cbind(1, as.matrix(sapply(rhs_cols, function(c_) as.numeric(meta[[c_]]))))
-  beta_hat <- qr.coef(qr(X), t(Y))
-  resid <- t(Y) - X %*% beta_hat
-  dof <- nrow(X) - ncol(X)
-  s2 <- pmax(colSums(resid^2)/dof, 1e-14)
-  se <- sqrt(s2 * chol2inv(qr.R(qr(X)))[coef_index, coef_index])
-  p <- 2*pt(abs(beta_hat[coef_index, ]/se), dof, lower.tail = FALSE)
-  data.frame(effect = beta_hat[coef_index, ], s2 = s2, pvalue = p,
-             padj = p.adjust(p, "BH"), row.names = rownames(Y))
+case_pvals <- function(Xd) {
+  fit <- lm.fit(Xd, M); df_ <- n - ncol(Xd)
+  s2 <- colSums(fit$residuals^2) / df_
+  t_ <- fit$coefficients[2, ] / sqrt(s2 * solve(crossprod(Xd))[2, 2])
+  2 * pt(-abs(t_), df_)
 }
-moderated_probewise <- function(Y, meta, rhs_cols, coef_index = 2) {
-  base <- probewise(Y, meta, rhs_cols, coef_index)
-  X <- cbind(1, as.matrix(sapply(rhs_cols, function(c_) as.numeric(meta[[c_]]))))
-  dof <- nrow(X) - ncol(X)
-  e <- log(base$s2) - digamma(dof/2) + log(dof/2)
-  target <- mad(e)^2 - trigamma(dof/2)
-  d0 <- if (target > 0) tryCatch(uniroot(function(d) trigamma(d/2) - target,
-                                         c(1e-4, 1e4))$root, error = function(e) 50)
-        else 50
-  s0_2 <- exp(mean(e) + digamma(d0/2) - log(d0/2))
-  s2t <- (d0*s0_2 + dof*base$s2)/(d0 + dof)
-  se <- sqrt(s2t * chol2inv(qr.R(qr(X)))[coef_index, coef_index])
-  base$pvalue <- 2*pt(abs(base$effect/se), dof + d0, lower.tail = FALSE)
-  base$padj <- p.adjust(base$pvalue, "BH")
-  list(res = base, d0 = d0)
-}
-mean_beta <- rowMeans(beta_df)
-dist_edge <- pmin(mean_beta, 1 - mean_beta)
-res_beta <- probewise(beta_df, meta, c("case","age","sex"))
-res_M <- probewise(M_df, meta, c("case","age","sex"))
-cat(sprintf("  Spearman(distance from the 0/1 boundary, residual variance):\n"))
-cat(sprintf("    beta scale : %+.3f   <- strong dependence\n",
-            cor(dist_edge, res_beta$s2, method = "spearman")))
-cat(sprintf("    M scale    : %+.3f   <- essentially none\n",
-            cor(dist_edge, res_M$s2, method = "spearman")))
-cat("\n  That is the heteroscedasticity of eq. (23.1), measured directly.\n")
-mb <- moderated_probewise(beta_df, meta, c("case","age","sex"))
-mM <- moderated_probewise(M_df, meta, c("case","age","sex"))
-cat("\n  WHY IT MATTERS - and it is NOT what most people assume. An ordinary\n")
-cat("  probe-wise t-test on beta is largely self-correcting: an extreme probe\n")
-cat("  has both a smaller effect AND a smaller SE, and the two mostly cancel.\n")
-cat("  The damage appears once you MODERATE the variances, which every standard\n")
-cat("  pipeline does (limma, eq. 20.6). Empirical Bayes assumes the residual\n")
-cat("  variances are EXCHANGEABLE across probes. On the beta scale they are\n")
-cat("  not, so the prior degrees of freedom collapse:\n")
-cat(sprintf("\n    prior df d0, beta scale : %8.1f\n", mb$d0))
-cat(sprintf("    prior df d0, M scale    : %8.1f\n", mM$d0))
-cat("    With n = 4 or 6 per group - the usual EWAS pilot - that is decisive.\n")
-score <- function(res, label) {
-  rej <- res$padj < 0.05
-  tp <- sum(rej & truth$is_dmp); fp <- sum(rej & !truth$is_dmp)
-  cat(sprintf("  %-44s%7d%7d%7d%9.2f%8.3f\n", label, sum(rej), tp, fp,
-              tp/sum(truth$is_dmp), fp/max(sum(rej), 1)))
-}
-cat(sprintf("\n  %-44s%7s%7s%7s%9s%8s\n", "analysis", "rej", "TP", "FP", "sens", "FDP"))
-score(res_beta, "beta, ordinary t, adj. age+sex")
-score(res_M, "M, ordinary t, adj. age+sex")
-score(mM$res, "M, MODERATED t, adj. age+sex")
-cat("\n  Note the FDP in all rows is far above 0.05. None of these adjusts for\n")
-cat("  CELL COMPOSITION, which is the real driver - that is section 4, and it\n")
-cat("  matters far more than the scale choice.\n")
+fits <- list("M ~ case" = case_pvals(cbind(1, case)), "M ~ case + w_hat" = case_pvals(cbind(1, case, w_hat)))
+counts <- t(sapply(fits, function(p) tapply(p.adjust(p, "BH") < 0.05, cls, sum)))
+show_plot("adjustment", function() {
+  par(mar = c(4.5, 9, 3, 1))
+  barplot(t(counts[2:1, ]), horiz = TRUE, las = 1, col = COL[c("orange", "green", "grey")], xlab = "CpGs with BH-adjusted p < 0.05",
+          main = "Unadjusted, the cell-type CpGs swamp the list")
+  legend("bottomright", colnames(counts), fill = COL[c("orange", "green", "grey")], bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.6)
+show_table(counts)
 
-#' ## 4. Cell composition: confounder, mediator, or outcome? eq. (23.3)
-
-#+ deconvolution
-header("4. Reference-based deconvolution and the adjustment decision (23.3)")
-houseman <- function(Y, reference) {
-  ## eq. (23.3): non-negative, sum-to-one constrained regression. Implemented
-  ## as NNLS via a simple projected-gradient loop, then renormalised.
-  R <- as.matrix(reference)
-  t(apply(Y, 2, function(y) {
-    w <- rep(1/ncol(R), ncol(R))
-    for (it in 1:500) {
-      g <- crossprod(R, R %*% w - y)
-      w <- pmax(w - 0.5*g/max(sum(R^2), 1e-9), 0)
-      if (sum(w) > 0) w <- w/sum(w)
-    }
-    w
-  }))
-}
-disc <- names(sort(apply(sim$ref_M, 1, sd), decreasing = TRUE))[1:400]
-W_hat <- houseman(M_df[disc, ], sim$ref_M[disc, ])
-colnames(W_hat) <- CELL_TYPES
-cat("  Estimated vs true cell proportions (correlation across samples):\n")
-for (ct in CELL_TYPES)
-  cat(sprintf("    %-8s r = %+.3f   (true mean %.3f, est mean %.3f)\n", ct,
-              cor(W_hat[, ct], meta[[ct]]), mean(meta[[ct]]), mean(W_hat[, ct])))
-meta_w <- meta
-for (ct in CELL_TYPES[-length(CELL_TYPES)]) meta_w[[paste0("est_", ct)]] <- W_hat[, ct]
-res_adj <- probewise(M_df, meta_w,
-                     c("case","age","sex", paste0("est_", CELL_TYPES[-length(CELL_TYPES)])))
-cat(sprintf("\n  %-44s%7s%7s%7s%9s%8s\n", "analysis", "rej", "TP", "FP", "sens", "FDP"))
-score(res_M, "M scale, NOT adjusted for composition")
-score(res_adj, "M scale, adjusted for estimated composition")
-cat("\n  Adjusting removes composition-driven false positives. But BEFORE\n")
-cat("  adjusting, decide the CAUSAL ROLE (Module 32):\n")
-cat("    CONFOUNDER - composition differs for reasons unrelated to disease\n")
-cat("                 (age, smoking, sampling) -> ADJUST.\n")
-cat("    MEDIATOR   - the disease CAUSES the composition change, which then\n")
-cat("                 changes methylation -> adjusting removes the effect you\n")
-cat("                 wanted. Do a mediation analysis instead (eq. 32.6).\n")
-cat("    OUTCOME    - the composition change IS the finding -> model it\n")
-cat("                 directly and do not adjust methylation for it.\n")
-med_frac <- sapply(rownames(truth)[truth$is_dmp][1:60], function(p_) {
-  d <- meta; d$y <- M_df[p_, ]
-  tot <- coef(lm(y ~ case + age + sex, data = d))["case"]
-  dir_ <- coef(lm(as.formula(paste("y ~ case + age + sex +",
-                                   paste(CELL_TYPES[-length(CELL_TYPES)], collapse = "+"))),
-                  data = d))["case"]
-  if (abs(tot) > 1e-6) 1 - dir_/tot else NA
-})
-cat(sprintf("\n  Median proportion of the case effect 'explained' by composition\n"))
-cat(sprintf("  across 60 true DMPs: %.1f%%\n", 100*median(med_frac, na.rm = TRUE)))
-cat("  If composition is a MEDIATOR, that fraction is a real biological\n")
-cat("  pathway and adjusting it away is a mistake.\n")
-
-#' ## 5. Bisulfite sequencing: beta-binomial counts, eq. (23.2)
+#' **What you see.** Without adjustment most discoveries are cell-type CpGs
+#' (orange): real differences between groups, but caused by composition. With
+#' $\hat w$ in the model, the list is essentially the 60 disease CpGs. Whether
+#' to adjust is a causal question (Module 32): if composition is a
+#' **confounder**, adjust; if the disease acts **through** composition (a
+#' mediator), adjusting removes part of the effect you want; and composition may
+#' be the outcome of interest itself.
+#'
+#' ## 5. Bisulfite sequencing needs a beta-binomial
+#'
+#' Sequencing gives $y_{ij}$ methylated reads out of $N_{ij}$ at CpG $i$ in
+#' sample $j$. Eq. (23.2):
+#'
+#' $$y_{ij}\mid\pi_{ij}\sim\mathrm{Bin}(N_{ij},\pi_{ij}),\quad \pi_{ij}\sim\mathrm{Beta}(a_{ij},b_{ij}),\quad \operatorname{logit}\mathbb E[\pi_{ij}] = \mathbf x_j^\top\boldsymbol\beta_i$$
+#'
+#' where $\pi_{ij}$ is the sample's true methylation fraction, varying between
+#' people. Its [variance](../../../glossary.md#variance) $N\pi(1-\pi)[1+(N-1)\rho]$, with $\rho = 1/(a+b+1)$,
+#' exceeds the [binomial](../../../glossary.md#binomial-distribution)'s: a plain binomial model treats a 200x CpG as 100 times
+#' more certain than a 2x one and ignores biological variability.
+#'
+#' **What this cell does.** 300 CpGs with **no** group difference, 10 vs 10
+#' samples, coverage from 2 to 200 reads, between-person variability
+#' $\rho = 0.05$. Tests each CpG with a [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) (Module 13) under
+#' a binomial model (closed form) and a beta-binomial model (maximised
+#' numerically). **Output:** a figure of the false positive rates.
 
 #+ bisulfite
-header("5. Bisulfite counts need a beta-binomial (23.2)")
-set.seed(3303)
-n_s <- 24; n_sites <- 400
-group <- rbinom(n_s, 1, 0.5)
-true_pi <- rbeta(n_sites, 2, 2)
-delta <- c(rep(0.12, 40), rep(0, n_sites - 40))
-RHO <- 0.03
-coverage <- matrix(rnbinom(n_sites*n_s, mu = 30, size = 2), n_sites) + 1
-y <- matrix(0L, n_sites, n_s)
-for (i in seq_len(n_sites)) for (j in seq_len(n_s)) {
-  pij <- min(max(true_pi[i] + delta[i]*group[j], 0.01), 0.99)
-  a <- pij*(1/RHO - 1); b <- (1 - pij)*(1/RHO - 1)
-  y[i, j] <- rbinom(1, coverage[i, j], rbeta(1, a, b))
+grp <- rep(0:1, each = 10); theta <- 1 / 0.05 - 1                   # a + b, so rho = 1 / (a + b + 1) = 0.05
+bb_nll <- function(par, y, N, X_) {
+  mu_ <- plogis(drop(X_ %*% par[-length(par)])); th <- exp(par[length(par)])
+  a_ <- mu_ * th; b_ <- (1 - mu_) * th
+  -sum(lchoose(N, y) + lbeta(y + a_, N - y + b_) - lbeta(a_, b_))
 }
-is_de <- delta != 0
-test_sites <- function(quasi) {
-  vapply(seq_len(n_sites), function(i) {
-    d <- data.frame(m = y[i, ], u = coverage[i, ] - y[i, ], g = group)
-    f <- try(glm(cbind(m, u) ~ g, data = d, family = binomial()), silent = TRUE)
-    if (inherits(f, "try-error")) return(1)
-    if (!quasi) return(coef(summary(f))["g", 4])
-    phi <- max(sum(residuals(f, "pearson")^2)/df.residual(f), 1)
-    2*pt(abs(coef(f)["g"]/(coef(summary(f))["g",2]*sqrt(phi))),
-         df.residual(f), lower.tail = FALSE)
-  }, numeric(1))
-}
-cat(sprintf("  %-34s%7s%7s%7s%8s\n", "model", "rej", "TP", "FP", "FDP"))
-for (row_ in list(list("binomial (ignores overdispersion)", FALSE),
-                  list("quasi-binomial (eq. 23.2)", TRUE))) {
-  p <- test_sites(row_[[2]]); rej <- p.adjust(p, "BH") < 0.05
-  cat(sprintf("  %-34s%7d%7d%7d%8.3f\n", row_[[1]], sum(rej), sum(rej & is_de),
-              sum(rej & !is_de), sum(rej & !is_de)/max(sum(rej), 1)))
-}
-cat(sprintf("\n  Coverage ranges %d-%dx. A plain binomial treats a high-coverage\n",
-            min(coverage), max(coverage)))
-cat("  site as far more certain than a low-coverage one, ignoring the\n")
-cat("  BIOLOGICAL variability between samples entirely (eq. 23.2).\n")
+binom_ll <- function(y, N, groups) sum(sapply(unique(groups), function(g_) {
+  p_ <- min(max(sum(y[groups == g_]) / sum(N[groups == g_]), 1e-9), 1 - 1e-9)
+  sum(y[groups == g_] * log(p_) + (N - y)[groups == g_] * log(1 - p_)) }))
+X1 <- cbind(1, grp); X0 <- matrix(1, 20, 1)
+pv <- t(replicate(300, {
+  N <- round(exp(runif(20, log(2), log(200))))
+  mu0 <- runif(1, 0.2, 0.8); y <- rbinom(20, N, rbeta(20, mu0 * theta, (1 - mu0) * theta))
+  p_b <- pchisq(2 * (binom_ll(y, N, grp) - binom_ll(y, N, rep(0, 20))), 1, lower.tail = FALSE)
+  f1 <- optim(c(0, 0, 2), bb_nll, y = y, N = N, X_ = X1, control = list(maxit = 2000))
+  f0 <- optim(c(0, 2), bb_nll, y = y, N = N, X_ = X0, control = list(maxit = 2000))
+  c(p_b, pchisq(max(0, 2 * (f0$value - f1$value)), 1, lower.tail = FALSE))
+}))
+fpr <- c("binomial LRT" = mean(pv[, 1] < 0.05), "beta-binomial LRT (23.2)" = mean(pv[, 2] < 0.05))
+show_plot("betabinomial", function() {
+  par(mar = c(4.5, 12, 3, 1))
+  barplot(rev(fpr), horiz = TRUE, las = 1, col = COL[c("blue", "red")], xlab = "false positive rate (300 null CpGs)",
+          main = "Ignoring between-person variability inflates errors")
+  abline(v = 0.05, lty = 2)
+}, width = 6, height = 3.4)
 
-#' ## 6. Regions beat positions
+#' **What you see.** The binomial model calls a large share of null CpGs
+#' significant: it treats reads as the replicates and ignores that people
+#' differ. The beta-binomial holds close to 5%. (DSS, methylKit with
+#' [overdispersion](../../../glossary.md#overdispersion), and edgeR's methylation workflow all build this in.)
+#'
+#' ## 6. Regions beat single positions
+#'
+#' Neighbouring CpGs are correlated and often change together. Combining
+#' adjacent statistics gains [power](../../../glossary.md#power), but the [correlation](../../../glossary.md#correlation) makes naive combination
+#' anti-conservative, so significance is assessed by permuting sample labels.
+#'
+#' **What this cell does.** 200 CpGs along a region with correlated noise
+#' (AR(1), correlation 0.7 between neighbours), 20 vs 20 samples, and a
+#' differentially methylated region at CpGs 90-110 (+0.4 on the M scale).
+#' Computes per-CpG t statistics, a running mean over 7 CpGs, and a permutation
+#' threshold for the maximum running mean. **Output:** a two-panel figure.
 
 #+ regions
-header("6. Region-level inference")
-set.seed(3304)
-probe_pos <- sort(sample(1e7, nrow(truth)))
-names(probe_pos) <- rownames(truth)
-z_scores <- qnorm(res_adj$pvalue/2, lower.tail = FALSE) * sign(res_adj$effect)
-region_scan <- function(z, positions, window = 2000, min_probes = 3) {
-  o <- order(positions); zs <- z[o]; ps <- positions[o]
-  out <- list(); i <- 1
-  while (i <= length(ps)) {
-    j <- i
-    while (j + 1 <= length(ps) && ps[j+1] - ps[i] <= window) j <- j + 1
-    k <- j - i + 1
-    ## Stouffer (eq. 6.7). NOTE: assumes INDEPENDENT probes, which adjacent
-    ## CpGs violate - so this p-value needs permutation calibration.
-    if (k >= min_probes) out[[length(out)+1]] <-
-      data.frame(start = ps[i], end = ps[j], n_probes = k, z = sum(zs[i:j])/sqrt(k))
-    i <- j + 1
-  }
-  if (length(out)) do.call(rbind, out) else data.frame()
-}
-regions <- region_scan(z_scores, probe_pos)
-cat(sprintf("  %d candidate regions with >= 3 probes\n", nrow(regions)))
-cat(sprintf("  largest |region z|: %.2f\n", max(abs(regions$z))))
-cat("\n  CRITICAL: the Stouffer combination assumes INDEPENDENT probes. Adjacent\n")
-cat("  CpGs are spatially correlated, so this p-value is anticonservative.\n")
-cat("  Calibrate by permuting SAMPLE LABELS and rerunning the whole scan -\n")
-cat("  which preserves the spatial correlation structure:\n")
-null_max <- replicate(50, {
-  mp <- meta; mp$case <- sample(mp$case)
-  rp <- probewise(M_df, mp, c("case","age","sex"))
-  zp <- qnorm(rp$pvalue/2, lower.tail = FALSE) * sign(rp$effect)
-  rg <- region_scan(zp, probe_pos)
-  if (nrow(rg)) max(abs(rg$z)) else 0
-})
-thresh <- quantile(null_max, 0.95)
-cat(sprintf("    95th percentile of the max |region z| under permutation: %.2f\n", thresh))
-cat(sprintf("    regions exceeding it: %d\n", sum(abs(regions$z) > thresh)))
-cat(sprintf("    naive |z| > 1.96 would have called: %d\n", sum(abs(regions$z) > 1.96)))
+nC <- 200; pos <- 1:nC; g6 <- rep(0:1, each = 20)
+E6 <- matrix(0, 40, nC); E6[, 1] <- rnorm(40)
+for (k in 2:nC) E6[, k] <- 0.7 * E6[, k - 1] + sqrt(1 - 0.49) * rnorm(40)
+M6 <- 0.5 * E6 + outer(g6, ifelse(pos >= 91 & pos <= 111, 0.4, 0))
+tstats <- function(labels) apply(M6, 2, function(v) t.test(v[labels == 1], v[labels == 0], var.equal = TRUE)$statistic)
+smooth <- function(t_) as.numeric(stats::filter(t_, rep(1 / 7, 7), sides = 2))
+t_obs <- tstats(g6); p_cpg <- 2 * pt(-abs(t_obs), 38)
+null_max <- replicate(300, max(abs(smooth(tstats(sample(g6)))), na.rm = TRUE))
+thr <- quantile(null_max, 0.95)
+show_plot("regions", function() {
+  par(mfrow = c(2, 1), mar = c(2, 4.5, 2, 1))
+  plot(pos, -log10(p_cpg), pch = 19, cex = 0.5, col = COL["grey"], xlab = "", ylab = "-log10 p per CpG", main = "Single CpGs versus a smoothed region statistic")
+  rect(91, -1, 111, 100, col = adjustcolor(COL["orange"], 0.15), border = NA); abline(h = -log10(0.05 / nC), lty = 2, col = COL["red"])
+  legend("topleft", c("Bonferroni, single CpGs", "true region"), lty = c(2, NA), fill = c(NA, adjustcolor(COL["orange"], 0.3)), border = NA,
+         col = c(COL["red"], NA), bty = "n", cex = 0.8)
+  par(mar = c(4.5, 4.5, 1, 1))
+  plot(pos, smooth(t_obs), type = "l", col = COL["blue"], xlab = "CpG position", ylab = "running mean of t (7 CpGs)", ylim = range(c(smooth(t_obs), thr, -thr), na.rm = TRUE))
+  rect(91, -100, 111, 100, col = adjustcolor(COL["orange"], 0.15), border = NA); abline(h = c(thr, -thr), lty = 2, col = COL["red"])
+  legend("topleft", "permutation 95% threshold", lty = 2, col = COL["red"], bty = "n", cex = 0.8)
+}, width = 8, height = 5.2)
 
-#' ## 7. Figure
-
-#+ figure
-png(file.path(OUT, "methylation.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-bb <- seq(0.02, 0.98, length.out = 60)
-sds <- sapply(bb, function(b) sd(m_to_beta(rnorm(3000, log2(b/(1-b)), 0.5))))
-plot(bb, sds, type = "l", lwd = 2, col = "steelblue", xlab = "mean methylation beta",
-     ylab = "SD", main = "Eq. (23.1): beta is heteroscedastic")
-abline(h = 0.5, col = "darkorange", lty = 2)
-plot(as.vector(as.matrix(meta[, CELL_TYPES])), as.vector(W_hat), pch = 16, cex = 0.4,
-     col = adjustcolor("steelblue", 0.5), xlab = "true proportion",
-     ylab = "deconvolved (eq. 23.3)", main = "Reference-based deconvolution")
-abline(0, 1, lty = 2)
-plot(mean_beta, -log10(res_adj$pvalue), pch = 16, cex = 0.3,
-     col = ifelse(truth$is_dmp, "firebrick", adjustcolor("grey50", 0.3)),
-     xlab = "mean beta", ylab = "-log10 p (M scale, adjusted)",
-     main = "Hits are not concentrated at the boundaries")
-hist(null_max, breaks = 25, col = "lightsteelblue", border = "white",
-     xlim = range(c(null_max, max(abs(regions$z)))),
-     main = "Region significance by label permutation", xlab = "max |region z|")
-abline(v = thresh, col = "red", lty = 2); abline(v = max(abs(regions$z)), lwd = 2)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "methylation.png"), "\n")
-
-#' # PROBLEMS
+#' **What you see.** Top: few single CpGs pass a [Bonferroni](../../../glossary.md#bonferroni-correction) line. Bottom: the
+#' smoothed statistic rises clearly above the permutation threshold across the
+#' true region. The permutation keeps the neighbour correlation intact, so the
+#' threshold is honest.
 #'
-#' ### Problem 1: Report an M-scale effect as a beta difference
+#' # Problems
 #'
-#' Take the top 5 hits and convert their effects into "percentage points of
-#' methylation". Why can you not just exponentiate the M coefficient?
+#' ## Problem 1: Report an M-value effect as a beta difference
+#'
+#' **Your task.** A CpG gains 1 unit on the M scale. Convert to beta at a
+#' baseline beta of 0.5 and of 0.9.
+#'
+#' **What you should see.** From 0.5 to 0.667 (+0.167); from 0.9 to 0.947
+#' (+0.047).
 
 #+ problem1
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  for (b0 in c(0.5, 0.9)) { b1 <- to_beta(to_M(b0) + .___)
+    cat(sprintf("baseline %.1f: new beta %.3f (change %+.3f)\n", b0, b1, b1 - b0)) }
+})
+## SOLUTION (uncomment to check)
+# for (b0 in c(0.5, 0.9)) { b1 <- to_beta(to_M(b0) + 1)
+#   cat(sprintf("baseline %.1f: new beta %.3f (change %+.3f)\n", b0, b1, b1 - b0)) }
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# top <- rownames(res_adj)[order(res_adj$pvalue)][1:5]
-# cat(sprintf("  %12s%10s%11s%14s%14s%12s\n", "probe","M effect","mean beta",
-#             "beta at ctrl","beta at case","difference"))
-# for (pr in top) {
-#   eff <- res_adj[pr, "effect"]
-#   m_ctrl <- mean(M_df[pr, meta$case == 0])
-#   b_ctrl <- m_to_beta(m_ctrl); b_case <- m_to_beta(m_ctrl + eff)
-#   cat(sprintf("  %12s%10.3f%11.3f%14.3f%14.3f%+12.3f\n", pr, eff,
-#               mean(beta_df[pr, ]), b_ctrl, b_case, b_case - b_ctrl))
-# }
-#
-# ## The map from M to beta is NONLINEAR (a logistic), so the SAME M-scale
-# ## effect corresponds to a different beta difference depending on where you
-# ## start. Near beta = 0.5 the map is steepest; near 0 or 1 a large M change
-# ## barely moves beta. Evaluate m_to_beta() at the ACTUAL baseline, which is
-# ## why you report "beta went from 0.42 to 0.55".
-
-#' ### Problem 2: Confounder or mediator?
+#' **Explanation.** The same M-scale effect is a bigger beta change near 0.5
+#' than near the bounds: report beta values at the actual baseline.
 #'
-#' Simulate a variant where cell composition is a pure MEDIATOR. Show that
-#' adjusting destroys the total effect, and compute the mediated proportion.
+#' ## Problem 2: How much overdispersion?
+#'
+#' **Your task.** With $\rho = 0.05$, compute the beta-binomial variance
+#' inflation $1 + (N-1)\rho$ at coverage 2 and 200.
+#'
+#' **What you should see.** 1.05 and 10.95.
 
 #+ problem2
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  rho2 <- 0.05
+  for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (N2 - 1) * .___))
+})
+## SOLUTION (uncomment to check)
+# rho2 <- 0.05
+# for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (N2 - 1) * rho2))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# set.seed(77)
-# n <- 200
-# case <- rbinom(n, 1, 0.5)
-# gran <- 0.30 + 0.10*case + rnorm(n, 0, 0.04)     # disease -> composition
-# meth <- 2.0*gran + rnorm(n, 0, 0.15)             # composition -> methylation
-# d <- data.frame(case = case, gran = gran, meth = meth)
-# tot <- lm(meth ~ case, data = d); dir_ <- lm(meth ~ case + gran, data = d)
-# a_path <- coef(lm(gran ~ case, data = d))["case"]
-# cat(sprintf("  total effect (TE)             = %+.4f  p = %.2e\n",
-#             coef(tot)["case"], coef(summary(tot))["case",4]))
-# cat(sprintf("  direct effect after adjusting = %+.4f  p = %.3f\n",
-#             coef(dir_)["case"], coef(summary(dir_))["case",4]))
-# cat(sprintf("  indirect (NIE) = a*b           = %+.4f\n",
-#             a_path*coef(dir_)["gran"]))
-# cat(sprintf("  proportion mediated            = %.1f%%\n",
-#             100*a_path*coef(dir_)["gran"]/coef(tot)["case"]))
-#
-# ## There IS a real total effect of disease on methylation - it just runs
-# ## THROUGH cell composition. Adjusting for the mediator makes it vanish and
-# ## you would wrongly conclude "no methylation difference". The CAUSAL question
-# ## decides the model; the data cannot tell you which role composition plays.
-
-#' ### Problem 3: Probe-number bias in gene-set testing
+#' **Explanation.** High-coverage CpGs are the most overdispersed relative to
+#' the binomial: deep sequencing cannot remove person-to-person variability.
 #'
-#' Assign probes to genes with unequal probes-per-gene. Show that a naive
-#' hypergeometric test on "genes with >= 1 significant probe" is biased toward
-#' probe-rich genes even when significance is assigned AT RANDOM.
+#' ## Problem 3: Probe-number bias in gene-set tests
+#'
+#' **Your task.** If each probe is "significant" at random with probability
+#' 0.05, compute the chance that a gene with $k = 1, 10, 40$ probes has at least
+#' one hit: $1 - 0.95^k$.
+#'
+#' **What you should see.** 0.05, 0.40, 0.87.
 
 #+ problem3
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3, 1 - 0.95^.___))
+})
+## SOLUTION (uncomment to check)
+# for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3, 1 - 0.95^k3))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# set.seed(88)
-# ppg <- rnbinom(400, mu = 7, size = 1.2) + 1
-# gene_of_probe <- rep(seq_along(ppg), ppg)[1:nrow(truth)]
-# sig_probe <- runif(length(gene_of_probe)) < 0.05    # COMPLETELY AT RANDOM
-# gene_hit <- tapply(sig_probe, gene_of_probe, any)
-# n_probes <- tapply(rep(1, length(gene_of_probe)), gene_of_probe, sum)
-# cat(sprintf("  %17s%17s\n", "probes per gene", "P(gene called)"))
-# for (rg in list(c(1,1), c(2,4), c(5,9), c(10,100))) {
-#   m <- n_probes >= rg[1] & n_probes <= rg[2]
-#   cat(sprintf("  %17s%16.1f%%\n", sprintf("%d-%d", rg[1], rg[2]),
-#               100*mean(gene_hit[m])))
-# }
-#
-# ## Probe-rich genes are called far more often, purely because they have more
-# ## chances to contain a random hit. Any pathway enriched for probe-rich genes
-# ## (promoter CpG islands, long genes) looks "significant" in every study.
-# ## missMethyl::gometh corrects exactly this bias; a plain hypergeometric test
-# ## on the gene list does not.
-
+#' **Explanation.** Probe-rich genes are "hit" far more often by chance, so
+#' pathways full of them look enriched in every study; `missMethyl::gometh`
+#' corrects for this.
+#'
 #' ## What to take away
 #'
-#' 1. **Model M, report beta.** Model bisulfite counts as beta-binomial.
-#' 2. Decide the CAUSAL ROLE of cell composition before adjusting.
-#' 3. Filter probes by outcome-independent quality criteria first.
-#' 4. Use region-level inference, calibrated by LABEL PERMUTATION.
-#' 5. Correct gene-set tests for probe-number bias.
+#' 1. Model on M-values, report on beta.
+#' 2. Cell composition dominates blood methylation: estimate it (23.3) and decide
+#'    its causal role before adjusting.
+#' 3. Bisulfite counts need a beta-binomial model, not a binomial.
+#' 4. Region-level statistics with permutation thresholds beat single CpGs.
+#' 5. Correct gene-set tests for probes per gene.
 #'
-#' **Next:** `24_gwas_association.R`
+#' **Next:** [Applied 24](24_gwas_association.nb.html).

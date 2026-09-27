@@ -1,353 +1,344 @@
 #' ---
 #' title: "Module 34 - Diagnostics, sensitivity analysis, and reproducibility"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
-#' **Curriculum link:** `stats.md` -> Topics 34 and 35, equations (34.1)-(34.3)
+
+#' # Module 34: Diagnostics, sensitivity analysis, and reproducibility
+#'
+#' **Curriculum link:** `stats.md` -> Topics 34-35, equations (34.1)-(34.3)
+#' ([Topic 34](../../../stats.md#topic-34-model-diagnostics-and-sensitivity-analysis),
+#' [Topic 35](../../../stats.md#topic-35-reproducible-statistical-workflows))
+#' **Assumes:** `11`, `13`.
+#'
+#' **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. **Randomised quantile residuals (34.1)**: the residual that works for
-#'    discrete outcomes.
-#' 2. Leave-one-sample-out and leave-one-batch-out (34.2).
-#' 3. **Specification-curve / multiverse analysis (34.3)**.
-#' 4. The permuted-label negative control -- the check that catches most bugs.
-#' 5. Simulation-based calibration.
-#' 6. Property-based tests for statistical code, and seeding done right.
-
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "34_diagnostics_and_reproducibility"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-
-#' ## 1. Randomised quantile residuals, eq. (34.1)
+#' | Statistics | R |
+#' |---|---|
+#' | [randomised](../../../glossary.md#randomisation) [quantile](../../../glossary.md#quantile) [residuals](../../../glossary.md#residual) for counts, eq. (34.1) | cdf and quantile functions; Q-Q plots |
+#' | influence: dfbeta and leave-one-out, eq. (34.2) | refitting in a loop |
+#' | multiverse / specification curve, eq. (34.3) | looping over every combination of choices |
+#' | negative controls with permuted labels | shuffling labels |
+#' | checking interval coverage by simulation | [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error |
+#' | tests for statistical code, and seeds | assertions; `set.seed` |
 #'
-#' $$r_i=\Phi^{-1}(u_i),\quad u_i\sim U(F(y_i-1),\,F(y_i))$$
+#' The story: a fitted model always returns numbers. This module is about
+#' checking whether those numbers deserve belief: does the model fit, does one
+#' sample drive the result, would a different defensible analysis agree, and does
+#' the code find nothing when there is nothing?
 #'
-#' Raw residuals from a count model form useless discrete bands. Randomised
-#' quantile residuals are exactly N(0,1) under a CORRECT model.
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
+
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("34_diagnostics_and_reproducibility")
+set.seed(34)
+
+#' ## 1. Residuals that work for counts
+#'
+#' Raw residuals of counts fall on bands and are hard to judge. The randomised
+#' [quantile residual](../../../glossary.md#randomised-quantile-residual) (eq. (34.1)) maps each count onto the normal scale:
+#'
+#' $$r_i = \Phi^{-1}(u_i),\qquad u_i \sim \mathrm{Uniform}\big(F(y_i - 1;\hat\theta),\ F(y_i;\hat\theta)\big)$$
+#'
+#' where $y_i$ is the observed count, $F(\cdot;\hat\theta)$ the fitted model's
+#' cumulative distribution function, $u_i$ a [uniform](../../../glossary.md#uniform-distribution) draw across the probability
+#' step at $y_i$, and $\Phi^{-1}$ the [standard normal](../../../glossary.md#standard-normal-and-z-score) quantile function. If the
+#' model is right, the $r_i$ are exactly $\mathcal N(0, 1)$.
+#'
+#' **What this cell does.** Simulates 300 counts with $\log\mu = 0.5 + 0.8x$,
+#' once [Poisson](../../../glossary.md#poisson-distribution) and once [negative binomial](../../../glossary.md#negative-binomial-distribution) ([overdispersed](../../../glossary.md#overdispersion), size 2); fits a
+#' Poisson [GLM](../../../glossary.md#generalised-linear-model) to both; plots raw residuals and Q-Q plots of the randomised
+#' quantile residuals. **Output:** a three-panel figure.
 
 #+ rqr
-header("1. Residuals that work for discrete outcomes (34.1)")
-randomised_quantile_residuals <- function(y, cdf_lo, cdf_hi, seed = 1) {
-  set.seed(seed)
-  qnorm(pmin(pmax(runif(length(y), cdf_lo, cdf_hi), 1e-12), 1 - 1e-12))
-}
-set.seed(2401)
-n <- 600
-xq <- rnorm(n); PHI <- 0.35
-mu <- exp(1.6 + 0.5*xq)
-yq <- rnbinom(n, mu = mu, size = 1/PHI)
-dq <- data.frame(y = yq, x = xq)
-m_pois <- glm(y ~ x, data = dq, family = poisson())
-m_nb <- glm.nb(y ~ x, data = dq)
-rq_pois <- randomised_quantile_residuals(
-  yq, ppois(yq - 1, fitted(m_pois)), ppois(yq, fitted(m_pois)))
-rq_nb <- randomised_quantile_residuals(
-  yq, pnbinom(yq - 1, mu = fitted(m_nb), size = m_nb$theta),
-  pnbinom(yq, mu = fitted(m_nb), size = m_nb$theta))
-cat(sprintf("  %-22s%9s%8s%12s%17s\n", "model", "mean", "SD", "Shapiro p",
-            "KS vs N(0,1) p"))
-for (row_ in list(list("Poisson (WRONG)", rq_pois), list("neg. binomial (right)", rq_nb)))
-  cat(sprintf("  %-22s%9.3f%8.3f%12.2e%17.4f\n", row_[[1]], mean(row_[[2]]),
-              sd(row_[[2]]), shapiro.test(row_[[2]][1:500])$p.value,
-              suppressWarnings(ks.test(row_[[2]], "pnorm")$p.value)))
-cat("\n  Under the CORRECT model the residuals are exactly N(0,1); under the\n")
-cat("  wrong one they are not. Ordinary deviance residuals cannot make this\n")
-cat("  distinction nearly as cleanly for count data.\n")
+nq <- 300; xq <- runif(nq, -1, 1.5); mu <- exp(0.5 + 0.8 * xq)
+y_pois <- rpois(nq, mu)
+y_nb <- rnbinom(nq, size = 2, mu = mu)                         # mean mu, size 2
+rqr_poisson <- function(y, mu_hat) qnorm(runif(length(y), ppois(y - 1, mu_hat), ppois(y, mu_hat)))   # (34.1)
+f_p <- glm(y_pois ~ xq, family = poisson); f_nb <- glm(y_nb ~ xq, family = poisson)
+show_plot("quantile_residuals", function() {
+  par(mfrow = c(1, 3))
+  plot(fitted(f_p), y_pois - fitted(f_p), pch = 19, cex = 0.4, col = COL["grey"], xlab = "fitted mean", ylab = "raw residual y - mu",
+       main = "Raw residuals: bands")
+  for (k in 1:2) {
+    r <- rqr_poisson(list(y_pois, y_nb)[[k]], fitted(list(f_p, f_nb)[[k]]))
+    qqnorm(r, pch = 19, cex = 0.4, col = COL[c("blue", "red")[k]], main = paste("Poisson fit to", c("Poisson data", "NB data")[k]),
+           xlab = "normal quantile", ylab = "quantile residual")
+    abline(0, 1, lty = 2)
+  }
+}, width = 11, height = 3.8)
 
-#' ## 2. Leave-one-sample-out, eq. (34.2)
+#' **What you see.** Left: raw residuals form stripes (one per count value) and
+#' say little. Middle: with the right model the quantile residuals lie on the
+#' diagonal. Right: fitted to overdispersed data, the Poisson model's residuals
+#' fan out at both ends: the tails are much heavier than the model allows, so its
+#' [standard errors](../../../glossary.md#standard-error) and [p-values](../../../glossary.md#p-value) are too small.
+#'
+#' ## 2. Influence: does one sample drive the result?
+#'
+#' For coefficient $k$ and observation $i$ (eq. (34.2)):
+#'
+#' $$\mathrm{dfbeta}_{ik} = \hat\beta_k - \hat\beta_k^{(-i)}$$
+#'
+#' where $\hat\beta_k$ is fitted on all data and $\hat\beta_k^{(-i)}$ without
+#' observation $i$. For an omics pipeline the same idea is leave-one-sample-out
+#' (or leave-one-batch-out): rerun everything without each sample.
+#'
+#' **What this cell does.** 20 samples where expression barely depends on age,
+#' plus one extreme sample; fits the slope with and without each sample and plots
+#' dfbeta. **Output:** a two-panel figure.
 
-#+ loo
-header("2. How much does one sample drive the result? (34.2)")
-set.seed(2402)
-G <- 3000; n_per <- 6
-is_de <- c(rep(TRUE, 150), rep(FALSE, G - 150))
-A <- matrix(rnorm(G*n_per, ifelse(is_de, 1.3, 0)), nrow = G)
-B <- matrix(rnorm(G*n_per), nrow = G)
-A[, 1] <- A[, 1] + rnorm(G, 0, 2.5)            # inject ONE influential outlier
-de_hits <- function(A, B) {
-  n1 <- ncol(A); n2 <- ncol(B)
-  m1 <- rowMeans(A); m2 <- rowMeans(B)
-  v1 <- apply(A, 1, var); v2 <- apply(B, 1, var)
-  se <- sqrt(v1/n1 + v2/n2)
-  df <- (v1/n1 + v2/n2)^2/((v1/n1)^2/(n1-1) + (v2/n2)^2/(n2-1))
-  which(p.adjust(2*pt(abs((m1-m2)/se), df, lower.tail = FALSE), "BH") < 0.05)
-}
-full_hits <- de_hits(A, B)
-cat(sprintf("  full analysis: %d discoveries at FDR 5%%\n", length(full_hits)))
-cat(sprintf("\n  %-20s%13s%11s%18s\n", "dropped sample", "discoveries", "% of full",
-            "Jaccard vs full"))
-for (j in seq_len(n_per)) {
-  h <- de_hits(A[, -j, drop = FALSE], B)
-  jac <- length(intersect(h, full_hits)) / max(length(union(h, full_hits)), 1)
-  flag <- if (length(h) < 0.7*length(full_hits) || length(h) > 1.4*length(full_hits))
-    "  <-- influential" else ""
-  cat(sprintf("  %-20s%13d%10.0f%%%18.3f%s\n", paste0("A", j), length(h),
-              100*length(h)/max(length(full_hits), 1), jac, flag))
-}
-cat("\n  Sample A1 is the injected outlier, and the leave-one-out scan finds it\n")
-cat("  without being told. Run this for ANY small-n omics result and report\n")
-cat("  the range, not just the headline count.\n")
+#+ dfbeta
+xa <- c(runif(20, 20, 60), 85); ya <- c(5 + rnorm(20), 11)
+slope <- function(x, y) coef(lm(y ~ x))[2]
+b_all <- slope(xa, ya)
+dfb <- sapply(seq_along(xa), function(i) b_all - slope(xa[-i], ya[-i]))   # (34.2)
+show_plot("dfbeta", function() {
+  par(mfrow = c(1, 2))
+  plot(xa, ya, pch = 19, col = COL[c(rep("blue", 20), "red")], cex = c(rep(1, 20), 1.6), xlab = "age", ylab = "expression",
+       main = "One sample makes a trend")
+  abline(lm(ya ~ xa), col = COL["red"]); abline(lm(ya[1:20] ~ xa[1:20]), col = COL["blue"], lty = 2)
+  legend("topleft", c(sprintf("all samples: slope %.3f", b_all), sprintf("without 21: slope %.3f", slope(xa[1:20], ya[1:20]))),
+         col = COL[c("red", "blue")], lty = c(1, 2), bty = "n", cex = 0.8)
+  barplot(dfb, names.arg = 1:21, col = COL[c(rep("grey", 20), "red")], xlab = "sample left out", ylab = "dfbeta for the slope",
+          main = "dfbeta (34.2) flags it")
+}, width = 10, height = 4)
 
-#' ## 3. Specification curve / multiverse analysis, eq. (34.3)
+#' **What you see.** The "age effect" exists only because of sample 21; its
+#' dfbeta dwarfs the others. Report the result with and without it, and find out
+#' why that sample is different; do not silently delete it.
+#'
+#' ## 3. Multiverse: would a different defensible analysis agree?
+#'
+#' List every defensible choice, fit all combinations (eq. (34.3)):
+#'
+#' $$\big\{\hat\theta_s, \mathrm{CI}_s\big\}_{s=1}^{S},\qquad S = \prod_c(\text{options in choice } c)$$
+#'
+#' where $s$ indexes the specifications, $\hat\theta_s$ and $\mathrm{CI}_s$ are
+#' the estimate and interval from specification $s$, and $c$ runs over the
+#' choices. Plot them sorted: a **specification curve**.
+#'
+#' **What this cell does.** A treatment effect on a [skewed](../../../glossary.md#skewness) biomarker (80
+#' patients), with three choices: transform (raw, log), [outlier](../../../glossary.md#outlier) rule (none, drop
+#' $|z| > 3$, drop $|z| > 2$) and age adjustment (no, yes), so $S = 2\times3\times2 = 12$.
+#' Each effect is divided by the residual SD so that raw and log scales are
+#' comparable. **Output:** a specification curve with the choices marked below.
 
 #+ multiverse
-header("3. Multiverse analysis (34.3)")
-set.seed(2403)
-n <- 220
-dm <- data.frame(batch = sample(0:2, n, TRUE), age = rnorm(n, 55, 12),
-                 sex = rbinom(n, 1, 0.5), treat = rbinom(n, 1, 0.5))
-TRUE_EFF <- 0.30
-dm$y_raw <- exp(2 + TRUE_EFF*dm$treat + 0.02*dm$age + 0.15*dm$sex +
-                  0.25*dm$batch + rnorm(n, 0, 0.5))
-dm$y_raw[sample(n, 6)] <- dm$y_raw[sample(n, 6)] * 6      # a few extreme values
-choices <- expand.grid(transform = c("log", "raw", "rank"),
-                       outliers = c("keep", "trim 1%", "winsorise"),
-                       covariates = c("none", "+age+sex", "+age+sex+batch"),
-                       se = c("classical", "HC3"), stringsAsFactors = FALSE)
-vcov_hc3 <- function(fit) {
-  X <- model.matrix(fit); e <- residuals(fit); h <- hatvalues(fit)
-  b <- solve(crossprod(X)); b %*% crossprod(X * sqrt(e^2/(1-h)^2)) %*% b
-}
-spec <- do.call(rbind, lapply(seq_len(nrow(choices)), function(i) {
-  ch <- choices[i, ]
-  d2 <- dm
-  if (ch$outliers == "trim 1%") {
-    qq <- quantile(d2$y_raw, c(0.005, 0.995))
-    d2 <- d2[d2$y_raw >= qq[1] & d2$y_raw <= qq[2], ]
-  } else if (ch$outliers == "winsorise") {
-    qq <- quantile(d2$y_raw, c(0.01, 0.99))
-    d2$y_raw <- pmin(pmax(d2$y_raw, qq[1]), qq[2])
-  }
-  d2$y <- switch(ch$transform, log = log(d2$y_raw),
-                 raw = d2$y_raw/sd(d2$y_raw), rank = rank(d2$y_raw)/nrow(d2))
-  form <- paste("y ~ treat", switch(ch$covariates, none = "",
-                                    `+age+sex` = "+ age + sex",
-                                    `+age+sex+batch` = "+ age + sex + factor(batch)"))
-  f <- lm(as.formula(form), data = d2)
-  se <- if (ch$se == "HC3") sqrt(diag(vcov_hc3(f))["treat"])
-        else coef(summary(f))["treat", "Std. Error"]
-  est <- coef(f)["treat"]
-  tcrit <- qt(0.975, df.residual(f))
-  data.frame(ch, estimate = est, se = se,
-             p = 2*pt(abs(est/se), df.residual(f), lower.tail = FALSE),
-             lo = est - tcrit*se, hi = est + tcrit*se)
+n3 <- 80; trt <- rep(0:1, each = 40); age3 <- rnorm(n3, 55, 10)
+bio <- exp(1 + 0.4 * trt + 0.02 * (age3 - 55) + rnorm(n3, 0, 0.6))
+grid <- expand.grid(transform = c("raw", "log"), cut = c(Inf, 3, 2), adj = c(FALSE, TRUE), stringsAsFactors = FALSE)
+spec <- do.call(rbind, lapply(seq_len(nrow(grid)), function(s) {
+  g <- grid[s, ]; yv <- if (g$transform == "log") log(bio) else bio
+  keep <- abs((yv - mean(yv)) / sd(yv)) <= g$cut
+  f <- if (g$adj) lm(yv ~ trt + age3, subset = keep) else lm(yv ~ trt, subset = keep)
+  sdr <- sigma(f); ci <- confint(f)["trt", ]
+  data.frame(transform = g$transform, outliers = if (is.infinite(g$cut)) "none" else paste0("|z|>", g$cut),
+             age = if (g$adj) "yes" else "no", effect = coef(f)["trt"] / sdr, lo = ci[1] / sdr, hi = ci[2] / sdr)
 }))
-spec <- spec[order(spec$estimate), ]
-cat(sprintf("  %d defensible specifications (%s)\n", nrow(spec),
-            paste(sapply(choices[, 1:4], function(cc) length(unique(cc))), collapse = " x ")))
-cat(sprintf("  estimate range : [%.3f, %.3f]\n", min(spec$estimate), max(spec$estimate)))
-cat(sprintf("  median estimate: %.3f\n", median(spec$estimate)))
-cat(sprintf("  sign stable?   : %s\n", length(unique(sign(spec$estimate))) == 1))
-cat(sprintf("  p < 0.05 in    : %.1f%% of specifications\n", 100*mean(spec$p < 0.05)))
-cat("\n  Which single choice moves the result most?\n")
-for (cc in c("transform", "outliers", "covariates", "se")) {
-  g <- tapply(spec$estimate, spec[[cc]], mean)
-  cat(sprintf("    %-12s spread across levels = %.4f   %s\n", cc, max(g) - min(g),
-              paste(sprintf("%s:%.3f", names(g), g), collapse = ", ")))
-}
-cat("\n  A conclusion that holds in 5 of 54 specifications is a\n")
-cat("  SPECIFICATION-DEPENDENT conclusion, and saying so is a finding. Note\n")
-cat("  the transform changes the SCALE of the coefficient, so compare SIGN and\n")
-cat("  SIGNIFICANCE across transforms, magnitudes only within one.\n")
+spec <- spec[order(spec$effect), ]; rownames(spec) <- NULL
+labels <- list(c("transform", "log"), c("outliers", "none"), c("outliers", "|z|>3"), c("outliers", "|z|>2"), c("age", "yes"))
+show_plot("specification_curve", function() {
+  layout(matrix(1:2), heights = c(2, 1.3)); par(mar = c(1, 9, 3, 1))
+  S <- nrow(spec)
+  plot(1:S, spec$effect, pch = 19, col = COL["blue"], ylim = range(c(spec$lo, spec$hi, 0)), xaxt = "n", xlab = "",
+       ylab = "effect / residual SD\n(95% CI)", main = sprintf("Specification curve: S = %d analyses", S))
+  arrows(1:S, spec$lo, 1:S, spec$hi, angle = 90, code = 3, length = 0.02, col = COL["blue"]); abline(h = 0)
+  par(mar = c(4, 9, 0.5, 1))
+  plot(NA, xlim = c(1, S), ylim = c(length(labels) + 0.5, 0.5), yaxt = "n", xlab = "specification (sorted by effect)", ylab = "")
+  axis(2, at = seq_along(labels), labels = sapply(labels, paste, collapse = ": "), las = 1, cex.axis = 0.8)
+  for (j in seq_along(labels)) { on <- spec[[labels[[j]][1]]] == labels[[j]][2]
+    points(which(on), rep(j, sum(on)), pch = 19); points(which(!on), rep(j, sum(!on)), pch = 19, cex = 0.4, col = COL["grey"]) }
+}, width = 8, height = 5.8)
+cat(sprintf("%.0f%% of specifications have a CI above 0\n", 100 * mean(spec$lo > 0)))
 
-#' ## 4. The permuted-label negative control
-
-#+ negative-control
-header("4. Negative control: does your pipeline find nothing in noise?")
-pipeline_under_test <- function(A, B, broken = FALSE) {
-  if (broken) {
-    ## OUTCOME-DEPENDENT filtering - invalidates everything downstream.
-    d <- abs(rowMeans(A) - rowMeans(B))
-    keep <- d > median(d); A <- A[keep,, drop = FALSE]; B <- B[keep,, drop = FALSE]
-  }
-  n1 <- ncol(A); n2 <- ncol(B)
-  m1 <- rowMeans(A); m2 <- rowMeans(B)
-  v1 <- apply(A, 1, var); v2 <- apply(B, 1, var)
-  se <- sqrt(v1/n1 + v2/n2)
-  df <- (v1/n1 + v2/n2)^2/((v1/n1)^2/(n1-1) + (v2/n2)^2/(n2-1))
-  2*pt(abs((m1-m2)/se), df, lower.tail = FALSE)
-}
-set.seed(2404)
-G <- 4000; n_per <- 5
-cat(sprintf("  %-24s%30s%18s\n", "", "mean discoveries at FDR 5%", "P(p<0.05)"))
-for (broken in c(FALSE, TRUE)) {
-  res <- t(replicate(30, {
-    A <- matrix(rnorm(G*n_per), G); B <- matrix(rnorm(G*n_per), G)
-    p <- pipeline_under_test(A, B, broken)     # labels are PURE NOISE
-    c(sum(p.adjust(p, "BH") < 0.05), mean(p < 0.05))
-  }))
-  cat(sprintf("  %-24s%30.1f%18.3f\n",
-              if (broken) "pipeline with a bug" else "correct pipeline",
-              mean(res[, 1]), mean(res[, 2])))
-}
-cat("\n  A correct pipeline on permuted labels yields ~0 discoveries and a FLAT\n")
-cat("  p-value histogram. Anything else means the pipeline is broken - usually\n")
-cat("  leakage, outcome-dependent filtering, or unmodelled dependence. Run\n")
-cat("  this before you trust ANY result.\n")
-
-#' ## 5. Simulation-based calibration
-
-#+ sbc
-header("5. Do your nominal 95% intervals actually cover 95%?")
-TRUE_BETA <- 0.5
-sim_independent <- function(n = 40) {
-  x <- rnorm(n); data.frame(x = x, y = TRUE_BETA*x + rnorm(n))
-}
-sim_clustered <- function(n_clust = 8, per = 5) {
-  cl <- rep(rnorm(n_clust, 0, 1.2), each = per)
-  x <- rep(rnorm(n_clust), each = per) + rnorm(n_clust*per, 0, 0.3)
-  data.frame(x = x, y = TRUE_BETA*x + cl + rnorm(n_clust*per, 0, 0.5),
-             cl = factor(rep(seq_len(n_clust), each = per)))
-}
-cluster_ci <- function(d) {
-  ## Cluster-robust sandwich, eq. (14.8).
-  f <- lm(y ~ x, data = d); X <- model.matrix(f); e <- residuals(f)
-  b <- solve(crossprod(X))
-  meat <- Reduce(`+`, lapply(split(seq_len(nrow(d)), d$cl), function(idx)
-    tcrossprod(crossprod(X[idx,, drop = FALSE], e[idx]))))
-  V <- b %*% meat %*% b
-  coef(f)["x"] + c(-1, 1)*qt(0.975, nlevels(d$cl) - 2)*sqrt(V[2, 2])
-}
-calibration_check <- function(fit_ci, simulate, truth, n_sim = 1500, seed = 1) {
-  set.seed(seed)
-  mean(replicate(n_sim, { ci <- fit_ci(simulate()); ci[1] <= truth && truth <= ci[2] }))
-}
-ols_ci <- function(d) confint(lm(y ~ x, data = d))["x", ]
-cat(sprintf("  %-44s%28s\n", "scenario", "coverage of nominal 95% CI"))
-cat(sprintf("  %-44s%27.1f%%\n", "independent data, OLS interval",
-            100*calibration_check(ols_ci, sim_independent, TRUE_BETA, seed = 1)))
-cat(sprintf("  %-44s%27.1f%%\n", "CLUSTERED data, naive OLS interval",
-            100*calibration_check(ols_ci, sim_clustered, TRUE_BETA, seed = 2)))
-cat(sprintf("  %-44s%27.1f%%\n", "CLUSTERED data, cluster-robust interval",
-            100*calibration_check(cluster_ci, sim_clustered, TRUE_BETA, seed = 3)))
-cat("\n  Two findings, and the second is the more interesting one:\n")
-cat("   * Naive OLS on clustered data covers far below 95%. That is the\n")
-cat("     pseudoreplication of Module 01, measured directly.\n")
-cat("   * The cluster-robust interval fixes MOST but NOT ALL of it. With only\n")
-cat("     8 clusters the sandwich estimator (eq. 14.8) is itself biased -\n")
-cat("     exactly the J >= 40 guidance from Module 14. With few clusters, use\n")
-cat("     a mixed model or aggregate to the cluster level.\n")
-
-#' ## 6. Property-based tests for statistical code
-
-#+ property-tests
-header("6. The property tests every analysis script should have")
-tests <- logical(0)
-check <- function(name, ok, detail = "") {
-  tests <<- c(tests, isTRUE(ok))
-  cat(sprintf("  [%s] %s%s\n", if (isTRUE(ok)) "PASS" else "FAIL", name,
-              if (nzchar(detail)) paste0("  ", detail) else ""))
-}
-set.seed(2405)
-X <- matrix(rnorm(150), 50, 3)
-## as.vector(): X %*% b returns a 50x1 MATRIX, and all.equal() would then
-## compare a matrix to a vector and report an attribute mismatch.
-yv <- as.vector(X %*% c(1, -2, 0.5) + rnorm(50))
-Xd <- cbind(1, X)
-mine <- unname(qr.coef(qr(Xd), yv))
-theirs <- unname(coef(lm(yv ~ X)))
-check("known-answer: QR solve matches lm()",
-      isTRUE(all.equal(mine, theirs, tolerance = 1e-10)),
-      sprintf("max diff %.2e", max(abs(mine - theirs))))
-perm <- sample(50)
-check("invariance: row permutation leaves coefficients unchanged",
-      isTRUE(all.equal(mine, unname(qr.coef(qr(Xd[perm, ]), yv[perm])),
-                       tolerance = 1e-10)))
-check("equivariance: y -> 3y scales coefficients by 3",
-      isTRUE(all.equal(3*mine, unname(qr.coef(qr(Xd), 3*yv)), tolerance = 1e-10)))
-assay <- matrix(rnorm(60), 10, 6, dimnames = list(NULL, sprintf("S%d", 1:6)))
-meta <- data.frame(grp = rep(c("a","b"), each = 3), row.names = sprintf("S%d", 1:6))
-check("alignment: assay columns == metadata rows (eq. 2.1)",
-      identical(colnames(assay), rownames(meta)))
-## Distinct variables: `lm(rnorm(40) ~ rnorm(40))` makes R treat the identical
-## call as the SAME term and drop it - a subtle formula trap.
-fp <- mean(replicate(2000, {
-  dnull <- data.frame(y = rnorm(40), x = rnorm(40))
-  coef(summary(lm(y ~ x, data = dnull)))["x", "Pr(>|t|)"] < 0.05
-}))
-check("null calibration: FPR within 1% of nominal 0.05", abs(fp - 0.05) < 0.01,
-      sprintf("observed %.4f", fp))
-## Boundary: a perfectly collinear predictor must yield NA, never a number.
-dcol <- data.frame(y = rnorm(20), x1 = rnorm(20))
-dcol$x2 <- dcol$x1                                   # exact duplicate column
-check("boundary: an aliased predictor yields NA, not silent nonsense",
-      is.na(coef(lm(y ~ x1 + x2, data = dcol))["x2"]))
-cat(sprintf("\n  %d/%d property tests passed.\n", sum(tests), length(tests)))
-
-#' ## 7. Seeding and reproducibility mechanics
-
-#+ seeding
-header("7. Reproducibility mechanics")
-cat("  (a) Seed at the POINT OF USE, not once at the top:\n")
-cat("      set.seed(101); boot_out  <- ...\n")
-cat("      set.seed(202); perm_out  <- ...\n")
-cat("      -> inserting a line above cannot shift any downstream draw.\n")
-cat("\n  (b) Parallel-safe streams with L'Ecuyer-CMRG:\n")
-old_kind <- RNGkind("L'Ecuyer-CMRG"); set.seed(2024)
-state <- .Random.seed; draws <- numeric(3)
-for (i in 1:3) {
-  assign(".Random.seed", state, envir = globalenv())
-  draws[i] <- rnorm(1); state <- parallel::nextRNGStream(state)
-}
-cat(sprintf("      three worker first-draws: %s\n",
-            paste(round(draws, 4), collapse = " ")))
-do.call(RNGkind, as.list(old_kind))
-cat("\n  (c) Environment record, emitted with every run:\n")
-cat(sprintf("      R %s on %s\n", getRversion(), R.version$platform))
-for (pkg in c("MASS", "nlme", "survival", "mgcv"))
-  cat(sprintf("      %-10s %s\n", pkg, as.character(packageVersion(pkg))))
-cat("      (sessionInfo() is the full record - print it in every report.)\n")
-cat("\n  (d) Project layout that makes results/ disposable:\n")
-cat("      data/raw/      read-only, checksummed, never written by code\n")
-cat("      data/derived/  regenerable; safe to delete\n")
-cat("      results/       figures and tables; regenerable\n")
-cat("      If one command cannot rebuild results/ from data/raw/, the analysis\n")
-cat("      is not reproducible.\n")
-cat("\n  (e) Export the FULL statistic table, not the filtered list:\n")
-cat("      estimate, SE, statistic, raw p, adjusted p, n, base mean. Someone\n")
-cat("      will want to re-threshold or meta-analyse - which needs every row.\n")
-
-#' ## 8. Figure
-
-#+ figure
-png(file.path(OUT, "diagnostics.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-qqnorm(rq_pois, main = "RQ residuals: WRONG (Poisson) model", pch = ".", col = "steelblue")
-qqline(rq_pois, col = "red")
-qqnorm(rq_nb, main = "Same residuals under the CORRECT (NB) model", pch = ".",
-       col = "steelblue")
-qqline(rq_nb, col = "red")
-plot(seq_len(nrow(spec)), spec$estimate, pch = 16, cex = 0.5, col = "steelblue",
-     ylim = range(c(spec$lo, spec$hi)), xlab = "specification (ordered)",
-     ylab = "treatment coefficient",
-     main = sprintf("Eq. (34.3): specification curve (%d)", nrow(spec)))
-segments(seq_len(nrow(spec)), spec$lo, seq_len(nrow(spec)), spec$hi, col = "grey60")
-abline(h = 0, lty = 2)
-set.seed(99)
-A0 <- matrix(rnorm(4000*5), 4000); B0 <- matrix(rnorm(4000*5), 4000)
-hist(pipeline_under_test(A0, B0, FALSE), breaks = 40,
-     col = adjustcolor("steelblue", 0.6), border = "white",
-     main = "Negative control: histogram must be flat", xlab = "p-value on NULL data")
-hist(pipeline_under_test(A0, B0, TRUE), breaks = 40,
-     col = adjustcolor("firebrick", 0.6), border = "white", add = TRUE)
-legend("topright", c("correct pipeline", "pipeline with a bug"),
-       fill = c(adjustcolor("steelblue",0.6), adjustcolor("firebrick",0.6)),
-       bty = "n", cex = 0.65)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "diagnostics.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topics 34-35)
+#' **What you see.** Each column is one complete analysis; the dots below say
+#' which choices it used. If the sign and significance hold across the curve, the
+#' finding is robust; if they depend on one choice (for example the log
+#' transform), that choice is the finding and must be justified in advance.
 #'
-#' 1. Diagnose every model you report, with residuals appropriate to its family.
-#' 2. Run leave-one-sample-out and leave-one-batch-out for small-n results.
-#' 3. Pre-specify the primary analysis; report the multiverse around it.
-#' 4. Always run the permuted-label negative control.
-#' 5. Seed at the point of use, pin the environment, version-stamp annotations,
-#'    and export full statistic tables.
+#' ## 4. Negative control: does the pipeline find nothing in noise?
 #'
-#' **Next:** `36_modern_multiple_testing.R`
+#' Shuffle the sample labels and rerun the whole pipeline. Any "discoveries" now
+#' are false by construction; a correct pipeline makes about $\alpha$ of them in
+#' error-rate terms, and its p-values are uniform.
+#'
+#' **What this cell does.** 2,000 genes, 6 vs 6 samples, 100 genes truly
+#' changed; runs gene-wise [t-tests](../../../glossary.md#t-test) + [BH](../../../glossary.md#benjamini-hochberg) with the real labels and with shuffled
+#' labels. **Output:** p-value [histograms](../../../glossary.md#histogram) and discovery counts.
+
+#+ negcontrol
+Gq <- 2000; lab <- rep(0:1, each = 6)
+E <- matrix(rnorm(Gq * 12), Gq); E[1:100, lab == 1] <- E[1:100, lab == 1] + 2
+pipeline <- function(labels) {
+  p <- apply(E, 1, function(e) t.test(e[labels == 1], e[labels == 0], var.equal = TRUE)$p.value)
+  list(p = p, d = sum(p.adjust(p, "BH") <= 0.05))
+}
+real <- pipeline(lab); shuf <- pipeline(sample(lab))
+show_plot("negative_control", function() {
+  par(mfrow = c(1, 2))
+  hist(real$p, breaks = 20, col = COL["blue"], border = "white", xlab = "p-value", ylab = "genes", main = sprintf("real labels: %d discoveries", real$d))
+  hist(shuf$p, breaks = 20, col = COL["grey"], border = "white", xlab = "p-value", ylab = "genes", main = sprintf("shuffled labels: %d discoveries", shuf$d))
+}, width = 10, height = 3.6)
+
+#' **What you see.** Real labels: a spike of small p-values over a flat
+#' background. Shuffled labels: a flat histogram and (almost always) zero
+#' discoveries. A pipeline that "finds" things after shuffling has a leak or a
+#' bug. (A shuffle can by chance keep some true group structure, so run several.)
+#'
+#' ## 5. Do your 95% intervals cover 95%?
+#'
+#' Coverage is checked by simulation: generate data with a known mean many times,
+#' build the interval, count how often it contains the truth. The Monte Carlo
+#' standard error of an estimated coverage $\hat c$ from $B$ simulations is
+#' $\sqrt{\hat c(1-\hat c)/B}$.
+#'
+#' **What this cell does.** For $n = 5, 10, 30$ compares three intervals for a
+#' mean: the $z$ interval ($\bar x \pm 1.96\,s/\sqrt n$) and the $t$ interval on
+#' normal data, and the $t$ interval on skewed ([log-normal](../../../glossary.md#log-normal-distribution)) data; 4,000
+#' simulations each. **Output:** a figure with coverage and Monte Carlo error
+#' bars.
+
+#+ coverage
+B <- 4000
+coverage <- function(n_, gen, true_mean, crit) {
+  x <- matrix(gen(B * n_), B); m <- rowMeans(x); se <- apply(x, 1, sd) / sqrt(n_)
+  mean(abs(m - true_mean) <= crit(n_) * se)
+}
+cases <- list("z interval, normal data" = list(function(k) rnorm(k), 0, function(n_) 1.96),
+              "t interval, normal data" = list(function(k) rnorm(k), 0, function(n_) qt(0.975, n_ - 1)),
+              "t interval, log-normal data" = list(function(k) rlnorm(k), exp(0.5), function(n_) qt(0.975, n_ - 1)))
+ns <- c(5, 10, 30)
+cov <- sapply(cases, function(v) sapply(ns, function(n_) coverage(n_, v[[1]], v[[2]], v[[3]])))
+rownames(cov) <- paste("n =", ns)
+show_plot("coverage", function() {
+  cols <- COL[c("orange", "blue", "red")]
+  plot(NA, xlim = c(0.6, 3.4), ylim = c(min(cov) - 0.02, 0.97), xaxt = "n", xlab = "", ylab = "coverage", main = "Nominal 95% is not always 95%")
+  axis(1, at = 1:3, labels = rownames(cov)); abline(h = 0.95, lty = 2)
+  for (j in 1:3) { x0 <- 1:3 + (j - 2) * 0.2; c0 <- cov[, j]; mc <- 1.96 * sqrt(c0 * (1 - c0) / B)
+    points(x0, c0, pch = 19, col = cols[j]); arrows(x0, c0 - mc, x0, c0 + mc, angle = 90, code = 3, length = 0.03, col = cols[j]) }
+  legend("bottomright", colnames(cov), col = cols, pch = 19, bty = "n", cex = 0.8)
+}, width = 7, height = 4)
+show_table(cov)
+
+#' **What you see.** The $z$ interval undercovers at small $n$ (it ignores the
+#' uncertainty in $s$); the $t$ interval is right for normal data; with skewed
+#' data even the $t$ interval undercovers until $n$ is large. The error bars
+#' show the simulation's own uncertainty.
+#'
+#' ## 6. Tests for statistical code, and seeds
+#'
+#' Analysis code deserves tests like any other software. Useful properties:
+#' agreement with a trusted implementation; invariance (shifting both groups
+#' does not change $t$); symmetry (swapping groups flips the sign); a known
+#' answer on constructed data; and reproducibility with a fixed seed.
+#'
+#' **What this cell does.** Writes a two-sample $t$ statistic by hand and checks
+#' five properties on random inputs. **Output:** five PASS lines.
+
+#+ codetests
+my_t <- function(a, b) {
+  sp2 <- ((length(a) - 1) * var(a) + (length(b) - 1) * var(b)) / (length(a) + length(b) - 2)
+  (mean(a) - mean(b)) / sqrt(sp2 * (1 / length(a) + 1 / length(b)))
+}
+a <- rnorm(8, 1, 1); b <- rnorm(11, 0, 2)
+tests <- c("matches t.test" = isTRUE(all.equal(my_t(a, b), unname(t.test(a, b, var.equal = TRUE)$statistic))),
+           "shift invariant" = isTRUE(all.equal(my_t(a + 100, b + 100), my_t(a, b))),
+           "swap flips sign" = isTRUE(all.equal(my_t(b, a), -my_t(a, b))),
+           "known answer" = my_t(c(1, 2, 3), c(1, 2, 3)) == 0,
+           "same seed, same data" = { set.seed(1); u <- rnorm(5); set.seed(1); identical(u, rnorm(5)) })
+for (nm in names(tests)) cat(if (tests[[nm]]) "PASS" else "FAIL", "", nm, "\n")
+
+#' **What you see.** All five pass. In a real project these live in a test file
+#' that runs automatically (this repository's `tools/run_python_tests.sh` and
+#' `tools/run_r_tests.sh`), and the seed, package versions and container image
+#' are recorded with the results (Topic 35).
+#'
+#' # Problems
+#'
+#' ## Problem 1: How big is the multiverse?
+#'
+#' **Your task.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
+#' transforms and two tests. Compute $S$ (eq. (34.3)).
+#'
+#' **What you should see.** $S = 48$.
+
+#+ problem1
+exercise({
+  options <- c(2, 3, 2, 2, .___)
+  check(prod(options), 48, what = "S")
+})
+## SOLUTION (uncomment to check)
+# options <- c(2, 3, 2, 2, 2)
+# check(prod(options), 48, what = "S")
+
+#' **Explanation.** Choices multiply. Even a modest list gives dozens of
+#' analyses; picking the one that "works" after the fact is p-hacking.
+#'
+#' ## Problem 2: dfbeta for one sample
+#'
+#' **Your task.** Recompute the dfbeta of sample 21 in section 2 by refitting the
+#' slope without it.
+#'
+#' **What you should see.** The same value as the red bar.
+
+#+ problem2
+exercise({
+  b_without <- slope(xa[1:20], ya[1:20])
+  my_dfb <- b_all - .___
+  check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
+})
+## SOLUTION (uncomment to check)
+# b_without <- slope(xa[1:20], ya[1:20])
+# my_dfb <- b_all - b_without
+# check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
+
+#' **Explanation.** A dfbeta comparable to the slope itself means that one sample
+#' creates the result.
+#'
+#' ## Problem 3: Is 93% coverage a real problem?
+#'
+#' **Your task.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
+#' nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
+#' below 0.95 the result is.
+#'
+#' **What you should see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
+#' is real.
+
+#+ problem3
+exercise({
+  B3 <- 2000; c_hat <- 0.93
+  mcse <- sqrt(0.95 * (1 - 0.95) / .___)
+  cat(sprintf("MC SE = %.4f;  (0.95 - 0.93) / SE = %.1f\n", mcse, (0.95 - c_hat) / mcse))
+})
+## SOLUTION (uncomment to check)
+# B3 <- 2000; c_hat <- 0.93
+# mcse <- sqrt(0.95 * (1 - 0.95) / B3)
+# cat(sprintf("MC SE = %.4f;  (0.95 - 0.93) / SE = %.1f\n", mcse, (0.95 - c_hat) / mcse))
+
+#' **Explanation.** Always report the Monte Carlo error of a simulation result;
+#' without it you cannot tell a real defect from simulation noise (Topic 40).
+#'
+#' ## What to take away
+#'
+#' 1. Use randomised quantile residuals to check count models.
+#' 2. Check influence (dfbeta, leave-one-sample-out) and report it.
+#' 3. Show a specification curve over defensible analysis choices.
+#' 4. Run negative controls with shuffled labels.
+#' 5. Verify coverage and error rates by simulation, with Monte Carlo error.
+#' 6. Test your statistical code and fix your seeds and environment.
+#'
+#' **Next:** [Module 36](36_modern_multiple_testing.nb.html).

@@ -1,243 +1,339 @@
 ---
-title: "Module 02 - Data structures, measurement scales, transformations"
-output: html_document
+title: "Module 02 - Data structures and measurement scales"
+output: html_notebook
 ---
 
+# Module 02: Data structures and measurement scales
+
 **Curriculum link:** `stats.md` -> Topic 2, equations (2.1)-(2.7)
+([Topic 2](../../../stats.md#topic-2-data-structures-and-measurement-scales))
+**Assumes:** `01`, `F3`.
+
+**Next:** [Module 03 Exploratory data analysis](03_exploratory_data_analysis.nb.html).
 
 ## What you will learn
 
-1. The assay triple and why the alignment contract (2.1) must be ASSERTED.
-2. How the support of a measurement determines its likelihood.
-3. log+c (2.2)-(2.3), logit/M (2.4), arcsinh (2.5) -- and what each does to
-   the variance.
-4. Why compositional closure (2.6) forces negative correlations (2.7).
+| Statistics | R |
+|---|---|
+| the assay triple (counts + sample table + feature table) and eq. (2.1) | tables with row/column names (`rownames`) |
+| support (the set of possible values) decides the model | |
+| [log transform](../../../glossary.md#log-transform) with a pseudocount and its [variance](../../../glossary.md#variance), eqs. (2.2)-(2.3) | the delta method checked by simulation |
+| [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (2.4); arcsinh, eq. (2.5) | vectorised transforms |
+| [compositional](../../../glossary.md#compositional-data) closure, eqs. (2.6)-(2.7) | row sums and proportions |
 
-```{r setup, message = FALSE}
-MODULE_NAME <- "02_data_structures_and_scales"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-```
+**Where this fits.** Module 01 defined what we want to estimate; here we
+look at how the data arrive: scales of measurement, the assay and sample-
+table layout of omics data, and transformations such as the log. Module 03
+then explores those data before any test.
 
-## 1. The assay triple and the alignment contract, eq. (2.1)
+## 0. Setup
 
-Bioconductor's `SummarizedExperiment` exists to enforce (2.1) automatically
-under subsetting and reordering. With plain matrices you must do it yourself.
-A violated contract produces code that RUNS WITHOUT ERROR and is entirely
-wrong -- the worst possible failure mode.
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
 
-```{r assay-triple}
-header("1. Asserting the alignment contract (2.1)")
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-new_assay_data <- function(assay, row_data, col_data) {
-  ## A minimal SummarizedExperiment. The point is not the structure, it is the
-  ## validate() call: alignment is checked on construction AND after subsetting.
-  obj <- list(assay = assay, row_data = row_data, col_data = col_data)
-  class(obj) <- "assay_data"
-  validate_assay_data(obj)
-}
-
-validate_assay_data <- function(obj) {
-  if (!identical(colnames(obj$assay), rownames(obj$col_data))) {
-    stop("ALIGNMENT VIOLATION: assay columns != col_data rows.\n  assay: ",
-         paste(head(colnames(obj$assay), 4), collapse = ", "),
-         "\n  meta : ", paste(head(rownames(obj$col_data), 4), collapse = ", "))
-  }
-  if (!identical(rownames(obj$assay), rownames(obj$row_data))) {
-    stop("ALIGNMENT VIOLATION: assay rows != row_data rows.")
-  }
-  obj
-}
-
-subset_samples <- function(obj, keep) {
-  new_assay_data(obj$assay[, keep, drop = FALSE], obj$row_data,
-                 obj$col_data[keep,, drop = FALSE])
-}
-
+course_setup("02_data_structures_and_scales")
 set.seed(11)
-genes <- sprintf("GENE%03d", 1:6)
-samples <- sprintf("S%d", 1:8)
-se <- new_assay_data(
-  assay = matrix(rpois(48, 50), 6, 8, dimnames = list(genes, samples)),
-  row_data = data.frame(chrom = rep(c("chr1", "chr2"), each = 3),
-                        row.names = genes),
-  col_data = data.frame(condition = rep(c("ctrl", "trt"), each = 4),
-                        batch = rep(c("b1", "b1", "b2", "b2"), 2),
-                        row.names = samples))
-cat(sprintf("AssayData: %d features x %d samples\n",
-            nrow(se$assay), ncol(se$assay)))
-print(se$col_data)
-
-sub <- subset_samples(se, c("S1", "S3", "S6"))
-cat("\nAfter subsetting, metadata travels with the data:\n")
-print(sub$col_data)
-
-cat("\nNow the classic bug - metadata sorted, assay not:\n")
-scrambled <- se
-scrambled$col_data <- se$col_data[order(se$col_data$condition,
-                                        decreasing = TRUE),, drop = FALSE]
-res <- try(validate_assay_data(scrambled), silent = TRUE)
-cat("  Caught before it could do damage:\n   ",
-    strsplit(attr(res, "condition")$message, "\n")[[1]][1], "\n")
-cat("\nRULE: assert eq. (2.1) at the top of every script and after every merge.\n")
-cat("In R, `merge()` REORDERS rows by default - a very common source of this.\n")
 ```
 
-## 2. Support determines the likelihood
+## 1. The assay triple and the alignment contract
 
-```{r scales}
-header("2. Support -> natural model")
-scale_table <- data.frame(
-  Measurement = c("Read counts", "Counts out of N", "Log intensity",
-                  "Methylation beta", "Relative abundance", "Time to event",
-                  "Pathology grade"),
-  Support = c("{0,1,2,...}", "{0..N}", "R", "[0,1]", "simplex", "[0,Inf) + censoring",
-              "ordered categories"),
-  Model = c("Poisson / negative binomial", "Binomial / beta-binomial", "Normal",
-            "Beta / logit-normal", "Log-ratio / Dirichlet-mult.",
-            "Survival / hazard", "Ordinal (proportional odds)"))
-print(scale_table, row.names = FALSE)
+Omics data come as three tables: the **assay** $\mathbf Y$ (features x samples,
+e.g. genes x samples of counts), the **sample table** $\mathbf C$ (one row per
+sample: condition, batch, donor) and the **feature table** $\mathbf R$ (one row
+per gene). They must line up (eq. (2.1)):
+
+$$\text{colnames}(\mathbf{Y}) = \text{rownames}(\mathbf{C}), \qquad \text{rownames}(\mathbf{Y}) = \text{rownames}(\mathbf{R})$$
+
+where colnames/rownames are the column and row names. If someone sorts the
+sample table without reordering the assay, every label attaches to the wrong
+sample and the code still runs.
+
+**What this cell does.** Builds a 6-gene x 8-sample count table with its sample
+table, checks the contract, then sorts the sample table the way a spreadsheet
+user might and checks again. **Output:** the tables and TRUE/FALSE checks.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `pd.DataFrame(values, index=rows, columns=cols)` | `matrix(values, dimnames = list(rows, cols))` | a table with row and column names |
+| `a.columns.equals(b.index)` | `identical(colnames(a), rownames(b))` | are the names identical and in the same order? |
+| `df.sort_values("condition")` | `df[order(df$condition), ]` | reorder rows |
+
+```{r triple}
+genes <- paste0("GENE", 0:5); samples <- paste0("S", 0:7)
+Y <- matrix(rpois(48, 50), 6, 8, dimnames = list(genes, samples))
+C <- data.frame(condition = rep(c("ctrl", "trt"), each = 4), batch = rep(c("b1", "b1", "b2", "b2"), 2),
+                row.names = samples)
+print(Y); print(t(C))
+cat("\ncontract holds:", identical(colnames(Y), rownames(C)), "\n")
+C_sorted <- C[order(C$batch), ]                        # the classic spreadsheet accident
+cat("after sorting the sample table by batch:", identical(colnames(Y), rownames(C_sorted)), "\n")
+cat("the label now attached to S2:", C_sorted$condition[3], " (true label:", C["S2", "condition"], ")\n")
 ```
 
-## 3. log with a pseudocount, eq. (2.2)-(2.3)
+**What you see.** After sorting, the check fails and sample S2 would be
+analysed with a wrong label. Always match by **name**, never by position
+(`C[colnames(Y), ]`), and assert the contract after every
+subset. Bioconductor's `SummarizedExperiment` does this for you.
 
-$$\operatorname{Var}(\log_2(Y+c)) \approx
-  \frac{1}{(\ln 2)^2}\cdot\frac{\mu+\phi\mu^2}{(\mu+c)^2}$$
+**What this cell does.** Draws the assay matrix (log2(count + 1), genes as
+rows, samples as columns) as a heatmap, with the sample table's condition
+drawn as a colour strip underneath, aligned sample by sample. **Input:** the
+assay and sample table built above. **Output:** a figure.
 
-```{r log-transform}
-header("3. log(y + c): delta-method prediction (2.3) vs simulation")
+```{r}
+show_plot("assay_triple", function() {
+  layout(matrix(1:2, 2), heights = c(4, 1)); par(mar = c(1, 6, 2.5, 1))
+  image(1:8, 1:6, t(log2(Y + 1)), axes = FALSE, xlab = "", ylab = "", main = "assay Y (log2 counts): genes x samples")
+  axis(2, 1:6, genes, las = 1, cex.axis = 0.8)
+  par(mar = c(3, 6, 0.5, 1))
+  image(1:8, 1, matrix(as.integer(C$condition == "trt")), col = COL[c("blue", "red")], axes = FALSE, xlab = "", ylab = "")
+  axis(1, 1:8, samples, cex.axis = 0.8); axis(2, 1, "condition", las = 1, cex.axis = 0.8)
+}, width = 7, height = 3.6)
+```
 
-## NOTE R's parameterisation: rnbinom(n, mu =, size = ) where size = 1/phi.
-nb_sample <- function(n, mu, phi) rnbinom(n, mu = mu, size = 1 / phi)
-delta_var_log2 <- function(mu, phi, c) (mu + phi * mu^2) / ((mu + c)^2 * log(2)^2)
+**What you see.** The heatmap and the annotation strip share the sample axis:
+that alignment is what eq. (2.1) guarantees.
 
-PHI <- 0.16   # typical human bulk RNA-seq dispersion (BCV = 0.4)
-cat(sprintf("dispersion phi = %.2f  (asymptote phi/(ln2)^2 = %.4f)\n\n",
-            PHI, PHI / log(2)^2))
-cat(sprintf("%8s %5s %13s %11s %7s\n", "mu", "c", "delta (2.3)", "simulated", "ratio"))
-set.seed(21)
+## 2. Support decides the model
+
+The **support** is the set of values a variable can take, and it points to the
+natural model:
+
+| Measurement | Support | Natural model |
+|---|---|---|
+| read counts | $0, 1, 2, \dots$ | [Poisson](../../../glossary.md#poisson-distribution) / [negative binomial](../../../glossary.md#negative-binomial-distribution) (F3) |
+| methylated reads out of total | $0, \dots, N$ | [binomial](../../../glossary.md#binomial-distribution) / [beta-binomial](../../../glossary.md#beta-binomial-distribution) |
+| log intensity | any real number | normal ([linear model](../../../glossary.md#linear-regression)) |
+| proportion of a cell type | $(0, 1)$, summing to 1 | compositional (Topic 26) |
+| time to event | $[0, \infty)$ with [censoring](../../../glossary.md#censoring) | survival (Topic 28) |
+
+A transformation moves data to a scale where a simpler model works; it also
+changes what the numbers mean.
+
+## 3. Log with a pseudocount
+
+Counts are multiplicative and can be 0, so we use (eqs. (2.2)-(2.3))
+
+$$y \mapsto \log_2(y + c), \qquad \operatorname{Var}\big[\log_2(Y + c)\big] \approx \frac{1}{(\ln 2)^2}\cdot\frac{\mu + \phi\mu^2}{(\mu + c)^2}$$
+
+where $c > 0$ is the pseudocount, $\mu$ the mean count and $\phi$ the NB
+[dispersion](../../../glossary.md#dispersion); the approximation is the **delta method** (Topic 5, eq. (5.9)):
+variance of a transformed variable = (slope of the transform)$^2$ x variance.
+
+**What this cell does.** For NB counts with $\phi = 0.1$ at several means, it
+compares the simulated variance of $\log_2(Y + c)$ with eq. (2.3) for
+$c = 1$ and $c = 0.1$, and plots the variance against the mean.
+**Output:** a table and a figure.
+
+```{r logvar}
+phi <- 0.1
+logvar <- data.frame()
 for (mu in c(1, 5, 20, 100, 1000)) {
-  for (cc in c(0.5, 1, 8)) {
-    y <- nb_sample(2e5, mu, PHI)
-    emp <- var(log2(y + cc))
-    theo <- delta_var_log2(mu, PHI, cc)
-    cat(sprintf("%8d %5.1f %13.4f %11.4f %7.2f\n", mu, cc, theo, emp, emp / theo))
+  y <- rpois(200000, rgamma(200000, shape = 1 / phi, scale = mu * phi))
+  for (c_ in c(1, 0.1)) logvar <- rbind(logvar, data.frame(mean_mu = mu, pseudocount = c_,
+    simulated_Var = var(log2(y + c_)), eq_2.3 = (mu + phi * mu^2) / ((mu + c_)^2 * log(2)^2)))
+}
+show_table(logvar)
+show_plot("log_variance", function() {
+  plot(NA, xlim = c(1, 1000), ylim = range(c(logvar$simulated_Var, logvar$eq_2.3)), log = "x",
+       xlab = "mean count", ylab = "variance of log2(y + c)",
+       main = "Low counts are noisy on the log scale; c controls how noisy")
+  for (k in 1:2) {
+    c_ <- c(1, 0.1)[k]; d_ <- logvar[logvar$pseudocount == c_, ]; col <- COL[c("blue", "red")][k]
+    lines(d_$mean_mu, d_$simulated_Var, type = "b", pch = 19, col = col)
+    lines(d_$mean_mu, d_$eq_2.3, type = "b", pch = 4, lty = 2, col = col)
   }
-}
-cat("\nRead the c=0.5 rows: at mu=1 the variance is ~10x the asymptote.\n")
-cat("Small pseudocounts hugely inflate the variance of low-count features,\n")
-cat("which is why you filter them (stats.md Topics 8, 20).\n")
+  abline(h = phi / log(2)^2, lty = 3)
+  legend("topright", c("simulated, c = 1", "eq. (2.3), c = 1", "simulated, c = 0.1", "eq. (2.3), c = 0.1"),
+         col = COL[c("blue", "blue", "red", "red")], lty = c(1, 2, 1, 2), pch = c(19, 4, 19, 4), bty = "n", cex = 0.8)
+})
 ```
 
-## 4. logit / M-value, eq. (2.4)
+**What you see.** At high counts both agree and settle at the biological floor
+$\phi/(\ln 2)^2$. At low counts the delta method breaks down (it assumes the
+transform is nearly straight over the spread of the data), and the variance
+depends strongly on $c$: a small $c$ spreads zeros far below the ones. The
+choice of $c$ is a modelling decision, which is one reason count models
+(Topic 20) are preferred for testing.
 
-```{r mvalues}
-header("4. beta vs M-values: heteroscedasticity (2.4)")
-beta_to_m <- function(b, eps = 1e-6) { b <- pmin(pmax(b, eps), 1 - eps); log2(b / (1 - b)) }
-m_to_beta <- function(m) 2^m / (2^m + 1)
+## 4. Beta values and M-values
 
-set.seed(31)
-cat(sprintf("%15s %10s %8s\n", "true mean beta", "SD(beta)", "SD(M)"))
-for (target in c(0.02, 0.10, 0.30, 0.50, 0.70, 0.95)) {
-  m_draws <- rnorm(5e4, log2(target / (1 - target)), 0.5)  # constant SD on M
-  cat(sprintf("%15.2f %10.4f %8.4f\n", target, sd(m_to_beta(m_draws)), sd(m_draws)))
-}
-cat("\nSD on beta varies ~4x across the range; SD on M is constant by\n")
-cat("construction. MODEL ON M, REPORT ON BETA (stats.md Topic 23).\n")
-cat(sprintf("Round trip: M = 1.5 corresponds to beta = %.4f\n", m_to_beta(1.5)))
+A methylation beta value $\beta$ (fraction methylated) is bounded in $(0, 1)$;
+its variance shrinks near 0 and 1. The M-value spreads the ends (eq. (2.4)):
+
+$$M = \log_2\!\left(\frac{\beta}{1-\beta}\right)$$
+
+where $\beta/(1-\beta)$ is the odds of a methylated copy.
+
+**What this cell does.** Simulates 3,000 [CpGs](../../../glossary.md#cpg) with the same noise on the M
+scale, and plots the SD across 6 samples against the mean on each scale.
+**Output:** a figure.
+
+```{r betam}
+mM <- runif(3000, -6, 6)
+M <- mM + matrix(rnorm(3000 * 6, 0, 0.6), ncol = 6)
+B <- 2^M / (1 + 2^M)
+show_plot("beta_vs_m", function() {
+  par(mfrow = c(1, 2))
+  plot(rowMeans(B), apply(B, 1, sd), pch = 16, cex = 0.3, col = adjustcolor(COL["red"], 0.4),
+       xlab = "mean beta", ylab = "SD across samples", main = "beta: spread depends on the mean")
+  plot(rowMeans(M), apply(M, 1, sd), pch = 16, cex = 0.3, col = adjustcolor(COL["blue"], 0.4),
+       xlab = "mean M", ylab = "SD across samples", main = "M: roughly constant spread")
+}, width = 11, height = 3.6)
 ```
 
-## 5. arcsinh, eq. (2.5)
+**What you see.** On the beta scale the SD is a hump; on the M scale it is
+flat. Linear models assume a constant variance, so **model on M, report on
+beta** (Topic 23).
+
+## 5. arcsinh for cytometry
+
+Cytometry intensities can be negative after compensation, so $\log$ fails.
+The arcsinh is linear near 0 and logarithmic far out (eq. (2.5)):
+
+$$y \mapsto \operatorname{arcsinh}\!\left(\frac{y}{c}\right) = \ln\!\left(\frac{y}{c} + \sqrt{\frac{y^2}{c^2} + 1}\right)$$
+
+where $c$ is the cofactor (5 for mass cytometry, 150 for flow).
+
+**What this cell does.** Simulates a negative and a positive population of
+cells and plots the raw values and their arcsinh with cofactor 5 and 150.
 
 ```{r arcsinh}
-header("5. arcsinh with cofactor c (2.5)")
-## R has no asinh-with-cofactor helper, so define it. Note base R DOES have
-## asinh(), which handles negatives natively - unlike log().
-arcsinh_transform <- function(y, cofactor) asinh(y / cofactor)
-
-test_values <- c(-50, -5, 0, 1, 5, 50, 500, 5000)
-cat(sprintf("%10s %12s %13s %11s\n", "raw", "asinh c=5", "asinh c=150", "log10(y)"))
-for (v in test_values) {
-  lg <- if (v > 0) sprintf("%.3f", log10(v)) else "undefined"
-  cat(sprintf("%10.1f %12.3f %13.3f %11s\n",
-              v, arcsinh_transform(v, 5), arcsinh_transform(v, 150), lg))
-}
-cat("\nc=5 is the CyTOF convention; c=150 typical for fluorescence flow.\n")
-cat("arcsinh handles the negative values compensation produces.\n")
+x <- c(rnorm(3000, 0, 20), rlnorm(3000, log(800), 0.5))
+show_plot("arcsinh", function() {
+  par(mfrow = c(1, 3))
+  hist(x, breaks = 80, col = "grey60", border = NA, main = "raw intensity", xlab = "")
+  hist(asinh(x / 5), breaks = 80, col = COL["purple"], border = NA, main = "arcsinh(x / 5)", xlab = "")
+  hist(asinh(x / 150), breaks = 80, col = COL["orange"], border = NA, main = "arcsinh(x / 150)", xlab = "")
+}, width = 12, height = 3.4)
 ```
 
-## 6. Compositional closure, eq. (2.6)-(2.7)
+**What you see.** Raw: the negative population is squashed against 0. After
+arcsinh the two populations separate; the cofactor sets how much of the
+low-intensity noise is stretched out, which changes the gates you would draw.
+
+## 6. Compositional closure
+
+If only relative abundances are observed, each sample's shares add to 1 (eqs.
+(2.6)-(2.7)):
+
+$$\sum_{d=1}^{D} x_d = 1, \qquad \sum_{d=1}^{D}\operatorname{Cov}(x_c, x_d) = 0 \ \text{ for every } c$$
+
+where $x_d$ is the share of part $d$ (a taxon, a cell type) and $D$ the number
+of parts. Since $\operatorname{Cov}(x_c, x_c)$ is a positive variance, the
+other [covariances](../../../glossary.md#covariance) of part $c$ must sum to a negative number: negative
+[correlations](../../../glossary.md#correlation) are manufactured by arithmetic.
+
+**What this cell does.** Simulates 5 cell types with *independent* absolute
+counts, converts them to shares, and compares the correlation matrices.
+**Output:** a two-panel heatmap.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `A / A.sum(axis=1, keepdims=True)` | `A / rowSums(A)` | divide each row by its total |
+| `np.corrcoef(A.T)` | `cor(A)` | correlations between columns |
 
 ```{r closure}
-header("6. Closure manufactures correlations (2.6)-(2.7)")
-set.seed(41)
-D <- 5; n <- 3000
-absolute <- sapply(c(3, 2.5, 2, 1.5, 1), function(m) rlnorm(n, m, 0.6))
-relative <- absolute / rowSums(absolute)                    # closure (2.6)
-
-corr_abs <- cor(absolute); corr_rel <- cor(relative)
-off <- upper.tri(corr_abs)
-cat(sprintf("Correlation among ABSOLUTE abundances (truth: independent):\n"))
-cat(sprintf("  max |off-diagonal r| = %.3f\n", max(abs(corr_abs[off]))))
-cat(sprintf("\nCorrelation among RELATIVE abundances (after closure):\n"))
-cat(sprintf("  max |off-diagonal r| = %.3f\n", max(abs(corr_rel[off]))))
-cat(sprintf("  mean off-diagonal r  = %+.3f  (negative!)\n", mean(corr_rel[off])))
-cat("\nRow sums of the relative covariance matrix - eq. (2.7) predicts 0:\n  ")
-cat(sprintf("%.2e ", rowSums(cov(relative))), "\n")
-cat("\nEvery correlation you see in closed data was manufactured by the\n")
-cat("constraint. This is why microbiome analysis needs log-ratios (Topic 26).\n")
+A <- sapply(c(100, 80, 60, 40, 20), function(m) rlnorm(500, log(m), 0.5))
+P <- A / rowSums(A)
+show_plot("closure", function() {
+  par(mfrow = c(1, 2))
+  for (k in 1:2) {
+    r <- cor(list(A, P)[[k]])
+    image(1:5, 1:5, r, zlim = c(-1, 1), col = colorRampPalette(c(COL["blue"], "white", COL["red"]))(50),
+          main = c("absolute counts", "shares (closed)")[k], xlab = "", ylab = "")
+    text(rep(1:5, 5), rep(1:5, each = 5), sprintf("%.2f", r), cex = 0.7)
+  }
+}, width = 9, height = 4)
+cat("covariances of type 1 with every type (sum):", round(sum(cov(P)[1, ]), 6), "\n")
 ```
 
-## 7. Figure
+**What you see.** Independent counts give correlations near 0; the same data
+as shares show negative correlations everywhere, and the covariances of each
+part sum to 0 exactly. Correlation networks on relative abundances are
+therefore misleading (Topics 10 and 26).
 
-```{r figure}
-png(file.path(OUT, "transformations.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
+# Problems
 
-set.seed(51)
-mus <- 10^seq(0, 3.5, length.out = 30)
-raw_sd <- sapply(mus, function(m) sd(nb_sample(2e4, m, PHI)))
-log_sd <- sapply(mus, function(m) sd(log2(nb_sample(2e4, m, PHI) + 1)))
-plot(mus, raw_sd, log = "xy", type = "b", pch = 16, cex = 0.6, col = "steelblue",
-     xlab = "mean count mu", ylab = "standard deviation",
-     main = "Eq. (2.2)-(2.3): log stabilises variance")
-lines(mus, log_sd, type = "b", pch = 15, cex = 0.6, col = "darkorange")
-abline(h = sqrt(PHI) / log(2), lty = 3)
-legend("topleft", c("SD(raw counts)", "SD(log2(y+1))", "asymptote"),
-       col = c("steelblue", "darkorange", "black"), lty = c(1, 1, 3),
-       pch = c(16, 15, NA), bty = "n", cex = 0.7)
+## Problem 1: Match by name, not by position
 
-betas <- seq(0.01, 0.99, length.out = 60)
-sd_beta <- sapply(betas, function(b) sd(m_to_beta(rnorm(4000, log2(b/(1-b)), 0.5))))
-plot(betas, sd_beta, type = "l", lwd = 2, col = "steelblue",
-     xlab = "mean methylation beta", ylab = "SD on the beta scale",
-     main = "Eq. (2.4): beta is heteroscedastic")
-abline(h = 0.5, col = "darkorange", lty = 2)
-legend("topright", c("SD(beta)", "SD(M) = 0.5 (constant)"),
-       col = c("steelblue", "darkorange"), lty = c(1, 2), bty = "n", cex = 0.7)
+The sample table below arrived sorted by batch:
 
-yy <- seq(-100, 5000, length.out = 2000)
-plot(yy, asinh(yy / 5), type = "l", lwd = 2, col = "steelblue",
-     xlab = "raw intensity", ylab = "transformed",
-     main = "Eq. (2.5): arcsinh handles negatives")
-lines(yy, asinh(yy / 150), lwd = 2, col = "darkorange")
-lines(yy[yy > 0], log(yy[yy > 0]), lwd = 2, col = "forestgreen")
-abline(v = 0, lty = 3)
-legend("bottomright", c("arcsinh c=5", "arcsinh c=150", "ln(y)"),
-       col = c("steelblue", "darkorange", "forestgreen"), lty = 1, bty = "n", cex = 0.7)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "transformations.png"), "\n")
+**What this cell does.** Sorts the sample table by batch **without**
+reordering the assay columns: the silent mistake this section is about.
+**Output:** the re-sorted table; compare its sample order with the assay's
+column order.
+
+```{r problem1_setup}
+C_bad <- C[order(C$batch), ]
+print(C_bad)
 ```
 
-## Decision rules (from `stats.md` Topic 2)
+**Your task.** Re-order `C_bad` to match the columns of `Y` and verify the
+contract.
 
-1. Ask what the number counts or measures before choosing a test.
-2. Keep counts as counts for inference; transformed values for
-   visualisation, distances and PCA.
-3. Model on the scale where variance is stable; report on the scale a
-   biologist can interpret.
-4. Assert eq. (2.1) programmatically. Assert, do not assume.
+**Hint.** Select rows by the names in `colnames(Y)`.
 
-**Next:** `03_exploratory_data_analysis.R`
+**What you should see.** `True` / `TRUE`, and S2 labelled ctrl again.
+
+```{r problem1}
+exercise({
+  C_fixed <- C_bad[.___, ]
+  cat("contract holds:", identical(colnames(Y), rownames(C_fixed)), "; S2 is", C_fixed["S2", "condition"], "\n")
+})
+## SOLUTION (uncomment to check)
+# C_fixed <- C_bad[colnames(Y), ]
+# cat("contract holds:", identical(colnames(Y), rownames(C_fixed)), "; S2 is", C_fixed["S2", "condition"], "\n")
+```
+
+**Explanation.** Indexing by names cannot be scrambled by sorting; indexing by
+position can.
+
+## Problem 2: What the pseudocount does to zeros
+
+**Your task.** For counts 0, 1, 2, 10, 100 compute $\log_2(y + c)$ for
+$c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
+
+**What you should see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
+about 6.7: a single read looks like a 100-fold change.
+
+```{r problem2}
+exercise({
+  y_ <- c(0, 1, 2, 10, 100)
+  tab <- data.frame(count = y_, c_1 = log2(y_ + 1), c_0.01 = log2(y_ + .___))
+  show_table(tab)
+  cat("gap between 0 and 1:", tab$c_1[2] - tab$c_1[1], "vs", round(tab$c_0.01[2] - tab$c_0.01[.___], 2), "\n")
+})
+## SOLUTION (uncomment to check)
+# y_ <- c(0, 1, 2, 10, 100)
+# tab <- data.frame(count = y_, c_1 = log2(y_ + 1), c_0.01 = log2(y_ + 0.01))
+# show_table(tab)
+# cat("gap between 0 and 1:", tab$c_1[2] - tab$c_1[1], "vs", round(tab$c_0.01[2] - tab$c_0.01[1], 2), "\n")
+```
+
+**Explanation.** With a tiny pseudocount, zeros become extreme [outliers](../../../glossary.md#outlier) on the
+log scale and dominate distances and [PCA](../../../glossary.md#principal-component-analysis) (Topic 17). Report $c$ and check that
+conclusions survive changing it.
+
+## What to take away
+
+1. Keep assay, sample and feature tables aligned **by name** (eq. (2.1)).
+2. The support of a measurement suggests its model.
+3. $\log_2(y + c)$: low counts stay noisy and $c$ matters (eq. (2.3)).
+4. Model methylation on M, report on beta; use arcsinh for cytometry.
+5. Shares that sum to 1 manufacture negative correlations (eq. (2.7)).
+
+**Next:** [Module 03](03_exploratory_data_analysis.nb.html).

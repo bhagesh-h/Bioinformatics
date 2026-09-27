@@ -11,452 +11,245 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 19: Batch effects and unwanted variation
 #
 # **Curriculum link:** `stats.md` -> Topic 19, equations (19.1)-(19.6)
+# ([Topic 19](../../../stats.md#topic-19-batch-effects-and-unwanted-variation))
+# **Assumes:** `11`, `17`.
+#
+# **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.ipynb) (reading order), or the applied modules from 20.
 #
 # ## What you will learn
 #
-# 1. The location-scale model (19.1) and a from-scratch ComBat-style correction
-#    (19.2): including **why the biological design must be supplied**.
-# 2. Identifiability (19.3): complete confounding is unfixable, and partial
-#    confounding is quantifiable.
-# 3. **Model-based adjustment (19.4) vs correcting the matrix**: and why the
-#    former is right for inference.
-# 4. Surrogate variables (19.5) when batch is unrecorded.
-# 5. The two-sided diagnostic: batch removal **and** biology preservation.
-
-# %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import statsmodels.formula.api as smf
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "19_batch_effects"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
-# %% [markdown]
-# ## 1. Simulating the location-scale model, eq. (19.1)
+# | Statistics | Python |
+# |---|---|
+# | the location-scale [batch effect](../../../glossary.md#batch-effect) model, eq. (19.1) | simulating a gene x sample matrix |
+# | diagnosing with [PCA](../../../glossary.md#principal-component-analysis) before correcting | |
+# | identifiability and confounded designs, eq. (19.3) | matrix rank |
+# | a ComBat-style correction, with and without the design, eq. (19.2) | per-batch means and SDs |
+# | adjusting in the model instead, eq. (19.4); surrogate variables, eq. (19.5) | |
 #
-# $$Y_{ijg}=\alpha_g+\mathbf x_j^\top\boldsymbol\beta_g+\gamma_{ig}+\delta_{ig}\varepsilon_{ijg}$$
-
-# %%
-header("1. A multi-batch experiment with known truth (19.1)")
-
-def simulate_batches(n_per_group=12, G=2000, n_de=200, effect=1.8,
-                     batch_shift=1.5, batch_scale=1.6, confounding=0.0, seed=0):
-    """Two conditions across two batches.
-
-    `confounding` in [0,1] controls how strongly condition and batch are
-    associated: 0 = perfectly balanced, 1 = completely confounded.
-    """
-    rng = np.random.default_rng(seed)
-    n = 2 * n_per_group
-    condition = np.array(["ctrl"] * n_per_group + ["trt"] * n_per_group)
-    # Assign batch: with probability `confounding` follow the condition.
-    follow = rng.random(n) < confounding
-    batch = np.where(follow,
-                     np.where(condition == "ctrl", "b1", "b2"),
-                     rng.choice(["b1", "b2"], n))
-    alpha = rng.normal(8.0, 1.5, G)                    # baseline expression
-    beta = np.zeros(G)
-    beta[:n_de] = effect * rng.choice([-1, 1], n_de)   # TRUE differential genes
-    gamma = rng.normal(0, batch_shift, G)              # batch mean shift
-    delta = np.exp(rng.normal(0, np.log(batch_scale), G))  # batch scale factor
-
-    Y = np.empty((G, n))
-    for j in range(n):
-        shift = gamma if batch[j] == "b2" else 0.0
-        scale = delta if batch[j] == "b2" else 1.0
-        eff = beta * (condition[j] == "trt")
-        Y[:, j] = alpha + eff + shift + scale * rng.normal(0, 1.0, G)
-
-    meta = pd.DataFrame({"condition": condition, "batch": batch},
-                        index=[f"S{i:02d}" for i in range(n)])
-    expr = pd.DataFrame(Y, index=[f"G{i:04d}" for i in range(G)],
-                        columns=meta.index)
-    truth = np.zeros(G, bool); truth[:n_de] = True
-    return expr, meta, truth
-
-
-expr, meta, truth = simulate_batches(seed=1901)
-print(pd.crosstab(meta["condition"], meta["batch"]))
-print(f"\n  {truth.sum()} of {len(truth)} genes are truly differential")
-
-# %% [markdown]
-# ## 2. Diagnose before correcting: PC x metadata, eq. (17.6)
-
-# %%
-header("2. Which factor dominates the variance?")
-
-def pc_metadata_table(expr, meta, n_pc=4):
-    X = (expr.T - expr.T.mean(axis=0)).values
-    U, S, Vt = np.linalg.svd(X, full_matrices=False)
-    scores, pve = U * S, S**2 / np.sum(S**2)
-    rows = []
-    for j in range(n_pc):
-        z = scores[:, j]
-        row = {"PC": j + 1, "PVE": pve[j]}
-        for col in meta.columns:
-            D = pd.get_dummies(meta[col], drop_first=True).astype(float).values
-            Xd = np.column_stack([np.ones(len(z)), D])
-            resid = z - Xd @ np.linalg.lstsq(Xd, z, rcond=None)[0]
-            row[col] = 1 - resid.var() / z.var()
-        rows.append(row)
-    return pd.DataFrame(rows).set_index("PC"), scores, pve
-
-
-tab, scores_raw, pve_raw = pc_metadata_table(expr, meta)
-print(tab.round(3).to_string())
-print("\n  PC1 is dominated by BATCH. Build this table before interpreting")
-print("  anything (stats.md eq. 17.6).")
-
-# %% [markdown]
-# ## 3. Identifiability, eq. (19.3)
+# **Where this fits.** PCA and [clustering](../../../glossary.md#clustering) (17-18) often reveal batch before
+# biology. This module models batch effects, shows when they can be corrected
+# and when a confounded design cannot be rescued (Module 01), and prepares the
+# applied modules, where batch is everywhere.
 #
-# Complete confounding is not a hard problem: it is an **unanswerable** one.
-
-# %%
-header("3. Complete vs partial confounding (19.3)")
-
-def design_rank(meta):
-    A = pd.get_dummies(meta["condition"], drop_first=True).astype(float).values
-    B = pd.get_dummies(meta["batch"], drop_first=True).astype(float).values
-    X = np.column_stack([np.ones(len(meta)), A, B])
-    return np.linalg.matrix_rank(X), X.shape[1]
-
-
-print(f"  {'confounding':<14}{'cond x batch table':<26}{'rank/ncol':>12}"
-      f"{'R^2(cond~batch)':>18}{'VIF':>8}")
-for conf in [0.0, 0.5, 0.8, 1.0]:
-    e, m, _ = simulate_batches(confounding=conf, seed=1902 + int(conf * 10))
-    ct = pd.crosstab(m["condition"], m["batch"]).values.ravel()
-    r, nc = design_rank(m)
-    cvec = (m["condition"] == "trt").astype(float).values
-    bvec = (m["batch"] == "b2").astype(float).values
-    r2 = np.corrcoef(cvec, bvec)[0, 1] ** 2
-    vif = 1 / (1 - r2) if r2 < 1 else np.inf
-    print(f"  {conf:<14.1f}{str(ct):<26}{f'{r}/{nc}':>12}{r2:>18.3f}{vif:>8.2f}")
-
-print("\n  At confounding = 1.0 the design matrix is RANK DEFICIENT: the")
-print("  condition effect is not estimable by ANY method. At 0.8 it is")
-print("  estimable but the SE is inflated by sqrt(VIF) - recoverable but")
-print("  expensive. The correct response to the first case is to report it.")
-
-# %% [markdown]
-# ## 4. ComBat-style correction from scratch, eq. (19.2)
-
-# %%
-header("4. Location-scale correction, with and without the design (19.2)")
-
-def combat_like(Y, batch, mod=None):
-    """A from-scratch location-scale batch correction (stats.md eq. 19.2).
-
-    This is the non-empirical-Bayes core of ComBat. `mod` is the biological
-    design matrix; supplying it is what PROTECTS the biology from being
-    removed along with the batch effect.
-    """
-    Y = np.asarray(Y, float)
-    G, n = Y.shape
-    batch = np.asarray(batch)
-    levels = np.unique(batch)
-
-    # Design: intercept + biology (if given) + batch indicators.
-    B = pd.get_dummies(pd.Series(batch)).astype(float).values   # full dummy set
-    X = B if mod is None else np.column_stack([B, mod])
-    # Estimate the grand mean and biological coefficients with batch present.
-    coef, *_ = np.linalg.lstsq(X, Y.T, rcond=None)              # (p x G)
-    n_b = B.shape[1]
-    batch_means = coef[:n_b]                                     # gamma per batch
-    # Grand mean weighted by batch size (the standardisation reference).
-    w = np.array([(batch == l).sum() for l in levels], float) / n
-    grand = w @ batch_means
-    bio = np.zeros((1, G)) if mod is None else mod @ coef[n_b:]
-
-    # Standardised residuals, then per-batch scale factors (delta).
-    fitted = X @ coef
-    resid = Y.T - fitted
-    pooled_var = (resid ** 2).sum(axis=0) / (n - X.shape[1])
-    Ystar = np.empty_like(Y)
-    for i, l in enumerate(levels):
-        sel = batch == l
-        delta2 = (resid[sel] ** 2).mean(axis=0) / np.maximum(pooled_var, 1e-12)
-        delta = np.sqrt(np.maximum(delta2, 1e-12))
-        # eq. (19.2): remove batch mean and scale, then add back grand mean+bio
-        centred = (Y[:, sel].T - fitted[sel]) / delta
-        Ystar[:, sel] = (centred + grand + (bio[sel] if mod is not None else 0)).T
-    return Ystar
-
-
-def de_test(Ymat, meta):
-    a = Ymat[:, (meta["condition"] == "ctrl").values]
-    b = Ymat[:, (meta["condition"] == "trt").values]
-    return st.ttest_ind(a, b, axis=1).pvalue
-
-
-def de_adjusted(Ymat, meta):
-    """Model-based adjustment, stats.md eq. (19.4): batch as a covariate."""
-    cond = (meta["condition"] == "trt").astype(float).values
-    bat = (meta["batch"] == "b2").astype(float).values
-    Xd = np.column_stack([np.ones(len(cond)), cond, bat])
-    coef, *_ = np.linalg.lstsq(Xd, Ymat.T, rcond=None)
-    resid = Ymat.T - Xd @ coef
-    dof = len(cond) - Xd.shape[1]
-    s2 = (resid ** 2).sum(axis=0) / dof
-    se = np.sqrt(s2 * np.linalg.inv(Xd.T @ Xd)[1, 1])
-    return 2 * st.t.sf(np.abs(coef[1] / se), dof)
-
-
-def evaluate(pv, truth, label):
-    q = st.false_discovery_control(pv)
-    rej = q < 0.05
-    tp, fp = np.sum(rej & truth), np.sum(rej & ~truth)
-    print(f"  {label:<40}{rej.sum():>7}{tp:>7}{fp:>7}"
-          f"{tp/max(truth.sum(),1):>10.2f}{fp/max(rej.sum(),1):>8.3f}")
-
-
-def compare_all(conf, seed):
-    e, m, tr = simulate_batches(confounding=conf, seed=seed)
-    Ym = e.values
-    bio = pd.get_dummies(m["condition"], drop_first=True).astype(float).values
-    print(f"\n  --- confounding = {conf:.1f};  condition x batch table = "
-          f"{pd.crosstab(m['condition'], m['batch']).values.ravel()} ---")
-    print(f"  {'analysis':<40}{'rej':>7}{'TP':>7}{'FP':>7}{'sens':>10}{'FDP':>8}")
-    evaluate(de_test(Ym, m), tr, "no correction, no adjustment")
-    evaluate(de_test(combat_like(Ym, m["batch"].values, None), m), tr,
-             "matrix corrected WITHOUT the design")
-    evaluate(de_test(combat_like(Ym, m["batch"].values, bio), m), tr,
-             "matrix corrected WITH the design")
-    evaluate(de_adjusted(Ym, m), tr, "batch IN THE MODEL (19.4)")
-    return e, m, tr
-
-
-# Balanced design: correction without covariates is HARMLESS, because
-# condition is orthogonal to batch. This is the case for good study design.
-compare_all(0.0, 1901)
-
-# Partially confounded design: now the design matters enormously.
-expr_c, meta_c, truth_c = compare_all(0.6, 1911)
-
-print("\n  Read the two blocks together:")
-print("   * BALANCED: every strategy works. Removing batch means cannot touch")
-print("     the condition effect because the two are orthogonal. This is the")
-print("     strongest argument for balanced allocation at the design stage.")
-print("   * CONFOUNDED: correcting WITHOUT the design strips out real biology")
-print("     along with the batch, because part of the condition effect lives")
-print("     in the batch means it is removing. Supplying the design, or")
-print("     adjusting in the model, protects it.")
-print("\n  Look at the FDP column in the confounded block. Model-based")
-print("  adjustment (19.4) holds FDP near the nominal 0.05, while the")
-print("  design-aware CORRECTED MATRIX recovers sensitivity but badly")
-print("  overshoots FDP. That gap is the cost of treating Y* as observed:")
-print("  the correction was ESTIMATED, and a corrected matrix discards that")
-print("  uncertainty, whereas putting batch in the design propagates it into")
-print("  every standard error. This is why the rule is: correct the matrix for")
-print("  VISUALISATION, adjust in the model for INFERENCE.")
-
-# Keep the balanced objects around for the diagnostics section.
-Y = expr.values
-bio_mod = pd.get_dummies(meta["condition"], drop_first=True).astype(float).values
-Y_without = combat_like(Y, meta["batch"].values, None)
-Y_with = combat_like(Y, meta["batch"].values, bio_mod)
-
-# %% [markdown]
-# ## 5. Surrogate variables when batch is unrecorded, eq. (19.5)
-
-# %%
-header("5. Estimating unrecorded batch as surrogate variables (19.5)")
-
-expr2, meta2, truth2 = simulate_batches(seed=1903)
-Y2 = expr2.values
-bio2 = pd.get_dummies(meta2["condition"], drop_first=True).astype(float).values
-Xbio = np.column_stack([np.ones(len(meta2)), bio2])
-
-# eq. (19.5): remove the biological model, decompose the residuals.
-coef_bio, *_ = np.linalg.lstsq(Xbio, Y2.T, rcond=None)
-R = Y2.T - Xbio @ coef_bio
-U, S, Vt = np.linalg.svd(R, full_matrices=False)
-n_sv = 1
-SV = U[:, :n_sv]
-
-hidden = (meta2["batch"] == "b2").astype(float).values
-print(f"  |correlation(SV1, true hidden batch)| = "
-      f"{abs(np.corrcoef(SV[:, 0], hidden)[0, 1]):.4f}")
-print(f"  residual variance explained by SV1    = {S[0]**2/np.sum(S**2):.1%}")
-
-def de_with_sv(Ymat, bio, svs):
-    Xd = np.column_stack([np.ones(len(bio)), bio, svs])
-    coef, *_ = np.linalg.lstsq(Xd, Ymat.T, rcond=None)
-    resid = Ymat.T - Xd @ coef
-    dof = Ymat.shape[1] - Xd.shape[1]
-    s2 = (resid ** 2).sum(axis=0) / dof
-    se = np.sqrt(s2 * np.linalg.inv(Xd.T @ Xd)[1, 1])
-    return 2 * st.t.sf(np.abs(coef[1] / se), dof)
-
-
-print(f"\n  {'analysis':<44}{'rej':>7}{'TP':>7}{'FP':>7}{'sens':>10}{'FDP':>8}")
-evaluate(de_test(Y2, meta2), truth2, "ignore the hidden batch")
-evaluate(de_with_sv(Y2, bio2.ravel(), SV), truth2, "adjust for 1 surrogate variable")
-evaluate(de_adjusted(Y2, meta2), truth2, "adjust for the TRUE batch (oracle)")
-# Is the SV-adjusted test actually calibrated? Check the p-values of the
-# features we KNOW are null - the only way to see this.
-def null_rate(X):
-    coef, *_ = np.linalg.lstsq(X, Y2.T, rcond=None)
-    resid = Y2.T - X @ coef
-    dof = Y2.shape[1] - X.shape[1]
-    s2 = (resid ** 2).sum(axis=0) / dof
-    se = np.sqrt(s2 * np.linalg.inv(X.T @ X)[1, 1])
-    p = 2 * st.t.sf(np.abs(coef[1] / se), dof)
-    return np.mean(p[~truth2] < 0.05)
-
-
-X_sv = np.column_stack([np.ones(len(bio2.ravel())), bio2.ravel(), SV])
-X_or = np.column_stack([np.ones(len(bio2.ravel())), bio2.ravel(), hidden])
-print(f"\n  among features that are truly NULL, rate of p < 0.05:")
-print(f"    adjusting for the surrogate variable : {null_rate(X_sv):.3f}"
-      f"   <- should be 0.05")
-print(f"    adjusting for the TRUE batch (oracle): {null_rate(X_or):.3f}")
-print(f"    corr(SV1, biology) = "
-      f"{abs(np.corrcoef(SV[:, 0], bio2.ravel())[0, 1]):.4f}"
-      f"   (so it is NOT stealing signal)")
-
-print("""
-  READ THE FDP COLUMN, NOT THE SENSITIVITY COLUMN. The surrogate variable
-  recovers the oracle's sensitivity and destroys its error control: the
-  realised FDP is many times nominal, and the null p-values are far from
-  uniform.
-
-  The mechanism is not that the SV absorbed the biology - the correlation
-  above is essentially zero. It is that the SV was ESTIMATED from these very
-  residuals, as their leading component, and then used as though it were a
-  known covariate. For each gene it therefore removes more variance than a
-  fixed covariate would, the residual variance is too small, and every t
-  statistic is too large.
-
-  This is section 4's lesson again in a new costume: a quantity you ESTIMATED
-  from the data carries uncertainty, and plugging it in as if it were observed
-  throws that uncertainty away. There it was the corrected matrix; here it is
-  the surrogate variable.
-
-  What to do instead: use an implementation that accounts for the estimation
-  (sva's iterative reweighting, or carrying the SVs through a framework that
-  adjusts the residual degrees of freedom), decide the number of SVs by a
-  principled rule rather than by eye, and always check the null calibration on
-  features you believe are unaffected.
-
-  RUV is the alternative, using negative-control features (eq. 19.6) - valid
-  only if those controls really are unaffected by the biology, which is an
-  assumption to defend.""")
-
-# %% [markdown]
-# ## 6. The two-sided diagnostic
+# ## 0. Setup
 #
-# Report a **mixing** metric and a **biology-preservation** metric. Reporting
-# only mixing rewards overcorrection: the dominant failure mode.
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-header("6. Batch removal AND biology preservation")
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-def batch_r2_pc1(Ymat, meta):
-    X = (Ymat.T - Ymat.T.mean(axis=0))
-    U, S, _ = np.linalg.svd(X, full_matrices=False)
-    z = (U * S)[:, 0]
-    out = {}
-    for col in ["batch", "condition"]:
-        D = pd.get_dummies(meta[col], drop_first=True).astype(float).values
-        Xd = np.column_stack([np.ones(len(z)), D])
-        resid = z - Xd @ np.linalg.lstsq(Xd, z, rcond=None)[0]
-        out[col] = 1 - resid.var() / z.var()
-    return out
-
-
-def knn_batch_mixing(Ymat, meta, k=5):
-    """Fraction of each sample's k nearest neighbours from the OTHER batch.
-
-    A simple kBET-style mixing score. Perfect mixing gives ~0.5 for two
-    equally sized batches; 0 means batches are completely separate.
-    """
-    X = (Ymat.T - Ymat.T.mean(axis=0))
-    D = np.linalg.norm(X[:, None, :] - X[None, :, :], axis=2)
-    np.fill_diagonal(D, np.inf)
-    b = meta["batch"].values
-    frac = []
-    for i in range(len(b)):
-        nn = np.argsort(D[i])[:k]
-        frac.append(np.mean(b[nn] != b[i]))
-    return float(np.mean(frac))
-
-
-Yc = expr_c.values
-bio_c = pd.get_dummies(meta_c["condition"], drop_first=True).astype(float).values
-print("  (using the PARTIALLY CONFOUNDED dataset, where the choice matters)")
-print(f"  {'matrix':<40}{'PC1 R^2 batch':>15}{'PC1 R^2 cond':>14}"
-      f"{'kNN mixing':>12}{'true-DE sens':>14}")
-for label, M in [("uncorrected", Yc),
-                 ("corrected WITHOUT design", combat_like(Yc, meta_c["batch"].values, None)),
-                 ("corrected WITH design", combat_like(Yc, meta_c["batch"].values, bio_c))]:
-    r2 = batch_r2_pc1(M, meta_c)
-    q = st.false_discovery_control(de_test(M, meta_c))
-    sens = np.sum((q < 0.05) & truth_c) / truth_c.sum()
-    print(f"  {label:<40}{r2['batch']:>15.3f}{r2['condition']:>14.3f}"
-          f"{knn_batch_mixing(M, meta_c):>12.3f}{sens:>14.2f}")
-
-print("\n  Both corrections mix the batches equally well (the mixing column).")
-print("  Only the design-aware one PRESERVES the biology (the sensitivity")
-print("  column). If you report ONLY a mixing metric you will score the")
-print("  overcorrected matrix as the best - the exact failure mode that recent")
-print("  batch-effect reviews warn about (stats.md Topic 19).")
+OUT = setup("19_batch_effects")
+rng = np.random.default_rng(19)
 
 # %% [markdown]
-# ## 7. Figure
+# ## 1. The location-scale model
+#
+# For feature $g$ and sample $j$ in batch $i$ (eq. (19.1)):
+#
+# $$Y_{ijg} = \alpha_g + \mathbf{x}_j^\top\boldsymbol\beta_g + \gamma_{ig} + \delta_{ig}\varepsilon_{ijg}$$
+#
+# where $\alpha_g$ is the feature's baseline, $\mathbf x_j^\top\boldsymbol\beta_g$
+# the biology (condition), $\gamma_{ig}$ a batch shift and $\delta_{ig}$ a batch
+# scaling of the noise $\varepsilon$.
+#
+# **What this cell does.** Simulates 1,000 genes x 24 samples in 3 batches, a
+# condition that changes 100 genes, crossed with batch (balanced design), and
+# shows PCA before any correction. **Output:** a figure.
 
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
-for ax, (label, M) in zip(axes, [
-        ("uncorrected (confounded)", Yc),
-        ("corrected WITHOUT design", combat_like(Yc, meta_c["batch"].values, None)),
-        ("corrected WITH design", combat_like(Yc, meta_c["batch"].values, bio_c))]):
-    X = (M.T - M.T.mean(axis=0))
-    U, S, _ = np.linalg.svd(X, full_matrices=False)
-    sc, pv = U * S, S**2 / np.sum(S**2)
-    for b, mk in zip(["b1", "b2"], ["o", "s"]):
-        for c, col in zip(["ctrl", "trt"], ["C0", "C3"]):
-            sel = ((meta_c["batch"] == b) & (meta_c["condition"] == c)).values
-            ax.scatter(sc[sel, 0], sc[sel, 1], marker=mk, color=col, s=55,
-                       label=f"{b}/{c}")
-    ax.set_xlabel(f"PC1 ({pv[0]:.0%})"); ax.set_ylabel(f"PC2 ({pv[1]:.0%})")
-    ax.set_title(label, fontsize=9)
-    ax.set_aspect("equal", adjustable="datalim")
-axes[0].legend(fontsize=6)
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "batch_effects.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/batch_effects.png")
+G, nb, per = 1000, 3, 8
+batch = np.repeat(np.arange(nb), per); cond = np.tile([0, 1], nb * per // 2)
+alpha = rng.normal(8, 2, G); beta = np.where(np.arange(G) < 100, 1.0, 0.0)
+gamma = rng.normal(0, 1.0, (nb, G)); delta = rng.uniform(0.7, 1.5, (nb, G))
+Y = alpha[:, None] + np.outer(beta, cond) + gamma[batch].T + delta[batch].T * rng.normal(0, 0.5, (G, nb * per))
+def pca2(M):
+    Mc = M - M.mean(1, keepdims=True); U, d, Vt = np.linalg.svd(Mc, full_matrices=False); return Vt[:2].T * d[:2]
+def pca_plot(ax, Z, title, cnd=None):
+    cnd = cond if cnd is None else cnd
+    for b_, mk in zip(range(nb), ["o", "s", "^"]):
+        for c_, col in [(0, "blue"), (1, "red")]:
+            m = (batch == b_) & (cnd == c_); ax.scatter(Z[m, 0], Z[m, 1], marker=mk, color=COLORS[col], s=30)
+    ax.set_title(title); ax.set_xlabel("PC1"); ax.set_ylabel("PC2")
+fig, ax = plt.subplots(figsize=(6, 4))
+pca_plot(ax, pca2(Y), "Before correction: batch (shape) dominates, condition (colour) hidden")
+show(fig, "pca_before")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 19)
+# **What you see.** Samples cluster by batch (marker shape); condition (colour)
+# is invisible. Always look at this plot, coloured by every [covariate](../../../glossary.md#covariate), before
+# any test.
 #
-# 1. **Prevent**: randomise samples across batches, balance conditions within
-#    batch, include bridging/reference samples, record every processing variable.
-# 2. **Diagnose before correcting**: cross-tabulate condition x batch, check the
-#    design rank, and build the PC x metadata table.
-# 3. If completely confounded, **stop and say so**.
-# 4. Adjust in the model (19.4) for inference; correct the matrix (19.2) only
-#    for visualisation/clustering/prediction: and keep the correction inside
-#    cross-validation folds (Module 31).
-# 5. Always evaluate **both** batch removal and biology preservation.
+# ## 2. Identifiability
 #
-# **Next:** `28a_survival_and_longitudinal.py`
+# With condition column $\mathbf A$ and batch columns $\mathbf B$, the design is
+# (eq. (19.3)) $\mathbf{X} = [\mathbf{1}\ \mathbf{A}\ \mathbf{B}]$. If every
+# control is in one batch and every treated sample in another, $\mathbf A$ is a
+# combination of the $\mathbf B$ columns, the rank drops, and the condition effect
+# is not identifiable. Partial [confounding](../../../glossary.md#confounder) inflates the SE by $\sqrt{\mathrm{VIF}}$
+# (eq. (11.12)).
+#
+# **What this cell does.** Checks the rank for the balanced design and for a
+# fully confounded one. **Output:** two ranks.
+
+# %%
+for name, cnd in [("balanced", cond), ("confounded", (batch >= 1).astype(int))]:
+    Xd = np.column_stack([np.ones(24), cnd, batch == 1, batch == 2]).astype(float)
+    print(f"{name:<11} rank {np.linalg.matrix_rank(Xd)} of {Xd.shape[1]}")
+
+# %% [markdown]
+# **What you see.** In the confounded case the rank is 3 of 4 (with batches 2
+# and 3 all treated the condition equals their sum): nothing can recover the
+# condition effect. Design balanced experiments.
+#
+# ## 3. A ComBat-style correction, and why the design must go in
+#
+# The correction (eq. (19.2)) standardises each batch, *after* removing the
+# biology the model knows about:
+#
+# $$Y^{*}_{ijg} = \frac{\hat\sigma_g}{\hat\delta_{ig}}\Big(Y_{ijg} - \hat\alpha_g - \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g - \hat\gamma_{ig}\Big) + \hat\alpha_g + \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g$$
+#
+# where hats are estimates, $\hat\sigma_g$ the pooled SD of feature $g$ and
+# $\hat\delta_{ig}$ its SD within batch $i$. (Real ComBat also shrinks
+# $\hat\gamma, \hat\delta$ across features.)
+#
+# **What this cell does.** Implements the correction (a) including condition in
+# the model and (b) ignoring it, for an **unbalanced** design where batch 1 is
+# mostly treated; compares the recovered condition effect for the 100 true genes.
+# **Output:** a table and PCA after correction.
+
+# %%
+cond_u = np.r_[np.ones(6), np.zeros(2), np.tile([0, 1], 4), np.zeros(6), np.ones(2)].astype(int)
+Yu = alpha[:, None] + np.outer(beta, cond_u) + gamma[batch].T + delta[batch].T * rng.normal(0, 0.5, (G, 24))
+def combat(Ymat, cnd, use_design=True):
+    Xd = np.column_stack([np.ones(24), cnd]) if use_design else np.ones((24, 1))
+    Xb = np.column_stack([Xd] + [(batch == b_).astype(float) for b_ in range(1, nb)])
+    coef = np.linalg.lstsq(Xb, Ymat.T, rcond=None)[0]
+    bio = Xd @ coef[:Xd.shape[1]]                                     # biology + baseline, per sample
+    R = Ymat.T - Xb @ coef                                            # residuals after batch and biology
+    out = np.empty_like(Ymat.T)
+    for b_ in range(nb):
+        m = batch == b_
+        out[m] = R[m] / R[m].std(0, ddof=1) * R.std(0, ddof=1)
+    return (out + bio).T
+rows = []
+for name, M in [("uncorrected", Yu), ("corrected with the design", combat(Yu, cond_u)), ("corrected ignoring the design", combat(Yu, cond_u, False))]:
+    eff = M[:100, cond_u == 1].mean(1) - M[:100, cond_u == 0].mean(1)
+    rows.append({"data": name, "mean estimated effect (truth 1)": eff.mean()})
+show_table(pd.DataFrame(rows))
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
+pca_plot(ax[0], pca2(combat(Y, cond)), "Balanced design, corrected with design")
+pca_plot(ax[1], pca2(combat(Yu, cond_u, False)), "Unbalanced, corrected WITHOUT design", cond_u)
+show(fig, "pca_after")
+
+# %% [markdown]
+# **What you see.** With the design in the correction the effect is recovered
+# (about 1). Ignoring the design in an unbalanced experiment removes part of the
+# biology along with the batch, shrinking the effect. And even a good correction
+# understates uncertainty: prefer adjusting in the model for testing.
+#
+# ## 4. Adjusting in the model, and surrogate variables
+#
+# Include batch as a covariate (eq. (19.4)); if batch is unrecorded, estimate it
+# from the [residuals](../../../glossary.md#residual) (eq. (19.5)):
+#
+# $$\mathbb{E}[Y_{g}] = \beta_{0g} + \beta_{1g}\,\text{condition} + \sum_{b}\gamma_{bg}\,\mathbb{1}\{\text{batch}=b\}, \qquad \mathbf{R} = \mathbf{Y} - \hat{\mathbf{Y}}_{\text{bio}} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$$
+#
+# where the top right singular vectors of the residual matrix $\mathbf R$
+# (patterns across samples) are the surrogate variables.
+#
+# **What this cell does.** Fits, for each of the 100 true genes, $y \sim$
+# condition, $y \sim$ condition + batch, and $y \sim$ condition + 2 surrogate
+# variables; compares the average t statistic. Then plots the first surrogate
+# variable against the true batch. **Output:** a table and a figure.
+
+# %%
+def mean_t(extra):
+    Xd = np.column_stack([np.ones(24), cond_u] + extra)
+    ts = []
+    for g in range(100):
+        b_, res, *_ = np.linalg.lstsq(Xd, Yu[g], rcond=None)
+        s2 = np.sum((Yu[g] - Xd @ b_) ** 2) / (24 - Xd.shape[1])
+        ts.append(b_[1] / np.sqrt(s2 * np.linalg.inv(Xd.T @ Xd)[1, 1]))
+    return np.mean(ts)
+Rres = Yu - np.linalg.lstsq(np.column_stack([np.ones(24), cond_u]), Yu.T, rcond=None)[0].T @ np.column_stack([np.ones(24), cond_u]).T
+sv = np.linalg.svd(Rres - Rres.mean(1, keepdims=True), full_matrices=False)[2][:2].T
+show_table(pd.DataFrame({"model": ["condition only", "condition + batch", "condition + 2 surrogate variables"],
+                         "mean t of true genes": [mean_t([]), mean_t([(batch == 1).astype(float), (batch == 2).astype(float)]), mean_t([sv[:, 0], sv[:, 1]])]}))
+fig, ax = plt.subplots(figsize=(6, 3.3))
+ax.scatter(np.arange(24), sv[:, 0], c=[COLORS[["blue", "orange", "green"][b_]] for b_ in batch], s=40)
+ax.set_xlabel("sample"); ax.set_ylabel("surrogate variable 1"); ax.set_title("The first SV recovers the unrecorded batch (colour)")
+show(fig, "surrogate")
+
+# %% [markdown]
+# **What you see.** Ignoring batch leaves its variation in the residuals and
+# weakens the tests; adding batch (or surrogate variables, when batch is
+# unknown) restores [power](../../../glossary.md#power). The first surrogate variable separates the three
+# batches without being told.
+#
+# # Problems
+#
+# ## Problem 1: How much does partial confounding cost?
+#
+# **Your task.** With condition regressed on batch giving $R^2 = 0.8$, compute the
+# [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
+#
+# **What you should see.** VIF 5, SE 2.24 times larger.
+
+# %%
+with exercise():
+    R2 = 0.8
+    vif = 1 / (1 - ___)
+    print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(___):.2f}x")
+## SOLUTION (uncomment to check)
+# R2 = 0.8
+# vif = 1 / (1 - R2)
+# print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(vif):.2f}x")
+
+# %% [markdown]
+# **Explanation.** Partial confounding is recoverable but expensive; full
+# confounding ($R^2 = 1$) is not recoverable at all.
+#
+# ## Problem 2: Correlate the surrogate variable with batch
+#
+# **Your task.** Compute the $R^2$ of the first surrogate variable on batch
+# (one-way [ANOVA](../../../glossary.md#anova): [variance](../../../glossary.md#variance) of the batch means of SV1 over the variance of SV1).
+#
+# **What you should see.** Close to 1.
+
+# %%
+with exercise():
+    sv1 = sv[:, 0]
+    means_b = np.array([sv1[batch == b_].mean() for b_ in range(nb)])[batch]
+    print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(___):.3f}")
+## SOLUTION (uncomment to check)
+# sv1 = sv[:, 0]
+# means_b = np.array([sv1[batch == b_].mean() for b_ in range(nb)])[batch]
+# print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(sv1):.3f}")
+
+# %% [markdown]
+# **Explanation.** SVA recovers batch structure from the data; validate it
+# against any recorded technical metadata before trusting it.
+#
+# ## What to take away
+#
+# 1. Diagnose first: PCA coloured by every covariate.
+# 2. A confounded design cannot be corrected; balance batches across conditions.
+# 3. Corrections must include the biological design, or they remove biology.
+# 4. For inference, adjust for batch in the model; correct the matrix only for
+#    visualisation and clustering.
+# 5. Surrogate variables estimate unrecorded batches.
+#
+# **Next:** [Module 28a](28a_survival_and_longitudinal.ipynb).

@@ -1,400 +1,383 @@
 ---
-title: "Applied 24 - Genotypes, GWAS, and statistical genetics"
-output: html_document
+title: "Applied 24 - [Genotypes](../../../glossary.md#genotype), [GWAS](../../../glossary.md#gwas), and statistical genetics"
+output: html_notebook
 ---
 
+# Applied 24: Genotypes, GWAS, and statistical genetics
+
 **Curriculum link:** `stats.md` -> Topic 24, equations (24.1)-(24.9)
+([Topic 24](../../../stats.md#topic-24-genotypes-gwas-and-statistical-genetics))
+**Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 31 ([leakage](../../../glossary.md#data-leakage)), 32 (instruments)
+
+**Next:** [Applied 25 Proteomics](25_proteomics_missing_values.nb.html).
 
 ## Dataset card
 
 | | |
 |---|---|
-| **Real analogue** | A two-ancestry case/control GWAS with LD structure |
-| **Key threats** | Population structure, LD, extreme multiplicity |
+| **Real analogue** | a two-ancestry GWAS of a quantitative trait (1000 Genomes-like LD) |
+| **Assay** | [SNP](../../../glossary.md#snp) dosages $g \in \{0, 1, 2\}$ |
+| **Key threats** | [population structure](../../../glossary.md#population-structure), [linkage disequilibrium](../../../glossary.md#linkage-disequilibrium), extreme multiplicity |
+| **Here** | 2,000 people from 2 populations, 3,000 SNPs in LD blocks, known causal variants |
 
-Ancestry creates allele-frequency differences that correlate with phenotype.
-Uncorrected, this produces genome-wide false positives that look exactly
-like real associations.
+**The central problem.** [Allele](../../../glossary.md#allele) frequencies differ between ancestries, and
+so, for non-genetic reasons, can the trait. Every SNP whose frequency differs
+between populations then "associates" with the trait.
 
-```{r setup, message = FALSE}
-MODULE_NAME <- "24_gwas_association"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-ALPHA_GW <- 5e-8
+## What you will learn
+
+| Statistics | R |
+|---|---|
+| the additive model, eq. (24.1) | scanning thousands of SNPs with matrix algebra |
+| Hardy-Weinberg QC, eq. (24.2) | [chi-square](../../../glossary.md#chi-square-distribution) from genotype counts |
+| genomic inflation $\lambda_{GC}$, eq. (24.4); the $5\times10^{-8}$ threshold, eq. (24.5) | Manhattan and Q-Q plots |
+| ancestry PCs as [covariates](../../../glossary.md#covariate) (and the LMM, eq. (24.3)) | [SVD](../../../glossary.md#eigenvalue-and-singular-value) of the genotype matrix; residualising |
+| LD and clumping, eq. (24.6) | [correlation](../../../glossary.md#correlation) between SNPs |
+| [polygenic scores](../../../glossary.md#polygenic-score) and leakage, eq. (24.8); Mendelian [randomisation](../../../glossary.md#randomisation), eq. (24.9) | train/test splits |
+
+**Where this fits.** Genetics tests hundreds of thousands of variants (the
+multiplicity of Module 08 at its extreme), and population structure
+confounds everything unless PCA (Module 17) is used to adjust. Applied 43
+continues with [fine-mapping](../../../glossary.md#fine-mapping-and-credible-set) and [heritability](../../../glossary.md#heritability).
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("24_gwas_association")
+set.seed(24)
 ```
 
-## 1. Simulate a structured cohort with LD blocks
+## 1. Genotypes with ancestry structure and LD
 
-```{r simulate}
-header("1. Genotypes with ancestry structure and LD")
-simulate_gwas <- function(n = 1500, n_snps = 3000, block_size = 25, n_causal = 3,
-                          beta_causal = 0.45, ancestry_effect = 0.9) {
-  pop <- rbinom(n, 1, 0.45)
-  anc_freq <- runif(n_snps, 0.1, 0.9); fst <- 0.12
-  f0 <- pmin(pmax(rbeta(n_snps, anc_freq*(1-fst)/fst, (1-anc_freq)*(1-fst)/fst), 0.02), 0.98)
-  f1 <- pmin(pmax(rbeta(n_snps, anc_freq*(1-fst)/fst, (1-anc_freq)*(1-fst)/fst), 0.02), 0.98)
-  G <- matrix(0L, n, n_snps)
-  for (b in seq_len(n_snps %/% block_size)) {
-    cols <- ((b-1)*block_size + 1):(b*block_size)
-    for (a in 1:2) {
-      latent <- rnorm(n)
-      for (k in seq_along(cols)) {
-        j <- cols[k]
-        f <- ifelse(pop == 1, f1[j], f0[j])
-        rho <- 0.85^(k-1)
-        u <- rho*latent + sqrt(1 - rho^2)*rnorm(n)
-        G[, j] <- G[, j] + as.integer(u > qnorm(1 - f))
-      }
-    }
-  }
-  causal <- sample(n_snps, n_causal)
-  lin <- ancestry_effect*pop + as.vector(G[, causal] %*% rep(beta_causal, n_causal)) - 1
-  list(G = G, y = rbinom(n, 1, plogis(lin)), pop = pop, causal = sort(causal))
+**What this cell does.** Two populations of 1,000 people. Each SNP has an
+ancestral allele frequency, shifted a little in each population. SNPs come in
+300 blocks of 10; within a block, neighbouring alleles are correlated (LD),
+made by thresholding a correlated [Gaussian](../../../glossary.md#normal-distribution). Each person gets two haplotypes;
+the genotype is the allele count. Then plots the LD ($r^2$) among the first
+30 SNPs. **Output:** a heatmap.
+
+```{r genotypes}
+n_pop <- 1000; m <- 3000; blk <- 10
+pop <- rep(0:1, each = n_pop); n <- 2 * n_pop
+p_anc <- runif(m, 0.1, 0.9)
+p_pop <- pmin(pmax(rbind(p_anc, p_anc) + matrix(rnorm(2 * m, 0, 0.08), 2), 0.02), 0.98)
+haplotypes <- function() {
+  z <- array(rnorm(n * blk * (m / blk)), c(n, blk, m / blk))
+  for (k in 2:blk) z[, k, ] <- 0.9 * z[, k - 1, ] + sqrt(1 - 0.81) * z[, k, ]   # AR(1) within block
+  (pnorm(matrix(z, n)) < p_pop[pop + 1, ]) * 1
 }
-set.seed(3401)
-sim <- simulate_gwas()
-G <- sim$G; y <- sim$y; pop <- sim$pop; causal <- sim$causal
-n <- nrow(G); n_snps <- ncol(G)
-cat(sprintf("  %d individuals x %d SNPs\n", n, n_snps))
-cat(sprintf("  case prevalence: overall %.3f; pop0 %.3f, pop1 %.3f\n",
-            mean(y), mean(y[pop == 0]), mean(y[pop == 1])))
-cat(sprintf("  causal SNPs: %s\n", paste(causal, collapse = " ")))
-cat("\n  Ancestry raises BOTH allele frequencies and disease risk - a textbook\n")
-cat("  confounder (Module 32, fork structure).\n")
+Gt <- haplotypes() + haplotypes()                                    # n x m allele counts
+r2 <- cor(Gt[, 1:30])^2
+show_plot("ld_blocks", function() {
+  image(1:30, 1:30, r2, col = hcl.colors(30, "Reds", rev = TRUE), zlim = c(0, 1), xlab = "SNP", ylab = "SNP",
+        main = "LD comes in blocks (first 30 SNPs)")
+}, width = 5, height = 4.4)
 ```
 
-## 2. Quality control, eq. (24.2)
+**What you see.** Red squares along the diagonal: SNPs in the same block are
+correlated, SNPs in different blocks are not. This is why GWAS hits come in
+groups.
 
-```{r qc}
-header("2. QC: MAF, Hardy-Weinberg (24.2)")
-hwe_p <- function(g) {
-  n_aa <- sum(g == 0); n_ab <- sum(g == 1); n_bb <- sum(g == 2); N <- length(g)
-  if (N == 0) return(1)
-  p <- (2*n_bb + n_ab)/(2*N)
-  exp_ <- c(N*(1-p)^2, 2*N*p*(1-p), N*p^2)
-  obs <- c(n_aa, n_ab, n_bb)
-  k <- exp_ > 0
-  if (sum(k) < 2) return(1)
-  pchisq(sum((obs[k] - exp_[k])^2/exp_[k]), 1, lower.tail = FALSE)
-}
-maf <- pmin(colMeans(G)/2, 1 - colMeans(G)/2)
-## CRITICAL: HWE is tested in CONTROLS only. A real disease association can
-## cause HWE deviation in cases, so testing everyone discards true signals.
-hwe_ctrl <- apply(G[y == 0, ], 2, hwe_p)
-hwe_all <- apply(G, 2, hwe_p)
-keep <- maf > 0.01 & hwe_ctrl > 1e-6
-cat(sprintf("  MAF > 0.01              : %d SNPs pass\n", sum(maf > 0.01)))
-cat(sprintf("  HWE in CONTROLS > 1e-6  : %d pass\n", sum(hwe_ctrl > 1e-6)))
-cat(sprintf("  HWE in EVERYONE > 1e-6  : %d pass\n", sum(hwe_all > 1e-6)))
-cat(sprintf("  combined                : %d of %d SNPs retained\n", sum(keep), n_snps))
-cat(sprintf("\n  causal SNPs surviving QC: %s\n",
-            paste(causal[keep[causal]], collapse = " ")))
-cat("  Apply HWE filtering to CONTROLS only.\n")
+**What this cell does.** Builds a quantitative trait: 3 causal SNPs with
+per-allele effect 0.25 SD, 60 more with small effects, **and** a
+non-genetic difference of 0.5 SD between the populations (diet, environment,
+recruitment). **Output:** none.
+
+```{r trait}
+causal_big <- c(506, 1506, 2506); causal_small <- sample(setdiff(1:m, causal_big), 60)
+beta_true <- numeric(m); beta_true[causal_big] <- 0.25; beta_true[causal_small] <- rnorm(60, 0, 0.08)
+Gc <- scale(Gt, scale = FALSE)
+y <- drop(Gc %*% beta_true) + 0.5 * pop + rnorm(n)
 ```
 
-## 3. The naive scan, and genomic inflation, eq. (24.1), (24.4)
+## 2. Quality control: Hardy-Weinberg equilibrium
 
-```{r scan}
-header("3. Uncorrected scan -> genome-wide false positives (24.1), (24.4)")
-scan_gwas <- function(G, y, covars = NULL, keep) {
-  idx <- which(keep)
-  B <- if (is.null(covars)) matrix(1, length(y), 1) else cbind(1, covars)
-  p <- rep(NA_real_, ncol(G)); b <- rep(NA_real_, ncol(G))
-  for (j in idx) {
-    X <- cbind(B, G[, j])
-    f <- try(suppressWarnings(glm.fit(X, y, family = binomial())), silent = TRUE)
-    if (inherits(f, "try-error")) next
-    cf <- f$coefficients
-    if (any(is.na(cf))) next
-    ## Wald z from the IRLS weights (eq. 13.5).
-    W <- f$fitted.values*(1 - f$fitted.values)
-    V <- try(chol2inv(chol(crossprod(X*sqrt(W)))), silent = TRUE)
-    if (inherits(V, "try-error")) next
-    se <- sqrt(V[ncol(X), ncol(X)])
-    b[j] <- cf[ncol(X)]; p[j] <- 2*pnorm(abs(cf[ncol(X)]/se), lower.tail = FALSE)
-  }
-  list(p = p, beta = b)
+With allele frequency $p$, a randomly mating population has genotype
+proportions $p^2, 2p(1-p), (1-p)^2$. Eq. (24.2):
+
+$$X^2_{\mathrm{HWE}} = \sum_k\frac{(O_k-E_k)^2}{E_k}\sim\chi^2_1$$
+
+where $k$ runs over the three genotypes and $O_k, E_k$ are observed and
+expected counts. Genotyping errors (for example heterozygotes called as
+homozygotes) cause strong deviations.
+
+**What this cell does.** Adds a calling error to 15 SNPs (30% of
+heterozygotes miscalled), then computes the HWE [p-value](../../../glossary.md#p-value) per SNP within
+population 0 and in the pooled sample, and draws Q-Q plots. **Output:** a
+two-panel figure.
+
+```{r hwe}
+bad <- sample(m, 15)
+for (j in bad) { het <- which(Gt[, j] == 1); flip <- sample(het, floor(0.3 * length(het))); Gt[flip, j] <- 0 }
+hwe_p <- function(Gm) {
+  O <- rbind(colSums(Gm == 0), colSums(Gm == 1), colSums(Gm == 2)); nn <- colSums(O)
+  p_ <- (O[2, ] + 2 * O[3, ]) / (2 * nn); E <- rbind((1 - p_)^2, 2 * p_ * (1 - p_), p_^2) * rep(nn, each = 3)
+  pchisq(colSums((O - E)^2 / E, na.rm = TRUE), 1, lower.tail = FALSE)
 }
-lambda_gc <- function(p) {                                       # eq. (24.4)
-  p <- p[is.finite(p) & p > 0]
-  median(qchisq(p, 1, lower.tail = FALSE))/0.4549   # median of chi2_1 = 0.4549
+p_hwe0 <- hwe_p(Gt[pop == 0, ]); p_hwe_all <- hwe_p(Gt)
+qq <- function(p, title, highlight = NULL) {
+  o <- order(p); ex <- -log10((seq_along(p) - 0.5) / length(p)); ob <- -log10(p[o])
+  plot(ex, ob, pch = 19, cex = 0.4, col = if (is.null(highlight)) COL["blue"] else ifelse(o %in% highlight, COL["red"], COL["grey"]),
+       xlab = "expected -log10 p", ylab = "observed -log10 p", main = title)
+  abline(0, 1, lty = 2)
 }
-r_naive <- scan_gwas(G, y, NULL, keep)
-cat(sprintf("  lambda_GC (uncorrected) = %.3f   (1.00 = calibrated)\n",
-            lambda_gc(r_naive$p)))
-cat(sprintf("  SNPs below 5e-8         : %d\n", sum(r_naive$p < ALPHA_GW, na.rm = TRUE)))
-cat(sprintf("  of which are causal     : %d\n",
-            sum(r_naive$p[causal] < ALPHA_GW, na.rm = TRUE)))
-cat(sprintf("\n  Bonferroni threshold for %d tested SNPs: %.2e\n", sum(keep), 0.05/sum(keep)))
-cat("  The conventional 5e-8 (eq. 24.5) is 0.05/10^6, a correction for the\n")
-cat("  ~1 million effectively independent common variants in European LD.\n")
+show_plot("hwe", function() {
+  par(mfrow = c(1, 2))
+  qq(p_hwe0, "HWE within population 0 (red = bad calls)", bad); qq(p_hwe_all, "HWE in the pooled sample (red = bad calls)", bad)
+}, width = 10, height = 4)
+maf <- pmin(colMeans(Gt) / 2, 1 - colMeans(Gt) / 2)
+keep <- p_hwe0 > 1e-6 & maf > 0.01
+cat(sprintf("SNPs removed by QC: %d (of which bad calls: %d of 15)\n", sum(!keep), sum(which(!keep) %in% bad)))
 ```
 
-## 4. Correcting for structure: ancestry PCs, eq. (24.3)
+**What you see.** Within one population the bad calls stand far above the
+diagonal while everything else follows it: HWE flags genotyping errors. In
+the pooled sample many good SNPs also deviate, because mixing two populations
+with different frequencies creates a deficit of heterozygotes (the Wahlund
+effect). Test HWE within ancestry groups (and in controls only for case/control
+studies).
+
+## 3. The naive scan and genomic inflation
+
+For each SNP fit the additive model (eq. (24.1)),
+$\mathbb E[y_i\mid g_i] = \beta_0 + \beta_g g_i + \mathbf z_i^\top\boldsymbol\gamma$,
+where $g_i$ is person $i$'s allele count, $\beta_g$ the per-allele effect and
+$\mathbf z_i$ covariates (none yet). The genomic inflation factor (eq. (24.4))
+compares the median [test statistic](../../../glossary.md#test-statistic) with its null value:
+$\lambda_{GC} = \operatorname{median}(\chi^2_{\text{obs}})/0.4549$, where
+0.4549 is the median of $\chi^2_1$. The genome-wide threshold (eq. (24.5)) is
+$5\times10^{-8} \approx 0.05/10^6$.
+
+**What this cell does.** Scans all QC-passing SNPs at once (correlation form
+of simple regression), then draws a Manhattan plot and a Q-Q plot.
+**Output:** a two-panel figure.
+
+```{r naive}
+Gq <- Gt[, keep]; idx <- which(keep)
+scan <- function(Gm, yv, n_cov = 0) {
+  Gc_ <- scale(Gm, scale = FALSE); yc <- yv - mean(yv); sxy <- drop(crossprod(Gc_, yc)); sxx <- colSums(Gc_^2)
+  r <- sxy / sqrt(sxx * sum(yc^2)); df <- length(yv) - 2 - n_cov; t_ <- r * sqrt(df / (1 - r^2))
+  list(p = 2 * pt(-abs(t_), df), chi = t_^2, beta = sxy / sxx)
+}
+lam <- function(chi) median(chi) / 0.4549
+nv <- scan(Gq, y)
+manhattan <- function(p, title) {
+  plot(idx, -log10(p), pch = 19, cex = 0.35, col = ifelse(((idx - 1) %/% 500) %% 2 == 0, COL["blue"], COL["grey"]),
+       xlab = "SNP position", ylab = "-log10 p", main = title)
+  abline(h = -log10(5e-8), lty = 2, col = COL["red"]); points(causal_big, rep(0.3, 3), pch = 17, col = COL["orange"], cex = 1.2)
+  legend("topright", "big causal SNPs", pch = 17, col = COL["orange"], bty = "n", cex = 0.7)
+}
+show_plot("naive_scan", function() {
+  layout(matrix(1:2, 1), widths = c(2, 1))
+  manhattan(nv$p, sprintf("No ancestry adjustment: %d SNPs pass 5e-8", sum(nv$p < 5e-8)))
+  qq(nv$p, sprintf("Q-Q plot, lambda_GC = %.2f", lam(nv$chi)))
+}, width = 11, height = 4)
+```
+
+**What you see.** Hits everywhere, and the Q-Q plot lifts off the diagonal
+from the start ($\lambda_{GC}$ far above 1): the signature of [confounding](../../../glossary.md#confounder) by
+ancestry, not of biology.
+
+## 4. Adjusting for ancestry with principal components
+
+The top principal components of the standardised genotype matrix (Module 17)
+capture ancestry. Adding them as covariates in (24.1) removes the
+confounding. (A linear [mixed model](../../../glossary.md#mixed-model) with a genetic relationship matrix,
+eq. (24.3), handles structure and relatedness together; with many PCs the two
+agree.) By the Frisch-Waugh theorem, adjusting for covariates equals
+regressing both $y$ and each SNP on the covariates and scanning the
+[residuals](../../../glossary.md#residual).
+
+**What this cell does.** Computes the top 10 PCs, plots PC1 against PC2,
+rescans with the PCs as covariates. **Output:** a three-panel figure.
 
 ```{r pcs}
-header("4. Principal components of the genotype matrix (24.3)")
-genotype_pcs <- function(G, keep, k = 10, ld_thin = 5) {
-  idx <- which(keep)[seq(1, sum(keep), by = ld_thin)]
-  Z <- scale(G[, idx])
-  Z[is.na(Z)] <- 0
-  sv <- svd(Z, nu = k, nv = 0)
-  list(x = sv$u %*% diag(sv$d[1:k]), pve = sv$d^2/sum(sv$d^2))
-}
-pcs <- genotype_pcs(G, keep)
-cat(sprintf("  %4s%9s%24s\n", "PC", "PVE", "|corr with ancestry|"))
-for (j in 1:5)
-  cat(sprintf("  %4d%8.2f%%%24.3f\n", j, 100*pcs$pve[j], abs(cor(pcs$x[, j], pop))))
-cat("\n  PC1 captures ancestry almost perfectly. In a real study you would also\n")
-cat("  plot PCs against a reference panel (1000 Genomes) to LABEL the ancestry\n")
-cat("  groups rather than just adjust for them.\n\n")
-for (n_pc in c(0, 1, 2, 5, 10)) {
-  cov_ <- if (n_pc == 0) NULL else pcs$x[, 1:n_pc, drop = FALSE]
-  r <- scan_gwas(G, y, cov_, keep)
-  cat(sprintf("  %2d PCs: lambda_GC = %.3f, %3d genome-wide hits, %d of them causal\n",
-              n_pc, lambda_gc(r$p), sum(r$p < ALPHA_GW, na.rm = TRUE),
-              sum(r$p[causal] < ALPHA_GW, na.rm = TRUE)))
-  if (n_pc == 10) r_final <- r
-}
-cat("\n  Adjusting for ancestry PCs restores calibration (lambda -> 1) and\n")
-cat("  leaves the true signals. NOTE lambda > 1 is NOT automatically\n")
-cat("  confounding: a highly polygenic trait genuinely inflates it at large n.\n")
-cat("  LD score regression separates polygenicity (slope) from confounding\n")
-cat("  (intercept); the QQ plot is the visual version.\n")
+Gs <- scale(Gq)
+sv <- svd(Gs, nu = 10, nv = 0); PCs <- sv$u %*% diag(sv$d[1:10])
+Z <- cbind(1, PCs)
+resid <- function(A) A - Z %*% qr.solve(Z, A)
+ad <- scan(resid(Gq), drop(resid(y)), n_cov = 10)
+show_plot("pc_adjusted_scan", function() {
+  layout(matrix(1:3, 1), widths = c(1, 2, 1))
+  plot(PCs[, 1], PCs[, 2], pch = 19, cex = 0.3, col = ifelse(pop == 1, COL["red"], COL["blue"]), xlab = "PC1", ylab = "PC2",
+       main = "PC1 separates the populations")
+  manhattan(ad$p, sprintf("With 10 PCs: %d SNPs pass 5e-8", sum(ad$p < 5e-8)))
+  qq(ad$p, sprintf("lambda_GC = %.2f", lam(ad$chi)))
+}, width = 13, height = 4)
 ```
 
-## 5. LD and clumping, eq. (24.6)
+**What you see.** PC1 separates the two populations perfectly. After
+adjustment the Manhattan plot is quiet except at the causal loci (orange
+triangles), and $\lambda_{GC}$ is close to 1. The remaining hits come in
+towers because of LD.
 
-```{r clumping}
-header("5. LD means hits come in blocks (24.6)")
-sig_idx <- which(is.finite(r_final$p) & r_final$p < ALPHA_GW)
-cat(sprintf("  %d SNPs pass 5e-8 after PC adjustment\n", length(sig_idx)))
-clump <- function(p, G, sig_idx, r2_thresh = 0.1, window = 60) {
-  ord <- sig_idx[order(p[sig_idx])]
-  lead <- integer(0); taken <- integer(0)
-  for (j in ord) {
-    if (j %in% taken) next
-    lead <- c(lead, j)
-    for (k in max(1, j-window):min(ncol(G), j+window)) {
-      if (k %in% sig_idx && !(k %in% taken)) {
-        if (sd(G[, j]) > 0 && sd(G[, k]) > 0 && cor(G[, j], G[, k])^2 > r2_thresh)
-          taken <- c(taken, k)
-      }
-    }
-    taken <- c(taken, j)
-  }
-  lead
+## 5. LD: hits come in blocks
+
+For alleles $A$ and $B$ at two SNPs (eq. (24.6)):
+
+$$D = p_{AB} - p_Ap_B,\qquad r^2 = \frac{D^2}{p_A(1-p_A)p_B(1-p_B)}$$
+
+where $p_A, p_B$ are allele frequencies and $p_{AB}$ the frequency of
+chromosomes carrying both; $r^2$ is the squared correlation of the allele
+indicators (approximated here by the correlation of genotype dosages).
+**Clumping** keeps the most significant SNP and drops SNPs in LD with it
+($r^2 > 0.1$), repeatedly, to count roughly independent signals.
+
+**What this cell does.** Zooms on the middle causal locus, colours SNPs by
+$r^2$ with the lead SNP, and clumps all genome-wide hits. **Output:** a
+figure and a count.
+
+```{r ldlocus}
+cand_win <- which(idx > 1451 & idx < 1561)
+lead_col <- cand_win[which.min(ad$p[cand_win])]; lead_pos <- idx[lead_col]
+win <- which(idx >= lead_pos - 40 & idx <= lead_pos + 40)
+r2_lead <- as.numeric(cor(Gq[, lead_col], Gq[, win])^2)
+show_plot("ld_locus", function() {
+  pal <- hcl.colors(100, "Plasma")
+  plot(idx[win], -log10(ad$p[win]), pch = 19, col = pal[pmax(1, ceiling(r2_lead * 100))], xlab = "SNP position", ylab = "-log10 p",
+       main = "One causal variant, a tower of correlated hits")
+  abline(v = 1506, lty = 3); abline(h = -log10(5e-8), lty = 2, col = COL["red"])
+  legend("topright", c("r^2 = 0", "r^2 = 0.5", "r^2 = 1", "causal SNP"), col = c(pal[c(1, 50, 100)], "black"), pch = c(19, 19, 19, NA),
+         lty = c(NA, NA, NA, 3), bty = "n", cex = 0.8)
+}, width = 7, height = 4)
+clump <- function(p, thr = 5e-8, r2max = 0.1) {
+  cand <- order(p)[seq_len(sum(p < thr))]; leads <- c()
+  while (length(cand)) { j <- cand[1]; leads <- c(leads, j); cand <- cand[-1]
+    if (length(cand)) cand <- cand[as.numeric(cor(Gq[, j], Gq[, cand])^2) <= r2max] }
+  leads
 }
-lead_snps <- clump(r_final$p, G, sig_idx)
-cat(sprintf("  after clumping (r^2 < 0.1): %d independent loci\n", length(lead_snps)))
-cat(sprintf("  lead SNPs: %s\n", paste(sort(lead_snps), collapse = " ")))
-cat(sprintf("  true causal SNPs: %s\n", paste(causal, collapse = " ")))
-for (L in head(lead_snps, 3)) {
-  near <- causal[abs(causal - L) < 30]
-  if (length(near)) {
-    c0 <- near[1]
-    cat(sprintf("    lead SNP %d: causal variant %d is %d SNPs away, r^2 = %.3f,\n",
-                L, c0, abs(L - c0), cor(G[, L], G[, c0])^2))
-    cat(sprintf("      p_lead = %.2e, p_causal = %.2e\n", r_final$p[L], r_final$p[c0]))
-  }
-}
-cat("\n  THE LEAD SNP IS OFTEN NOT THE CAUSAL VARIANT. It is the one that\n")
-cat("  happened to be typed and happened to tag the causal haplotype best in\n")
-cat("  THIS sample. Fine-mapping computes posterior inclusion probabilities\n")
-cat("  and a 95% credible set rather than naming the top SNP.\n")
+leads <- clump(ad$p)
+cat(sprintf("%d genome-wide significant SNPs clump into %d loci at positions %s\n", sum(ad$p < 5e-8), length(leads), paste(sort(idx[leads]), collapse = ", ")))
 ```
 
-## 6. Polygenic scores and leakage, eq. (24.8)
+**What you see.** The SNPs around the causal one are significant in
+proportion to their LD with it; the lead SNP need not be the causal one.
+Clumping reduces the tower to a single locus. Fine-mapping (Applied 43) then
+asks which SNP in the block is causal.
+
+## 6. Polygenic scores and the leakage trap
+
+A polygenic score (eq. (24.8)) is $\mathrm{PGS}_i = \sum_j \hat\beta_j g_{ij}$,
+where $\hat\beta_j$ are GWAS effect estimates and $g_{ij}$ person $i$'s
+dosages. Its predictive $R^2$ must be measured in people who were **not** in
+the GWAS (Module 31).
+
+**What this cell does.** Splits the people in half; runs the PC-adjusted
+GWAS in the discovery half; builds a score from SNPs with $p < 10^{-4}$;
+measures $R^2$ in the discovery half itself, in the target half, and (a
+common leak) in the target half when the GWAS used everyone. **Output:** a
+figure.
 
 ```{r pgs}
-header("6. Polygenic scores: the leakage trap (24.8)")
-auc <- function(labels, scores) {
-  r <- rank(scores); n1 <- sum(labels == 1); n0 <- sum(labels == 0)
-  (sum(r[labels == 1]) - n1*(n1+1)/2)/(n1*n0)
+half <- sample(n) <= n / 2
+Gr <- resid(Gq); yr <- drop(resid(y))
+pgs_r2 <- function(train, test) {
+  s_ <- scan(Gr[train, ], yr[train], n_cov = 10); sel <- s_$p < 1e-4
+  cor(drop(Gr[test, sel, drop = FALSE] %*% s_$beta[sel]), yr[test])^2
 }
-set.seed(3402)
-te <- sample(n, round(0.35*n)); tr <- setdiff(seq_len(n), te)
-build_pgs <- function(idx_w, idx_score, p_thresh = 1e-3) {
-  r <- scan_gwas(G[idx_w, ], y[idx_w], pcs$x[idx_w, 1:5], keep)
-  sel <- which(is.finite(r$p) & r$p < p_thresh)
-  if (!length(sel)) sel <- order(r$p)[1:5]
-  list(score = as.vector(G[idx_score, sel, drop = FALSE] %*% r$beta[sel]), n_snp = length(sel))
-}
-h <- build_pgs(tr, te)                       # HONEST: weights from TRAINING only
-l <- build_pgs(seq_len(n), te)               # LEAKY: weights from ALL samples
-cat(sprintf("  weights from TRAINING only : %4d SNPs, test AUC = %.3f\n",
-            h$n_snp, auc(y[te], h$score)))
-cat(sprintf("  weights from ALL samples   : %4d SNPs, test AUC = %.3f   <- inflated\n",
-            l$n_snp, auc(y[te], l$score)))
-cat(sprintf("  optimism from the leak     : %+.3f\n",
-            auc(y[te], l$score) - auc(y[te], h$score)))
-p0 <- which(pop == 0); p1 <- which(pop == 1)
-tr0 <- p0[-(1:floor(length(p0)/3))]; te0 <- p0[1:floor(length(p0)/3)]
-s0 <- build_pgs(tr0, te0); s1 <- build_pgs(tr0, p1)
-a_same <- auc(y[te0], s0$score); a_other <- auc(y[p1], s1$score)
-cat("\n  Portability (trained entirely in population 0):\n")
-cat(sprintf("    tested in population 0 : AUC = %.3f\n", a_same))
-cat(sprintf("    tested in population 1 : AUC = %.3f\n", a_other))
-cat(sprintf("    relative loss          : %.0f%%\n",
-            100*(1 - (a_other - 0.5)/max(a_same - 0.5, 1e-9))))
-cat("  Real PGS lose 50-80% of their predictive R^2 across ancestries, because\n")
-cat("  LD patterns and allele frequencies differ. ALWAYS report the ancestry of\n")
-cat("  both the training and the test data.\n")
+r2s <- c("discovery half\n(same people)" = pgs_r2(half, half), "target half,\nGWAS on everyone" = pgs_r2(rep(TRUE, n), !half),
+         "target half\n(independent)" = pgs_r2(half, !half))
+show_plot("pgs_leakage", function() {
+  barplot(r2s, col = COL[c("red", "orange", "blue")], ylab = "R^2 of the polygenic score", main = "Only the independent evaluation is honest",
+          cex.names = 0.8, padj = 0.5)
+}, width = 6.5, height = 3.8)
 ```
 
-## 7. Figure
+**What you see.** Evaluated on the people used to pick SNPs and estimate
+weights, the score looks far better than it is; letting the target people
+into the GWAS inflates it too. Only the independent half gives the honest
+$R^2$. Scores trained in one ancestry also lose much of their $R^2$ in
+another (portability).
 
-```{r figure}
-png(file.path(OUT, "gwas.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-plot(NA, xlim = c(0, 4), ylim = c(0, max(-log10(r_naive$p), na.rm = TRUE)),
-     xlab = "expected -log10 p", ylab = "observed", main = "Eq. (24.4): QQ plot")
-for (row_ in list(list(r_naive$p, "firebrick"), list(r_final$p, "steelblue"))) {
-  q <- sort(row_[[1]][is.finite(row_[[1]]) & row_[[1]] > 0])
-  points(-log10(ppoints(length(q))), -log10(q), pch = ".", col = row_[[2]])
-}
-abline(0, 1, lty = 2)
-legend("topleft", sprintf(c("uncorrected (lambda=%.2f)", "10 PCs (lambda=%.2f)"),
-                          c(lambda_gc(r_naive$p), lambda_gc(r_final$p))),
-       col = c("firebrick", "steelblue"), pch = 16, bty = "n", cex = 0.6)
-ok <- is.finite(r_final$p)
-plot(which(ok), -log10(r_final$p[ok]), pch = ".",
-     col = ifelse(which(ok) %in% causal, "firebrick", "grey50"),
-     xlab = "SNP index", ylab = "-log10 p", main = "Manhattan plot (PC-adjusted)")
-abline(h = -log10(ALPHA_GW), col = "red", lty = 2)
-plot(pcs$x[, 1], pcs$x[, 2], pch = 16, cex = 0.4,
-     col = c("steelblue", "darkorange")[pop + 1],
-     xlab = sprintf("PC1 (%.1f%%)", 100*pcs$pve[1]),
-     ylab = sprintf("PC2 (%.1f%%)", 100*pcs$pve[2]), main = "Eq. (24.3): ancestry PCs")
-if (length(lead_snps)) {
-  L <- lead_snps[1]; lo <- max(1, L-60); hi <- min(n_snps, L+60)
-  r2s <- sapply(lo:hi, function(k) if (sd(G[, k]) > 0) cor(G[, L], G[, k])^2 else 0)
-  plot(lo:hi, -log10(pmax(r_final$p[lo:hi], 1e-300)), pch = 16, cex = 0.7,
-       col = hcl.colors(10, "viridis")[cut(r2s, 10)],
-       xlab = "SNP index", ylab = "-log10 p", main = "Eq. (24.6): LD around the lead SNP")
-  abline(v = L, col = "red", lty = 2)
-  for (c0 in causal) if (c0 >= lo && c0 <= hi) abline(v = c0, lty = 3)
-}
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "gwas.png"), "\n")
-```
+# Problems
 
-# PROBLEMS
+## Problem 1: Genomic inflation
 
-### Problem 1: Why 5e-8?
+**Your task.** A GWAS reports a median $\chi^2$ of 0.52. Compute
+$\lambda_{GC}$ (eq. (24.4)).
 
-Estimate the number of EFFECTIVELY INDEPENDENT tests (eigenvalues of the SNP
-correlation matrix explaining 99.5% of variance) and derive the appropriate
-Bonferroni threshold. Compare to 0.05/n_snps.
+**What you should see.** 1.143: clear inflation (structure, or strong
+polygenicity; LD score regression tells them apart).
 
 ```{r problem1}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# idx <- which(keep)[1:1200]
-# Z <- scale(G[, idx]); Z[is.na(Z)] <- 0
-# ev <- pmax(eigen(cor(Z), only.values = TRUE)$values, 0)
-# m_eff <- which(cumsum(ev)/sum(ev) >= 0.995)[1]
-# cat(sprintf("  SNPs tested                  : %d\n", length(idx)))
-# cat(sprintf("  effectively independent tests: %d\n", m_eff))
-# cat(sprintf("  naive Bonferroni 0.05/M      : %.2e\n", 0.05/length(idx)))
-# cat(sprintf("  LD-aware  0.05/M_eff         : %.2e\n", 0.05/m_eff))
-# cat(sprintf("  ratio                        : %.2fx too strict\n", length(idx)/m_eff))
-#
-# ## LD makes neighbouring tests redundant, so a naive Bonferroni over every SNP
-# ## is CONSERVATIVE. The genome-wide 5e-8 is calibrated to ~1e6 effectively
-# ## independent COMMON variants, not to the number of SNPs on the array - which
-# ## is why denser arrays do not need a stricter threshold, while whole-genome
-# ## sequencing (which adds genuinely independent RARE variants) does.
+exercise({
+  median_chi2 <- 0.52
+  cat(sprintf("lambda_GC = %.3f\n", median_chi2 / .___))
+})
+## SOLUTION (uncomment to check)
+# median_chi2 <- 0.52
+# cat(sprintf("lambda_GC = %.3f\n", median_chi2 / 0.4549))
 ```
 
-### Problem 2: Case/control ancestry imbalance
+**Explanation.** 0.4549 is the median of $\chi^2_1$ (check:
+`qchisq(0.5, 1)`).
 
-Re-simulate with `ancestry_effect = 0` but sample cases preferentially from
-population 1. Show that lambda_GC still inflates, and PCs still fix it.
+## Problem 2: LD from haplotype frequencies
+
+**Your task.** $p_A = 0.6$, $p_B = 0.3$, and 25% of chromosomes carry both.
+Compute $D$ and $r^2$ (eq. (24.6)).
+
+**What you should see.** $D = 0.07$, $r^2 = 0.097$.
 
 ```{r problem2}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# set.seed(777)
-# s2 <- simulate_gwas(ancestry_effect = 0)
-# ## Deliberately over-sample population 1 among cases (a recruitment artefact).
-# drop <- sample(which(s2$y == 1 & s2$pop == 0),
-#                size = floor(0.7*sum(s2$y == 1 & s2$pop == 0)))
-# sel <- setdiff(seq_along(s2$y), drop)
-# G2 <- s2$G[sel, ]; y2 <- s2$y[sel]; pop2 <- s2$pop[sel]
-# maf2 <- pmin(colMeans(G2)/2, 1 - colMeans(G2)/2)
-# keep2 <- maf2 > 0.01
-# r2a <- scan_gwas(G2, y2, NULL, keep2)
-# pcs2 <- genotype_pcs(G2, keep2)
-# r2b <- scan_gwas(G2, y2, pcs2$x[, 1:10], keep2)
-# cat(sprintf("  case fraction from pop1: %.2f vs control %.2f\n",
-#             mean(pop2[y2 == 1]), mean(pop2[y2 == 0])))
-# cat(sprintf("  lambda_GC uncorrected : %.3f\n", lambda_gc(r2a$p)))
-# cat(sprintf("  lambda_GC with 10 PCs : %.3f\n", lambda_gc(r2b$p)))
-# cat(sprintf("  genome-wide hits: %d -> %d\n",
-#             sum(r2a$p < 5e-8, na.rm = TRUE), sum(r2b$p < 5e-8, na.rm = TRUE)))
-#
-# ## Ancestry does not have to CAUSE the disease. It only has to be associated
-# ## with case/control STATUS - here through recruitment - to confound every SNP
-# ## whose frequency differs between populations. This is the selection/collider
-# ## structure of Module 32.
+exercise({
+  pA <- 0.6; pB <- 0.3; pAB <- 0.25
+  D <- pAB - pA * .___
+  cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
+})
+## SOLUTION (uncomment to check)
+# pA <- 0.6; pB <- 0.3; pAB <- 0.25
+# D <- pAB - pA * pB
+# cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
 ```
 
-### Problem 3: Mendelian randomisation and the F-statistic
+**Explanation.** The pair co-occurs more than chance ($D > 0$) but $r^2$ is
+small: one SNP is a poor proxy for the other.
 
-Use the causal SNPs as instruments for a simulated exposure and compute the
-IVW estimate (eq. 24.9). Add WEAK instruments and watch what happens.
+## Problem 3: A Mendelian randomisation estimate
+
+**Your task.** Three independent SNPs have effects on the exposure
+$\hat\beta_X = (0.10, 0.20, 0.15)$ and on the outcome
+$\hat\beta_Y = (0.05, 0.09, 0.08)$, all with $\sigma_Y = 0.02$. Compute the
+IVW estimate (eq. (24.9)).
+
+**What you should see.** 0.483.
 
 ```{r problem3}
+exercise({
+  bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
+  ivw <- sum(bX * bY / sY^2) / sum(.___^2 / sY^2)
+  cat(sprintf("IVW estimate = %.3f\n", ivw))
+})
+## SOLUTION (uncomment to check)
+# bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
+# ivw <- sum(bX * bY / sY^2) / sum(bX^2 / sY^2)
+# cat(sprintf("IVW estimate = %.3f\n", ivw))
 ```
-```{r YOUR CODE HERE}
 
-```
-```{r SOLUTION (uncomment to check)}
-# set.seed(31)
-# TRUE_CAUSAL <- 0.6
-# Xexp <- as.vector(G[, causal] %*% rep(0.5, length(causal))) + rnorm(n)
-# U <- rnorm(n)                                        # confounder
-# Yout <- TRUE_CAUSAL*Xexp + 1.2*U + rnorm(n)
-# Xexp <- Xexp + 1.2*U                                 # confound the exposure too
-# ivw <- function(instr) {
-#   st <- t(sapply(instr, function(j) {
-#     fx <- lm(Xexp ~ G[, j]); fy <- lm(Yout ~ G[, j])
-#     c(coef(fx)[2], coef(summary(fx))[2,2], coef(fy)[2], coef(summary(fy))[2,2])
-#   }))
-#   bx <- st[,1]; sx <- st[,2]; by <- st[,3]; sy <- st[,4]
-#   c(est = sum(bx*by/sy^2)/sum(bx^2/sy^2), F = mean((bx/sx)^2))   # eq. (24.9)
-# }
-# strong <- ivw(causal)
-# weak <- ivw(c(causal, setdiff(seq_len(n_snps), causal)[1:8]))
-# cat(sprintf("  TRUE causal effect            = %.3f\n", TRUE_CAUSAL))
-# cat(sprintf("  naive OLS (confounded)        = %.3f\n", coef(lm(Yout ~ Xexp))[2]))
-# cat(sprintf("  IVW, strong instruments only  = %.3f  (mean F = %.1f)\n",
-#             strong["est"], strong["F"]))
-# cat(sprintf("  IVW, plus 8 weak instruments  = %.3f  (mean F = %.1f)\n",
-#             weak["est"], weak["F"]))
-#
-# ## Relevance is CHECKABLE: mean F > 10 is the usual rule. Weak instruments
-# ## bias IVW TOWARD the confounded OLS value. The other two MR assumptions -
-# ## independence and the EXCLUSION RESTRICTION - are NOT testable. MR-Egger and
-# ## weighted-median estimators are sensitivity analyses for horizontal
-# ## pleiotropy, not proofs that it is absent.
-```
+**Explanation.** IVW is a weighted regression of $\hat\beta_Y$ on
+$\hat\beta_X$ through the origin. It is valid only if the SNPs affect the
+outcome solely through the exposure (exclusion restriction), which cannot be
+tested; MR-Egger and weighted-median estimates are sensitivity analyses.
 
 ## What to take away
 
-1. Do QC first, and test HWE in **controls only**.
-2. Control structure with PCs or an LMM; verify with lambda_GC and a QQ plot.
-3. Clump before counting "independent loci"; fine-map before naming a gene.
-4. Never evaluate a PGS in samples that contributed to its weights, and
-   report ancestry transferability.
+1. QC first: [MAF](../../../glossary.md#minor-allele-frequency), call rate, HWE within ancestry groups.
+2. Ancestry confounds GWAS; adjust with PCs or an LMM and check
+   $\lambda_{GC}$ and the Q-Q plot.
+3. Use $5\times10^{-8}$; hits come in LD blocks: clump, then fine-map.
+4. Evaluate polygenic scores only in independent people, and report ancestry.
+5. [Mendelian randomisation](../../../glossary.md#instrumental-variable-and-mendelian-randomisation) rests on an untestable exclusion restriction.
 
-**Next:** `25_proteomics_missing_values.R`
+**Next:** [Applied 25](25_proteomics_missing_values.nb.html).

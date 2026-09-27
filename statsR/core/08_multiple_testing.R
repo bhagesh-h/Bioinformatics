@@ -1,254 +1,267 @@
 #' ---
-#' title: "Module 08 - Multiple testing and selective inference"
-#' output: html_document
+#' title: "Module 08 - [Multiple testing](../../../glossary.md#multiple-testing) and selective inference"
+#' output: html_notebook
 #' ---
 #'
-#' **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11)
+
+#' # Module 08: Multiple testing and selective inference
+#'
+#' **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11a)
+#' ([Topic 8](../../../stats.md#topic-8-multiple-testing-and-selective-inference))
+#' **Assumes:** `06`, `07`.
+#'
+#' **Next:** [Module 09 Power and sample size](09_power_and_sample_size.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. FWER (8.1) vs FDR (8.2): different guarantees, different uses.
-#' 2. Bonferroni/Holm/BH/BY implemented from their definitions and checked
-#'    against `p.adjust()`.
-#' 3. That **Holm dominates Bonferroni** -- there is never a reason for plain
-#'    Bonferroni.
-#' 4. Storey's pi0 and q-values (8.9)-(8.10).
-#' 5. Local FDR (8.11): the gene AT the threshold is much less certain.
-#' 6. Independent vs outcome-dependent filtering.
+#' | Statistics | R |
+#' |---|---|
+#' | [FWER](../../../glossary.md#family-wise-error-rate) and [FDR](../../../glossary.md#false-discovery-rate), eqs. (8.1)-(8.2) | |
+#' | [Bonferroni](../../../glossary.md#bonferroni-correction), Holm, [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg), BY, eqs. (8.3)-(8.8) | `p.adjust(p, method)` |
+#' | Storey's $\hat\pi_0$ and [q-values](../../../glossary.md#q-value), eqs. (8.9)-(8.10) | sorting and cumulative minima |
+#' | local fdr, eq. (8.11) | |
+#' | [independent filtering](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (8.11a) | |
+#'
+#' **Where this fits.** Running Module 07's test on 20,000 genes produces
+#' hundreds of false positives by chance alone. This module controls them with
+#' the family-wise error rate and the false discovery rate. Module 09 asks the
+#' earlier question: how many samples are needed to find anything?
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-MODULE_NAME <- "08_multiple_testing"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. A realistic screen with a KNOWN truth
+course_setup("08_multiple_testing")
+set.seed(8)
+
+#' ## 1. A screen with known truth
+#'
+#' **What this cell does.** Simulates 10,000 genes, 10% truly changed, each tested
+#' with a [t-test](../../../glossary.md#t-test) (4 vs 4 samples). Because we know which genes are real, we can
+#' count true and false discoveries. **Output:** a [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram).
 
 #+ screen
-header("1. Simulating a differential-expression screen with known truth")
-simulate_screen <- function(G = 10000, pi0 = 0.85, effect = 1.1, n = 6, seed = 0) {
-  set.seed(seed)
-  is_alt <- runif(G) >= pi0
-  ## Mean expression governs POWER but is independent of the p-value under the
-  ## null - the requirement for valid independent filtering (section 6).
-  base_mean <- exp(rnorm(G, 2, 1.6))
-  noise_sd <- 1 / sqrt(1 + base_mean / 10)
-  delta <- ifelse(is_alt, effect * sample(c(-1, 1), G, TRUE), 0)
-  a <- matrix(rnorm(G * n, delta, noise_sd), nrow = G)
-  b <- matrix(rnorm(G * n, 0, noise_sd), nrow = G)
-  tt <- vapply(seq_len(G), function(i) {
-    r <- t.test(a[i, ], b[i, ]); c(r$p.value, mean(a[i, ]) - mean(b[i, ]))
-  }, numeric(2))
-  data.frame(p = tt[1, ], estimate = tt[2, ], base_mean = base_mean, is_alt = is_alt)
-}
-screen <- simulate_screen(seed = 801)
-G <- nrow(screen)
-cat(sprintf("  G = %d features, true pi0 = %.3f\n", G, 1 - mean(screen$is_alt)))
-cat(sprintf("  unadjusted p < 0.05: %d features\n", sum(screen$p < 0.05)))
-cat(sprintf("    of which truly null: %d\n", sum(screen$p < 0.05 & !screen$is_alt)))
-cat("  Testing 10,000 nulls at alpha=0.05 gives ~500 false positives by design.\n")
+G <- 10000; n <- 4
+real <- runif(G) < 0.10
+effect <- ifelse(real, sample(c(-1, 1), G, TRUE) * runif(G, 1.5, 3), 0)
+A <- matrix(rnorm(G * n), ncol = n); B <- matrix(rnorm(G * n, rep(effect, n)), ncol = n)
+tstat <- (rowMeans(B) - rowMeans(A)) / sqrt((apply(A, 1, var) + apply(B, 1, var)) / n)
+p <- 2 * pt(abs(tstat), 2 * n - 2, lower.tail = FALSE)            # pooled t-test for every row at once
+show_plot("screen", function() {
+  hist(p[!real], breaks = 40, col = "grey70", border = NA, xlab = "p-value", ylab = "genes",
+       main = sprintf("%d genes, %d truly changed; %d have p < 0.05", G, sum(real), sum(p < 0.05)))
+  hist(p[real], breaks = 40, col = adjustcolor(COL["red"], 0.7), border = NA, add = TRUE)
+  legend("topright", c("null genes (flat)", "real effects (spike)"), fill = c("grey70", COL["red"]), border = NA, bty = "n")
+})
 
-#' ## 2. The procedures, from their definitions
+#' **What you see.** About 450 null genes have $p < 0.05$ by chance (5% of 9,000),
+#' so "p < 0.05" alone would give a list that is roughly half false.
+#'
+#' ## 2. Error rates and the procedures
+#'
+#' With $V$ false rejections and $R$ total rejections (eqs. (8.1)-(8.2)):
+#'
+#' $$\mathrm{FWER} = \Pr(V \ge 1), \qquad \mathrm{FDR} = \mathbb{E}\!\left[\frac{V}{\max(R,1)}\right]$$
+#'
+#' Bonferroni rejects $p_g \le \alpha/G$ (eq. (8.3)); Holm steps down, comparing
+#' the $j$-th smallest p-value with $\alpha/(G-j+1)$ (eq. (8.4)); BH finds the
+#' largest $j$ with $p_{(j)} \le j\alpha/G$ and rejects the $j$ smallest
+#' (eqs. (8.5)-(8.7)):
+#'
+#' $$k = \max\Big\{ j : p_{(j)} \le \frac{j}{G}\alpha \Big\}, \qquad \tilde{p}_{(j)} = \min_{m \ge j}\min\Big( \frac{G}{m} p_{(m)},\ 1 \Big)$$
+#'
+#' where $p_{(j)}$ is the $j$-th smallest p-value and $\tilde p$ the BH-adjusted
+#' p-value. BY divides the BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to
+#' allow any dependence.
+#'
+#' **What this cell does.** Implements BH from eq. (8.7), checks it against the
+#' library, applies all four procedures at 5%, and counts true and false
+#' discoveries. **Output:** a table and a BH plot.
+#'
+#' **New code.**
+#'
+#' | Python | R | Meaning |
+#' |---|---|---|
+#' | `np.argsort(p)` | `order(p)` | positions that sort the p-values |
+#' | `np.minimum.accumulate(x[::-1])[::-1]` | `rev(cummin(rev(x)))` | running minimum from the end |
 
 #+ procedures
-header("2. Bonferroni (8.3), Holm (8.4), BH (8.5)-(8.7), BY (8.8)")
-bonferroni_adjust <- function(p) pmin(1, length(p) * p)          # eq. (8.3)
-holm_adjust <- function(p) {                                     # eq. (8.4)
-  G <- length(p); o <- order(p); adj <- numeric(G); running <- 0
-  for (rank in seq_len(G)) {
-    running <- max(running, (G - rank + 1) * p[o[rank]])
-    adj[o[rank]] <- min(1, running)
-  }
-  adj
+bh_adjust <- function(p) {
+  o <- order(p); m <- length(p)
+  adj <- rev(cummin(rev(p[o] * m / (1:m))))
+  out <- numeric(m); out[o] <- pmin(adj, 1); out
 }
-bh_adjust <- function(p) {                                       # eq. (8.7)
-  G <- length(p); o <- order(p); ps <- p[o]
-  raw <- ps * G / seq_len(G)
-  adj_sorted <- rev(cummin(rev(raw)))            # min over m >= j
-  adj <- numeric(G); adj[o] <- pmin(adj_sorted, 1); adj
+cat("matches p.adjust:", isTRUE(all.equal(bh_adjust(p), p.adjust(p, "BH"))), "\n")
+res <- data.frame()
+for (m in c("none", "bonferroni", "holm", "BH", "BY")) {
+  rej <- p.adjust(p, m) <= 0.05
+  V <- sum(rej & !real); R <- sum(rej)
+  res <- rbind(res, data.frame(procedure = m, rejections_R = R, false_V = V, false_share = V / max(R, 1), power = sum(rej & real) / sum(real)))
 }
-by_adjust <- function(p) pmin(1, bh_adjust(p) * sum(1 / seq_along(p)))  # eq. (8.8)
+show_table(res)
+show_plot("bh", function() {
+  ps <- sort(p)[1:1500]; j <- 1:1500
+  plot(j, ps, pch = 16, cex = 0.3, col = COL["blue"], ylim = c(0, 0.02), xlab = "rank j", ylab = "p-value",
+       main = "BH rejects everything up to the last p-value under the line")
+  abline(0, 0.05 / G, col = COL["red"], lwd = 2)
+  k <- max(which(ps <= j / G * 0.05)); abline(v = k, lty = 3)
+  legend("topleft", c("sorted p-values", "BH line", sprintf("k = %d rejected", k)), col = c(COL[c("blue", "red")], "black"),
+         pch = c(16, NA, NA), lty = c(NA, 1, 3), bty = "n")
+})
 
-p <- screen$p
-mine <- list(bonferroni = bonferroni_adjust(p), holm = holm_adjust(p),
-             BH = bh_adjust(p), BY = by_adjust(p))
-theirs <- list(bonferroni = p.adjust(p, "bonferroni"), holm = p.adjust(p, "holm"),
-               BH = p.adjust(p, "BH"), BY = p.adjust(p, "BY"))
-cat(sprintf("  %-12s%26s\n", "method", "max |mine - p.adjust()|"))
-for (k in names(mine)) cat(sprintf("  %-12s%26.2e\n", k, max(abs(mine[[k]] - theirs[[k]]))))
-cat("  (all ~1e-16: the from-scratch implementations are exact)\n")
-H_G <- sum(1 / seq_len(G))
-cat(sprintf("\n  Harmonic number H_G for G=%d: %.3f  (~ ln G + 0.5772 = %.3f)\n",
-            G, H_G, log(G) + 0.5772))
-cat(sprintf("  BY therefore pays a ~%.1f-fold penalty over BH.\n", H_G))
-
-#' ## 3. Realised error rates
-
-#+ error-rates
-header("3. Realised FWER and FDR (8.1)-(8.2), and the power cost")
-evaluate <- function(reject, is_alt) {
-  V <- sum(reject & !is_alt); S <- sum(reject & is_alt); R <- V + S
-  c(rejected = R, true_pos = S, false_pos = V,
-    FDP = V / max(R, 1), sensitivity = S / max(sum(is_alt), 1))
-}
-tab <- rbind(none = evaluate(p < 0.05, screen$is_alt),
-             t(sapply(mine, function(a) evaluate(a < 0.05, screen$is_alt))))
-print(round(tab, 4))
-
-cat("\n--- Averaging over 200 repeated screens ---\n")
-res <- list()
-for (nm in names(mine)) res[[nm]] <- list(fwer = c(), fdp = c(), sens = c())
-for (rep in 1:200) {
-  s <- simulate_screen(G = 3000, seed = 9000 + rep)
-  for (nm in names(mine)) {
-    fn <- switch(nm, bonferroni = bonferroni_adjust, holm = holm_adjust,
-                 BH = bh_adjust, BY = by_adjust)
-    rej <- fn(s$p) < 0.05
-    V <- sum(rej & !s$is_alt)
-    res[[nm]]$fwer <- c(res[[nm]]$fwer, V >= 1)
-    res[[nm]]$fdp  <- c(res[[nm]]$fdp, V / max(sum(rej), 1))
-    res[[nm]]$sens <- c(res[[nm]]$sens, sum(rej & s$is_alt) / sum(s$is_alt))
-  }
-}
-guarantee <- c(bonferroni = "FWER <= 0.05", holm = "FWER <= 0.05",
-               BH = "FDR  <= 0.05", BY = "FDR  <= 0.05 (any dependence)")
-cat(sprintf("  %-12s%9s%9s%13s  guarantee\n", "method", "FWER", "FDR", "sensitivity"))
-for (nm in names(res)) {
-  cat(sprintf("  %-12s%9.3f%9.3f%13.3f  %s\n", nm, mean(res[[nm]]$fwer),
-              mean(res[[nm]]$fdp), mean(res[[nm]]$sens), guarantee[nm]))
-}
-extra <- sum(sapply(1:40, function(r) {
-  s <- simulate_screen(G = 3000, seed = 9000 + r)
-  sum(holm_adjust(s$p) < 0.05) - sum(bonferroni_adjust(s$p) < 0.05)
-}))
-cat(sprintf("\n  Holm rejects EVERYTHING Bonferroni rejects and sometimes more:\n"))
-cat(sprintf("  across 40 screens it made %d extra rejection(s). It is never\n", extra))
-cat("  worse, so there is no reason to prefer plain Bonferroni for FWER.\n")
-cat("  BH trades a controlled FDR for far greater sensitivity, and its\n")
-cat("  realised FDR sits BELOW 0.05 - conservative by the factor pi0 (8.6).\n")
-
-#' ## 4. Storey's pi0 and q-values, eq. (8.9)-(8.10)
+#' **What you see.** No correction: many false positives. Bonferroni and Holm:
+#' almost no false positives but low [power](../../../glossary.md#power) (they control the chance of *any*
+#' error). BH: the false share stays below 5% while keeping far more power. BY is
+#' safer and weaker. For discovery screens, control the FDR.
+#'
+#' ## 3. Storey's $\hat\pi_0$ and q-values
+#'
+#' BH controls the FDR at $\pi_0\alpha$, where $\pi_0$ is the fraction of nulls
+#' (eq. (8.6)); if $\pi_0 < 1$, estimate it from the flat part of the histogram
+#' (eqs. (8.9)-(8.10)):
+#'
+#' $$\hat\pi_0(\lambda) = \frac{\#\{p_g > \lambda\}}{G(1-\lambda)}, \qquad \hat{q}(p_{(j)}) = \min_{t \ge p_{(j)}} \frac{\hat\pi_0 \, G \, t}{\#\{p_m \le t\}}$$
+#'
+#' where $\lambda \approx 0.5$ and $\hat q$ is the q-value.
+#'
+#' **What this cell does.** Estimates $\pi_0$ and computes q-values as
+#' $\hat\pi_0 \times$ BH-adjusted p-values. **Output:** counts at 5%.
 
 #+ storey
-header("4. Recovering the power BH leaves on the table (8.9)-(8.10)")
-storey_pi0 <- function(p, lambda = 0.5) min(1, mean(p > lambda) / (1 - lambda))
-qvalues <- function(p, lambda = 0.5) {
-  pi0 <- storey_pi0(p, lambda); G <- length(p); o <- order(p)
-  raw <- pi0 * G * p[o] / seq_len(G)
-  q <- numeric(G); q[o] <- pmin(rev(cummin(rev(raw))), 1); list(q = q, pi0 = pi0)
-}
-qv <- qvalues(p)
-cat(sprintf("  true pi0       = %.4f\n", 1 - mean(screen$is_alt)))
-cat(sprintf("  Storey pi0_hat = %.4f   (lambda = 0.5)\n", qv$pi0))
-cat(sprintf("\n  %8s%10s\n", "lambda", "pi0_hat"))
-for (lam in c(0.2, 0.4, 0.5, 0.6, 0.8)) cat(sprintf("  %8.1f%10.4f\n", lam, storey_pi0(p, lam)))
-bh <- bh_adjust(p)
-cat(sprintf("\n  BH at 0.05      : %5d discoveries, FDP = %.4f\n",
-            sum(bh < 0.05), sum(bh < 0.05 & !screen$is_alt) / max(sum(bh < 0.05), 1)))
-cat(sprintf("  q-value at 0.05 : %5d discoveries, FDP = %.4f\n",
-            sum(qv$q < 0.05), sum(qv$q < 0.05 & !screen$is_alt) / max(sum(qv$q < 0.05), 1)))
+pi0 <- mean(p > 0.5) / 0.5
+q <- pmin(pi0 * bh_adjust(p), 1)
+cat(sprintf("estimated pi0 = %.3f (truth %.3f)\n", pi0, 1 - mean(real)))
+cat(sprintf("BH rejections: %d;  q-value rejections: %d;  false share %.3f\n", sum(bh_adjust(p) <= 0.05), sum(q <= 0.05), mean(!real[q <= 0.05])))
 
-#' ## 5. Local FDR, eq. (8.11): the gene AT the threshold
+#' **What you see.** $\hat\pi_0 \approx 0.9$; q-values reject a few more genes
+#' while the false share stays near 5%. The gain is largest when many genes are
+#' truly changed.
+#'
+#' ## 4. Local fdr: the gene at the threshold
+#'
+#' (eq. (8.11)):
+#'
+#' $$\mathrm{fdr}(z) = \frac{\pi_0 f_0(z)}{f(z)}, \qquad f = \pi_0 f_0 + (1 - \pi_0) f_1$$
+#'
+#' where $z$ is the [test statistic](../../../glossary.md#test-statistic), $f_0$ its null density, $f_1$ its density
+#' for real effects and $f$ the mixture. FDR is an *average* over the list; the
+#' local fdr is the probability that one particular gene is null.
+#'
+#' **What this cell does.** For the genes on the BH list, bins them by p-value and
+#' computes the observed fraction null in each bin. **Output:** a figure.
 
-#+ local-fdr
-header("5. FDR is an average; local fdr is per-feature (8.11)")
-sel <- which(bh < 0.05)
-if (length(sel) > 30) {
-  ranked <- sel[order(p[sel])]
-  k <- length(ranked)
-  bins <- list("strongest 20%" = ranked[1:floor(k/5)],
-               "middle 20%"    = ranked[floor(2*k/5):floor(3*k/5)],
-               "weakest 20% (at threshold)" = ranked[floor(4*k/5):k])
-  cat(sprintf("  %-32s%14s\n", "bin of the rejected list", "realised FDP"))
-  for (nm in names(bins)) cat(sprintf("  %-32s%14.3f\n", nm, mean(!screen$is_alt[bins[[nm]]])))
-  cat(sprintf("\n  Overall FDP across all %d rejections: %.3f\n", k,
-              mean(!screen$is_alt[ranked])))
-  cat("  Features near the cut-off are FAR more likely to be null than the\n")
-  cat("  nominal 5% suggests. Rank by effect size, and treat the tail of a\n")
-  cat("  significant list with scepticism.\n")
-}
+#+ localfdr
+on_list <- bh_adjust(p) <= 0.05
+edges <- quantile(p[on_list], seq(0, 1, length.out = 9))
+mids <- frac <- numeric(8)
+for (k in 1:8) { m <- on_list & p >= edges[k] & p <= edges[k + 1]; mids[k] <- median(p[m]); frac[k] <- mean(!real[m]) }
+show_plot("local_fdr", function() {
+  plot(mids, frac, type = "b", pch = 19, col = COL["red"], log = "x", xlab = "p-value of genes on the BH list",
+       ylab = "fraction null (local fdr)", main = "Genes near the threshold are far more likely false")
+  abline(h = mean(!real[on_list]), lty = 2)
+}, width = 6.5, height = 3.6)
 
-#' ## 6. Independent filtering -- and how to break it
+#' **What you see.** The list's average false share is below 5%, but the genes
+#' just inside the cut-off are null far more often. Rank by [effect size](../../../glossary.md#effect-size) and
+#' confidence, not by position on the list.
+#'
+#' ## 5. Independent filtering
+#'
+#' Removing low-information genes before BH raises power, provided the filter is
+#' independent of the p-value under the null (eq. (8.11a)):
+#'
+#' $$\Pr\big(p_g \le t \mid A_g > a,\ H_{0g}\big) = t \quad \text{for every } t$$
+#'
+#' where $A_g$ is the filter statistic (for example mean expression) and $a$ the
+#' cut-off.
+#'
+#' **What this cell does.** Gives genes a mean expression that raises power but is
+#' unrelated to the null p-values, filters out the lowest 40%, and compares BH
+#' before and after. It also shows the wrong way: filtering on the observed fold
+#' change. **Output:** a table.
 
 #+ filtering
-header("6. Independent filtering vs outcome-dependent filtering")
-s <- simulate_screen(G = 10000, seed = 802)
-rej_all <- bh_adjust(s$p) < 0.05
-keep_good <- s$base_mean > quantile(s$base_mean, 0.40)     # VALID: never saw labels
-rej_good <- rep(FALSE, nrow(s)); rej_good[keep_good] <- bh_adjust(s$p[keep_good]) < 0.05
-keep_bad <- abs(s$estimate) > quantile(abs(s$estimate), 0.40)  # INVALID: outcome-derived
-rej_bad <- rep(FALSE, nrow(s)); rej_bad[keep_bad] <- bh_adjust(s$p[keep_bad]) < 0.05
-for (z in list(list("no filter", rej_all), list("filter on mean expression (VALID)", rej_good),
-               list("filter on |effect size| (INVALID)", rej_bad))) {
-  r <- z[[2]]
-  cat(sprintf("  %-36s rejected=%5d  true pos=%4d  FDP=%.4f\n", z[[1]], sum(r),
-              sum(r & s$is_alt), sum(r & !s$is_alt) / max(sum(r), 1)))
+expr <- rlnorm(G, 2, 1)
+p2 <- ifelse(real, pmin(p * exp(-expr / 20), 1), p)
+keep <- expr > quantile(expr, 0.4)
+fc <- abs(rowMeans(B) - rowMeans(A)); keep_bad <- fc > quantile(fc, 0.4)
+res <- data.frame()
+for (s in c("no filter", "filter on expression", "filter on fold change (wrong)")) {
+  mask <- switch(s, "no filter" = rep(TRUE, G), "filter on expression" = keep, keep_bad)
+  rej <- rep(FALSE, G); rej[mask] <- bh_adjust(p2[mask]) <= 0.05
+  res <- rbind(res, data.frame(strategy = s, discoveries = sum(rej), false_share = if (any(rej)) mean(!real[rej]) else 0,
+                               null_p_below_0.05 = mean(p2[mask & !real] < 0.05)))
 }
-cat("\n  Same three strategies under a COMPLETE null (no real effects at all):\n")
-fd <- t(sapply(1:120, function(rep) {
-  sn <- simulate_screen(G = 2000, pi0 = 1, seed = 7000 + rep)
-  kg <- sn$base_mean > quantile(sn$base_mean, 0.40)
-  kb <- abs(sn$estimate) > quantile(abs(sn$estimate), 0.40)
-  c(sum(bh_adjust(sn$p[kg]) < 0.05), sum(bh_adjust(sn$p[kb]) < 0.05))
-}))
-cat(sprintf("    mean false discoveries, expression filter : %.2f\n", mean(fd[, 1])))
-cat(sprintf("    mean false discoveries, effect-size filter: %.2f\n", mean(fd[, 2])))
-cat("  The outcome-dependent filter MANUFACTURES discoveries out of noise.\n")
+show_table(res)
 
-#' ## 7. Defining the family
-
-#+ family
-header("7. What is the family? (genes x cell types x contrasts)")
-ng <- 20000; nc <- 8; nk <- 3
-cat(sprintf("  %d genes x %d cell types x %d contrasts = %s hypotheses\n",
-            ng, nc, nk, format(ng * nc * nk, big.mark = ",")))
-cat(sprintf("\n  %-42s%22s\n", "adjustment family", "Bonferroni threshold"))
-for (z in list(list("within one gene list only", ng),
-               list("genes x cell types", ng * nc),
-               list("everything", ng * nc * nk)))
-  cat(sprintf("  %-42s%22.3e\n", z[[1]], 0.05 / z[[2]]))
-cat("\n  Adjusting within each cell type answers a LEGITIMATE but DIFFERENT\n")
-cat("  question from a global one. State which you mean.\n")
-
-#' ## 8. Figure
-
-#+ figure
-png(file.path(OUT, "multiple_testing.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-hist(p[!screen$is_alt], breaks = 40, col = rgb(0.2, 0.4, 0.7, 0.6), border = "white",
-     main = "Eq. (8.9): estimating pi0", xlab = "p-value")
-hist(p[screen$is_alt], breaks = 40, col = rgb(0.8, 0.3, 0.2, 0.6), border = "white", add = TRUE)
-abline(h = qv$pi0 * G / 40, col = "red", lty = 2)
-legend("topright", c("true null", "true alternative", "pi0 level"),
-       fill = c(rgb(0.2,0.4,0.7,0.6), rgb(0.8,0.3,0.2,0.6), NA),
-       border = c("black","black",NA), lty = c(NA,NA,2), col = c(NA,NA,"red"),
-       bty = "n", cex = 0.65)
-
-ps <- sort(p); j <- seq_along(ps)
-plot(j, ps, log = "xy", pch = ".", xlab = "rank j", ylab = "p-value",
-     main = "Eq. (8.5): the BH step-up rule")
-lines(j, 0.05 * j / G, col = "red", lwd = 2)
-abline(h = 0.05 / G, col = "forestgreen", lty = 2)
-legend("bottomright", c("sorted p", "BH line", "Bonferroni"),
-       col = c("black", "red", "forestgreen"), lty = c(NA, 1, 2), pch = c(20, NA, NA),
-       bty = "n", cex = 0.65)
-
-fdps <- sapply(res, function(z) mean(z$fdp)); sens <- sapply(res, function(z) mean(z$sens))
-plot(fdps, sens, pch = 19, cex = 1.6, col = "steelblue", xlab = "realised FDR",
-     ylab = "sensitivity", main = "The power/strictness trade-off",
-     xlim = c(0, 0.06), ylim = c(0, max(sens) * 1.2))
-text(fdps, sens, names(res), pos = 3, cex = 0.7)
-abline(v = 0.05, col = "red", lty = 2)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "multiple_testing.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 8)
+#' **What you see.** Filtering on expression keeps null p-values [uniform](../../../glossary.md#uniform-distribution) (5% below
+#' 0.05) and adds discoveries. Filtering on the observed [fold change](../../../glossary.md#fold-change-and-log-fold-change) keeps the null
+#' genes with small p-values (far more than 5% below 0.05), breaking the FDR
+#' guarantee.
 #'
-#' 1. FDR (BH) for discovery screens; **Holm** -- never plain Bonferroni -- for
-#'    a handful of confirmatory claims.
-#' 2. Look at the p-value histogram first.
-#' 3. Filter only on outcome-independent statistics, pre-specified.
-#' 4. Rank the surviving list by effect size, not adjusted p-value.
+#' # Problems
 #'
-#' **Next:** `09_power_and_sample_size.R`
+#' ## Problem 1: Bonferroni by hand
+#'
+#' **Your task.** Count the genes with $p \le 0.05/G$, and check against the
+#' library's Bonferroni rejections.
+#'
+#' **What you should see.** The same count by hand and from the library function.
+
+#+ problem1
+exercise({
+  n_bonf <- sum(p <= 0.05 / .___)
+  cat(sprintf("by hand: %d;  library: %d\n", n_bonf, sum(p.adjust(p, "bonferroni") <= 0.05)))
+})
+## SOLUTION (uncomment to check)
+# n_bonf <- sum(p <= 0.05 / G)
+# cat(sprintf("by hand: %d;  library: %d\n", n_bonf, sum(p.adjust(p, "bonferroni") <= 0.05)))
+
+#' **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$, which
+#' four samples per group can rarely reach.
+#'
+#' ## Problem 2: How big is the family?
+#'
+#' A study tests 20,000 genes in 8 cell types for 3 [contrasts](../../../glossary.md#contrast).
+#'
+#' **Your task.** Compute the number of hypotheses and the Bonferroni threshold,
+#' and the BY penalty $H_G$ for that many tests.
+#'
+#' **What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
+#' $H_G \approx 13.6$.
+
+#+ problem2
+exercise({
+  G_family <- 20000 * 8 * .___
+  H <- sum(1 / (1:G_family))
+  cat(sprintf("hypotheses %d;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n", G_family, 0.05 / G_family, H, log(G_family) + 0.5772))
+})
+## SOLUTION (uncomment to check)
+# G_family <- 20000 * 8 * 3
+# H <- sum(1 / (1:G_family))
+# cat(sprintf("hypotheses %d;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n", G_family, 0.05 / G_family, H, log(G_family) + 0.5772))
+
+#' **Explanation.** Defining the family is a scientific choice: adjusting within
+#' each cell type answers a different question from adjusting globally. State
+#' which you did.
+#'
+#' ## What to take away
+#'
+#' 1. Without correction, a list of "p < 0.05" genes can be mostly false.
+#' 2. FWER methods (Bonferroni, Holm) guard against any error; FDR methods (BH)
+#'    control the false share and keep power.
+#' 3. $\hat\pi_0$ and q-values recover power when many genes change.
+#' 4. Genes near the threshold are much more likely false than the FDR suggests.
+#' 5. Filter only on statistics independent of the null p-values.
+#'
+#' **Next:** [Module 09](09_power_and_sample_size.nb.html).

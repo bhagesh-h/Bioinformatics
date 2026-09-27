@@ -1,41 +1,61 @@
 #!/usr/bin/env bash
-# Generate notebooks from the plain-text modules.
+# Build the notebook views of every module, WITH their outputs.
 #
-# Every module in this repository is authored ONCE, as a plain script:
+# Every module is authored once, as a plain script:
 #
 #   statsPy/**/*.py   jupytext "percent" format   (`# %%` cells, `# %% [markdown]`)
 #   statsR/**/*.R     knitr::spin format          (`#'` markdown, `#+` chunk options)
 #
-# The script is the source of truth: it is what the test runners execute and
-# what you edit. This tool renders the notebook views of those same files, so
-# the two can never drift apart. Notebooks are regenerated, never hand-edited.
+# This tool turns each script into a notebook and then EXECUTES it, so the
+# notebook you open already contains every printed table and every figure,
+# drawn under the cell that made it. You can read it like a book and re-run
+# any cell to experiment.
 #
-# Everything runs inside Docker; nothing is installed on the host.
+#   Python  ->  statsPy/notebooks/<track>/<module>.ipynb   (outputs embedded)
+#   R       ->  statsR/notebooks/<track>/<module>.Rmd      (source)
+#               statsR/notebooks/<track>/<module>.nb.html  (R Notebook with
+#                                                           outputs; open it in
+#                                                           a browser or RStudio)
+#
+# Figures are ALSO saved as PNG files under results/python/<module>/ and
+# results/r/<module>/ at the root of
+# the repository, so you can find them outside the notebook too.
+#
+# Everything runs inside Docker, as your own user, so nothing it writes is
+# owned by root. Nothing is installed on the host.
 #
 # Usage:
-#   tools/build_notebooks.sh          # both languages
-#   tools/build_notebooks.sh python   # Python -> .ipynb only
-#   tools/build_notebooks.sh r        # R -> .Rmd only
+#   tools/build_notebooks.sh                    # both languages, executed
+#   tools/build_notebooks.sh python             # one language
+#   tools/build_notebooks.sh r F4               # one language, modules matching F4
+#   tools/build_notebooks.sh all "" --no-execute   # convert only (fast)
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LANG_FILTER="${1:-all}"
+MATCH="${2:-}"
+EXECUTE=1
+for a in "$@"; do [ "$a" = "--no-execute" ] && EXECUTE=0; done
 PY_IMAGE="learn-stats-py:1.0"
 R_IMAGE="learn-stats-r:1.0"
+AS_ME=(--user "$(id -u):$(id -g)" -e HOME=/tmp -e MPLCONFIGDIR=/tmp)
 built=0; failed=0
 
+keep() { [ -z "$MATCH" ] || [[ "$(basename "$1")" == *"$MATCH"* ]]; }
+
 if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = python ]; then
-  echo "Python: .py (jupytext percent) -> .ipynb"
+  echo "Python: .py -> .ipynb$([ $EXECUTE = 1 ] && echo ' (executed)')"
   for sub in foundations core bioinformatics exercises; do
     [ -d "$ROOT/statsPy/$sub" ] || continue
     mkdir -p "$ROOT/statsPy/notebooks/$sub"
     for f in "$ROOT/statsPy/$sub"/*.py; do
-      [ -e "$f" ] || continue
-      rel="${f#$ROOT/}"
-      base="$(basename "${f%.py}")"
+      [ -e "$f" ] || continue; keep "$f" || continue
+      rel="${f#$ROOT/}"; base="$(basename "${f%.py}")"
       out="statsPy/notebooks/$sub/$base.ipynb"
-      # --to ipynb converts without executing: the learner runs the cells.
-      if docker run --rm -v "$ROOT":/work -w /work "$PY_IMAGE" \
-           jupytext --to ipynb --output "$out" "$rel" >/dev/null 2>&1; then
+      cmd="jupytext --to ipynb --output '$out' '$rel' >/dev/null"
+      [ $EXECUTE = 1 ] && cmd="$cmd && jupyter nbconvert --to notebook --execute --inplace \
+        --ExecutePreprocessor.timeout=1800 '$out' >/dev/null 2>&1"
+      if docker run --rm "${AS_ME[@]}" -v "$ROOT":/work -w /work "$PY_IMAGE" \
+           bash -c "$cmd" >/dev/null 2>&1; then
         printf '  %-58s -> %s\n' "$rel" "$out"; built=$((built + 1))
       else
         printf '  %-58s    FAILED\n' "$rel"; failed=$((failed + 1))
@@ -45,22 +65,23 @@ if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = python ]; then
 fi
 
 if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = r ]; then
-  echo "R: .R (knitr::spin) -> .Rmd"
+  echo "R: .R -> .Rmd$([ $EXECUTE = 1 ] && echo ' -> .nb.html (executed)')"
   for sub in foundations core bioinformatics exercises; do
     [ -d "$ROOT/statsR/$sub" ] || continue
     mkdir -p "$ROOT/statsR/notebooks/$sub"
     for f in "$ROOT/statsR/$sub"/*.R; do
-      [ -e "$f" ] || continue
-      rel="${f#$ROOT/}"
-      base="$(basename "${f%.R}")"
-      out="statsR/notebooks/$sub/$base.Rmd"
-      # knit = FALSE emits the .Rmd without running it, which is both fast and
-      # what we want: the learner executes the chunks in RStudio or via
-      # rmarkdown::render().
-      if docker run --rm -v "$ROOT":/work -w /work "$R_IMAGE" Rscript -e \
+      [ -e "$f" ] || continue; keep "$f" || continue
+      rel="${f#$ROOT/}"; base="$(basename "${f%.R}")"
+      rmd="statsR/notebooks/$sub/$base.Rmd"
+      render=""
+      [ $EXECUTE = 1 ] && render="rmarkdown::render('$rmd', output_format = \
+        rmarkdown::html_notebook(toc = TRUE, toc_float = TRUE), quiet = TRUE, \
+        envir = new.env());"
+      if docker run --rm "${AS_ME[@]}" -v "$ROOT":/work -w /work "$R_IMAGE" Rscript -e \
            "knitr::spin('$rel', knit = FALSE, format = 'Rmd'); \
-            file.rename(sub('[.]R$', '.Rmd', '$rel'), '$out')" >/dev/null 2>&1; then
-        printf '  %-58s -> %s\n' "$rel" "$out"; built=$((built + 1))
+            invisible(file.rename(sub('[.]R\$', '.Rmd', '$rel'), '$rmd')); $render" \
+           >/dev/null 2>&1; then
+        printf '  %-58s -> %s\n' "$rel" "$rmd"; built=$((built + 1))
       else
         printf '  %-58s    FAILED\n' "$rel"; failed=$((failed + 1))
       fi

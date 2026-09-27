@@ -1,306 +1,227 @@
 #' ---
 #' title: "Module 19 - Batch effects and unwanted variation"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 19: Batch effects and unwanted variation
+#'
 #' **Curriculum link:** `stats.md` -> Topic 19, equations (19.1)-(19.6)
+#' ([Topic 19](../../../stats.md#topic-19-batch-effects-and-unwanted-variation))
+#' **Assumes:** `11`, `17`.
+#'
+#' **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.nb.html) (reading order), or the applied modules from 20.
 #'
 #' ## What you will learn
 #'
-#' 1. The location-scale model (19.1) and a from-scratch ComBat-style
-#'    correction (19.2) -- including **why the design must be supplied**.
-#' 2. Identifiability (19.3): complete confounding is unfixable.
-#' 3. **Model-based adjustment (19.4) vs correcting the matrix.**
-#' 4. Surrogate variables (19.5) when batch is unrecorded.
-#' 5. The two-sided diagnostic: batch removal AND biology preservation.
-
-#+ setup, message = FALSE
-MODULE_NAME <- "19_batch_effects"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-
-#' ## 1. Simulating the location-scale model, eq. (19.1)
+#' | Statistics | R |
+#' |---|---|
+#' | the location-scale [batch effect](../../../glossary.md#batch-effect) model, eq. (19.1) | simulating a gene x sample matrix |
+#' | diagnosing with [PCA](../../../glossary.md#principal-component-analysis) before correcting | |
+#' | identifiability and confounded designs, eq. (19.3) | matrix rank |
+#' | a ComBat-style correction, with and without the design, eq. (19.2) | per-batch means and SDs |
+#' | adjusting in the model instead, eq. (19.4); surrogate variables, eq. (19.5) | |
 #'
-#' $$Y_{ijg}=\alpha_g+\mathbf x_j'\boldsymbol\beta_g+\gamma_{ig}+\delta_{ig}\varepsilon_{ijg}$$
+#' **Where this fits.** PCA and [clustering](../../../glossary.md#clustering) (17-18) often reveal batch before
+#' biology. This module models batch effects, shows when they can be corrected
+#' and when a confounded design cannot be rescued (Module 01), and prepares the
+#' applied modules, where batch is everywhere.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
+
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("19_batch_effects")
+set.seed(19)
+
+#' ## 1. The location-scale model
+#'
+#' For feature $g$ and sample $j$ in batch $i$ (eq. (19.1)):
+#'
+#' $$Y_{ijg} = \alpha_g + \mathbf{x}_j^\top\boldsymbol\beta_g + \gamma_{ig} + \delta_{ig}\varepsilon_{ijg}$$
+#'
+#' where $\alpha_g$ is the feature's baseline, $\mathbf x_j^\top\boldsymbol\beta_g$
+#' the biology (condition), $\gamma_{ig}$ a batch shift and $\delta_{ig}$ a batch
+#' scaling of the noise $\varepsilon$.
+#'
+#' **What this cell does.** Simulates 1,000 genes x 24 samples in 3 batches, a
+#' condition that changes 100 genes, crossed with batch (balanced design), and
+#' shows PCA before any correction. **Output:** a figure.
 
 #+ simulate
-header("1. A multi-batch experiment with known truth (19.1)")
-simulate_batches <- function(n_per_group = 12, G = 2000, n_de = 200, effect = 1.8,
-                             batch_shift = 1.5, batch_scale = 1.6, confounding = 0) {
-  n <- 2 * n_per_group
-  condition <- rep(c("ctrl", "trt"), each = n_per_group)
-  follow <- runif(n) < confounding
-  batch <- ifelse(follow, ifelse(condition == "ctrl", "b1", "b2"),
-                  sample(c("b1", "b2"), n, TRUE))
-  ## Guard against n_de > G (the identifiability demo below uses a small G).
-  n_de <- min(n_de, G)
-  alpha <- rnorm(G, 8, 1.5)
-  beta <- numeric(G); beta[seq_len(n_de)] <- effect * sample(c(-1, 1), n_de, TRUE)
-  gamma <- rnorm(G, 0, batch_shift)
-  delta <- exp(rnorm(G, 0, log(batch_scale)))
-  Y <- matrix(0, G, n)
-  for (j in seq_len(n)) {
-    shift <- if (batch[j] == "b2") gamma else 0
-    scl <- if (batch[j] == "b2") delta else 1
-    Y[, j] <- alpha + beta * (condition[j] == "trt") + shift + scl * rnorm(G)
-  }
-  dimnames(Y) <- list(sprintf("G%04d", seq_len(G)), sprintf("S%02d", seq_len(n)))
-  list(Y = Y, meta = data.frame(condition = condition, batch = batch,
-                                row.names = colnames(Y)),
-       truth = beta != 0)
+G <- 1000; nb <- 3; per <- 8
+batch <- rep(1:nb, each = per); cond <- rep(0:1, nb * per / 2)
+alpha <- rnorm(G, 8, 2); beta <- ifelse(1:G <= 100, 1, 0)
+gamma <- matrix(rnorm(nb * G), nb); delta <- matrix(runif(nb * G, 0.7, 1.5), nb)
+Y <- alpha + outer(beta, cond) + t(gamma[batch, ]) + t(delta[batch, ]) * matrix(rnorm(G * nb * per, 0, 0.5), G)
+pca2 <- function(M) prcomp(t(M))$x[, 1:2]
+pca_plot <- function(Z, title, cnd = cond) plot(Z, pch = c(19, 15, 17)[batch], col = COL[c("blue", "red")][cnd + 1], main = title, xlab = "PC1", ylab = "PC2")
+show_plot("pca_before", function() pca_plot(pca2(Y), "Before correction: batch (shape) dominates, condition (colour) hidden"), width = 6, height = 4.2)
+
+#' **What you see.** Samples cluster by batch (marker shape); condition (colour)
+#' is invisible. Always look at this plot, coloured by every [covariate](../../../glossary.md#covariate), before
+#' any test.
+#'
+#' ## 2. Identifiability
+#'
+#' With condition column $\mathbf A$ and batch columns $\mathbf B$, the design is
+#' (eq. (19.3)) $\mathbf{X} = [\mathbf{1}\ \mathbf{A}\ \mathbf{B}]$. If every
+#' control is in one batch and every treated sample in another, $\mathbf A$ is a
+#' combination of the $\mathbf B$ columns, the rank drops, and the condition effect
+#' is not identifiable. Partial [confounding](../../../glossary.md#confounder) inflates the SE by $\sqrt{\mathrm{VIF}}$
+#' (eq. (11.12)).
+#'
+#' **What this cell does.** Checks the rank for the balanced design and for a
+#' fully confounded one. **Output:** two ranks.
+
+#+ ident
+for (nm in c("balanced", "confounded")) {
+  cnd <- if (nm == "balanced") cond else as.integer(batch >= 2)
+  Xd <- cbind(1, cnd, batch == 2, batch == 3)
+  cat(sprintf("%-11s rank %d of %d\n", nm, qr(Xd)$rank, ncol(Xd)))
 }
-set.seed(1901)
-sim <- simulate_batches()
-print(table(sim$meta$condition, sim$meta$batch))
-cat(sprintf("\n  %d of %d genes are truly differential\n", sum(sim$truth), length(sim$truth)))
 
-#' ## 2. Diagnose before correcting: PC x metadata
-
-#+ diagnose
-header("2. Which factor dominates the variance?")
-pc_metadata_table <- function(Y, meta, n_pc = 4) {
-  pca <- prcomp(t(Y), center = TRUE)
-  pve <- pca$sdev^2 / sum(pca$sdev^2)
-  out <- data.frame(PC = 1:n_pc, PVE = pve[1:n_pc])
-  for (col in names(meta))
-    out[[col]] <- sapply(1:n_pc, function(j)
-      summary(lm(pca$x[, j] ~ factor(meta[[col]])))$r.squared)
-  list(tab = out, scores = pca$x, pve = pve)
-}
-d1 <- pc_metadata_table(sim$Y, sim$meta)
-print(format(d1$tab, digits = 3), row.names = FALSE)
-cat("\n  PC1 is dominated by BATCH. Build this table before interpreting\n")
-cat("  anything (stats.md eq. 17.6).\n")
-
-#' ## 3. Identifiability, eq. (19.3)
-
-#+ identifiability
-header("3. Complete vs partial confounding (19.3)")
-cat(sprintf("  %-14s%-26s%12s%18s%8s\n", "confounding", "cond x batch table",
-            "rank/ncol", "R^2(cond~batch)", "VIF"))
-for (conf in c(0, 0.5, 0.8, 1.0)) {
-  set.seed(1902 + round(conf*10))
-  s <- simulate_batches(confounding = conf, G = 50)
-  ct <- as.vector(table(s$meta$condition, s$meta$batch))
-  X <- model.matrix(~ factor(condition) + factor(batch), data = s$meta)
-  r2 <- suppressWarnings(cor(as.numeric(s$meta$condition == "trt"),
-                             as.numeric(s$meta$batch == "b2"))^2)
-  if (is.na(r2)) r2 <- 1
-  cat(sprintf("  %-14.1f%-26s%12s%18.3f%8s\n", conf, paste(ct, collapse = " "),
-              sprintf("%d/%d", qr(X)$rank, ncol(X)), r2,
-              if (r2 < 1) sprintf("%.2f", 1/(1-r2)) else "Inf"))
-}
-cat("\n  At confounding = 1.0 the design matrix is RANK DEFICIENT: the\n")
-cat("  condition effect is not estimable by ANY method. At 0.8 it is\n")
-cat("  estimable but the SE is inflated by sqrt(VIF).\n")
-
-#' ## 4. ComBat-style correction from scratch, eq. (19.2)
+#' **What you see.** In the confounded case the rank is 3 of 4 (with batches 2
+#' and 3 all treated the condition equals their sum): nothing can recover the
+#' condition effect. Design balanced experiments.
+#'
+#' ## 3. A ComBat-style correction, and why the design must go in
+#'
+#' The correction (eq. (19.2)) standardises each batch, *after* removing the
+#' biology the model knows about:
+#'
+#' $$Y^{*}_{ijg} = \frac{\hat\sigma_g}{\hat\delta_{ig}}\Big(Y_{ijg} - \hat\alpha_g - \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g - \hat\gamma_{ig}\Big) + \hat\alpha_g + \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g$$
+#'
+#' where hats are estimates, $\hat\sigma_g$ the pooled SD of feature $g$ and
+#' $\hat\delta_{ig}$ its SD within batch $i$. (Real ComBat also shrinks
+#' $\hat\gamma, \hat\delta$ across features.)
+#'
+#' **What this cell does.** Implements the correction (a) including condition in
+#' the model and (b) ignoring it, for an **unbalanced** design where batch 1 is
+#' mostly treated; compares the recovered condition effect for the 100 true genes.
+#' **Output:** a table and PCA after correction.
 
 #+ combat
-header("4. Location-scale correction, with and without the design (19.2)")
-combat_like <- function(Y, batch, mod = NULL) {
-  ## The non-empirical-Bayes core of ComBat, stats.md eq. (19.2). `mod` is the
-  ## BIOLOGICAL design; supplying it is what PROTECTS the biology.
-  batch <- factor(batch); levs <- levels(batch)
-  B <- model.matrix(~ batch - 1)
-  X <- if (is.null(mod)) B else cbind(B, mod)
-  coef <- qr.coef(qr(X), t(Y))
-  n_b <- ncol(B)
-  w <- as.numeric(table(batch)) / length(batch)
-  grand <- as.vector(w %*% coef[1:n_b,, drop = FALSE])
-  bio <- if (is.null(mod)) 0 else mod %*% coef[-(1:n_b),, drop = FALSE]
-  fitted <- X %*% coef
-  resid <- t(Y) - fitted
-  pooled_var <- colSums(resid^2) / (nrow(X) - ncol(X))
-  Ystar <- Y
-  for (l in levs) {
-    sel <- batch == l
-    delta <- sqrt(pmax(colMeans(resid[sel,, drop = FALSE]^2) /
-                         pmax(pooled_var, 1e-12), 1e-12))
-    centred <- sweep(t(Y[, sel, drop = FALSE]) - fitted[sel,, drop = FALSE], 2, delta, "/")
-    add <- sweep(centred, 2, grand, "+")
-    if (!is.null(mod)) add <- add + bio[sel,, drop = FALSE]
-    Ystar[, sel] <- t(add)
-  }
-  Ystar
+cond_u <- c(rep(1, 6), rep(0, 2), rep(0:1, 4), rep(0, 6), rep(1, 2))
+Yu <- alpha + outer(beta, cond_u) + t(gamma[batch, ]) + t(delta[batch, ]) * matrix(rnorm(G * 24, 0, 0.5), G)
+combat <- function(Ymat, cnd, use_design = TRUE) {
+  Xd <- if (use_design) cbind(1, cnd) else matrix(1, 24, 1)
+  Xb <- cbind(Xd, sapply(2:nb, function(b_) as.numeric(batch == b_)))
+  coef <- qr.solve(Xb, t(Ymat))
+  bio <- Xd %*% coef[1:ncol(Xd), , drop = FALSE]; R <- t(Ymat) - Xb %*% coef
+  out <- R
+  for (b_ in 1:nb) { m <- batch == b_; out[m, ] <- sweep(sweep(R[m, ], 2, apply(R[m, ], 2, sd), "/"), 2, apply(R, 2, sd), "*") }
+  t(out + bio)
 }
-de_test <- function(Y, meta) {
-  a <- Y[, meta$condition == "ctrl", drop = FALSE]
-  b <- Y[, meta$condition == "trt", drop = FALSE]
-  n1 <- ncol(a); n2 <- ncol(b)
-  m1 <- rowMeans(a); m2 <- rowMeans(b)
-  v1 <- apply(a, 1, var); v2 <- apply(b, 1, var)
-  se <- sqrt(v1/n1 + v2/n2)
-  df <- (v1/n1 + v2/n2)^2 / ((v1/n1)^2/(n1-1) + (v2/n2)^2/(n2-1))
-  2 * pt(abs((m1 - m2)/se), df, lower.tail = FALSE)
-}
-de_adjusted <- function(Y, meta) {                               # eq. (19.4)
-  X <- model.matrix(~ factor(condition) + factor(batch), data = meta)
-  coef <- qr.coef(qr(X), t(Y))
-  resid <- t(Y) - X %*% coef
-  dof <- nrow(X) - ncol(X)
-  s2 <- colSums(resid^2) / dof
-  se <- sqrt(s2 * chol2inv(qr.R(qr(X)))[2, 2])
-  2 * pt(abs(coef[2, ] / se), dof, lower.tail = FALSE)
-}
-evaluate <- function(pv, truth, label) {
-  q <- p.adjust(pv, "BH"); rej <- q < 0.05
-  tp <- sum(rej & truth); fp <- sum(rej & !truth)
-  cat(sprintf("  %-40s%7d%7d%7d%10.2f%8.3f\n", label, sum(rej), tp, fp,
-              tp/sum(truth), fp/max(sum(rej), 1)))
-}
-compare_all <- function(conf, seed) {
-  set.seed(seed)
-  s <- simulate_batches(confounding = conf)
-  bio <- model.matrix(~ factor(condition), data = s$meta)[, 2, drop = FALSE]
-  cat(sprintf("\n  --- confounding = %.1f;  cond x batch table = %s ---\n", conf,
-              paste(as.vector(table(s$meta$condition, s$meta$batch)), collapse = " ")))
-  cat(sprintf("  %-40s%7s%7s%7s%10s%8s\n", "analysis", "rej", "TP", "FP", "sens", "FDP"))
-  evaluate(de_test(s$Y, s$meta), s$truth, "no correction, no adjustment")
-  evaluate(de_test(combat_like(s$Y, s$meta$batch, NULL), s$meta), s$truth,
-           "matrix corrected WITHOUT the design")
-  evaluate(de_test(combat_like(s$Y, s$meta$batch, bio), s$meta), s$truth,
-           "matrix corrected WITH the design")
-  evaluate(de_adjusted(s$Y, s$meta), s$truth, "batch IN THE MODEL (19.4)")
-  s
-}
-invisible(compare_all(0, 1901))
-sim_c <- compare_all(0.6, 1911)
-cat("\n  Read the two blocks together:\n")
-cat("   * BALANCED: every strategy works. Removing batch means cannot touch\n")
-cat("     the condition effect because the two are ORTHOGONAL. This is the\n")
-cat("     strongest argument for balanced allocation at the design stage.\n")
-cat("   * CONFOUNDED: correcting WITHOUT the design strips out real biology.\n")
-cat("     Supplying the design, or adjusting in the model, protects it.\n")
-cat("\n  Look at the FDP column in the confounded block. Model-based adjustment\n")
-cat("  holds FDP near nominal while the corrected MATRIX overshoots: the\n")
-cat("  correction was ESTIMATED, and a corrected matrix discards that\n")
-cat("  uncertainty. Correct the matrix for VISUALISATION; adjust in the model\n")
-cat("  for INFERENCE.\n")
+eff <- function(M) mean(rowMeans(M[1:100, cond_u == 1]) - rowMeans(M[1:100, cond_u == 0]))
+show_table(data.frame(data = c("uncorrected", "corrected with the design", "corrected ignoring the design"),
+                      mean_estimated_effect = c(eff(Yu), eff(combat(Yu, cond_u)), eff(combat(Yu, cond_u, FALSE)))))
+show_plot("pca_after", function() {
+  par(mfrow = c(1, 2))
+  pca_plot(pca2(combat(Y, cond)), "Balanced design, corrected with design")
+  pca_plot(pca2(combat(Yu, cond_u, FALSE)), "Unbalanced, corrected WITHOUT design", cond_u)
+}, width = 11, height = 4)
 
-#' ## 5. Surrogate variables when batch is unrecorded, eq. (19.5)
+#' **What you see.** With the design in the correction the effect is recovered
+#' (about 1). Ignoring the design in an unbalanced experiment removes part of the
+#' biology along with the batch, shrinking the effect. And even a good correction
+#' understates uncertainty: prefer adjusting in the model for testing.
+#'
+#' ## 4. Adjusting in the model, and surrogate variables
+#'
+#' Include batch as a covariate (eq. (19.4)); if batch is unrecorded, estimate it
+#' from the [residuals](../../../glossary.md#residual) (eq. (19.5)):
+#'
+#' $$\mathbb{E}[Y_{g}] = \beta_{0g} + \beta_{1g}\,\text{condition} + \sum_{b}\gamma_{bg}\,\mathbb{1}\{\text{batch}=b\}, \qquad \mathbf{R} = \mathbf{Y} - \hat{\mathbf{Y}}_{\text{bio}} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$$
+#'
+#' where the top right singular vectors of the residual matrix $\mathbf R$
+#' (patterns across samples) are the surrogate variables.
+#'
+#' **What this cell does.** Fits, for each of the 100 true genes, $y \sim$
+#' condition, $y \sim$ condition + batch, and $y \sim$ condition + 2 surrogate
+#' variables; compares the average t statistic. Then plots the first surrogate
+#' variable against the true batch. **Output:** a table and a figure.
 
 #+ sva
-header("5. Estimating unrecorded batch as surrogate variables (19.5)")
-set.seed(1903)
-s2 <- simulate_batches()
-bio2 <- model.matrix(~ factor(condition), data = s2$meta)
-coef_bio <- qr.coef(qr(bio2), t(s2$Y))
-R <- t(s2$Y) - bio2 %*% coef_bio                                 # eq. (19.5)
-sv <- svd(R)
-SV <- sv$u[, 1, drop = FALSE]
-hidden <- as.numeric(s2$meta$batch == "b2")
-cat(sprintf("  |correlation(SV1, true hidden batch)| = %.4f\n", abs(cor(SV[,1], hidden))))
-cat(sprintf("  residual variance explained by SV1    = %.1f%%\n",
-            100 * sv$d[1]^2 / sum(sv$d^2)))
-de_with_sv <- function(Y, bio, svs) {
-  X <- cbind(1, bio, svs)
-  coef <- qr.coef(qr(X), t(Y))
-  resid <- t(Y) - X %*% coef
-  dof <- nrow(X) - ncol(X)
-  se <- sqrt((colSums(resid^2)/dof) * chol2inv(qr.R(qr(X)))[2, 2])
-  2 * pt(abs(coef[2, ]/se), dof, lower.tail = FALSE)
+mean_t <- function(extra) {
+  Xd <- cbind(1, cond_u, extra)
+  mean(sapply(1:100, function(g) { f <- lm.fit(Xd, Yu[g, ]); s2 <- sum(f$residuals^2) / (24 - ncol(Xd))
+    f$coefficients[2] / sqrt(s2 * solve(crossprod(Xd))[2, 2]) }))
 }
-cat(sprintf("\n  %-40s%7s%7s%7s%10s%8s\n", "analysis", "rej", "TP", "FP", "sens", "FDP"))
-evaluate(de_test(s2$Y, s2$meta), s2$truth, "ignore the hidden batch")
-evaluate(de_with_sv(s2$Y, bio2[, 2], SV), s2$truth, "adjust for 1 surrogate variable")
-evaluate(de_adjusted(s2$Y, s2$meta), s2$truth, "adjust for the TRUE batch (oracle)")
-#' The sensitivity column is not enough. Check the calibration directly, on
-#' the features we KNOW are null, and check that the SV has not simply
-#' absorbed the biology.
-null_rate <- function(pv) mean(pv[!s2$truth] < 0.05)
-cat(sprintf("\n  among features that are truly NULL, rate of p < 0.05:\n"))
-cat(sprintf("    adjusting for the surrogate variable : %.3f   <- should be 0.05\n",
-            null_rate(de_with_sv(s2$Y, bio2[, 2], SV))))
-cat(sprintf("    adjusting for the TRUE batch (oracle): %.3f\n",
-            null_rate(de_adjusted(s2$Y, s2$meta))))
-cat(sprintf("    corr(SV1, biology) = %.4f   (so it is NOT stealing signal)\n",
-            abs(cor(SV[, 1], bio2[, 2]))))
-cat("
-  Here the surrogate variable recovers most of what knowing the true batch
-  would have given, and the null calibration holds. Do not generalise that:
-  it held because this SV is an almost perfect proxy for the hidden batch.
+Xbio <- cbind(1, cond_u)
+Rres <- Yu - t(Xbio %*% qr.solve(Xbio, t(Yu)))
+sv <- svd(Rres - rowMeans(Rres))$v[, 1:2]
+show_table(data.frame(model = c("condition only", "condition + batch", "condition + 2 surrogate variables"),
+                      mean_t_true_genes = c(mean_t(NULL), mean_t(cbind(batch == 2, batch == 3)), mean_t(sv))))
+show_plot("surrogate", function() {
+  plot(1:24, sv[, 1], pch = 19, col = COL[c("blue", "orange", "green")][batch], xlab = "sample", ylab = "surrogate variable 1",
+       main = "The first SV recovers the unrecorded batch (colour)")
+}, width = 6, height = 3.5)
 
-  The SV was ESTIMATED from these very residuals, as their leading component,
-  and is then used as though it were a known covariate. When the estimate is
-  poorer, that plug-in removes more variance per gene than a fixed covariate
-  would, the residual variance comes out too small, and the false positive
-  rate climbs - the Python version of this module lands at 0.203 against a
-  nominal 0.05 on its own draw. It is section 4's lesson in a new costume: a
-  quantity you estimated carries uncertainty, and treating it as observed
-  throws that uncertainty away.
-
-  So always run the two checks above rather than assuming, decide the number
-  of SVs by a principled rule rather than by eye, and prefer an implementation
-  that accounts for the estimation (sva's iterative reweighting) over a
-  hand-rolled plug-in like this one.
-
-  RUV is the alternative, using NEGATIVE CONTROL features (eq. 19.6) - valid
-  only if those controls really are unaffected by the biology, an assumption
-  to defend.\n")
-
-#' ## 6. The two-sided diagnostic
-
-#+ two-sided
-header("6. Batch removal AND biology preservation")
-bio_c <- model.matrix(~ factor(condition), data = sim_c$meta)[, 2, drop = FALSE]
-knn_mixing <- function(Y, meta, k = 5) {
-  D <- as.matrix(dist(t(Y))); diag(D) <- Inf
-  b <- meta$batch
-  mean(sapply(seq_along(b), function(i) mean(b[order(D[i, ])[1:k]] != b[i])))
-}
-cat("  (using the PARTIALLY CONFOUNDED dataset, where the choice matters)\n")
-cat(sprintf("  %-40s%15s%14s%12s%14s\n", "matrix", "PC1 R^2 batch", "PC1 R^2 cond",
-            "kNN mixing", "true-DE sens"))
-for (row_ in list(list("uncorrected", sim_c$Y),
-                  list("corrected WITHOUT design", combat_like(sim_c$Y, sim_c$meta$batch, NULL)),
-                  list("corrected WITH design", combat_like(sim_c$Y, sim_c$meta$batch, bio_c)))) {
-  M <- row_[[2]]
-  pcm <- pc_metadata_table(M, sim_c$meta, n_pc = 1)$tab
-  q <- p.adjust(de_test(M, sim_c$meta), "BH")
-  cat(sprintf("  %-40s%15.3f%14.3f%12.3f%14.2f\n", row_[[1]],
-              pcm$batch[1], pcm$condition[1], knn_mixing(M, sim_c$meta),
-              sum(q < 0.05 & sim_c$truth)/sum(sim_c$truth)))
-}
-cat("\n  Read the columns against each other. The design-BLIND correction wins\n")
-cat("  on every 'batch removal' metric - PC1 batch R^2 of 0.000 and near-\n")
-cat("  perfect kNN mixing - and yet recovers ZERO true genes. It scored best\n")
-cat("  on the thing that is easy to measure while destroying the thing you\n")
-cat("  cared about. The design-aware correction leaves some batch structure\n")
-cat("  behind and keeps the biology.\n")
-cat("\n  That asymmetry is the whole lesson: a mixing metric ALONE rewards\n")
-cat("  overcorrection. Always report a biology-preservation metric beside it\n")
-cat("  (stats.md Topic 19).\n")
-
-#' ## 7. Figure
-
-#+ figure
-png(file.path(OUT, "batch_effects.png"), width = 1400, height = 430, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-for (row_ in list(list("uncorrected (confounded)", sim_c$Y),
-                  list("corrected WITHOUT design", combat_like(sim_c$Y, sim_c$meta$batch, NULL)),
-                  list("corrected WITH design", combat_like(sim_c$Y, sim_c$meta$batch, bio_c)))) {
-  pcm <- pc_metadata_table(row_[[2]], sim_c$meta)
-  plot(pcm$scores[, 1], pcm$scores[, 2], asp = 1,
-       pch = c(16, 17)[factor(sim_c$meta$batch)],
-       col = c("steelblue", "firebrick")[factor(sim_c$meta$condition)], cex = 1.3,
-       xlab = sprintf("PC1 (%.0f%%)", 100*pcm$pve[1]),
-       ylab = sprintf("PC2 (%.0f%%)", 100*pcm$pve[2]), main = row_[[1]])
-}
-legend("topright", c("b1", "b2", "ctrl", "trt"), pch = c(16, 17, 15, 15),
-       col = c("black", "black", "steelblue", "firebrick"), bty = "n", cex = 0.6)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "batch_effects.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 19)
+#' **What you see.** Ignoring batch leaves its variation in the residuals and
+#' weakens the tests; adding batch (or surrogate variables, when batch is
+#' unknown) restores [power](../../../glossary.md#power). The first surrogate variable separates the three
+#' batches without being told.
 #'
-#' 1. **Prevent**: randomise across batches, balance conditions within batch,
-#'    include bridging samples, record every processing variable.
-#' 2. **Diagnose before correcting.** If completely confounded, stop and say so.
-#' 3. Adjust in the model (19.4) for INFERENCE; correct the matrix (19.2) only
-#'    for VISUALISATION -- and keep it inside CV folds (Module 31).
-#' 4. Always evaluate BOTH batch removal and biology preservation.
+#' # Problems
 #'
-#' **Next:** `28a_survival_and_longitudinal.R`
+#' ## Problem 1: How much does partial confounding cost?
+#'
+#' **Your task.** With condition regressed on batch giving $R^2 = 0.8$, compute the
+#' [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
+#'
+#' **What you should see.** VIF 5, SE 2.24 times larger.
+
+#+ problem1
+exercise({
+  R2 <- 0.8
+  vif <- 1 / (1 - .___)
+  cat(sprintf("VIF = %.1f;  SE inflated %.2fx\n", vif, sqrt(.___)))
+})
+## SOLUTION (uncomment to check)
+# R2 <- 0.8
+# vif <- 1 / (1 - R2)
+# cat(sprintf("VIF = %.1f;  SE inflated %.2fx\n", vif, sqrt(vif)))
+
+#' **Explanation.** Partial confounding is recoverable but expensive; full
+#' confounding ($R^2 = 1$) is not recoverable at all.
+#'
+#' ## Problem 2: Correlate the surrogate variable with batch
+#'
+#' **Your task.** Compute the $R^2$ of the first surrogate variable on batch
+#' (one-way [ANOVA](../../../glossary.md#anova): [variance](../../../glossary.md#variance) of the batch means of SV1 over the variance of SV1).
+#'
+#' **What you should see.** Close to 1.
+
+#+ problem2
+exercise({
+  sv1 <- sv[, 1]
+  cat(sprintf("R^2 of SV1 on batch: %.3f\n", summary(lm(sv1 ~ factor(.___)))$r.squared))
+})
+## SOLUTION (uncomment to check)
+# sv1 <- sv[, 1]
+# cat(sprintf("R^2 of SV1 on batch: %.3f\n", summary(lm(sv1 ~ factor(batch)))$r.squared))
+
+#' **Explanation.** SVA recovers batch structure from the data; validate it
+#' against any recorded technical metadata before trusting it.
+#'
+#' ## What to take away
+#'
+#' 1. Diagnose first: PCA coloured by every covariate.
+#' 2. A confounded design cannot be corrected; balance batches across conditions.
+#' 3. Corrections must include the biological design, or they remove biology.
+#' 4. For inference, adjust for batch in the model; correct the matrix only for
+#'    visualisation and clustering.
+#' 5. Surrogate variables estimate unrecorded batches.
+#'
+#' **Next:** [Module 28a](28a_survival_and_longitudinal.nb.html).

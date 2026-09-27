@@ -11,389 +11,242 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Applied 44: Power and design for omics experiments
 #
 # **Curriculum link:** `stats.md` -> Topic 44, equations (44.1)-(44.3)
-# **Core modules used:** 01, 09, 40, 21
+# ([Topic 44](../../../stats.md#topic-44-power-and-design-for-omics-experiments))
+# **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 09 (power), 21 (pseudobulk), 40 (simulation)
 #
-# ## The question
+# **Next:** [Applied 45 Longitudinal causal inference](45_longitudinal_causal.ipynb).
 #
-# Fixed budget. How many donors, how many cells per donor, how deep?
+# **The question.** Given a fixed budget, how many donors, how many cells per
+# donor, and how deep? The answer depends on the [estimand](../../../glossary.md#estimand).
 #
-# ## A refinement to Module 01
+# ## What you will learn
 #
-# Module 01 showed that sub-samples hit a floor at $\sigma_d^2/n$ and concluded
-# that replicates buy power and sub-samples do not. That is correct. This
-# module locates the floor, and the location changes the practical advice: in
-# scRNA-seq the per-cell noise is so large that cells DO buy power, steeply,
-# until they suddenly stop.
+# | Statistics | Python |
+# |---|---|
+# | the [variance](../../../glossary.md#variance) of a [pseudobulk](../../../glossary.md#pseudobulk) mean, eq. (44.1) | evaluating a formula on a grid |
+# | simulated [power](../../../glossary.md#power) over donors x cells | vectorised simulation; heatmaps |
+# | cost and the budget line, eq. (44.2) | optimising along a constraint |
+# | observing a rare cell type, eq. (44.3) | [binomial](../../../glossary.md#binomial-distribution) probabilities |
+#
+# **Where this fits.** Having analysed many assays, we return to design
+# (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth
+# for the question you actually care about.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-import warnings
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "44_power_and_design_for_omics"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
+OUT = setup("44_power_and_design_for_omics")
 rng = np.random.default_rng(44)
 
 # %% [markdown]
-# ## 1. Where the floor actually is, eq. (44.1)
-
-# %%
-header("1. Var(pseudobulk mean) = sigma_d^2/n + sigma_c^2/(nm)  (44.1)")
-
-SD_DONOR = 0.30          # biological variation between donors, log scale
-print(f"  donor SD = {SD_DONOR}. The per-cell SD depends on the gene's counts.\n")
-print(f"  {'cells/donor':<14}" + "".join(f"{f'sigma_c={s}':>14}" for s in (0.5, 1.5, 4.0)))
-for m in (1, 5, 20, 100, 500, 2000):
-    row = ""
-    for sc in (0.5, 1.5, 4.0):
-        v = SD_DONOR ** 2 / 8 + sc ** 2 / (8 * m)
-        row += f"{np.sqrt(v):>14.4f}"
-    print(f"  {m:<14}{row}")
-print(f"\n  floor (m -> infinity), n = 8 donors: {SD_DONOR/np.sqrt(8):.4f}")
-
-print("""
-  Read across a row and then down a column. With a well-measured gene
-  (sigma_c = 0.5) the floor is reached by about 20 cells and extra cells are
-  wasted, which is the Module 01 conclusion.
-
-  With a lowly expressed gene (sigma_c = 4.0) you are still far above the
-  floor at 500 cells per donor. For that gene, cells are the binding
-  constraint, not donors.
-
-  Both statements are eq. (44.1). Which one applies depends on the gene, and a
-  real experiment contains both kinds at once.""")
-
-# %% [markdown]
-# ## 2. Simulated power across the three-way design
-
-# %%
-header("2. Power over donors, cells and depth")
-
-
-def power_pseudobulk(n_donors, n_cells, depth, effect=0.5, n_sim=400, seed=0):
-    """Simulate a two-group pseudobulk comparison.
-
-    Per-cell counts are Poisson with mean proportional to depth, so the
-    per-cell measurement noise falls as depth rises. Donor effects are the
-    irreducible biological variation."""
-    r = np.random.default_rng(seed)
-    hits = 0
-    for _ in range(n_sim):
-        vals = []
-        for grp in (0, 1):
-            donor_mean = r.normal(grp * effect, SD_DONOR, n_donors)
-            lam = np.exp(donor_mean)[:, None] * depth
-            counts = r.poisson(lam, size=(n_donors, n_cells))
-            # Pseudobulk: sum counts per donor, then log.
-            vals.append(np.log(counts.sum(1) + 1) - np.log(n_cells * depth))
-        hits += st.ttest_ind(vals[1], vals[0]).pvalue < 0.05
-    return hits / n_sim
-
-
-print(f"  effect = 0.5 on the log scale, depth = 1.0 (a moderately expressed gene)\n")
-print(f"  {'donors':<9}" + "".join(f"{f'{m} cells':>12}" for m in (5, 20, 100, 500)))
-for nd in (3, 5, 8, 15):
-    row = "".join(f"{power_pseudobulk(nd, m, 1.0, seed=nd*10+m):>12.2f}"
-                  for m in (5, 20, 100, 500))
-    print(f"  {nd:<9}{row}")
-
-print("""
-  Read ACROSS: cells help, and then they stop helping. Read DOWN: donors keep
-  helping all the way.
-
-  The plateau is the floor from eq. (44.1). Past it, sequencing more cells
-  from the same people adds cost and no information about the between-group
-  difference. Before it, cells are genuinely buying power.
-
-  The practical question is therefore not 'cells or donors' but 'where is the
-  plateau for the genes I care about', and that depends on their expression.""")
-
-# %% [markdown]
-# ## 3. The same table for a lowly expressed gene
-
-# %%
-header("3. Depth moves the plateau")
-
-print(f"  {'depth':<9}" + "".join(f"{f'{m} cells':>12}" for m in (5, 20, 100, 500)))
-for dp in (0.1, 0.5, 2.0):
-    row = "".join(f"{power_pseudobulk(6, m, dp, seed=int(dp*100)+m):>12.2f}"
-                  for m in (5, 20, 100, 500))
-    print(f"  {dp:<9.1f}{row}")
-
-print("""
-  At low depth the gene is barely detected per cell, so the per-cell noise is
-  enormous and more cells keep helping well past 100. At high depth the
-  plateau arrives early.
-
-  This is the trade behind the standard advice that SHALLOW sequencing of MANY
-  cells usually beats deep sequencing of few: for a fixed number of reads,
-  spreading them over more cells reduces the sampling term in (44.1) faster
-  than it raises per-cell precision. The advice is empirical, and it follows
-  from this table rather than from a principle.""")
-
-# %% [markdown]
-# ## 4. Cost, eq. (44.2)
-
-# %%
-header("4. Optimising under a budget (44.2)")
-
-C_DONOR, C_CELL = 1200.0, 0.30             # currency per donor, per cell
-BUDGET = 20000.0
-print(f"  budget {BUDGET:,.0f}; donor costs {C_DONOR:.0f}, cell costs {C_CELL}")
-print("  Every row spends the whole budget. Two genes, same design.\n")
-print(f"  {'donors':<9}{'cells each':>12}{'total cost':>13}"
-      f"{'power, well-measured':>22}{'power, lowly expr.':>22}")
-grid = [3, 5, 7, 9, 11, 13, 15, 16]
-pw_hi, pw_lo = {}, {}
-for nd in grid:
-    m = int((BUDGET / nd - C_DONOR) / C_CELL)
-    if m < 5:
-        continue
-    pw_hi[nd] = power_pseudobulk(nd, min(m, 2000), 1.0, n_sim=300, seed=nd)
-    pw_lo[nd] = power_pseudobulk(nd, min(m, 20000), 0.02, n_sim=300,
-                                 seed=nd + 500)
-    cost = nd * (C_DONOR + m * C_CELL)
-    print(f"  {nd:<9}{m:>12,}{cost:>13,.0f}{pw_hi[nd]:>22.2f}{pw_lo[nd]:>22.2f}")
-print(f"\n  best design, well-measured gene : {max(pw_hi, key=pw_hi.get)} donors")
-print(f"  best design, lowly expressed gene: {max(pw_lo, key=pw_lo.get)} donors")
-
-print("""
-  The two genes want different designs out of the same money.
-
-  For the WELL-MEASURED gene the plateau from eq. (44.1) arrives after a few
-  dozen cells, so every design on this table already clears it. Cells beyond
-  that buy nothing, donors buy everything, and the best designs sit at the far
-  edge of the table, where cells are an afterthought. This is Module 01's
-  advice, and here it is correct.
-
-  For the LOWLY EXPRESSED gene the plateau is thousands of cells away. Power
-  rises with donors at first, peaks, and then FALLS: past the peak, each extra
-  donor takes so much money from the cell budget that every donor is measured
-  too badly to be worth having. That is a genuinely interior optimum, and no
-  rule of thumb would have found it.
-
-  Note this optimum is for ONE estimand, differential expression between
-  groups. The next section shows a different estimand with a different
-  optimum, using exactly the same money.""")
-
-# %% [markdown]
-# ## 5. A different question, a different design, eq. (44.3)
-
-# %%
-header("5. Detecting a rare cell type (44.3)")
-
-print(f"  P(at least one cell of a type at frequency q) = 1 - (1-q)^m\n")
-print(f"  {'cells/donor':<14}" + "".join(f"{f'q={q}':>12}" for q in (0.05, 0.01, 0.002)))
-for m in (20, 100, 500, 2000, 5000):
-    row = "".join(f"{1 - (1-q)**m:>12.3f}" for q in (0.05, 0.01, 0.002))
-    print(f"  {m:<14}{row}")
-
-print("""
-  For a type at 0.2% frequency you need thousands of cells per donor just to
-  SEE it, and seeing one cell is not the same as quantifying it: to estimate
-  its abundance you need enough cells for the count to be stable.
-
-  Compare with section 2, where 100 cells per donor was already past the
-  plateau. Same money, opposite advice, because the estimand changed.
-
-  This is the practical reason design questions cannot be answered generically.
-  'How many cells should I sequence' has no answer until someone says what the
-  experiment is for.""")
-
-# %% [markdown]
-# ## 6. Simulate the actual pipeline, not a formula
-
-# %%
-header("6. Closed-form power versus the pipeline you will run")
-
-# Closed-form: two-sample t-test on donor means with known variance.
-def closed_form_power(nd, m, effect=0.5, sc=1.2):
-    var = SD_DONOR ** 2 + sc ** 2 / m
-    se = np.sqrt(2 * var / nd)
-    ncp = effect / se
-    crit = st.t.ppf(0.975, 2 * nd - 2)
-    return 1 - st.nct.cdf(crit, 2 * nd - 2, ncp) + st.nct.cdf(-crit, 2 * nd - 2, ncp)
-
-
-print(f"  {'donors':<9}{'cells':<9}{'closed form':>14}{'simulated pipeline':>21}")
-for nd, m in ((4, 50), (6, 50), (6, 200), (10, 200)):
-    print(f"  {nd:<9}{m:<9}{closed_form_power(nd, m):>14.2f}"
-          f"{power_pseudobulk(nd, m, 1.0, n_sim=400, seed=nd*m):>21.2f}")
-
-print("""
-  The closed form is in the right region but not reliable at small n, because
-  it assumes a variance structure the pipeline does not exactly have: the
-  pseudobulk log transform, the Poisson sampling and the estimated variance
-  all matter.
-
-  For a design that will be analysed with DESeq2, a mixed model or a
-  pseudobulk pipeline, simulate THAT pipeline. A power calculation for a test
-  you are not going to run is a number, not a plan. This is the ADEMP
-  discipline of Module 40 applied to design.""")
-
-# %% [markdown]
-# ## 7. Figure
-
-# %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-ms = np.array([1, 2, 5, 10, 20, 50, 100, 300, 1000, 3000])
-for sc, colour in ((0.5, "steelblue"), (1.5, "darkorange"), (4.0, "firebrick")):
-    ax[0].plot(ms, np.sqrt(SD_DONOR**2 / 8 + sc**2 / (8 * ms)), "o-", color=colour,
-               label=f"$\\sigma_c$ = {sc}")
-ax[0].axhline(SD_DONOR / np.sqrt(8), color="black", ls="--", lw=1, label="floor")
-ax[0].set_xscale("log"); ax[0].set_xlabel("cells per donor")
-ax[0].set_ylabel("SE of the group mean")
-ax[0].set_title("Eq. (44.1): where the floor is"); ax[0].legend(fontsize=7)
-
-for nd, colour in ((3, "firebrick"), (6, "darkorange"), (12, "steelblue")):
-    pw = [power_pseudobulk(nd, m, 1.0, n_sim=200, seed=nd + m) for m in (5, 20, 100, 500)]
-    ax[1].plot((5, 20, 100, 500), pw, "o-", color=colour, label=f"{nd} donors")
-ax[1].set_xscale("log"); ax[1].set_xlabel("cells per donor"); ax[1].set_ylabel("power")
-ax[1].set_title("Cells plateau, donors do not"); ax[1].legend(fontsize=8)
-
-mm = np.logspace(1, 4, 40)
-for q, colour in ((0.05, "steelblue"), (0.01, "darkorange"), (0.002, "firebrick")):
-    ax[2].plot(mm, 1 - (1 - q) ** mm, color=colour, lw=2, label=f"q = {q}")
-ax[2].set_xscale("log"); ax[2].set_xlabel("cells per donor")
-ax[2].set_ylabel("P(cell type observed)")
-ax[2].set_title("Eq. (44.3): a different estimand"); ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "omics_power.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'omics_power.png')}")
-
-# %% [markdown]
-# # PROBLEMS
+# ## 1. Where the floor is
 #
-# ### Problem 1: Spend a fixed budget three ways
+# With $n$ donors, $m$ cells per donor, donor-to-donor variance $\sigma_d^2$
+# and per-cell noise $\sigma_c^2$ (eq. (44.1)):
 #
-# With the same money, find the best design for (a) differential expression,
-# (b) finding a 1% cell type, and (c) quantifying a lowly expressed gene.
+# $$\operatorname{Var}(\bar Y) = \frac{\sigma_d^2}{n} + \frac{\sigma_c^2}{nm}$$
+#
+# Cells shrink only the second term; the floor $\sigma_d^2/n$ moves only with
+# donors. How many cells it takes to reach the floor depends on $\sigma_c^2$,
+# which is large for lowly expressed genes (a cell's count is a tiny, noisy
+# sample). On the log scale, $\sigma_c^2 \approx 1/\lambda + \phi$ for a gene
+# with $\lambda$ counts per cell and [dispersion](../../../glossary.md#dispersion) $\phi$.
+#
+# **What this cell does.** Plots eq. (44.1) against cells per donor for a
+# highly expressed gene ($\lambda = 5$) and a lowly expressed one
+# ($\lambda = 0.1$), with $\sigma_d^2 = 0.06$, $\phi = 0.3$ and 4, 8 or 16
+# donors. **Output:** a two-panel figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# BUD = 20000.0
-# print(f"  {'donors':<9}{'cells':>9}{'DE power':>11}{'P(see 1% type)':>17}"
-#       f"{'low-gene power':>17}")
-# for nd in (3, 6, 10, 20):
-#     m = int((BUD / nd - C_DONOR) / C_CELL)
-#     if m < 5: continue
-#     m = min(m, 3000)
-#     de = power_pseudobulk(nd, min(m, 600), 1.0, n_sim=250, seed=nd)
-#     see = 1 - (1 - 0.01) ** m
-#     low = power_pseudobulk(nd, min(m, 600), 0.15, n_sim=250, seed=nd + 7)
-#     print(f"  {nd:<9}{m:>9,}{de:>11.2f}{see:>17.3f}{low:>17.2f}")
-#
-# # Three columns, three different optima from the same budget. Differential
-# # expression wants donors. Seeing a rare cell type wants cells, and with few
-# # donors you can afford a great many. The lowly expressed gene sits between
-# # them, because it needs both depth per cell and donors to average over.
-# #
-# # There is no design that is best at all three, which is the point. Decide
-# # the primary estimand before the budget meeting, and state explicitly what
-# # the design is NOT powered for. A study powered for DE that then reports a
-# # rare-population finding is reporting something its design cannot support.
+sd2, phi = 0.06, 0.3
+sc2 = lambda lam: 1 / lam + phi
+var_mean = lambda n_, m_, lam: sd2 / n_ + sc2(lam) / (n_ * m_)          # (44.1)
+m_grid = np.logspace(0, 4, 60)
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+for ax, lam, t in [(axs[0], 5.0, "highly expressed gene (5 counts/cell)"), (axs[1], 0.1, "lowly expressed gene (0.1 counts/cell)")]:
+    for n_, col in [(4, "red"), (8, "orange"), (16, "blue")]:
+        ax.plot(m_grid, var_mean(n_, m_grid, lam), color=COLORS[col], label=f"{n_} donors")
+        ax.axhline(sd2 / n_, color=COLORS[col], ls=":", lw=0.8)
+    ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlabel("cells per donor m"); ax.set_title(t, fontsize=10)
+axs[0].set_ylabel("Var of the group mean (44.1)"); axs[0].legend(fontsize=8)
+show(fig, "variance_floor")
 
 # %% [markdown]
-# ### Problem 2: How wrong is a power calculation with a guessed variance?
+# **What you see.** For the highly expressed gene, curves hit their floor
+# (dotted) after a few dozen cells: beyond that only donors help. For the
+# lowly expressed gene the floor is reached only after hundreds or thousands
+# of cells, so cells still buy precision.
 #
-# Power calculations need $\sigma_d$, which you rarely know in advance.
-# Quantify the consequences of guessing it wrong.
+# ## 2. Simulated power over donors x cells
+#
+# **What this cell does.** Simulates two conditions with $n$ donors each and
+# a true [log fold change](../../../glossary.md#fold-change-and-log-fold-change) of 0.3; each donor's pseudobulk mean has variance
+# $\sigma_d^2 + \sigma_c^2/m$; tests with a two-sample [t-test](../../../glossary.md#t-test); repeats 2,000
+# times per design. **Output:** power heatmaps for the two genes.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# TRUE_SD = 0.30
-# print(f"  true donor SD = {TRUE_SD}. Design for 80% power at effect 0.5.\n")
-# print(f"  {'assumed SD':<14}{'donors planned':>16}{'ACTUAL power':>15}")
-# for guess in (0.15, 0.22, 0.30, 0.45, 0.60):
-#     nd = 3
-#     while nd < 200:
-#         var = guess ** 2 + 1.2 ** 2 / 100
-#         se = np.sqrt(2 * var / nd)
-#         if 1 - st.nct.cdf(st.t.ppf(0.975, 2*nd-2), 2*nd-2, 0.5/se) > 0.80:
-#             break
-#         nd += 1
-#     actual = power_pseudobulk(nd, 100, 1.0, n_sim=500, seed=int(guess*100))
-#     print(f"  {guess:<14.2f}{nd:>16}{actual:>15.2f}")
-#
-# # Underestimating the donor SD by a factor of two roughly halves the achieved
-# # power, and the study is planned, funded and run before anyone finds out.
-# # Overestimating wastes money but is at least safe.
-# #
-# # Two responses. Estimate sigma_d from PILOT or PUBLIC data on the same
-# # tissue and platform rather than guessing, which is what tools like scPower
-# # do. And report power across a RANGE of plausible variances rather than a
-# # single number, so the reader can see how fragile the plan is.
+ns, ms = [3, 4, 6, 8, 12, 16], [10, 30, 100, 300, 1000, 3000]
+def power(n_, m_, lam, delta=0.3, B=2000):
+    sd_ = np.sqrt(sd2 + sc2(lam) / m_)
+    a, b = rng.normal(0, sd_, (B, n_)), rng.normal(delta, sd_, (B, n_))
+    return np.mean(st.ttest_ind(a, b, axis=1).pvalue < 0.05)
+pw = {lam: np.array([[power(n_, m_, lam) for m_ in ms] for n_ in ns]) for lam in (5.0, 0.1)}
+fig, axs = plt.subplots(1, 2, figsize=(11, 3.8))
+for ax, lam in zip(axs, pw):
+    im = ax.imshow(pw[lam], cmap="Blues", vmin=0, vmax=1, origin="lower")
+    for i in range(len(ns)):
+        for j in range(len(ms)):
+            ax.text(j, i, f"{pw[lam][i, j]:.2f}", ha="center", va="center", fontsize=8, color="white" if pw[lam][i, j] > 0.6 else "black")
+    ax.set_xticks(range(len(ms)), ms); ax.set_yticks(range(len(ns)), ns); ax.set_xlabel("cells per donor"); ax.set_ylabel("donors per group")
+    ax.set_title(f"{'high' if lam > 1 else 'low'} expression ({lam} counts/cell)")
+show(fig, "power_grid")
 
 # %% [markdown]
-# ### Problem 3: Does adding donors always beat adding cells?
+# **What you see.** For the highly expressed gene, power rises going up
+# (donors) and barely changes going right (cells). For the lowly expressed
+# gene, going right also helps a lot. "Donors, not cells" is a good default
+# but not a rule.
 #
-# Find the regime where the answer is no.
+# ## 3. Cost: moving along the budget line
+#
+# Eq. (44.2): $\text{cost} = n(c_d + m\,c_c)$, where $c_d$ is the cost per
+# donor (recruitment, sample prep, library) and $c_c$ the cost per cell
+# (including its reads). For a fixed budget each choice of donors fixes the
+# affordable cells per donor.
+#
+# **What this cell does.** With a budget of 60,000, $c_d = 1{,}500$ and
+# $c_c = 1$ (both groups together), computes the cells per donor affordable
+# for each total number of donors and the power for both genes. **Output:** a
+# figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  Starting from 6 donors x 30 cells. Which upgrade helps more?\n")
-# print(f"  {'gene depth':<14}{'baseline':>11}{'+2 donors':>12}{'x4 cells':>11}"
-#       f"{'better buy':>13}")
-# for dp in (0.05, 0.2, 1.0, 4.0):
-#     base = power_pseudobulk(6, 30, dp, n_sim=500, seed=int(dp*100))
-#     more_d = power_pseudobulk(8, 30, dp, n_sim=500, seed=int(dp*100)+1)
-#     more_c = power_pseudobulk(6, 120, dp, n_sim=500, seed=int(dp*100)+2)
-#     better = "donors" if more_d > more_c else "cells"
-#     print(f"  {dp:<14.2f}{base:>11.2f}{more_d:>12.2f}{more_c:>11.2f}{better:>13}")
-#
-# # At high depth the gene is measured well in every cell, the per-cell term in
-# # (44.1) is already small, and donors win, exactly as Module 01 says.
-# #
-# # At low depth the per-cell term dominates and quadrupling the cells wins,
-# # sometimes clearly. Module 01's conclusion is not wrong; it describes the
-# # regime past the plateau, and lowly expressed genes are not in it.
-# #
-# # The honest summary is that 'donors, not cells' is a good DEFAULT and a bad
-# # RULE. Check where your genes of interest sit relative to the plateau before
-# # committing a budget, because for the lowly expressed genes that motivate
-# # many single-cell studies the default advice is backwards.
+budget, cd, cc = 60000, 1500, 1.0
+n_tot = np.arange(6, 40, 2); m_aff = (budget / n_tot - cd) / cc              # (44.2) solved for m
+ok = m_aff >= 10
+curves = {lam: [power(k // 2, m_, lam) for k, m_ in zip(n_tot[ok], m_aff[ok])] for lam in (5.0, 0.1)}
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+for lam, col in [(5.0, "blue"), (0.1, "red")]:
+    ax.plot(n_tot[ok], curves[lam], "o-", color=COLORS[col], label=f"{lam} counts/cell")
+ax2 = ax.twiny(); ax2.yaxis.set_visible(False); ax2.set_xlim(ax.get_xlim()); ax2.set_xticks(n_tot[ok][::3], [f"{m_:.0f}" for m_ in m_aff[ok][::3]]); ax2.set_xlabel("cells per donor affordable")
+ax.set_xlabel("total donors (both groups)"); ax.set_ylabel("power"); ax.legend(fontsize=8, loc="lower center")
+show(fig, "budget")
 
 # %% [markdown]
+# **What you see.** The best split differs between the two genes: the highly
+# expressed gene wants as many donors as the budget allows, while the lowly
+# expressed one peaks earlier because each donor then needs more cells. Choose
+# the primary estimand before the budget meeting.
+#
+# ## 4. Will a rare cell type be seen at all?
+#
+# For a cell type at frequency $q$, the chance it appears among $m$ cells
+# (eq. (44.3)) is $1 - (1-q)^m$; for analysis you usually need at least, say,
+# 10 cells, a binomial tail probability.
+#
+# **What this cell does.** Plots the probability of capturing at least 1 and
+# at least 10 cells of a type at frequencies 0.1%, 0.5% and 1%. **Output:** a
+# figure.
+
+# %%
+mm = np.logspace(1, 4.5, 80)
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+for q, col in [(0.001, "red"), (0.005, "orange"), (0.01, "blue")]:
+    ax.plot(mm, 1 - (1 - q) ** mm, color=COLORS[col], label=f"q = {q}: at least 1 cell (44.3)")
+    ax.plot(mm, st.binom.sf(9, np.round(mm).astype(int), q), color=COLORS[col], ls="--", label=f"q = {q}: at least 10 cells")
+ax.set_xscale("log"); ax.set_xlabel("cells sequenced per sample"); ax.set_ylabel("probability"); ax.legend(fontsize=7)
+ax.set_title("Finding rare cell types needs cells, not donors")
+show(fig, "rare_cell_type")
+
+# %% [markdown]
+# **What you see.** A 0.1% population needs about 3,000 cells for a 95%
+# chance of one cell and far more for ten. Rare-type discovery is governed by
+# cells per sample, the opposite of the DE question.
+#
+# # Problems
+#
+# ## Problem 1: Evaluate eq. (44.1)
+#
+# **Your task.** $\sigma_d^2 = 0.1$, $\sigma_c^2 = 10$, $n = 8$, $m = 100$.
+# Compute both terms and the total.
+#
+# **What you should see.** 0.0125 + 0.0125 = 0.025.
+
+# %%
+with exercise():
+    s_d2, s_c2, n1, m1 = 0.1, 10.0, 8, 100
+    t1, t2 = s_d2 / n1, s_c2 / (n1 * ___)
+    print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
+## SOLUTION (uncomment to check)
+# s_d2, s_c2, n1, m1 = 0.1, 10.0, 8, 100
+# t1, t2 = s_d2 / n1, s_c2 / (n1 * m1)
+# print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
+
+# %% [markdown]
+# **Explanation.** At $m = 100$ the cell term still equals the donor term;
+# more cells would still help this (noisy) gene.
+#
+# ## Problem 2: The cost of a design
+#
+# **Your task.** 10 donors at 1,000 each, 2,000 cells per donor at 0.5 per
+# cell. Compute the cost (eq. (44.2)).
+#
+# **What you should see.** 20,000.
+
+# %%
+with exercise():
+    n2, c_d, m2, c_c = 10, 1000, 2000, 0.5
+    print(f"cost = {n2 * (c_d + m2 * ___):,.0f}")
+## SOLUTION (uncomment to check)
+# n2, c_d, m2, c_c = 10, 1000, 2000, 0.5
+# print(f"cost = {n2 * (c_d + m2 * c_c):,.0f}")
+
+# %% [markdown]
+# **Explanation.** Half the budget goes to donors and half to cells; moving
+# money between them changes power differently for different questions.
+#
+# ## Problem 3: A rare population
+#
+# **Your task.** A cell type makes up 0.2% of cells. What is the chance of
+# seeing at least one in 1,000 cells (eq. (44.3))?
+#
+# **What you should see.** 0.865.
+
+# %%
+with exercise():
+    q3, m3 = 0.002, 1000
+    print(f"P(observed) = {1 - (1 - q3) ** ___:.3f}")
+## SOLUTION (uncomment to check)
+# q3, m3 = 0.002, 1000
+# print(f"P(observed) = {1 - (1 - q3) ** m3:.3f}")
+
+# %% [markdown]
+# **Explanation.** Even at 1,000 cells there is a 13% chance of missing the
+# population entirely, and seeing enough cells to analyse needs many more.
+#
 # ## What to take away
 #
-# 1. Eq. (44.1) is eq. (1.5). What changed is knowing **where the floor is**,
-#    and for lowly expressed genes it is far out.
-# 2. Cells buy power steeply and then stop. Donors keep buying it.
-# 3. Depth moves the plateau, which is why shallow-and-many usually beats
-#    deep-and-few for a fixed read budget.
-# 4. **The estimand decides the design.** DE wants donors, rare populations
-#    want cells, and the same budget gives different optima.
-# 5. Simulate the pipeline you will actually run, not a t-test you will not.
+# 1. Name the estimand first: DE, rare-type discovery and low-expression
+#    genes want different designs.
+# 2. Eq. (44.1): donors set the floor; cells matter until the floor is reached,
+#    which takes longer for lowly expressed genes.
+# 3. Optimise along the budget line, by simulation of the planned analysis.
+# 4. Check (44.3) before counting on a rare population.
 #
-# **Next:** `45_longitudinal_causal.py`
+# **Next:** [Applied 45](45_longitudinal_causal.ipynb).

@@ -11,387 +11,280 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
-# # Module 03: Exploratory data analysis and quality diagnostics
+# # Module 03: Exploratory data analysis and QC
 #
 # **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.7)
+# ([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
+# **Assumes:** `02`, `F3`.
+#
+# **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.ipynb).
 #
 # ## What you will learn
 #
-# 1. The ECDF and the DKW bound (3.1)-(3.2): how little small samples tell you.
-# 2. Robust spread: MAD (3.3)-(3.4) - and why it is the scverse QC default (3.5).
-# 3. **The mean-variance plot (3.6) is how you choose a likelihood.** This is the
-#    single most valuable EDA plot in omics.
-# 4. Why "test for normality, then pick a test" is a bad procedure (3.7).
-# 5. The standard omics QC battery.
+# | Statistics | Python |
+# |---|---|
+# | the empirical CDF and how far it can be from the truth, eqs. (3.1)-(3.2) | step plots |
+# | robust spread: the MAD and the single-cell QC rule, eqs. (3.3)-(3.5) | `np.median`, `np.abs` |
+# | the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../glossary.md#variance) |
+# | why "test for normality first" fails, eq. (3.7) | `st.shapiro` |
+# | the standard QC plots: [library size](../../../glossary.md#library-size), [correlation](../../../glossary.md#correlation) heatmap, [PCA](../../../glossary.md#principal-component-analysis) by batch | heatmaps, PCA |
+#
+# **Where this fits.** With the data organised (Module 02), the first step is
+# always to look: distributions, [outliers](../../../glossary.md#outlier), the mean-variance relationship and
+# quality control. What we see here motivates the probability models of Module
+# 04.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "03_exploratory_data_analysis"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(title):
-    print("\n" + "=" * 72)
-    print(title)
-    print("=" * 72)
-
+OUT = setup("03_exploratory_data_analysis")
+rng = np.random.default_rng(13)
 
 # %% [markdown]
-# ## 1. The empirical CDF and how much it can be trusted
+# ## 1. The empirical CDF, and how much a small sample can tell you
 #
-# $$\hat F_n(t)=\frac1n\sum_i \mathbb{1}\{y_i\le t\} \tag{3.1}$$
+# The **empirical CDF** is the fraction of observations at or below each value;
+# the DKW inequality bounds how far it can be from the true CDF (eqs.
+# (3.1)-(3.2)):
 #
-# $$\Pr\Big(\sup_t|\hat F_n(t)-F(t)|>\epsilon\Big)\le 2e^{-2n\epsilon^2} \tag{3.2}$$
+# $$\hat{F}_n(t) = \frac{1}{n}\sum_{i=1}^{n}\mathbb{1}\{y_i \le t\}, \qquad \Pr\Big(\sup_t |\hat{F}_n(t) - F(t)| > \epsilon\Big) \le 2e^{-2n\epsilon^2}$$
 #
-# Equation (3.2) (Dvoretzky-Kiefer-Wolfowitz) gives a *uniform* confidence band.
-# Inverting it at level $\alpha$ gives a half-width
-# $\epsilon=\sqrt{\ln(2/\alpha)/(2n)}$.
+# where $\mathbb{1}\{y_i \le t\}$ is 1 if observation $i$ is at most $t$ and 0
+# otherwise, $F$ the true CDF, $\sup_t$ the largest gap over all $t$, and
+# $\epsilon$ a tolerance. Setting the right side to 0.05 gives a 95% band of
+# half-width $\epsilon = \sqrt{\ln(2/0.05)/(2n)}$.
+#
+# **What this cell does.** Draws $n = 6$ and $n = 200$ values from a normal
+# distribution and plots each ECDF with its 95% DKW band and the true CDF.
+# **Output:** a figure and the two band half-widths.
+#
+# **New code.** `np.sort(y)` and `np.arange(1, n+1)/n` give the ECDF steps; `ax.step(x, y, where="post")` draws them.
 
 # %%
-header("1. ECDF and the DKW uniform confidence band (3.1)-(3.2)")
-
-def ecdf(x):
-    """stats.md eq. (3.1): return sorted values and their cumulative proportions."""
-    xs = np.sort(x)
-    return xs, np.arange(1, len(xs) + 1) / len(xs)
-
-
-def dkw_halfwidth(n, alpha=0.05):
-    """Inverting stats.md eq. (3.2): a 100(1-alpha)% uniform band half-width."""
-    return np.sqrt(np.log(2.0 / alpha) / (2.0 * n))
-
-
-for n in [6, 12, 30, 100, 1000]:
-    print(f"  n = {n:>5}  95% DKW band half-width = +/-{dkw_halfwidth(n):.3f}")
-
-print("\nWith n=6 the true CDF could be anywhere within +/-0.55 of the observed")
-print("one - the band is wider than the whole probability scale. That is why")
-print("'the data look non-normal' is a weak basis for switching tests at small n.")
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
+g = np.linspace(-3.5, 3.5, 200)
+for a, n in zip(ax, [6, 200]):
+    y = np.sort(rng.normal(0, 1, n)); F = np.arange(1, n + 1) / n
+    eps = np.sqrt(np.log(2 / 0.05) / (2 * n))
+    a.step(y, F, where="post", color=COLORS["blue"], label="ECDF (3.1)")
+    a.fill_between(y, np.clip(F - eps, 0, 1), np.clip(F + eps, 0, 1), step="post", color=COLORS["blue"], alpha=0.2,
+                   label=f"95% DKW band (+/- {eps:.2f})")
+    a.plot(g, st.norm.cdf(g), color=COLORS["red"], label="true CDF")
+    a.set_title(f"n = {n}"); a.set_xlabel("y"); a.legend(fontsize=8, loc="lower right")
+    print(f"n = {n}: band half-width {eps:.3f}")
+ax[0].set_ylabel("fraction <= y")
+show(fig, "ecdf_dkw")
 
 # %% [markdown]
-# ## 2. Robust location and spread, eq. (3.3)-(3.5)
+# **What you see.** With 6 values the band is $\pm 0.52$: almost any
+# distribution is compatible, so "the data look non-normal" means little in small
+# samples. With 200 values the band is $\pm 0.10$.
 #
-# $$\mathrm{MAD}=\operatorname{median}|y_i-\operatorname{median}(y)|, \qquad
-#   \hat\sigma_{\mathrm{MAD}}=1.4826\times\mathrm{MAD}$$
+# ## 2. Robust spread and the single-cell QC rule
 #
-# The constant $1.4826 = 1/\Phi^{-1}(0.75)$ makes MAD a consistent estimator of
-# $\sigma$ under normality. Let us verify that constant rather than trust it.
+# The **median absolute deviation** and the outlier rule used in single-cell QC
+# (eqs. (3.3)-(3.5)):
+#
+# $$\mathrm{MAD} = \operatorname{median}_i |y_i - \operatorname{median}(y)|, \qquad \hat\sigma_{\mathrm{MAD}} = 1.4826 \times \mathrm{MAD}, \qquad \text{flag } i \text{ if } |y_i - \operatorname{median}(y)| > k\,\hat\sigma_{\mathrm{MAD}}$$
+#
+# where 1.4826 makes $\hat\sigma_{\mathrm{MAD}}$ equal to the SD for normal data
+# (because the MAD of a [standard normal](../../../glossary.md#standard-normal-and-z-score) is 0.6745 = 1/1.4826), and $k$ is 3 or 5.
+# The MAD tolerates up to 50% bad values; the SD tolerates none.
+#
+# **What this cell does.** Simulates log total counts of 2,000 cells, 5% of
+# which are damaged (low counts), and applies the SD rule and the MAD rule with
+# $k = 3$. **Output:** a table and a [histogram](../../../glossary.md#histogram) with both thresholds.
 
 # %%
-header("2. MAD: the 1.4826 constant, and breakdown (3.3)-(3.4)")
-
-print(f"  1 / Phi^-1(0.75) = 1 / {st.norm.ppf(0.75):.6f} = "
-      f"{1/st.norm.ppf(0.75):.6f}")
-
-
-def mad_sigma(x):
-    """stats.md eq. (3.4): a consistent, 50%-breakdown estimator of sigma."""
-    med = np.median(x)
-    return 1.4826 * np.median(np.abs(x - med))
-
-
-rng = np.random.default_rng(303)
-clean = rng.normal(0.0, 1.0, 1000)
-print(f"\n  clean N(0,1):   SD = {clean.std(ddof=1):.4f}   MAD-sigma = "
-      f"{mad_sigma(clean):.4f}   (truth 1.0)")
-
-# Now corrupt an increasing fraction and watch which estimator survives.
-print(f"\n{'% corrupted':>12} {'SD':>10} {'MAD-sigma':>11}")
-for frac in [0.0, 0.01, 0.05, 0.20, 0.45]:
-    dirty = clean.copy()
-    k = int(frac * len(dirty))
-    if k:
-        dirty[:k] = 1000.0                       # gross outliers
-    print(f"{frac:>11.0%} {dirty.std(ddof=1):>10.2f} {mad_sigma(dirty):>11.3f}")
-
-print("\nSD has breakdown point 0 (one bad value destroys it); MAD has 50%.")
+good = rng.normal(9, 0.4, 1900); bad = rng.normal(6.5, 0.6, 100)
+logc = np.r_[good, bad]; is_bad = np.r_[np.zeros(1900, bool), np.ones(100, bool)]
+med = np.median(logc); sd_mad = 1.4826 * np.median(np.abs(logc - med))
+flag_sd = np.abs(logc - logc.mean()) > 3 * logc.std(ddof=1)
+flag_mad = np.abs(logc - med) > 3 * sd_mad
+show_table(pd.DataFrame({"rule": ["mean +/- 3 SD", "median +/- 3 MAD"],
+                         "damaged cells caught (of 100)": [flag_sd[is_bad].sum(), flag_mad[is_bad].sum()],
+                         "good cells wrongly flagged": [flag_sd[~is_bad].sum(), flag_mad[~is_bad].sum()]}))
+fig, ax = plt.subplots()
+ax.hist(logc, bins=80, color=COLORS["grey"])
+ax.axvline(logc.mean() - 3 * logc.std(ddof=1), color=COLORS["red"], ls="--", label="mean - 3 SD")
+ax.axvline(med - 3 * sd_mad, color=COLORS["blue"], lw=2, label="median - 3 MAD")
+ax.set_xlabel("log total counts per cell"); ax.set_ylabel("cells"); ax.legend()
+ax.set_title("The damaged cells inflate the SD and hide themselves")
+show(fig, "mad_qc")
 
 # %% [markdown]
-# ### The MAD-based outlier rule used in single-cell QC, eq. (3.5)
+# **What you see.** The damaged cells pull the mean down and inflate the SD, so
+# the SD threshold sits too low and misses many of them. The MAD threshold stays
+# anchored to the good cells and catches almost all.
+#
+# ## 3. The mean-variance plot is the assay's fingerprint
+#
+# For each feature $g$ plot its sample variance $s_g^2$ against its mean
+# $\bar y_g$ (eq. (3.6)):
+#
+# $$s_g^2 \approx \bar{y}_g \Rightarrow \text{Poisson}; \qquad s_g^2 \approx \bar{y}_g + \phi \bar{y}_g^2 \Rightarrow \text{negative binomial}; \qquad s_g^2 \approx \text{const} \Rightarrow \text{normal}$$
+#
+# where $\phi$ is the [NB](../../../glossary.md#negative-binomial-distribution) [dispersion](../../../glossary.md#dispersion) (F3).
+#
+# **What this cell does.** Simulates 2,000 genes x 6 samples of NB counts and
+# 2,000 log-intensity features, computes each feature's mean and variance, and
+# plots both on log-log axes. **Output:** a two-panel figure.
 
 # %%
-def mad_outliers(x, k=3.0):
-    """Flag |y - median| > k * MAD-sigma. The scverse single-cell QC default."""
-    med, s = np.median(x), mad_sigma(x)
-    return np.abs(x - med) > k * s
-
-
-rng = np.random.default_rng(304)
-# Realistic single-cell QC metric: log10 of total counts per cell, with a
-# small population of empty droplets and a few doublets.
-good = rng.normal(3.5, 0.25, 1940)
-empty = rng.normal(2.2, 0.20, 40)
-doublet = rng.normal(4.4, 0.15, 20)
-qc_metric = np.concatenate([good, empty, doublet])
-
-for k in [3.0, 5.0]:
-    flagged = mad_outliers(qc_metric, k)
-    print(f"  k = {k}:  {flagged.sum():>4} / {len(qc_metric)} cells flagged "
-          f"({flagged.mean():.1%})")
+mu = np.exp(rng.uniform(np.log(0.5), np.log(3000), 2000)); phi = 0.15
+counts = rng.poisson(rng.gamma(1 / phi, mu[:, None] * phi, (2000, 6)))
+intens = rng.normal(rng.uniform(8, 16, 2000)[:, None], 0.3, (2000, 6))
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.6))
+m_, v_ = counts.mean(1), counts.var(1, ddof=1); ok = (m_ > 0) & (v_ > 0)
+ax[0].scatter(m_[ok], v_[ok], s=3, color=COLORS["grey"], alpha=0.5)
+gg = np.logspace(-0.5, 3.5, 50)
+ax[0].plot(gg, gg, color=COLORS["blue"], label="Poisson"); ax[0].plot(gg, gg + phi * gg ** 2, color=COLORS["red"], label="NB")
+ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].legend(); ax[0].set_title("RNA-seq counts: NB")
+ax[0].set_xlabel("feature mean"); ax[0].set_ylabel("feature variance")
+ax[1].scatter(intens.mean(1), intens.var(1, ddof=1), s=3, color=COLORS["green"], alpha=0.5)
+ax[1].set_yscale("log"); ax[1].set_title("log intensities: constant variance"); ax[1].set_xlabel("feature mean")
+show(fig, "mean_variance")
 
 # %% [markdown]
-# ## 3. The mean-variance relationship IS the assay's fingerprint, eq. (3.6)
+# **What you see.** Counts follow the NB curve (variance grows like mean
+# squared); log intensities scatter around a constant variance. This plot tells
+# you which [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to use; `edgeR` and `DESeq2` fit exactly this curve.
 #
-# $$s_g^2\approx\bar y_g \Rightarrow \text{Poisson}; \quad
-#   s_g^2\approx\bar y_g+\phi\bar y_g^2 \Rightarrow \text{NB}; \quad
-#   s_g^2\approx\text{const} \Rightarrow \text{Gaussian-ready}$$
+# ## 4. Why "test for normality first, then choose the test" fails
 #
-# We simulate three assays and *recover which family generated each* purely
-# from the mean-variance plot. This is what `edgeR`/`DESeq2` do internally and
-# what `voom` converts into precision weights.
+# Sample [skewness](../../../glossary.md#skewness) and excess kurtosis (eq. (3.7)):
+#
+# $$g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} - 3, \qquad m_k = \frac{1}{n}\sum_i (y_i - \bar y)^k$$
+#
+# where $m_k$ is the $k$-th central moment; under normality
+# $\operatorname{Var}(g_1) \approx 6/n$.
+#
+# **What this cell does.** Runs the Shapiro-Wilk normality test 2,000 times on
+# skewed ([log-normal](../../../glossary.md#log-normal-distribution)) samples of several sizes and reports how often it detects
+# non-normality. **Output:** a table and a line plot.
 
 # %%
-header("3. Reading the likelihood off the mean-variance plot (3.6)")
-
-rng = np.random.default_rng(305)
-G, n_samp = 3000, 8
-mus = np.exp(rng.normal(3.0, 1.6, G))            # gene mean counts
-
-def nb_matrix(mu_vec, phi, n, rng):
-    """G x n negative-binomial counts; phi=0 gives Poisson."""
-    if phi <= 0:
-        return rng.poisson(mu_vec[:, None], size=(len(mu_vec), n))
-    size = 1.0 / phi
-    p = size / (size + mu_vec[:, None])
-    return rng.negative_binomial(size, p, size=(len(mu_vec), n))
-
-
-assays = {
-    "Technical replicates (Poisson)": nb_matrix(mus, 0.0, n_samp, rng),
-    "Biological replicates (NB, phi=0.16)": nb_matrix(mus, 0.16, n_samp, rng),
-    "Log-intensities (Gaussian)": rng.normal(
-        np.log2(mus)[:, None], 0.35, size=(G, n_samp)),
-}
-
-print(f"{'assay':<40} {'slope of log(var)~log(mean)':>28}")
-for name, mat in assays.items():
-    m = mat.mean(axis=1)
-    v = mat.var(axis=1, ddof=1)
-    keep = (m > 1) & (v > 0)
-    # A log-log regression: slope ~1 => Poisson, slope ~2 => NB-dominated,
-    # slope ~0 => variance independent of mean (Gaussian after transformation).
-    slope = np.polyfit(np.log(m[keep]), np.log(v[keep]), 1)[0]
-    print(f"{name:<40} {slope:>28.3f}")
-
-print("\nInterpretation:")
-print("  slope ~ 1  -> Var = mean          -> Poisson   (technical only)")
-print("  slope ~ 2  -> Var = phi*mean^2    -> NB        (biological variability)")
-print("  slope ~ 0  -> Var independent     -> Gaussian  (already stabilised)")
-
-# Estimate the NB dispersion directly from the moment relation (4.9):
-nb = assays["Biological replicates (NB, phi=0.16)"]
-m, v = nb.mean(axis=1), nb.var(axis=1, ddof=1)
-keep = m > 20                                    # need decent counts for stability
-phi_hat = np.median((v[keep] - m[keep]) / m[keep] ** 2)
-print(f"\nMethod-of-moments dispersion from Var = mu + phi*mu^2 (eq. 4.9):")
-print(f"  phi_hat = {phi_hat:.4f}   (true 0.16)")
-print(f"  BCV = sqrt(phi) = {np.sqrt(phi_hat):.3f}  <- edgeR reports this")
+rows = []
+for n in [5, 10, 20, 50, 200]:
+    rej = np.mean([st.shapiro(rng.lognormal(0, 0.5, n)).pvalue < 0.05 for _ in range(2000)])
+    rows.append({"n": n, "SE of skewness sqrt(6/n)": np.sqrt(6 / n), "Shapiro rejects (skewed data)": rej})
+sw = pd.DataFrame(rows)
+show_table(sw)
+fig, ax = plt.subplots(figsize=(6.5, 3.3))
+ax.plot(sw["n"], sw["Shapiro rejects (skewed data)"], "o-", color=COLORS["purple"])
+ax.set_xscale("log"); ax.set_xlabel("sample size n"); ax.set_ylabel("power to detect skew")
+ax.set_title("The normality test is blind exactly when n is small")
+show(fig, "normality_pretest")
 
 # %% [markdown]
-# ## 4. Why "test for normality, then choose a test" fails, eq. (3.7)
+# **What you see.** With 5 or 10 values the test rarely notices clear skew (when
+# the [t-test](../../../glossary.md#t-test) would be most affected), and with 200 it flags skew so mild the
+# t-test does not care. Choose the method from knowledge of the measurement
+# (section 3), not from a pretest.
 #
-# $$g_1=\frac{m_3}{m_2^{3/2}}, \qquad \operatorname{Var}(g_1)\approx 6/n$$
+# ## 5. The standard QC battery
 #
-# Two failures, in opposite directions:
-# * At small $n$ the normality test has **no power**: exactly when normality
-#   matters most for exactness.
-# * At large $n$ it rejects trivial departures: exactly when the CLT (4.5)
-#   already protects you.
-#
-# And the two-stage procedure (pre-test, then choose) distorts the Type I error
-# rate of whatever test you end up running.
+# **What this cell does.** Simulates a 12-sample RNA-seq experiment in two batches
+# with one failed library, then draws three standard QC plots: library size per
+# sample, the sample-sample correlation heatmap, and PCA coloured by batch.
 
 # %%
-header("4. The normality-pretest trap (3.7)")
-
-rng = np.random.default_rng(306)
-print(f"{'n':>6} {'SE(skew)=sqrt(6/n)':>20} {'P(Shapiro rejects | TRUE normal)':>34}")
-for n in [8, 20, 50, 200, 2000]:
-    rejects = np.mean([st.shapiro(rng.normal(size=n)).pvalue < 0.05
-                       for _ in range(600)])
-    print(f"{n:>6} {np.sqrt(6/n):>20.3f} {rejects:>33.1%}")
-
-print("\nNow a genuinely skewed distribution (log-normal), same test:")
-print(f"{'n':>6} {'P(Shapiro rejects | NOT normal)':>34}")
-for n in [8, 20, 50, 200]:
-    power = np.mean([st.shapiro(rng.lognormal(0, 0.75, n)).pvalue < 0.05
-                     for _ in range(600)])
-    print(f"{n:>6} {power:>33.1%}")
-
-print("\nAt n=8 the test misses clear log-normality most of the time. Choose the")
-print("model from the MEASUREMENT (Topic 2) and the mean-variance plot (3.6),")
-print("not from a normality test.")
+n_s, G = 12, 1000
+batch = np.repeat([0, 1], 6)
+base = np.exp(rng.normal(3, 1.5, G))
+lib = rng.uniform(0.8, 1.2, n_s) * 1e6 / base.sum(); lib[4] *= 0.1          # sample 4: a failed library
+batch_eff = rng.normal(0, 0.5, G)
+Mu = base[:, None] * lib[None, :] * np.exp(np.outer(batch_eff, batch))
+X = rng.poisson(rng.gamma(1 / 0.1, Mu * 0.1))
+logcpm = np.log2(X / X.sum(0) * 1e6 + 1)
+R = np.corrcoef(logcpm.T)
+Z = logcpm - logcpm.mean(1, keepdims=True)
+U, S, Vt = np.linalg.svd(Z, full_matrices=False)
+fig, ax = plt.subplots(1, 3, figsize=(13, 3.6))
+ax[0].bar(range(n_s), X.sum(0) / 1e6, color=[COLORS[["blue", "orange"][b]] for b in batch])
+ax[0].set_xlabel("sample"); ax[0].set_ylabel("million reads"); ax[0].set_title("library size (sample 4 failed)")
+im = ax[1].imshow(R, cmap="viridis"); ax[1].set_title("sample-sample correlation"); ax[1].grid(False)
+plt.colorbar(im, ax=ax[1])
+ax[2].scatter(Vt[0], Vt[1], c=[COLORS[["blue", "orange"][b]] for b in batch], s=40)
+ax[2].set_xlabel("PC1"); ax[2].set_ylabel("PC2"); ax[2].set_title("PCA: blue = batch 1, orange = batch 2")
+show(fig, "qc_battery")
 
 # %% [markdown]
-# ## 5. The standard omics QC battery
+# **What you see.** The failed library stands out in the bar chart and as a
+# darker row in the heatmap; PCA separates the two batches, telling you batch is
+# the largest source of variation (Topic 19). Run these plots before any test.
 #
-# Run these on every dataset before modelling anything.
+# # Problems
+#
+# ## Problem 1: Build the MAD rule yourself
+#
+# **Your task.** Using `logc` from section 2, compute the MAD by its definition
+# (eq. (3.3)), rescale it (eq. (3.4)) and count cells flagged with $k = 5$.
+#
+# **What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of the
+# good cells) and roughly 90 cells flagged.
 
 # %%
-header("5. QC battery on a simulated multi-batch RNA-seq experiment")
-
-rng = np.random.default_rng(307)
-G, n = 4000, 12
-meta = pd.DataFrame({
-    "sample": [f"S{i:02d}" for i in range(n)],
-    "condition": ["ctrl"] * 6 + ["trt"] * 6,
-    # Batches are BALANCED across conditions (the good design of Module 01),
-    # so any batch signal we see is pure technical variation, not confounding.
-    "batch": ["b1", "b1", "b2", "b2", "b3", "b3"] * 2,
-}).set_index("sample")
-
-base = np.exp(rng.normal(3.0, 1.5, G))
-depth = rng.uniform(0.6, 1.6, n)                      # library-size variation
-batch_shift = {"b1": 0.0, "b2": 0.35, "b3": -0.30}    # technical offsets
-mu = np.outer(base, depth)
-for j, b in enumerate(meta["batch"]):
-    mu[:, j] *= np.exp(batch_shift[b])
-# A real effect in 200 genes:
-mu[:200, 6:] *= 2.0
-counts = rng.negative_binomial(1 / 0.16, (1 / 0.16) / ((1 / 0.16) + mu))
-counts = pd.DataFrame(counts, index=[f"G{i:04d}" for i in range(G)],
-                      columns=meta.index)
-
-qc = pd.DataFrame({
-    "library_size": counts.sum(axis=0),
-    "genes_detected": (counts > 0).sum(axis=0),
-    "pct_top50": counts.apply(
-        lambda c: 100 * c.nlargest(50).sum() / c.sum(), axis=0),
-}).join(meta)
-print(qc.round(1).to_string())
-
-print("\nPer-batch library-size medians (drift check):")
-print(qc.groupby("batch")["library_size"].median().round(0).to_string())
-
-# Sample-sample correlation on a variance-stabilised scale detects swaps.
-logcpm = np.log2(counts / counts.sum(axis=0) * 1e6 + 1)
-corr = logcpm.corr(method="spearman")
-np.fill_diagonal(corr.values, np.nan)
-print(f"\nSample-sample Spearman correlation: min={np.nanmin(corr.values):.3f}, "
-      f"median={np.nanmedian(corr.values):.3f}")
-print("A sample correlating much worse with everything else is an outlier or a swap.")
-
-# PC x metadata association (stats.md eq. 17.6): the key batch diagnostic.
-X = (logcpm.T - logcpm.T.mean(axis=0)).values
-U, S, Vt = np.linalg.svd(X, full_matrices=False)
-scores = U * S
-pve = S**2 / np.sum(S**2)
-print("\nPC x metadata association (eq. 17.6) - R^2 of each PC on each factor:")
-print(f"{'PC':>4} {'PVE':>7} {'condition':>11} {'batch':>8} {'log lib size':>13}")
-for k in range(3):
-    z = scores[:, k]
-    r2_cond = np.corrcoef(z, (meta["condition"] == "trt").astype(float))[0, 1] ** 2
-    bd = pd.get_dummies(meta["batch"], drop_first=True).astype(float).values
-    Xb = np.column_stack([np.ones(n), bd])
-    resid = z - Xb @ np.linalg.lstsq(Xb, z, rcond=None)[0]
-    r2_batch = 1 - resid.var() / z.var()
-    r2_lib = np.corrcoef(z, np.log(qc["library_size"]))[0, 1] ** 2
-    print(f"{k+1:>4} {pve[k]:>7.1%} {r2_cond:>11.3f} {r2_batch:>8.3f} {r2_lib:>13.3f}")
-
-print("\nIf PC1 is better explained by batch or library size than by condition,")
-print("you have a technical problem, not a discovery (stats.md Topic 19).")
+with exercise():
+    mad_ = np.median(np.abs(logc - ___))
+    sigma_hat = ___ * mad_
+    n_flag = np.sum(np.abs(logc - med) > 5 * sigma_hat)
+    print(f"MAD = {mad_:.3f}, sigma_hat = {sigma_hat:.3f}, flagged with k = 5: {n_flag}")
+## SOLUTION (uncomment to check)
+# mad_ = np.median(np.abs(logc - np.median(logc)))
+# sigma_hat = 1.4826 * mad_
+# n_flag = np.sum(np.abs(logc - med) > 5 * sigma_hat)
+# print(f"MAD = {mad_:.3f}, sigma_hat = {sigma_hat:.3f}, flagged with k = 5: {n_flag}")
 
 # %% [markdown]
-# ## 6. Figure: the QC panel
+# **Explanation.** The median and MAD ignore the damaged tail, so the threshold
+# reflects the good cells. $k = 5$ is more lenient than 3; report which you used.
+#
+# ## Problem 2: Read the dispersion off the mean-variance plot
+#
+# **Your task.** From the simulated `counts` of section 3, estimate $\phi$ for
+# genes with mean above 100 by the moment formula $\hat\phi = (s^2 - \bar y)/\bar y^2$,
+# and take the median.
+#
+# **What you should see.** About 0.15, the value used to simulate.
 
 # %%
-fig, axes = plt.subplots(2, 3, figsize=(15, 8))
-
-# (a) ECDF with DKW band
-rng = np.random.default_rng(308)
-small = rng.normal(0, 1, 12)
-xs, ys = ecdf(small)
-eps = dkw_halfwidth(12)
-axes[0, 0].step(xs, ys, where="post", label="ECDF (n=12)")
-axes[0, 0].fill_between(xs, np.clip(ys - eps, 0, 1), np.clip(ys + eps, 0, 1),
-                        step="post", alpha=0.25, label="95% DKW band")
-grid = np.linspace(-3, 3, 200)
-axes[0, 0].plot(grid, st.norm.cdf(grid), "k--", lw=1, label="true N(0,1)")
-axes[0, 0].set_title("Eq. (3.1)-(3.2): ECDF uncertainty")
-axes[0, 0].legend(fontsize=7)
-
-# (b) MAD-based QC thresholds
-axes[0, 1].hist(qc_metric, bins=60, color="steelblue")
-med, s = np.median(qc_metric), mad_sigma(qc_metric)
-for k, c in [(3, "orange"), (5, "red")]:
-    axes[0, 1].axvline(med - k * s, color=c, ls="--", label=f"{k} MAD")
-    axes[0, 1].axvline(med + k * s, color=c, ls="--")
-axes[0, 1].set_xlabel("log10 total counts per cell")
-axes[0, 1].set_title("Eq. (3.5): MAD outlier rule")
-axes[0, 1].legend(fontsize=7)
-
-# (c) mean-variance, the key plot
-for (name, mat), colour in zip(list(assays.items())[:2], ["C0", "C3"]):
-    m = mat.mean(axis=1)
-    v = mat.var(axis=1, ddof=1)
-    k = (m > 1) & (v > 0)
-    axes[0, 2].loglog(m[k], v[k], ".", ms=1.5, alpha=0.3, color=colour,
-                      label=name.split(" (")[0])
-lim = np.logspace(0, 3.5, 50)
-axes[0, 2].loglog(lim, lim, "k--", lw=1, label="Var = mean (Poisson)")
-axes[0, 2].loglog(lim, lim + 0.16 * lim**2, "k:", lw=1.2, label="Var = mu+0.16mu^2")
-axes[0, 2].set_xlabel("mean")
-axes[0, 2].set_ylabel("variance")
-axes[0, 2].set_title("Eq. (3.6): the assay's fingerprint")
-axes[0, 2].legend(fontsize=6)
-
-# (d) library sizes by batch
-for i, b in enumerate(sorted(meta["batch"].unique())):
-    vals = qc.loc[qc["batch"] == b, "library_size"]
-    axes[1, 0].scatter([i] * len(vals), vals, s=25)
-axes[1, 0].set_xticks(range(3))
-axes[1, 0].set_xticklabels(sorted(meta["batch"].unique()))
-axes[1, 0].set_xlabel("batch")
-axes[1, 0].set_ylabel("library size")
-axes[1, 0].set_title("Library size drift by batch")
-
-# (e) detection vs depth
-axes[1, 1].scatter(qc["library_size"], qc["genes_detected"], s=30)
-axes[1, 1].set_xlabel("library size")
-axes[1, 1].set_ylabel("genes detected")
-axes[1, 1].set_title("Detection is depth-driven")
-
-# (f) PCA coloured by batch
-for b, mk in zip(sorted(meta["batch"].unique()), ["o", "s", "^"]):
-    idx = (meta["batch"] == b).values
-    axes[1, 2].scatter(scores[idx, 0], scores[idx, 1], marker=mk, s=60, label=b)
-axes[1, 2].set_xlabel(f"PC1 ({pve[0]:.0%})")
-axes[1, 2].set_ylabel(f"PC2 ({pve[1]:.0%})")
-axes[1, 2].set_title("PCA coloured by BATCH, not condition")
-axes[1, 2].legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "qc_panel.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/qc_panel.png")
+with exercise():
+    m_, v_ = counts.mean(1), counts.var(1, ddof=1)
+    high = m_ > ___
+    phi_hat = np.median((v_[high] - m_[high]) / m_[high] ** ___)
+    print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
+## SOLUTION (uncomment to check)
+# m_, v_ = counts.mean(1), counts.var(1, ddof=1)
+# high = m_ > 100
+# phi_hat = np.median((v_[high] - m_[high]) / m_[high] ** 2)
+# print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 3)
+# **Explanation.** With 6 samples each gene's estimate is noisy (the median is
+# slightly below the truth because the distribution of $s^2$ is skewed), which
+# is why DESeq2 and edgeR borrow strength across genes (Topic 20).
 #
-# 1. Explore to diagnose data quality and choose a **likelihood**, not to choose
-#    a **hypothesis**. Choosing the hypothesis after seeing the outcome is
-#    HARKing and invalidates the p-value you later report.
-# 2. Never delete an outlier without a documented, outcome-independent reason.
-# 3. Any preprocessing that uses the outcome must be abandoned or moved inside
-#    the resampling loop (Topic 31).
+# ## What to take away
 #
-# ## Self-check
+# 1. With small $n$ the ECDF band is wide: shape tells you little.
+# 2. Use median/MAD for QC thresholds; the SD is dragged by the outliers.
+# 3. The mean-variance plot identifies the likelihood.
+# 4. Do not pretest normality; choose methods from the measurement process.
+# 5. Always plot library sizes, correlations and PCA by every [covariate](../../../glossary.md#covariate).
 #
-# * Your mean-variance log-log slope is 1.9. Which likelihood? *(Negative
-#   binomial: the quadratic term dominates.)*
-# * Shapiro-Wilk gives p = 0.002 on n = 5000 log-intensities. Switch to a rank
-#   test? *(No. At n = 5000 the CLT covers the mean; the rejection reflects a
-#   trivial departure.)*
-#
-# **Next:** `04_probability_and_sampling.py`
+# **Next:** [Module 04](04_probability_and_sampling.ipynb).

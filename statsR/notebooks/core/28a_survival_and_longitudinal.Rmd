@@ -1,349 +1,258 @@
 ---
-title: "Module 28a - Time-course, longitudinal, and survival data"
-output: html_document
+title: "Module 28a - Longitudinal data and survival analysis"
+output: html_notebook
 ---
 
+# Module 28a: Longitudinal data and survival analysis
+
 **Curriculum link:** `stats.md` -> Topic 28, equations (28.1)-(28.13)
+([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
+**Assumes:** `14`, `13`.
 
-**Part A - trajectories:** random slopes (28.1)-(28.2), treatment x time,
-between vs within-person effects (28.3).
-**Part B - survival:** hazard and survival (28.4)-(28.5), Kaplan-Meier with
-Greenwood (28.6)-(28.7), log-rank (28.8), Cox (28.9)-(28.10), PH diagnostics
-(28.11), RMST (28.12), competing risks (28.13), and two named biases.
+**Next:** [Module 31 Prediction and validation](31_prediction_and_validation.nb.html).
 
-```{r setup, message = FALSE}
-suppressPackageStartupMessages({library(survival); library(nlme); library(splines)})
-MODULE_NAME <- "28a_survival_and_longitudinal"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+## What you will learn
+
+| Statistics | R |
+|---|---|
+| repeated measures: the treatment x time [interaction](../../../glossary.md#interaction), eqs. (28.1)-(28.2) | [mixed models](../../../glossary.md#mixed-model) with random slopes |
+| between- vs within-person effects, eq. (28.3) | person means |
+| survival function, [hazard](../../../glossary.md#hazard-and-hazard-ratio), [censoring](../../../glossary.md#censoring), eqs. (28.4)-(28.5) | |
+| [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve) and Greenwood's [variance](../../../glossary.md#variance) by hand, eqs. (28.6)-(28.7) | `survival::survfit` |
+| [log-rank test](../../../glossary.md#log-rank-test) and Cox regression, eqs. (28.8)-(28.10) | `coxph` |
+| RMST, eq. (28.12) | |
+
+**Where this fits.** Many outcomes unfold over time: repeated measurements
+on the same people, and times until an event. This module combines mixed
+models (14) and censoring (15) into longitudinal and survival analysis, used
+again in Applied 28b and 45.
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+suppressPackageStartupMessages({ library(lme4); library(survival) })
+
+course_setup("28a_survival_and_longitudinal")
+set.seed(28)
 ```
 
-# Part A: Longitudinal trajectories
-## A1. The treatment x time interaction is the estimand, eq. (28.1)-(28.2)
+# Part A: longitudinal data
 
-```{r trajectories}
-header("A1. Repeated visits: the treatment x time interaction (28.1)-(28.2)")
-set.seed(2001)
-n_subj <- 30; n_visit <- 5
-dl <- do.call(rbind, lapply(seq_len(n_subj), function(s) {
-  arm <- s %% 2; b0 <- rnorm(1, 0, 1.5); b1 <- rnorm(1, 0, 0.25)
-  data.frame(subject = factor(sprintf("S%02d", s)), arm = arm, time = 0:(n_visit-1),
-             y = (12 + b0) + (0.15 + 0.35*arm + b1)*(0:(n_visit-1)) + rnorm(n_visit, 0, 0.6))
-}))
-m_wrong <- lm(y ~ time * arm, data = dl)                        # visits pooled
-m_rs <- lme(y ~ time * arm, random = ~ time | subject, data = dl)
-cat("  TRUE treatment x time interaction = 0.350\n")
-cat(sprintf("  %-34s%16s%9s%11s\n", "analysis", "beta(time:arm)", "SE", "p"))
-cs <- coef(summary(m_wrong))
-cat(sprintf("  %-34s%16.4f%9.4f%11.4f\n", "OLS, visits pooled (WRONG)",
-            cs["time:arm",1], cs["time:arm",2], cs["time:arm",4]))
-ts <- summary(m_rs)$tTable
-cat(sprintf("  %-34s%16.4f%9.4f%11.4f\n", "mixed model, random slope",
-            ts["time:arm","Value"], ts["time:arm","Std.Error"], ts["time:arm","p-value"]))
-cat(sprintf("\n  A main effect of `arm` describes only the BASELINE difference\n"))
-cat(sprintf("  (here %+.3f). The scientific question is the INTERACTION.\n",
-            ts["arm","Value"]))
+## 1. The estimand is the treatment x time interaction
+
+With a [random intercept](../../../glossary.md#fixed-and-random-effects) and slope per subject (eqs. (28.1)-(28.2)):
+
+$$y_{ij} = \beta_0 + b_{0i} + (\beta_1 + b_{1i})t_{ij} + \mathbf{x}_i^\top\boldsymbol\gamma + \varepsilon_{ij}, \qquad (b_{0i}, b_{1i}) \sim \mathcal{N}\big(\mathbf 0, \boldsymbol\Sigma_\tau\big)$$
+
+where $y_{ij}$ is subject $i$ at visit $j$, $t_{ij}$ the time, $b_{0i}, b_{1i}$
+subject deviations with [covariance](../../../glossary.md#covariance) matrix $\boldsymbol\Sigma_\tau$ (variances
+$\tau_0^2, \tau_1^2$). "Do the groups diverge over time?" is the
+treatment x time coefficient, not the treatment main effect.
+
+**What this cell does.** 30 subjects (15 treated), 5 visits; treated subjects
+decline more slowly (slope difference 0.4). Fits the mixed model and plots the
+trajectories. **Output:** coefficients and a figure.
+
+```{r longit}
+S <- 30; T <- 5
+subj <- rep(1:S, each = T); time <- rep(0:(T - 1), S); trt <- as.integer(subj > 15)
+b0 <- rnorm(S); b1 <- rnorm(S, 0, 0.3)
+lo <- data.frame(subj = factor(subj), time = time, trt = trt)
+lo$y <- 10 + b0[subj] + (-0.5 + 0.4 * trt + b1[subj]) * time + rnorm(S * T, 0, 0.5)
+fm <- lmer(y ~ trt * time + (time | subj), lo)
+print(round(summary(fm)$coefficients[c("trt", "time", "trt:time"), 1:2], 4))
+show_plot("trajectories", function() {
+  plot(NA, xlim = c(0, T - 1), ylim = range(lo$y), xlab = "visit", ylab = "y", main = "The groups diverge: that is the interaction")
+  for (s in 1:S) { q <- lo[lo$subj == s, ]; lines(q$time, q$y, col = adjustcolor(if (s > 15) COL["red"] else COL["blue"], 0.35)) }
+  for (g in 0:1) lines(0:(T - 1), tapply(lo$y[lo$trt == g], lo$time[lo$trt == g], mean), lwd = 3, col = COL[c("blue", "red")][g + 1])
+  legend("bottomleft", c("control", "treated"), col = COL[c("blue", "red")], lwd = 3, bty = "n")
+})
 ```
 
-## A2. Cross-sectional != longitudinal, eq. (28.3)
+**What you see.** The interaction is about +0.4 per visit (the difference in
+slopes); the treatment main effect is the baseline difference, about 0.
 
-```{r between-within}
-header("A2. Between- vs within-person effects (28.3)")
-set.seed(2002)
-da <- do.call(rbind, lapply(1:60, function(s) {
-  base_age <- runif(1, 40, 80)
-  level <- 5 + 0.06*base_age + rnorm(1, 0, 0.5)   # BETWEEN: positive (cohort effect)
-  data.frame(subject = factor(sprintf("S%02d", s)), age = base_age + 0:3,
-             y = level - 0.10*(0:3) + rnorm(4, 0, 0.25))  # WITHIN: negative
-}))
-da$age_mean <- ave(da$age, da$subject)
-da$age_dev <- da$age - da$age_mean
-m_naive <- lm(y ~ age, data = da)
-m_sep <- lme(y ~ age_mean + age_dev, random = ~ 1 | subject, data = da)
-cat(sprintf("  naive pooled age slope          = %+.4f\n", coef(m_naive)["age"]))
-cat(sprintf("  between-person (age_mean) slope = %+.4f  (truth +0.06)\n",
-            fixef(m_sep)["age_mean"]))
-cat(sprintf("  within-person  (age_dev)  slope = %+.4f  (truth -0.10)\n",
-            fixef(m_sep)["age_dev"]))
-cat("\n  The naive analysis reports a POSITIVE age effect; the biology is a\n")
-cat("  NEGATIVE within-person decline. Always decompose (28.3) in cohorts.\n")
+## 2. Between- versus within-person effects
+
+(eq. (28.3)): $y_{ij} = \beta_B\,\bar{t}_i + \beta_W\,(t_{ij}-\bar{t}_i) + \dots$,
+where $\bar t_i$ is person $i$'s average of a time-varying [covariate](../../../glossary.md#covariate) (such as
+age) and $\beta_W$ the within-person effect.
+
+**What this cell does.** A covariate whose within-person effect is -1 but whose
+between-person association is +2; fits the pooled slope and the decomposed
+model.
+
+```{r betweenwithin}
+base <- rnorm(40, 0, 2)
+bw <- do.call(rbind, lapply(1:40, function(i) { xi <- base[i] + rnorm(6, 0, 0.5); data.frame(id = i, x = xi, y = 2 * base[i] - (xi - base[i]) + rnorm(6, 0, 0.3)) }))
+bw$xbar <- ave(bw$x, bw$id); bw$xdev <- bw$x - bw$xbar
+cat(sprintf("pooled slope: %+.2f\n", coef(lm(y ~ x, bw))["x"]))
+f2 <- lm(y ~ xbar + xdev, bw)
+cat(sprintf("between-person beta_B: %+.2f;  within-person beta_W: %+.2f\n", coef(f2)["xbar"], coef(f2)["xdev"]))
 ```
 
-# Part B: Survival analysis
-## B1. Censoring, and why it cannot be ignored
+**What you see.** The pooled slope is a blend dominated by the between-person
+association (+2); the within-person effect (-1), usually the biological
+question, has the opposite sign.
 
-```{r censoring}
-header("B1. Right-censoring: three wrong answers and one right one")
-simulate_survival <- function(n = 300, hr = 1.8, censor_rate = 0.9) {
-  arm <- rbinom(n, 1, 0.5)
-  base_hazard <- 0.08
-  T <- rexp(n, base_hazard * hr^arm)
-  ## size = n matters: 1/(base*censor_rate) is a SCALAR, so without `n` every
-  ## patient would share one censoring time.
-  C <- rexp(n, base_hazard * censor_rate)
-  data.frame(time = pmin(T, C), event = as.integer(T <= C), arm = arm, true_T = T)
-}
-set.seed(2004)
-d <- simulate_survival()
-cat(sprintf("  n = %d, events = %d (%.0f%%), censored = %d\n", nrow(d), sum(d$event),
-            100*mean(d$event), sum(!d$event)))
-km_all <- survfit(Surv(time, event) ~ 1, data = d)
-cat(sprintf("\n  TRUE median survival (uncensored truth) = %.2f\n", median(d$true_T)))
-cat(sprintf("  (a) mean observed time, ignoring censoring = %.2f   <- biased DOWN\n",
-            mean(d$time)))
-cat(sprintf("  (b) mean among events only                 = %.2f   <- biased DOWN more\n",
-            mean(d$time[d$event == 1])))
-cat(sprintf("  (c) Kaplan-Meier median (28.6)             = %.2f   <- correct\n",
-            summary(km_all)$table["median"]))
-cat("\n  Censored subjects are NOT failures and NOT missing: they contribute\n")
-cat("  information up to their censoring time. Requires NON-INFORMATIVE\n")
-cat("  censoring: T independent of C given covariates.\n")
+# Part B: survival
+
+## 3. Survival, hazard, censoring
+
+(eqs. (28.4)-(28.5)):
+
+$$S(t) = \Pr(T>t), \qquad h(t) = \lim_{\Delta\to0}\frac{\Pr(t\le T<t+\Delta \mid T\ge t)}{\Delta}, \qquad S(t) = \exp\big(-H(t)\big), \ H(t) = \int_0^t h(u)\,du$$
+
+where $T$ is the event time, $S$ the survival function, $h$ the hazard (event
+rate among those still at risk) and $H$ the cumulative hazard. With
+right-censoring we see $\tilde T = \min(T, C)$ and $\delta = 1$ if the event was
+observed.
+
+**What this cell does.** Simulates 200 patients with exponential event times
+(median 5 years) and [uniform](../../../glossary.md#uniform-distribution) censoring, and compares three wrong estimates of
+the 5-year survival with the Kaplan-Meier estimate. **Output:** a table.
+
+```{r censor}
+Tev <- rexp(200, log(2) / 5); Ccen <- runif(200, 0, 10)
+obs_t <- pmin(Tev, Ccen); event <- as.integer(Tev <= Ccen)
+km <- survfit(Surv(obs_t, event) ~ 1)
+show_table(data.frame(method = c("truth exp(-ln2)", "drop censored", "treat censoring as events", "ignore censoring (count survivors)", "Kaplan-Meier"),
+                      S5 = c(0.5, mean(obs_t[event == 1] > 5), mean(obs_t > 5), 1 - mean(obs_t <= 5 & event == 1), summary(km, times = 5)$surv)))
 ```
 
-## B2. Kaplan-Meier from scratch, eq. (28.6)-(28.7)
+**What you see.** Each shortcut is [biased](../../../glossary.md#bias); Kaplan-Meier is close to the true
+0.5.
 
-```{r km}
-header("B2. KM estimator and Greenwood's variance (28.6)-(28.7)")
-kaplan_meier <- function(time, event) {
-  ts <- sort(unique(time[event == 1]))
-  S <- 1; var_sum <- 0
-  do.call(rbind, lapply(ts, function(ti) {
-    n_i <- sum(time >= ti); d_i <- sum(time == ti & event == 1)
-    S <<- S * (1 - d_i/n_i)                                     # eq. (28.6)
-    if (n_i > d_i) var_sum <<- var_sum + d_i/(n_i*(n_i - d_i))  # eq. (28.7)
-    data.frame(t = ti, n_risk = n_i, d = d_i, S = S, se = S*sqrt(var_sum))
-  }))
-}
-mine <- kaplan_meier(d$time, d$event)
-sf <- survfit(Surv(time, event) ~ 1, data = d)
-idx <- round(c(0.1, 0.5, 0.9) * (nrow(mine) - 1)) + 1
-cat(sprintf("  %8s%11s%11s%15s%14s\n", "time", "n at risk", "S (mine)",
-            "S (survfit)", "Greenwood SE"))
-for (i in idx) {
-  ti <- mine$t[i]
-  s_sf <- summary(sf, times = ti)$surv
-  cat(sprintf("  %8.3f%11d%11.5f%15.5f%14.5f\n", ti, mine$n_risk[i], mine$S[i],
-              s_sf, mine$se[i]))
-}
-cat(sprintf("  max |mine - survfit| over all event times: %.2e\n",
-            max(abs(mine$S - summary(sf, times = mine$t)$surv))))
-cat("\n  ALWAYS show the number-at-risk table. The right tail of a KM curve is\n")
-cat("  estimated from very few subjects and looks far more precise than it is:\n")
-for (q in c(0.25, 0.5, 0.75, 0.95)) {
-  i <- max(1, round(q * nrow(mine)))
-  cat(sprintf("    at t = %6.2f: %3d at risk, S = %.3f +/- %.3f\n",
-              mine$t[i], mine$n_risk[i], mine$S[i], 1.96*mine$se[i]))
-}
-```
+## 4. Kaplan-Meier and Greenwood by hand
 
-## B3. Log-rank test, eq. (28.8)
+(eqs. (28.6)-(28.7)):
 
-```{r logrank}
-header("B3. Log-rank from scratch (28.8)")
-logrank_manual <- function(time, event, group) {
-  OE <- 0; V <- 0
-  for (ti in sort(unique(time[event == 1]))) {
-    at_risk <- time >= ti
-    n_i <- sum(at_risk); n_1i <- sum(at_risk & group == 1)
-    d_i <- sum(time == ti & event == 1)
-    d_1i <- sum(time == ti & event == 1 & group == 1)
-    if (n_i > 1) {
-      OE <- OE + d_1i - d_i * n_1i/n_i                          # eq. (28.8)
-      V <- V + d_i*(n_i - d_i)*n_1i*(n_i - n_1i)/(n_i^2*(n_i-1))
-    }
-  }
-  Z <- OE/sqrt(V); c(Z = Z, chi2 = Z^2, p = 2*pnorm(abs(Z), lower.tail = FALSE))
-}
-lr_mine <- logrank_manual(d$time, d$event, d$arm)
-lr_sd <- survdiff(Surv(time, event) ~ arm, data = d)
-cat(sprintf("  mine      : Z = %+.4f, chi2 = %.4f, p = %.3e\n",
-            lr_mine["Z"], lr_mine["chi2"], lr_mine["p"]))
-cat(sprintf("  survdiff(): chi2 = %.4f, p = %.3e\n", lr_sd$chisq,
-            pchisq(lr_sd$chisq, 1, lower.tail = FALSE)))
-cat("\n  The log-rank is most powerful under PROPORTIONAL HAZARDS and can have\n")
-cat("  near-zero power when survival curves CROSS.\n")
-```
+$$\hat{S}(t) = \prod_{t_{(i)}\le t}\left(1 - \frac{d_i}{n_i}\right), \qquad \widehat{\operatorname{Var}}\big(\hat{S}(t)\big) = \hat{S}(t)^2 \sum_{t_{(i)}\le t}\frac{d_i}{n_i(n_i-d_i)}$$
 
-## B4. Cox model and the PH assumption, eq. (28.9)-(28.11)
+where $t_{(i)}$ are the distinct event times, $d_i$ the events and $n_i$ the
+number at risk at each.
 
-```{r cox}
-header("B4. Cox proportional hazards and its diagnostic (28.9)-(28.11)")
-set.seed(7)
-d$age <- rnorm(nrow(d), 60, 10)
-cph <- coxph(Surv(time, event) ~ arm + age, data = d)
-print(summary(cph)$coefficients)
-cat(sprintf("\n  TRUE hazard ratio for arm = 1.80; estimated = %.3f\n",
-            exp(coef(cph)["arm"])))
-cat("\n  exp(beta) is a HAZARD RATIO: a ratio of instantaneous event rates\n")
-cat("  among those still at risk. NOT a risk ratio, NOT a ratio of survival\n")
-cat("  times.\n")
-cat(sprintf("\n  Effective sample size = NUMBER OF EVENTS, not subjects:\n"))
-cat(sprintf("    subjects = %d, events = %d, covariates = 2 -> %.0f events per\n",
-            nrow(d), sum(d$event), sum(d$event)/2))
-cat("    covariate (guidance: >= 10)\n")
-cat("\n  Proportional-hazards check (28.11), scaled Schoenfeld residuals:\n")
-print(cox.zph(cph)$table)
-cat("  Small p => the coefficient varies with time => PH is violated.\n")
+**What this cell does.** Implements both formulas, checks them against the
+library, and plots the curve with a 95% band. **Output:** a check and a figure.
 
-cat("\n  A dataset with a genuinely NON-proportional (crossing) effect:\n")
-set.seed(2005)
-n <- 400
-arm2 <- rbinom(n, 1, 0.5)
-T2 <- ifelse(arm2 == 1,
-             ifelse(runif(n) < 0.25, rexp(n, 1/2), rexp(n, 1/25)),
-             rexp(n, 1/10))
-C2 <- rexp(n, 1/30)
-d3 <- data.frame(time = pmin(T2, C2), event = as.integer(T2 <= C2), arm = arm2)
-cph3 <- coxph(Surv(time, event) ~ arm, data = d3)
-cat(sprintf("    Cox HR = %.3f, p = %.3f\n", exp(coef(cph3)["arm"]),
-            summary(cph3)$coefficients["arm", "Pr(>|z|)"]))
-cat(sprintf("    log-rank p = %.3f   <- little power against crossing\n",
-            pchisq(survdiff(Surv(time, event) ~ arm, data = d3)$chisq, 1,
-                   lower.tail = FALSE)))
-cat(sprintf("    PH test p  = %.4f   <- PH is violated\n",
-            cox.zph(cph3)$table["arm", "p"]))
-```
-
-## B5. RMST: an estimand that needs no PH assumption, eq. (28.12)
-
-```{r rmst}
-header("B5. Restricted mean survival time (28.12)")
-rmst <- function(time, event, tau) {
-  km <- kaplan_meier(time, event)
-  km <- km[km$t <= tau, ]
-  ts <- c(0, km$t, tau); Ss <- c(1, km$S)
-  sum(Ss * diff(ts))                                            # eq. (28.12)
-}
-TAU <- 20
-for (row_ in list(list("proportional-hazards data", d), list("crossing-hazards data", d3))) {
-  dd <- row_[[2]]
-  r0 <- rmst(dd$time[dd$arm==0], dd$event[dd$arm==0], TAU)
-  r1 <- rmst(dd$time[dd$arm==1], dd$event[dd$arm==1], TAU)
-  cat(sprintf("  %-28s RMST(tau=%d): arm0 = %5.2f, arm1 = %5.2f, diff = %+6.2f\n",
-              row_[[1]], TAU, r0, r1, r1 - r0))
-}
-cat("\n  RMST differences are interpretable as 'time gained within tau' and\n")
-cat("  require NO proportional-hazards assumption.\n")
-```
-
-## B6. Competing risks, eq. (28.13)
-
-```{r competing}
-header("B6. Competing risks (28.13)")
-set.seed(2006)
-n <- 800
-T1 <- rexp(n, 1/20); T2c <- rexp(n, 1/12); Cc <- rexp(n, 1/40)
-obs <- pmin(T1, T2c, Cc)
-cause <- ifelse(T1 <= T2c & T1 <= Cc, 1, ifelse(T2c < T1 & T2c <= Cc, 2, 0))
-t_eval <- 15
-km_naive <- survfit(Surv(obs, as.integer(cause == 1)) ~ 1)
-naive_risk <- 1 - summary(km_naive, times = t_eval)$surv
-cif <- function(time, cause, k, t_eval) {
-  o <- order(time); time <- time[o]; cause <- cause[o]
-  S <- 1; out <- 0
-  for (ti in sort(unique(time[cause > 0]))) {
-    n_i <- sum(time >= ti); d_k <- sum(time == ti & cause == k)
-    d_all <- sum(time == ti & cause > 0)
-    if (ti <= t_eval) out <- out + S * d_k/n_i                  # eq. (28.13)
-    S <- S * (1 - d_all/n_i)
-  }
+```{r kmhand}
+km_by_hand <- function(t, e) {
+  times <- sort(unique(t[e == 1])); S <- 1; v <- 0; out <- NULL
+  for (u in times) { n_i <- sum(t >= u); d_i <- sum(t == u & e == 1)
+    S <- S * (1 - d_i / n_i); v <- v + if (n_i > d_i) d_i / (n_i * (n_i - d_i)) else 0
+    out <- rbind(out, data.frame(time = u, S = S, SE = S * sqrt(v))) }
   out
 }
-cat(sprintf("  at t = %d:\n", t_eval))
-cat(sprintf("    TRUE probability of the event of interest = %.4f\n",
-            mean(T1 <= t_eval & T1 <= T2c)))
-cat(sprintf("    1 - Kaplan-Meier (naive)                  = %.4f   <- OVERESTIMATES\n",
-            naive_risk))
-cat(sprintf("    cumulative incidence function (28.13)     = %.4f   <- correct\n",
-            cif(obs, cause, 1, t_eval)))
-cat("\n  Treating a competing event as censoring asks 'what would happen in a\n")
-cat("  world where it cannot occur?' - usually not the question. Use CIF for\n")
-cat("  absolute risk; cause-specific hazards for aetiology.\n")
+kmh <- km_by_hand(obs_t, event)
+cat("matches survfit:", isTRUE(all.equal(kmh$S, summary(km, times = kmh$time)$surv)), "\n")
+show_plot("kaplan_meier", function() {
+  plot(km, conf.int = TRUE, mark.time = TRUE, col = COL["blue"], xlab = "years", ylab = "S(t)", main = "Kaplan-Meier with Greenwood 95% band")
+  curve(exp(-log(2) / 5 * x), add = TRUE, col = COL["red"], lty = 2, lwd = 2)
+})
 ```
 
-## B7. Two named biases
+**What you see.** The hand-made estimate equals the library's; the band widens
+in the right tail where few patients remain at risk.
 
-```{r biases}
-header("B7. Immortal time bias and optimal cut-point bias")
-set.seed(2007)
-n <- 600
-Ti <- rexp(n, 1/10); Ci <- rexp(n, 1/25)
-tt <- pmin(Ti, Ci); ev <- as.integer(Ti <= Ci)
-## "Responders" can only be assessed at 3 months - so to BE a responder you
-## must first SURVIVE 3 months. The label has NO real effect.
-responder <- as.integer(tt > 3 & runif(n) < 0.5)
-db <- data.frame(time = tt, event = ev, responder = responder)
-cph_bad <- coxph(Surv(time, event) ~ responder, data = db)
-land <- subset(db, time > 3); land$time <- land$time - 3
-cph_land <- coxph(Surv(time, event) ~ responder, data = land)
-cat("  TRUE effect of 'responder' status = NONE\n")
-cat(sprintf("  naive Cox HR                      = %.3f  (p = %.2e)   <- spurious\n",
-            exp(coef(cph_bad)), summary(cph_bad)$coefficients[1, "Pr(>|z|)"]))
-cat(sprintf("  landmark analysis at 3 months, HR = %.3f  (p = %.3f)   <- corrected\n",
-            exp(coef(cph_land)), summary(cph_land)$coefficients[1, "Pr(>|z|)"]))
+## 5. Log-rank test and Cox regression
 
-cat("\n  Optimal cut-point bias: dichotomising at the 'most significant'\n")
-cat("  threshold when the biomarker is PURE NOISE:\n")
-set.seed(2008)
-res_cut <- t(replicate(300, {
-  nn <- 200
-  Tx <- rexp(nn, 1/10); Cx <- rexp(nn, 1/20)
-  dd <- data.frame(time = pmin(Tx, Cx), event = as.integer(Tx <= Cx), bm = rnorm(nn))
-  ps <- sapply(seq(0.2, 0.8, 0.05), function(q) {
-    hi <- as.integer(dd$bm > quantile(dd$bm, q))
-    if (sum(hi) < 6 || sum(1-hi) < 6) return(NA)
-    pchisq(survdiff(Surv(time, event) ~ hi, data = dd)$chisq, 1, lower.tail = FALSE)
-  })
-  c(min(ps, na.rm = TRUE),
-    summary(coxph(Surv(time, event) ~ bm, data = dd))$coefficients[1, "Pr(>|z|)"])
-}))
-cat(sprintf("    'best' cut-point p < 0.05 : %.1f%%   <- should be 5%%\n",
-            100*mean(res_cut[, 1] < 0.05)))
-cat(sprintf("    continuous biomarker p<0.05: %.1f%%   <- calibrated\n",
-            100*mean(res_cut[, 2] < 0.05)))
-cat("  Keep the biomarker CONTINUOUS, or pre-specify the cut-point.\n")
+(eqs. (28.8)-(28.10)):
+
+$$Z = \frac{\sum_i (d_{1i} - E_{1i})}{\sqrt{\sum_i V_i}}, \quad E_{1i} = d_i\frac{n_{1i}}{n_i}; \qquad h_i(t) = h_0(t)\exp\big(\mathbf{x}_i^\top\boldsymbol\beta\big)$$
+
+where $d_{1i}$ are group-1 events at time $i$, $E_{1i}$ their [expectation](../../../glossary.md#expected-value) under
+$H_0$, $V_i$ the [hypergeometric](../../../glossary.md#hypergeometric-distribution) variance, $h_0$ an unspecified baseline hazard
+and $e^{\beta}$ the hazard ratio.
+
+**What this cell does.** Two groups with hazard ratio 0.5; runs the log-rank
+test and a Cox model, and plots both KM curves.
+
+```{r cox}
+grp <- rep(0:1, each = 100)
+T2 <- rexp(200, log(2) / 5 * ifelse(grp == 1, 0.5, 1)); C2 <- runif(200, 0, 12)
+t2 <- pmin(T2, C2); e2 <- as.integer(T2 <= C2)
+lr <- survdiff(Surv(t2, e2) ~ grp); cx <- coxph(Surv(t2, e2) ~ grp)
+cat(sprintf("log-rank p = %.4g;  Cox HR = %.2f (95%% CI %.2f-%.2f)\n", pchisq(lr$chisq, 1, lower.tail = FALSE),
+            exp(coef(cx)), exp(confint(cx))[1], exp(confint(cx))[2]))
+show_plot("two_groups", function() {
+  plot(survfit(Surv(t2, e2) ~ grp), col = COL[c("red", "blue")], lwd = 2, xlab = "years", ylab = "S(t)",
+       main = "Hazard ratio 0.5: treated patients have events at half the rate")
+  legend("topright", c("control", "treated"), col = COL[c("red", "blue")], lwd = 2, bty = "n")
+})
 ```
 
-## Figure
+**What you see.** The curves separate, the log-rank p is small, and the Cox
+hazard ratio is near 0.5. A hazard ratio compares instantaneous event rates
+among those still at risk; it is not a ratio of survival times.
 
-```{r figure}
-png(file.path(OUT, "survival.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-plot(NA, xlim = c(0, 4), ylim = range(dl$y), xlab = "visit", ylab = "y",
-     main = "Eq. (28.1): individual trajectories")
-for (s in levels(dl$subject)) {
-  sub <- dl[dl$subject == s, ]
-  lines(sub$time, sub$y, col = c("steelblue", "darkorange")[sub$arm[1]+1], lwd = 0.8)
-}
-plot(survfit(Surv(time, event) ~ arm, data = d), col = c("steelblue", "darkorange"),
-     lwd = 2, xlab = "time", ylab = "S(t)",
-     main = sprintf("Eq. (28.6): KM, log-rank p = %.1e", lr_mine["p"]))
-legend("topright", c("arm 0", "arm 1"), col = c("steelblue", "darkorange"),
-       lwd = 2, bty = "n", cex = 0.7)
-plot(survfit(Surv(time, event) ~ arm, data = d3), col = c("steelblue", "darkorange"),
-     lwd = 2, xlab = "time", ylab = "S(t)",
-     main = "Crossing curves: PH violated")
-hist(res_cut[, 1], breaks = 30, col = adjustcolor("steelblue", 0.6), border = "white",
-     main = "Optimal cut-point bias", xlab = "p-value under a TRUE null")
-hist(res_cut[, 2], breaks = 30, col = adjustcolor("darkorange", 0.6), border = "white",
-     add = TRUE)
-abline(v = 0.05, col = "red", lty = 2)
-legend("topright", c("'optimal' cut-point", "continuous"),
-       fill = c(adjustcolor("steelblue",0.6), adjustcolor("darkorange",0.6)),
-       bty = "n", cex = 0.65)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "survival.png"), "\n")
+# Problems
+
+## Problem 1: Restricted mean survival time
+
+The RMST up to $\tau$ is the area under the survival curve (eq. (28.12)):
+$\mathrm{RMST}(\tau) = \int_0^\tau S(t)\,dt$.
+
+**Your task.** Compute RMST(5) from `kmh` of section 4 by summing rectangles
+under the step function, and compare with the exact value for the exponential,
+$(1 - e^{-5\lambda})/\lambda$ with $\lambda = \ln 2 / 5$.
+
+**What you should see.** Both about 3.6 years.
+
+```{r problem1}
+exercise({
+  keep <- kmh$time <= 5
+  tt <- c(0, kmh$time[keep], 5); ss <- c(1, kmh$S[keep])
+  rmst <- sum(diff(tt) * .___)
+  lam_ <- log(2) / 5
+  cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / .___))
+})
+## SOLUTION (uncomment to check)
+# keep <- kmh$time <= 5
+# tt <- c(0, kmh$time[keep], 5); ss <- c(1, kmh$S[keep])
+# rmst <- sum(diff(tt) * ss)
+# lam_ <- log(2) / 5
+# cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / lam_))
 ```
 
-## Decision rules (from `stats.md` Topic 28)
+**Explanation.** RMST is the average event-free time within the first 5 years:
+interpretable in years and valid without proportional hazards.
 
-1. Repeated measures -> mixed model with treatment x time; separate
-   between- from within-person effects.
-2. Time-to-event -> Kaplan-Meier + Cox, with a PH check and at-risk table.
-3. Count EVENTS, not subjects, when judging power.
-4. Competing risks -> CIF (28.13), never 1-KM.
-5. Never dichotomise at a data-chosen optimal cut-point.
+## Problem 2: A hazard ratio from rates
 
-**Next:** `31_prediction_and_validation.R`
+**Your task.** For exponential data the hazard is constant: events / total
+follow-up time. Estimate it in each group of section 5 and take the ratio.
+
+**What you should see.** A ratio near 0.5, close to the Cox estimate.
+
+```{r problem2}
+exercise({
+  rate <- sapply(0:1, function(g) sum(e2[grp == g]) / .___(t2[grp == g]))
+  cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
+})
+## SOLUTION (uncomment to check)
+# rate <- sapply(0:1, function(g) sum(e2[grp == g]) / sum(t2[grp == g]))
+# cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
+```
+
+**Explanation.** Censored patients contribute their follow-up time to the
+denominator, which is exactly what naive "proportion with an event" ignores.
+
+## What to take away
+
+1. For repeated measures the question is the treatment x time interaction.
+2. Separate between- and within-person effects.
+3. Censoring must be modelled: use Kaplan-Meier, never drop or ignore it.
+4. Log-rank compares curves; Cox gives hazard ratios.
+5. RMST is an interpretable alternative when hazards are not proportional.
+
+**Next:** [Module 31](31_prediction_and_validation.nb.html).

@@ -11,400 +11,248 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 18: Distances, clustering, and embeddings
 #
 # **Curriculum link:** `stats.md` -> Topic 18, equations (18.1)-(18.14)
+# ([Topic 18](../../../stats.md#topic-18-distances-clustering-and-embeddings))
+# **Assumes:** `16`, `17`.
 #
-# Clustering always returns clusters. Which of them would survive a different
-# distance, a different seed, or a different half of the data?
+# **Next:** [Module 19 Batch effects](19_batch_effects.ipynb).
 #
 # ## What you will learn
 #
-# 1. The distance zoo (18.1)-(18.5), and the identity linking Euclidean distance
-#    on z-scores to correlation (18.6).
-# 2. The curse of dimensionality (18.7): why scRNA-seq clusters on PCs.
-# 3. Linkage choice (18.8)-(18.9) and k-means (18.10).
-# 4. Choosing $K$: silhouette (18.11), gap statistic (18.12), **stability**.
-# 5. Why t-SNE/UMAP distances and cluster sizes are meaningless (18.14).
-# 6. Double dipping: testing the features that defined the clusters.
+# | Statistics | Python |
+# |---|---|
+# | [distances](../../../glossary.md#distance): Euclidean, [correlation](../../../glossary.md#correlation), Bray-Curtis, eqs. (18.1)-(18.6) | `scipy.spatial.distance.pdist` |
+# | the curse of dimensionality, eq. (18.7) | |
+# | hierarchical [clustering](../../../glossary.md#clustering) and linkage, eqs. (18.8)-(18.9) | `scipy.cluster.hierarchy` |
+# | [k-means](../../../glossary.md#k-means-and-silhouette) and the silhouette, eqs. (18.10)-(18.11) | `KMeans` |
+# | double dipping: testing the features that made the clusters | |
+#
+# **Where this fits.** [PCA](../../../glossary.md#principal-component-analysis) (17) shows structure; distances and clustering turn
+# it into groups. This module also shows the traps: scaling, choosing the
+# number of clusters, and testing on clusters found from the same data (double
+# dipping). Module 19 handles structure that is technical rather than
+# biological.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 from scipy.spatial.distance import pdist, squareform
-from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score, adjusted_rand_score
-import matplotlib
+from sklearn.metrics import silhouette_score
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "18_distances_and_clustering"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("18_distances_and_clustering")
+rng = np.random.default_rng(18)
 
 # %% [markdown]
-# ## 1. The distance zoo, eq. (18.1)-(18.6)
-
-# %%
-header("1. Different distances answer different questions (18.1)-(18.5)")
-
-# Three gene expression profiles across 6 conditions.
-profiles = pd.DataFrame({
-    "geneA": [1., 2., 3., 4., 5., 6.],        # rising
-    "geneB": [11., 12., 13., 14., 15., 16.],  # same SHAPE, 10x higher level
-    "geneC": [6., 5., 4., 3., 2., 1.],        # mirror image
-}).T
-
-def correlation_distance(a, b):
-    """stats.md eq. (18.2): 1 - Pearson r. Ignores level and scale."""
-    return 1 - np.corrcoef(a, b)[0, 1]
-
-
-def cosine_distance(a, b):
-    return 1 - (a @ b) / (np.linalg.norm(a) * np.linalg.norm(b))
-
-
-def bray_curtis(a, b):
-    """stats.md eq. (18.4): abundance-based ecological dissimilarity."""
-    return np.sum(np.abs(a - b)) / np.sum(a + b)
-
-
-def jaccard_distance(a, b):
-    """stats.md eq. (18.3): presence/absence."""
-    A, B = a > 0, b > 0
-    return 1 - np.sum(A & B) / np.sum(A | B)
-
-
-print(f"  {'pair':<14}{'Euclidean':>11}{'correlation':>13}{'cosine':>9}"
-      f"{'Bray-Curtis':>13}")
-for i, j in [("geneA", "geneB"), ("geneA", "geneC"), ("geneB", "geneC")]:
-    a, b = profiles.loc[i].values, profiles.loc[j].values
-    print(f"  {i+'-'+j:<14}{np.linalg.norm(a-b):>11.3f}"
-          f"{correlation_distance(a, b):>13.3f}{cosine_distance(a, b):>9.3f}"
-          f"{bray_curtis(a, b):>13.3f}")
-print("\n  A-B: identical SHAPE, different level. Correlation distance says 0")
-print("       (same pattern); Euclidean says 24.5 (very different).")
-print("  Choose the distance from the QUESTION: 'same regulation pattern' ->")
-print("  correlation; 'same absolute abundance' -> Euclidean/Bray-Curtis.")
-
-# Equation (18.6): on z-scored features, Euclidean distance IS correlation.
-print("\n  Verifying eq. (18.6): d^2_Euclid(z_x, z_y) = 2(p-1)(1 - r)")
-rng = np.random.default_rng(1801)
-p = 50
-x = rng.normal(0, 1, p)
-y = 0.6 * x + rng.normal(0, 1, p)
-zx = (x - x.mean()) / x.std(ddof=1)
-zy = (y - y.mean()) / y.std(ddof=1)
-r = np.corrcoef(x, y)[0, 1]
-print(f"    d^2 computed   = {np.sum((zx-zy)**2):.6f}")
-print(f"    2(p-1)(1-r)    = {2*(p-1)*(1-r):.6f}   <- identical")
-print("  So clustering z-scored features by Euclidean distance IS clustering")
-print("  by correlation. Knowing this prevents a lot of method-shopping.")
-
-# %% [markdown]
-# ## 2. The curse of dimensionality, eq. (18.7)
-
-# %%
-header("2. In high dimensions all points are equidistant (18.7)")
-
-rng = np.random.default_rng(1802)
-print(f"  {'dimensions p':>14}{'(max-min)/min distance':>25}")
-for p in [2, 10, 100, 1000, 10000]:
-    X = rng.normal(0, 1, (200, p))
-    d = pdist(X)
-    D = squareform(d)
-    np.fill_diagonal(D, np.inf)
-    ratios = [(D[i].max() if np.isfinite(D[i].max()) else np.nan) for i in range(200)]
-    mn = D.min(axis=1)
-    mx = np.where(np.isinf(D), -np.inf, D).max(axis=1)
-    print(f"  {p:>14,}{np.mean((mx - mn) / mn):>25.4f}")
-print("\n  The contrast between nearest and farthest neighbour collapses.")
-print("  'Nearest neighbour' loses meaning - which is why EVERY scRNA-seq")
-print("  pipeline builds its neighbour graph in the top ~30 PCs, not in")
-print("  20,000-dimensional gene space.")
-
-# %% [markdown]
-# ## 3. Linkage and k-means, eq. (18.8)-(18.10)
-
-# %%
-header("3. Linkage choice changes the answer (18.8)-(18.10)")
-
-rng = np.random.default_rng(1803)
-# Three well-separated Gaussian blobs of UNEQUAL size.
-truth = np.repeat([0, 1, 2], [80, 40, 15])
-centres = np.array([[0, 0], [5, 0], [2.5, 4.5]])
-Xb = np.vstack([rng.normal(centres[k], 0.9, (nk, 2))
-                for k, nk in zip(range(3), [80, 40, 15])])
-
-print(f"  {'linkage':<14}{'adjusted Rand vs truth':>25}")
-for method in ["single", "complete", "average", "ward"]:
-    Z = linkage(Xb, method=method)
-    lab = fcluster(Z, 3, criterion="maxclust")
-    print(f"  {method:<14}{adjusted_rand_score(truth, lab):>25.3f}")
-
-km = KMeans(n_clusters=3, n_init=25, random_state=0).fit(Xb)
-print(f"  {'k-means':<14}{adjusted_rand_score(truth, km.labels_):>25.3f}")
-
-print("\n  Single linkage chains and usually fails on omics data. Ward and")
-print("  complete do well on compact blobs. Note ward REQUIRES Euclidean")
-print("  distance - applying it to a correlation distance is not meaningful.")
-
-print("\n  k-means depends on initialisation - always use n_init >= 25:")
-for n_init in [1, 5, 25]:
-    aris = [adjusted_rand_score(
-        truth, KMeans(3, n_init=n_init, random_state=s).fit(Xb).labels_)
-        for s in range(20)]
-    print(f"    n_init={n_init:>3}: ARI mean {np.mean(aris):.3f}, "
-          f"min {np.min(aris):.3f}, worst-case failures "
-          f"{np.sum(np.array(aris) < 0.8)}/20")
-
-# %% [markdown]
-# ## 4. Choosing K: silhouette, gap statistic, and stability
-
-# %%
-header("4. How many clusters? (18.11)-(18.12) and stability")
-
-def gap_statistic(X, k_max=8, B=20, seed=0):
-    """stats.md eq. (18.12): compare log W_k to a uniform reference."""
-    rng = np.random.default_rng(seed)
-
-    def Wk(X, k):
-        km = KMeans(k, n_init=10, random_state=0).fit(X)
-        return sum(((X[km.labels_ == j] - km.cluster_centers_[j]) ** 2).sum()
-                   for j in range(k))
-
-    mins, maxs = X.min(axis=0), X.max(axis=0)
-    gaps, sks = [], []
-    for k in range(1, k_max + 1):
-        logW = np.log(Wk(X, k))
-        ref = [np.log(Wk(rng.uniform(mins, maxs, X.shape), k)) for _ in range(B)]
-        gaps.append(np.mean(ref) - logW)
-        sks.append(np.std(ref, ddof=1) * np.sqrt(1 + 1 / B))
-    return np.array(gaps), np.array(sks)
-
-
-def cluster_stability(X, k, n_boot=40, frac=0.8, seed=0):
-    """Subsample, recluster, and measure ARI against the full-data labels."""
-    rng = np.random.default_rng(seed)
-    base = KMeans(k, n_init=25, random_state=0).fit_predict(X)
-    scores = []
-    for _ in range(n_boot):
-        idx = rng.choice(len(X), int(frac * len(X)), replace=False)
-        lab = KMeans(k, n_init=25, random_state=int(rng.integers(1e6))
-                     ).fit_predict(X[idx])
-        scores.append(adjusted_rand_score(base[idx], lab))
-    return np.mean(scores)
-
-
-gaps, sks = gap_statistic(Xb, k_max=8, seed=5)
-print(f"  {'K':>3}{'silhouette':>13}{'gap':>9}{'gap s_k':>10}{'stability (ARI)':>18}")
-for k in range(2, 9):
-    lab = KMeans(k, n_init=25, random_state=0).fit_predict(Xb)
-    sil = silhouette_score(Xb, lab)
-    stab = cluster_stability(Xb, k, seed=k)
-    print(f"  {k:>3}{sil:>13.3f}{gaps[k-1]:>9.3f}{sks[k-1]:>10.3f}{stab:>18.3f}")
-
-# Gap rule: smallest K with Gap(K) >= Gap(K+1) - s_{K+1}
-k_gap = next((k for k in range(1, 8) if gaps[k-1] >= gaps[k] - sks[k]), 8)
-print(f"\n  gap-statistic rule selects K = {k_gap}   (truth: 3)")
-print("  Stability is the most honest criterion for biology: an unstable")
-print("  cluster should not be given a cell-type name.")
-
-# The critical negative control: a SINGLE homogeneous cloud.
-print("\n  Negative control - one homogeneous Gaussian cloud, no clusters:")
-Xnull = np.random.default_rng(9).normal(0, 1, (135, 2))
-gn, sn = gap_statistic(Xnull, k_max=6, seed=11)
-for k in range(2, 6):
-    lab = KMeans(k, n_init=25, random_state=0).fit_predict(Xnull)
-    print(f"    K={k}: silhouette {silhouette_score(Xnull, lab):.3f}, "
-          f"gap {gn[k-1]:+.3f}, stability {cluster_stability(Xnull, k, seed=k):.3f}")
-print("  Silhouette is POSITIVE even with no real structure - it always finds")
-print("  something. The gap statistic and stability are far more informative.")
-
-# %% [markdown]
-# ## 5. t-SNE / UMAP: visualisation, not measurement, eq. (18.14)
-
-# %%
-header("5. Embedding distances and cluster areas are meaningless (18.14)")
-
-from sklearn.manifold import TSNE
-
-rng = np.random.default_rng(1804)
-# Three groups at KNOWN, very different true separations.
-g1 = rng.normal([0, 0] + [0] * 8, 1.0, (60, 10))
-g2 = rng.normal([6, 0] + [0] * 8, 1.0, (60, 10))     # near g1
-g3 = rng.normal([40, 0] + [0] * 8, 1.0, (60, 10))    # VERY far from both
-Xt = np.vstack([g1, g2, g3])
-lab = np.repeat([0, 1, 2], 60)
-
-true_d12 = np.linalg.norm(g1.mean(0) - g2.mean(0))
-true_d13 = np.linalg.norm(g1.mean(0) - g3.mean(0))
-print(f"  TRUE centroid distances: d(1,2) = {true_d12:.2f}, "
-      f"d(1,3) = {true_d13:.2f}   ratio {true_d13/true_d12:.2f}")
-
-print(f"\n  {'init':>8}{'perplexity':>12}{'seed':>6}{'emb d(1,2)':>13}"
-      f"{'emb d(1,3)':>13}{'ratio':>8}")
-for init in ["pca", "random"]:
-    for perp in [5, 30]:
-        for seed in [0, 1]:
-            emb = TSNE(n_components=2, perplexity=perp, random_state=seed,
-                       init=init, max_iter=300).fit_transform(Xt)
-            d12 = np.linalg.norm(emb[lab == 0].mean(0) - emb[lab == 1].mean(0))
-            d13 = np.linalg.norm(emb[lab == 0].mean(0) - emb[lab == 2].mean(0))
-            print(f"  {init:>8}{perp:>12}{seed:>6}{d12:>13.2f}{d13:>13.2f}"
-                  f"{d13/d12:>8.2f}")
-
-print(f"\n  The TRUE ratio is {true_d13/true_d12:.1f}. No embedded ratio comes close,")
-print("  and every one of them changes with perplexity. t-SNE minimises an")
-print("  asymmetric KL divergence (eq. 18.14) that preserves LOCAL")
-print("  neighbourhoods and deliberately discards global geometry.")
-print("\n  Note the init column: with init='pca' the result is DETERMINISTIC")
-print("  given the data (which is why it is now the default and why you should")
-print("  use it); with init='random' the same settings give different maps for")
-print("  different seeds. Either way, report init, perplexity, seed and n_PCs.")
-print("\n  NEVER: measure distances on an embedding; compare cluster areas;")
-print("  report an embedding without the seed, perplexity, and n_PCs used.")
-
-# %% [markdown]
-# ## 6. Double dipping in clustering
-
-# %%
-header("6. Testing the features that defined the clusters")
-
-rng = np.random.default_rng(1805)
-# The inflation grows with p/n: the more features k-means can exploit to find
-# a split, the more the subsequent test is testing its own construction.
-n, G = 100, 1500
-Xhomog = rng.normal(0, 1, (n, G))                 # ONE homogeneous population
-lab2 = KMeans(2, n_init=25, random_state=0).fit_predict(Xhomog)
-p_naive = st.ttest_ind(Xhomog[lab2 == 0], Xhomog[lab2 == 1], axis=0).pvalue
-
-print(f"  Data: ONE homogeneous Gaussian cloud (n={n}, p={G}), no subgroups.")
-print(f"  k-means with K=2 produces clusters of size "
-      f"{np.bincount(lab2)}")
-print(f"  'differential' features at p < 0.05 : "
-      f"{np.mean(p_naive < 0.05):.1%}  (should be 5%)")
-print(f"  surviving BH FDR 0.05               : "
-      f"{np.sum(st.false_discovery_control(p_naive) < 0.05)}")
-
-# The fix: split the samples. Cluster on half, test on the other half.
-def split_test(X, seed=0, verbose=False):
-    """Cluster on one half, then define the SAME split on the held-out half.
-
-    The honest held-out analogue of "cluster then test": learn the separating
-    direction (the difference between the two training centroids) on one half,
-    project the other half onto it, and split at the median. This always yields
-    two comparable groups, and - importantly - the direction was estimated from
-    data independent of the samples being tested.
-    """
-    r = np.random.default_rng(seed)
-    idx = r.permutation(len(X))
-    tr, te = idx[:len(X) // 2], idx[len(X) // 2:]
-    km_tr = KMeans(2, n_init=25, random_state=0).fit(X[tr])
-    if verbose:
-        print(f"    training-half cluster sizes : {np.bincount(km_tr.labels_)}")
-        assigned = np.bincount(km_tr.predict(X[te]), minlength=2)
-        print(f"    held-out samples assigned to those centroids: {assigned}")
-        if assigned.min() == 0:
-            print("    -> the held-out half lands ENTIRELY in one cluster:")
-            print("       the 'cluster' found in the training half does not")
-            print("       exist in independent data. That failure to replicate")
-            print("       is itself the diagnostic.")
-    direction = km_tr.cluster_centers_[1] - km_tr.cluster_centers_[0]
-    proj = X[te] @ direction
-    lab_te = (proj > np.median(proj)).astype(int)
-    return st.ttest_ind(X[te][lab_te == 0], X[te][lab_te == 1], axis=0).pvalue
-
-
-p_split = split_test(Xhomog, seed=0, verbose=True)
-print(f"\n  With sample splitting (direction learned on half, tested on the other):")
-print(f"    'differential' features at p < 0.05 : {np.mean(p_split < 0.05):.1%}")
-print(f"    surviving BH FDR 0.05               : "
-      f"{np.sum(st.false_discovery_control(p_split) < 0.05)}")
-
-print("\n  Splitting restores calibration. Across a range of n and p the")
-print("  same-data analysis sits consistently ABOVE the nominal 5% while the")
-print("  split-sample analysis sits at it:")
-print(f"  {'n':>6}{'p':>7}{'% p<0.05, same data':>22}{'% p<0.05, split':>18}")
-for (nn, pp) in [(100, 300), (60, 1000), (40, 3000), (30, 6000)]:
-    Xh = np.random.default_rng(nn + pp).normal(0, 1, (nn, pp))
-    lb = KMeans(2, n_init=25, random_state=0).fit_predict(Xh)
-    pn_ = st.ttest_ind(Xh[lb == 0], Xh[lb == 1], axis=0).pvalue
-    ps_ = split_test(Xh, seed=7)
-    print(f"  {nn:>6}{pp:>7}{np.mean(pn_ < 0.05):>21.1%}"
-          f"{np.mean(ps_ < 0.05):>18.1%}")
-print("\n  For isotropic noise the p-value inflation is real but modest; the")
-print("  decisive evidence against a noise cluster is the FAILURE TO REPLICATE")
-print("  shown above. In practice the damage is larger than this table suggests,")
-print("  because analysts do not report the whole p-value distribution - they")
-print("  report the TOP 'marker genes', which are precisely the features the")
-print("  clustering selected on.")
-print("\n  This is why single-cell CLUSTER MARKER p-values are not valid")
-print("  evidence of a condition effect (stats.md Topic 21).")
-
-# %% [markdown]
-# ## 7. Figure
-
-# %%
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
-
-ax = axes[0, 0]
-for k in range(3):
-    ax.scatter(Xb[truth == k, 0], Xb[truth == k, 1], s=18, label=f"group {k}")
-ax.set_title("Three blobs of unequal size", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[0, 1]
-ks = np.arange(2, 9)
-ax.plot(ks, [silhouette_score(Xb, KMeans(k, n_init=25, random_state=0)
-                              .fit_predict(Xb)) for k in ks], "o-",
-        label="silhouette")
-ax.plot(ks, [cluster_stability(Xb, k, seed=k) for k in ks], "s-",
-        label="stability (ARI)")
-ax.axvline(3, color="red", ls="--", label="truth")
-ax.set_xlabel("K"); ax.set_title("Eq. (18.11): choosing K", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 0]
-emb = TSNE(n_components=2, perplexity=30, random_state=0, init="pca",
-           max_iter=300).fit_transform(Xt)
-for k in range(3):
-    ax.scatter(emb[lab == k, 0], emb[lab == k, 1], s=14, label=f"group {k}")
-ax.set_title("t-SNE: group 3 is 6.7x further away in truth", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 1]
-ax.hist(p_naive, bins=30, alpha=0.7, label="cluster then test (same data)")
-ax.hist(p_split, bins=30, alpha=0.7, label="sample splitting")
-ax.axhline(len(p_naive) / 30, color="red", ls="--", label="uniform")
-ax.set_xlabel("p-value")
-ax.set_title("Double dipping on homogeneous data", fontsize=9)
-ax.legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "clustering.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/clustering.png")
-
-# %% [markdown]
-# ## Decision rules (from `stats.md` Topic 18)
+# ## 1. Different distances answer different questions
 #
-# 1. Pick the distance from the measurement scale.
-# 2. Cluster in a reduced space (top PCs) for high-dimensional data (18.7).
-# 3. Report $K$-selection evidence **and** stability, not just a coloured plot.
-# 4. Never test the features that defined the clusters on the same data.
-# 5. Report seed, perplexity/n_neighbors and n_PCs for every embedding, and
-#    quantify nothing on embedding coordinates.
+# (eqs. (18.1)-(18.2), (18.4), (18.6)):
 #
-# **Next:** `19_batch_effects.py`
+# $$d_{\text{Euclid}} = \sqrt{\sum_k (x_k-y_k)^2}, \qquad d_{\text{corr}} = 1 - r_{\mathbf{x}\mathbf{y}}, \qquad d_{\text{BC}} = \frac{\sum_k |x_k - y_k|}{\sum_k (x_k + y_k)}, \qquad d^2_{\text{Euclid}}(\mathbf{z}_x,\mathbf{z}_y) = 2(p-1)(1 - r_{xy})$$
+#
+# where $\mathbf x, \mathbf y$ are two profiles over $p$ features, $r$ their
+# correlation, BC the Bray-Curtis dissimilarity and $\mathbf z$ the profiles
+# standardised to mean 0, SD 1.
+#
+# **What this cell does.** Three gene profiles over 10 time points: A, B (same
+# shape as A, 10 times higher) and C (same level as A, opposite shape). Computes
+# Euclidean and correlation distances, and checks identity (18.6). **Output:**
+# a table and a figure.
+
+# %%
+t_ = np.arange(10)
+A = 5 + np.sin(t_ / 1.5); B = 10 * A; C = 5 - np.sin(t_ / 1.5)
+prof = np.vstack([A, B, C])
+show_table(pd.DataFrame({"pair": ["A-B", "A-C"],
+                         "Euclidean": [np.linalg.norm(A - B), np.linalg.norm(A - C)],
+                         "correlation distance": [1 - np.corrcoef(A, B)[0, 1], 1 - np.corrcoef(A, C)[0, 1]]}), digits=3)
+za = (A - A.mean()) / A.std(ddof=1); zc = (C - C.mean()) / C.std(ddof=1)
+print(f"identity (18.6): {np.sum((za - zc) ** 2):.4f} = {2 * 9 * (1 - np.corrcoef(A, C)[0, 1]):.4f}")
+fig, ax = plt.subplots(figsize=(7, 3.3))
+for v, lab, c in [(A, "A", "blue"), (B / 10, "B / 10 (same shape as A)", "orange"), (C, "C (opposite shape)", "red")]:
+    ax.plot(t_, v, "o-", color=COLORS[c], label=lab)
+ax.set_xlabel("time point"); ax.set_ylabel("expression"); ax.legend(fontsize=8)
+ax.set_title("Euclidean: A is nearer C; correlation: A is nearer B")
+show(fig, "distances")
+
+# %% [markdown]
+# **What you see.** Euclidean distance cares about level, so A is closer to C;
+# correlation distance cares about shape, so A is closer to B. For co-expression
+# (same pattern) use correlation; for samples whose overall level matters,
+# Euclidean on log scale. On z-scored profiles the two are equivalent.
+#
+# ## 2. The curse of dimensionality
+#
+# (eq. (18.7)):
+#
+# $$\frac{\max_j d(\mathbf{x},\mathbf{x}_j) - \min_j d(\mathbf{x},\mathbf{x}_j)}{\min_j d(\mathbf{x},\mathbf{x}_j)} \to 0 \quad \text{as } p \to \infty$$
+#
+# where $\mathbf x$ is a query point and $\mathbf x_j$ the others: nearest and
+# farthest become almost equally far.
+#
+# **What this cell does.** Computes this ratio for 500 random points in 2 to
+# 3,000 dimensions. **Output:** a figure.
+
+# %%
+dims = [2, 5, 10, 50, 200, 1000, 3000]; ratio = []
+for p_ in dims:
+    Xr = rng.normal(0, 1, (500, p_)); dd = np.linalg.norm(Xr[1:] - Xr[0], axis=1); ratio.append((dd.max() - dd.min()) / dd.min())
+fig, ax = plt.subplots(figsize=(6.5, 3.3))
+ax.plot(dims, ratio, "o-", color=COLORS["blue"]); ax.set_xscale("log")
+ax.set_xlabel("number of features p"); ax.set_ylabel("(farthest - nearest) / nearest")
+ax.set_title("Why neighbours are computed in the top PCs, not in 20,000 genes")
+show(fig, "curse")
+
+# %% [markdown]
+# **What you see.** In 2 dimensions the farthest point is many times farther than
+# the nearest; in thousands the ratio approaches 0.
+#
+# ## 3. Hierarchical clustering and linkage
+#
+# Merges are governed by a linkage rule (eqs. (18.8)-(18.9)); Ward's rule merges
+# the pair that increases the within-cluster sum of squares least:
+#
+# $$d_{(ij),k} = \alpha_i d_{ik} + \alpha_j d_{jk} + \beta d_{ij} + \gamma|d_{ik}-d_{jk}|, \qquad \Delta_{ij} = \frac{n_i n_j}{n_i + n_j}\|\bar{\mathbf{x}}_i - \bar{\mathbf{x}}_j\|^2$$
+#
+# where $d_{ik}$ is the distance between clusters $i$ and $k$, and the constants
+# $\alpha, \beta, \gamma$ define single, complete or average linkage.
+#
+# **What this cell does.** Three groups of samples, one elongated; clusters with
+# single, complete and Ward linkage and draws the dendrograms. **Output:** a
+# figure.
+
+# %%
+pts = np.vstack([rng.normal([0, 0], 0.4, (20, 2)), rng.normal([4, 0], 0.4, (20, 2)),
+                 np.column_stack([np.linspace(0, 4, 20), np.full(20, 3)]) + rng.normal(0, 0.15, (20, 2))])
+truth = np.repeat([0, 1, 2], 20)
+fig, ax = plt.subplots(1, 3, figsize=(13, 3.4))
+for a, meth in zip(ax, ["single", "complete", "ward"]):
+    Lk = linkage(pts, method=meth)
+    dendrogram(Lk, ax=a, no_labels=True, color_threshold=0)
+    lab = fcluster(Lk, 3, "maxclust")
+    agree = pd.crosstab(truth, lab).max(axis=1).sum() / len(truth)
+    a.set_title(f"{meth} linkage: {agree:.0%} grouped as truth")
+show(fig, "linkage")
+
+# %% [markdown]
+# **What you see.** The linkages build different trees from the same distances;
+# single linkage tends to chain, Ward prefers compact groups. The choice of
+# linkage is part of the analysis and must be reported.
+#
+# ## 4. k-means and choosing K with the silhouette
+#
+# (eqs. (18.10)-(18.11)):
+#
+# $$\min_{C_1,\dots,C_K}\sum_{k=1}^{K}\sum_{i\in C_k}\|\mathbf{x}_i - \boldsymbol\mu_k\|^2, \qquad s(i) = \frac{b(i)-a(i)}{\max\{a(i),b(i)\}}$$
+#
+# where $C_k$ are the clusters with centroids $\boldsymbol\mu_k$, $a(i)$ the mean
+# distance of point $i$ to its own cluster and $b(i)$ to the nearest other
+# cluster; $s$ near 1 means well separated.
+#
+# **What this cell does.** Runs k-means for $K = 2..7$ on 4 simulated groups and
+# on pure noise, and plots the average silhouette. **Output:** a figure.
+
+# %%
+four = np.vstack([rng.normal(c, 0.6, (30, 2)) for c in [(0, 0), (4, 0), (0, 4), (4, 4)]])
+noise = rng.normal(0, 1, (120, 2))
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
+for dat, c, lab in [(four, "blue", "4 real groups"), (noise, "red", "no groups")]:
+    sil = [silhouette_score(dat, KMeans(K, n_init=25, random_state=1).fit_predict(dat)) for K in range(2, 8)]
+    ax[1].plot(range(2, 8), sil, "o-", color=COLORS[c], label=lab)
+km = KMeans(4, n_init=25, random_state=1).fit(four)
+ax[0].scatter(four[:, 0], four[:, 1], c=km.labels_, cmap="tab10", s=12); ax[0].scatter(*km.cluster_centers_.T, c="black", marker="x", s=80)
+ax[0].set_title("k-means, K = 4 (x = centroids)")
+ax[1].set_xlabel("K"); ax[1].set_ylabel("mean silhouette"); ax[1].legend(); ax[1].set_title("The silhouette peaks at the true K")
+show(fig, "kmeans_silhouette")
+
+# %% [markdown]
+# **What you see.** With real groups the silhouette peaks at $K = 4$ at a high
+# value; on pure noise it stays low for every $K$, yet k-means still returns the
+# requested number of clusters. Clustering always finds clusters.
+#
+# ## 5. Double dipping
+#
+# **What this cell does.** Clusters pure-noise cells into 2 groups on 50 genes,
+# then [t-tests](../../../glossary.md#t-test) every gene between the two clusters. **Output:** a [p-value](../../../glossary.md#p-value)
+# [histogram](../../../glossary.md#histogram).
+
+# %%
+cells = rng.normal(0, 1, (300, 50))
+cl = KMeans(2, n_init=10, random_state=0).fit_predict(cells)
+pv = st.ttest_ind(cells[cl == 0], cells[cl == 1]).pvalue
+fig, ax = plt.subplots(figsize=(6.5, 3.3))
+ax.hist(pv, bins=20, range=(0, 1), color=COLORS["red"]); ax.axhline(2.5, color="black", ls="--")
+ax.set_xlabel("p-value (cluster 1 vs 2)"); ax.set_title(f"Pure noise: {np.mean(pv < 0.05):.0%} of genes 'differ' between clusters")
+show(fig, "double_dipping")
+
+# %% [markdown]
+# **What you see.** Far more than 5% of genes "differ", from pure noise, because
+# the clusters were defined by those same genes. Marker-gene p-values between
+# clusters found on the same data are not valid.
+#
+# # Problems
+#
+# ## Problem 1: Correlation distance by hand
+#
+# **Your task.** Compute the correlation distance between B and C and explain the
+# value.
+#
+# **What you should see.** About 2: perfectly opposite shapes ($r = -1$).
+
+# %%
+with exercise():
+    print(f"d_corr(B, C) = {1 - np.corrcoef(B, ___)[0, 1]:.3f}")
+## SOLUTION (uncomment to check)
+# print(f"d_corr(B, C) = {1 - np.corrcoef(B, C)[0, 1]:.3f}")
+
+# %% [markdown]
+# **Explanation.** Correlation distance runs from 0 (same shape) to 2 (mirror
+# image), whatever the levels.
+#
+# ## Problem 2: Bray-Curtis for abundances
+#
+# **Your task.** For two samples of 4 taxa, (10, 0, 5, 5) and (8, 2, 5, 0),
+# compute Bray-Curtis (eq. (18.4)).
+#
+# **What you should see.** 9 / 35 = 0.257.
+
+# %%
+with exercise():
+    s1 = np.array([10, 0, 5, 5]); s2 = np.array([8, 2, 5, 0])
+    bc = np.sum(np.abs(s1 - s2)) / np.sum(s1 + ___)
+    print(f"Bray-Curtis = {bc:.3f};  scipy: {pdist(np.vstack([s1, s2]), 'braycurtis')[0]:.3f}")
+## SOLUTION (uncomment to check)
+# s1 = np.array([10, 0, 5, 5]); s2 = np.array([8, 2, 5, 0])
+# bc = np.sum(np.abs(s1 - s2)) / np.sum(s1 + s2)
+# print(f"Bray-Curtis = {bc:.3f};  scipy: {pdist(np.vstack([s1, s2]), 'braycurtis')[0]:.3f}")
+
+# %% [markdown]
+# **Explanation.** Bray-Curtis compares abundances relative to their total; it is
+# the standard beta-diversity distance (Topic 26).
+#
+# ## What to take away
+#
+# 1. Choose the distance for the question: shape (correlation) or level
+#    (Euclidean).
+# 2. In high dimensions distances concentrate; work in a few PCs.
+# 3. Linkage and $K$ are choices; report them and check stability.
+# 4. Clustering always returns clusters; the silhouette helps judge them.
+# 5. Never test features that defined the clusters on the same data.
+#
+# **Next:** [Module 19](19_batch_effects.ipynb).

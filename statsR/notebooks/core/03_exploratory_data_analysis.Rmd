@@ -1,250 +1,279 @@
 ---
-title: "Module 03 - Exploratory data analysis and quality diagnostics"
-output: html_document
+title: "Module 03 - Exploratory data analysis and QC"
+output: html_notebook
 ---
 
+# Module 03: Exploratory data analysis and QC
+
 **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.7)
+([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
+**Assumes:** `02`, `F3`.
+
+**Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.nb.html).
 
 ## What you will learn
 
-1. The ECDF and the DKW bound (3.1)-(3.2).
-2. Robust spread: MAD (3.3)-(3.4) and the MAD outlier rule (3.5).
-3. **The mean-variance plot (3.6) is how you choose a likelihood.**
-4. Why "test for normality, then pick a test" fails (3.7).
-5. The standard omics QC battery.
+| Statistics | R |
+|---|---|
+| the empirical CDF and how far it can be from the truth, eqs. (3.1)-(3.2) | step plots |
+| robust spread: the MAD and the single-cell QC rule, eqs. (3.3)-(3.5) | `median`, `mad` |
+| the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../glossary.md#variance) |
+| why "test for normality first" fails, eq. (3.7) | `shapiro.test` |
+| the standard QC plots: [library size](../../../glossary.md#library-size), [correlation](../../../glossary.md#correlation) heatmap, [PCA](../../../glossary.md#principal-component-analysis) by batch | heatmaps, PCA |
 
-```{r setup, message = FALSE}
-MODULE_NAME <- "03_exploratory_data_analysis"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+**Where this fits.** With the data organised (Module 02), the first step is
+always to look: distributions, [outliers](../../../glossary.md#outlier), the mean-variance relationship and
+quality control. What we see here motivates the probability models of Module
+04.
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("03_exploratory_data_analysis")
+set.seed(13)
 ```
 
-## 1. The ECDF and how much it can be trusted, eq. (3.1)-(3.2)
+## 1. The empirical CDF, and how much a small sample can tell you
+
+The **empirical CDF** is the fraction of observations at or below each value;
+the DKW inequality bounds how far it can be from the true CDF (eqs.
+(3.1)-(3.2)):
+
+$$\hat{F}_n(t) = \frac{1}{n}\sum_{i=1}^{n}\mathbb{1}\{y_i \le t\}, \qquad \Pr\Big(\sup_t |\hat{F}_n(t) - F(t)| > \epsilon\Big) \le 2e^{-2n\epsilon^2}$$
+
+where $\mathbb{1}\{y_i \le t\}$ is 1 if observation $i$ is at most $t$ and 0
+otherwise, $F$ the true CDF, $\sup_t$ the largest gap over all $t$, and
+$\epsilon$ a tolerance. Setting the right side to 0.05 gives a 95% band of
+half-width $\epsilon = \sqrt{\ln(2/0.05)/(2n)}$.
+
+**What this cell does.** Draws $n = 6$ and $n = 200$ values from a normal
+distribution and plots each ECDF with its 95% DKW band and the true CDF.
+**Output:** a figure and the two band half-widths.
+
+**New code.** `ecdf(y)` returns the ECDF as a function; `plot(ecdf(y))` draws it.
 
 ```{r ecdf}
-header("1. ECDF and the DKW uniform confidence band (3.1)-(3.2)")
-dkw_halfwidth <- function(n, alpha = 0.05) sqrt(log(2 / alpha) / (2 * n))
-for (n in c(6, 12, 30, 100, 1000)) {
-  cat(sprintf("  n = %5d  95%% DKW band half-width = +/-%.3f\n", n, dkw_halfwidth(n)))
-}
-cat("\nWith n=6 the true CDF could be anywhere within +/-0.55 of the observed\n")
-cat("one. That is why 'the data look non-normal' is a weak basis for\n")
-cat("switching tests at small n.\n")
+show_plot("ecdf_dkw", function() {
+  par(mfrow = c(1, 2))
+  for (n in c(6, 200)) {
+    y <- sort(rnorm(n)); F <- (1:n) / n; eps <- sqrt(log(2 / 0.05) / (2 * n))
+    plot(ecdf(y), main = sprintf("n = %d (band +/- %.2f)", n, eps), xlab = "y", ylab = "fraction <= y",
+         col = COL["blue"], xlim = c(-3.5, 3.5), do.points = FALSE)
+    lines(c(-3.5, y, 3.5), pmin(1, c(0, F, 1) + eps), type = "s", lty = 2, col = COL["blue"])
+    lines(c(-3.5, y, 3.5), pmax(0, c(0, F, 1) - eps), type = "s", lty = 2, col = COL["blue"])
+    curve(pnorm(x), add = TRUE, col = COL["red"], lwd = 2)
+    cat(sprintf("n = %d: band half-width %.3f\n", n, eps))
+  }
+}, width = 11, height = 3.6)
 ```
 
-## 2. Robust location and spread, eq. (3.3)-(3.5)
+**What you see.** With 6 values the band is $\pm 0.52$: almost any
+distribution is compatible, so "the data look non-normal" means little in small
+samples. With 200 values the band is $\pm 0.10$.
 
-R's `mad()` already applies the 1.4826 constant by default (`constant=`).
+## 2. Robust spread and the single-cell QC rule
+
+The **median absolute deviation** and the outlier rule used in single-cell QC
+(eqs. (3.3)-(3.5)):
+
+$$\mathrm{MAD} = \operatorname{median}_i |y_i - \operatorname{median}(y)|, \qquad \hat\sigma_{\mathrm{MAD}} = 1.4826 \times \mathrm{MAD}, \qquad \text{flag } i \text{ if } |y_i - \operatorname{median}(y)| > k\,\hat\sigma_{\mathrm{MAD}}$$
+
+where 1.4826 makes $\hat\sigma_{\mathrm{MAD}}$ equal to the SD for normal data
+(because the MAD of a [standard normal](../../../glossary.md#standard-normal-and-z-score) is 0.6745 = 1/1.4826), and $k$ is 3 or 5.
+The MAD tolerates up to 50% bad values; the SD tolerates none.
+
+**What this cell does.** Simulates log total counts of 2,000 cells, 5% of
+which are damaged (low counts), and applies the SD rule and the MAD rule with
+$k = 3$. **Output:** a table and a [histogram](../../../glossary.md#histogram) with both thresholds.
 
 ```{r mad}
-header("2. MAD: the 1.4826 constant, and breakdown (3.3)-(3.4)")
-cat(sprintf("  1 / qnorm(0.75) = 1 / %.6f = %.6f\n", qnorm(0.75), 1 / qnorm(0.75)))
-cat(sprintf("  R's mad() default constant = %.4f\n\n", formals(mad)$constant))
-
-set.seed(303)
-clean <- rnorm(1000)
-cat(sprintf("  clean N(0,1): sd = %.4f   mad = %.4f   (truth 1.0)\n",
-            sd(clean), mad(clean)))
-cat(sprintf("\n%12s %10s %11s\n", "% corrupted", "sd", "mad"))
-for (frac in c(0, 0.01, 0.05, 0.20, 0.45)) {
-  dirty <- clean
-  k <- floor(frac * length(dirty))
-  if (k > 0) dirty[seq_len(k)] <- 1000
-  cat(sprintf("%11.0f%% %10.2f %11.3f\n", 100 * frac, sd(dirty), mad(dirty)))
-}
-cat("\nsd has breakdown point 0; mad has 50%.\n")
-
-```
-```{r mad-outliers}
-## The MAD-based rule used in single-cell QC (scverse default), eq. (3.5).
-mad_outliers <- function(x, k = 3) abs(x - median(x)) > k * mad(x)
-
-set.seed(304)
-qc_metric <- c(rnorm(1940, 3.5, 0.25),   # good cells
-               rnorm(40, 2.2, 0.20),     # empty droplets
-               rnorm(20, 4.4, 0.15))     # doublets
-for (k in c(3, 5)) {
-  fl <- mad_outliers(qc_metric, k)
-  cat(sprintf("  k = %d:  %4d / %d cells flagged (%.1f%%)\n",
-              k, sum(fl), length(qc_metric), 100 * mean(fl)))
-}
+good <- rnorm(1900, 9, 0.4); bad <- rnorm(100, 6.5, 0.6)
+logc <- c(good, bad); is_bad <- rep(c(FALSE, TRUE), c(1900, 100))
+med <- median(logc); sd_mad <- mad(logc)                  # R's mad() already includes 1.4826
+flag_sd <- abs(logc - mean(logc)) > 3 * sd(logc)
+flag_mad <- abs(logc - med) > 3 * sd_mad
+show_table(data.frame(rule = c("mean +/- 3 SD", "median +/- 3 MAD"),
+                      damaged_caught = c(sum(flag_sd[is_bad]), sum(flag_mad[is_bad])),
+                      good_wrongly_flagged = c(sum(flag_sd[!is_bad]), sum(flag_mad[!is_bad]))))
+show_plot("mad_qc", function() {
+  hist(logc, breaks = 80, col = "grey70", border = NA, main = "The damaged cells inflate the SD and hide themselves",
+       xlab = "log total counts per cell", ylab = "cells")
+  abline(v = mean(logc) - 3 * sd(logc), col = COL["red"], lty = 2, lwd = 2)
+  abline(v = med - 3 * sd_mad, col = COL["blue"], lwd = 2)
+  legend("topleft", c("mean - 3 SD", "median - 3 MAD"), col = COL[c("red", "blue")], lty = c(2, 1), lwd = 2, bty = "n")
+})
 ```
 
-## 3. The mean-variance relationship IS the assay's fingerprint, eq. (3.6)
+**What you see.** The damaged cells pull the mean down and inflate the SD, so
+the SD threshold sits too low and misses many of them. The MAD threshold stays
+anchored to the good cells and catches almost all.
 
-```{r mean-var}
-header("3. Reading the likelihood off the mean-variance plot (3.6)")
-set.seed(305)
-G <- 3000; n_samp <- 8
-mus <- exp(rnorm(G, 3, 1.6))
+## 3. The mean-variance plot is the assay's fingerprint
 
-nb_matrix <- function(mu_vec, phi, n) {
-  if (phi <= 0) matrix(rpois(length(mu_vec) * n, rep(mu_vec, n)), ncol = n)
-  else matrix(rnbinom(length(mu_vec) * n, mu = rep(mu_vec, n), size = 1 / phi), ncol = n)
-}
+For each feature $g$ plot its sample variance $s_g^2$ against its mean
+$\bar y_g$ (eq. (3.6)):
 
-assays <- list(
-  "Technical replicates (Poisson)"        = nb_matrix(mus, 0, n_samp),
-  "Biological replicates (NB, phi=0.16)"  = nb_matrix(mus, 0.16, n_samp),
-  "Log-intensities (Gaussian)"            = matrix(rnorm(G * n_samp, log2(mus), 0.35),
-                                                   ncol = n_samp))
+$$s_g^2 \approx \bar{y}_g \Rightarrow \text{Poisson}; \qquad s_g^2 \approx \bar{y}_g + \phi \bar{y}_g^2 \Rightarrow \text{negative binomial}; \qquad s_g^2 \approx \text{const} \Rightarrow \text{normal}$$
 
-cat(sprintf("%-40s %28s\n", "assay", "slope of log(var)~log(mean)"))
-for (nm in names(assays)) {
-  M <- assays[[nm]]
-  m <- rowMeans(M); v <- apply(M, 1, var)
-  keep <- m > 1 & v > 0
-  slope <- coef(lm(log(v[keep]) ~ log(m[keep])))[2]
-  cat(sprintf("%-40s %28.3f\n", nm, slope))
-}
-cat("\n  slope ~ 1 -> Var = mean       -> Poisson  (technical only)\n")
-cat("  slope ~ 2 -> Var = phi*mean^2 -> NB       (biological variability)\n")
-cat("  slope ~ 0 -> Var independent  -> Gaussian (already stabilised)\n")
+where $\phi$ is the [NB](../../../glossary.md#negative-binomial-distribution) [dispersion](../../../glossary.md#dispersion) (F3).
 
-nb <- assays[["Biological replicates (NB, phi=0.16)"]]
-m <- rowMeans(nb); v <- apply(nb, 1, var); keep <- m > 20
-phi_hat <- median((v[keep] - m[keep]) / m[keep]^2)
-cat(sprintf("\nMethod-of-moments dispersion from Var = mu + phi*mu^2 (eq. 4.9):\n"))
-cat(sprintf("  phi_hat = %.4f  (true 0.16)\n", phi_hat))
-cat(sprintf("  BCV = sqrt(phi) = %.3f   <- edgeR reports this\n", sqrt(phi_hat)))
+**What this cell does.** Simulates 2,000 genes x 6 samples of NB counts and
+2,000 log-intensity features, computes each feature's mean and variance, and
+plots both on log-log axes. **Output:** a two-panel figure.
+
+```{r meanvar}
+mu <- exp(runif(2000, log(0.5), log(3000))); phi <- 0.15
+counts <- matrix(rpois(2000 * 6, rgamma(2000 * 6, shape = 1 / phi, scale = rep(mu, 6) * phi)), ncol = 6)
+intens <- matrix(rnorm(2000 * 6, rep(runif(2000, 8, 16), 6), 0.3), ncol = 6)
+show_plot("mean_variance", function() {
+  par(mfrow = c(1, 2))
+  m_ <- rowMeans(counts); v_ <- apply(counts, 1, var); ok <- m_ > 0 & v_ > 0
+  plot(m_[ok], v_[ok], log = "xy", pch = 16, cex = 0.3, col = "grey50", xlab = "feature mean",
+       ylab = "feature variance", main = "RNA-seq counts: NB")
+  gg <- 10^seq(-0.5, 3.5, length.out = 50)
+  lines(gg, gg, col = COL["blue"], lwd = 2); lines(gg, gg + phi * gg^2, col = COL["red"], lwd = 2)
+  legend("topleft", c("Poisson", "NB"), col = COL[c("blue", "red")], lwd = 2, bty = "n")
+  plot(rowMeans(intens), apply(intens, 1, var), log = "y", pch = 16, cex = 0.3, col = COL["green"],
+       xlab = "feature mean", ylab = "feature variance", main = "log intensities: constant variance")
+}, width = 11, height = 3.8)
 ```
 
-## 4. Why the normality pre-test fails, eq. (3.7)
+**What you see.** Counts follow the NB curve (variance grows like mean
+squared); log intensities scatter around a constant variance. This plot tells
+you which [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to use; `edgeR` and `DESeq2` fit exactly this curve.
 
-```{r normality-pretest}
-header("4. The normality-pretest trap (3.7)")
-set.seed(306)
-cat(sprintf("%6s %20s %34s\n", "n", "SE(skew)=sqrt(6/n)",
-            "P(Shapiro rejects | TRUE normal)"))
-for (n in c(8, 20, 50, 200, 2000)) {
-  rej <- mean(replicate(500, shapiro.test(rnorm(n))$p.value < 0.05))
-  cat(sprintf("%6d %20.3f %33.1f%%\n", n, sqrt(6 / n), 100 * rej))
+## 4. Why "test for normality first, then choose the test" fails
+
+Sample [skewness](../../../glossary.md#skewness) and excess kurtosis (eq. (3.7)):
+
+$$g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} - 3, \qquad m_k = \frac{1}{n}\sum_i (y_i - \bar y)^k$$
+
+where $m_k$ is the $k$-th central moment; under normality
+$\operatorname{Var}(g_1) \approx 6/n$.
+
+**What this cell does.** Runs the Shapiro-Wilk normality test 2,000 times on
+skewed ([log-normal](../../../glossary.md#log-normal-distribution)) samples of several sizes and reports how often it detects
+non-normality. **Output:** a table and a line plot.
+
+```{r pretest}
+sw <- data.frame()
+for (n in c(5, 10, 20, 50, 200)) {
+  rej <- mean(replicate(2000, shapiro.test(rlnorm(n, 0, 0.5))$p.value < 0.05))
+  sw <- rbind(sw, data.frame(n = n, SE_skewness = sqrt(6 / n), shapiro_rejects = rej))
 }
-cat("\nNow a genuinely skewed distribution (log-normal), same test:\n")
-cat(sprintf("%6s %34s\n", "n", "P(Shapiro rejects | NOT normal)"))
-for (n in c(8, 20, 50, 200)) {
-  pw <- mean(replicate(500, shapiro.test(rlnorm(n, 0, 0.75))$p.value < 0.05))
-  cat(sprintf("%6d %33.1f%%\n", n, 100 * pw))
-}
-cat("\nAt n=8 the test misses clear log-normality most of the time. Choose the\n")
-cat("model from the MEASUREMENT (Topic 2) and the mean-variance plot (3.6).\n")
+show_table(sw)
+show_plot("normality_pretest", function() {
+  plot(sw$n, sw$shapiro_rejects, type = "b", pch = 19, col = COL["purple"], log = "x", xlab = "sample size n",
+       ylab = "power to detect skew", main = "The normality test is blind exactly when n is small")
+}, width = 6.5, height = 3.5)
 ```
 
-## 5. The standard omics QC battery
+**What you see.** With 5 or 10 values the test rarely notices clear skew (when
+the [t-test](../../../glossary.md#t-test) would be most affected), and with 200 it flags skew so mild the
+t-test does not care. Choose the method from knowledge of the measurement
+(section 3), not from a pretest.
 
-```{r qc-battery}
-header("5. QC battery on a simulated multi-batch RNA-seq experiment")
-set.seed(307)
-G <- 4000; n <- 12
-meta <- data.frame(
-  sample = sprintf("S%02d", 1:n),
-  condition = rep(c("ctrl", "trt"), each = 6),
-  ## Batches BALANCED across conditions (the good design of Module 01).
-  batch = rep(c("b1", "b1", "b2", "b2", "b3", "b3"), 2),
-  stringsAsFactors = FALSE)
-rownames(meta) <- meta$sample
+## 5. The standard QC battery
 
+**What this cell does.** Simulates a 12-sample RNA-seq experiment in two batches
+with one failed library, then draws three standard QC plots: library size per
+sample, the sample-sample correlation heatmap, and PCA coloured by batch.
+
+```{r qc}
+n_s <- 12; G <- 1000
+batch <- rep(0:1, each = 6)
 base <- exp(rnorm(G, 3, 1.5))
-depth <- runif(n, 0.6, 1.6)
-batch_shift <- c(b1 = 0, b2 = 0.35, b3 = -0.30)
-mu <- outer(base, depth) * rep(exp(batch_shift[meta$batch]), each = G)
-mu[1:200, 7:12] <- mu[1:200, 7:12] * 2                # a real effect
-counts <- matrix(rnbinom(G * n, mu = as.vector(mu), size = 1 / 0.16), nrow = G)
-dimnames(counts) <- list(sprintf("G%04d", 1:G), meta$sample)
-stopifnot(identical(colnames(counts), rownames(meta)))   # eq. (2.1)
-
-qc <- data.frame(
-  library_size = colSums(counts),
-  genes_detected = colSums(counts > 0),
-  pct_top50 = apply(counts, 2, function(x) 100 * sum(sort(x, TRUE)[1:50]) / sum(x)),
-  condition = meta$condition, batch = meta$batch)
-print(round(qc[, 1:3], 1))
-
-cat("\nPer-batch library-size medians (drift check):\n")
-print(tapply(qc$library_size, qc$batch, median))
-
-logcpm <- log2(t(t(counts) / colSums(counts)) * 1e6 + 1)
-cm <- cor(logcpm, method = "spearman"); diag(cm) <- NA
-cat(sprintf("\nSample-sample Spearman: min=%.3f, median=%.3f\n",
-            min(cm, na.rm = TRUE), median(cm, na.rm = TRUE)))
-cat("A sample correlating much worse with everything else is an outlier/swap.\n")
-
-## PC x metadata association (eq. 17.6) - the key batch diagnostic.
-pca <- prcomp(t(logcpm), center = TRUE, scale. = FALSE)
-pve <- pca$sdev^2 / sum(pca$sdev^2)
-cat("\nPC x metadata association (eq. 17.6) - R^2 of each PC on each factor:\n")
-cat(sprintf("%4s %7s %11s %8s %13s\n", "PC", "PVE", "condition", "batch", "log lib size"))
-for (k in 1:3) {
-  z <- pca$x[, k]
-  r2 <- function(f) summary(lm(z ~ f))$r.squared
-  cat(sprintf("%4d %6.1f%% %11.3f %8.3f %13.3f\n", k, 100 * pve[k],
-              r2(factor(meta$condition)), r2(factor(meta$batch)),
-              r2(log(qc$library_size))))
-}
-cat("\nIf PC1 is better explained by batch or library size than by condition,\n")
-cat("you have a technical problem, not a discovery (stats.md Topic 19).\n")
+lib <- runif(n_s, 0.8, 1.2) * 1e6 / sum(base); lib[5] <- lib[5] * 0.1       # the 5th sample: a failed library
+batch_eff <- rnorm(G, 0, 0.5)
+Mu <- outer(base, lib) * exp(outer(batch_eff, batch))
+X <- matrix(rpois(length(Mu), rgamma(length(Mu), shape = 10, scale = Mu * 0.1)), nrow = G)
+logcpm <- log2(t(t(X) / colSums(X)) * 1e6 + 1)
+pc <- prcomp(t(logcpm))
+show_plot("qc_battery", function() {
+  par(mfrow = c(1, 3))
+  barplot(colSums(X) / 1e6, col = COL[c("blue", "orange")][batch + 1], names.arg = 1:n_s,
+          xlab = "sample", ylab = "million reads", main = "library size (sample 5 failed)")
+  image(1:n_s, 1:n_s, cor(logcpm), col = hcl.colors(50, "viridis"), xlab = "sample", ylab = "sample",
+        main = "sample-sample correlation")
+  plot(pc$x[, 1], pc$x[, 2], pch = 19, col = COL[c("blue", "orange")][batch + 1], xlab = "PC1", ylab = "PC2",
+       main = "PCA: blue = batch 1, orange = batch 2")
+}, width = 13, height = 3.8)
 ```
 
-## 6. Figure
+**What you see.** The failed library stands out in the bar chart and as a
+darker row in the heatmap; PCA separates the two batches, telling you batch is
+the largest source of variation (Topic 19). Run these plots before any test.
 
-```{r figure}
-png(file.path(OUT, "qc_panel.png"), width = 1400, height = 800, res = 110)
-par(mfrow = c(2, 3), mar = c(4.2, 4.2, 2.5, 1))
+# Problems
 
-set.seed(308)
-small <- rnorm(12)
-plot(ecdf(small), main = "Eq. (3.1)-(3.2): ECDF uncertainty", xlab = "value",
-     verticals = TRUE, do.points = FALSE, col = "steelblue", lwd = 2)
-eps <- dkw_halfwidth(12); xs <- sort(small); ys <- seq_along(xs) / 12
-lines(xs, pmin(ys + eps, 1), col = "grey60", lty = 2)
-lines(xs, pmax(ys - eps, 0), col = "grey60", lty = 2)
-curve(pnorm(x), add = TRUE, lty = 3)
+## Problem 1: Build the MAD rule yourself
 
-hist(qc_metric, breaks = 60, col = "steelblue", border = "white",
-     main = "Eq. (3.5): MAD outlier rule", xlab = "log10 counts per cell")
-for (k in c(3, 5)) abline(v = median(qc_metric) + c(-1, 1) * k * mad(qc_metric),
-                          col = if (k == 3) "orange" else "red", lty = 2)
+**Your task.** Using `logc` from section 2, compute the MAD by its definition
+(eq. (3.3)), rescale it (eq. (3.4)) and count cells flagged with $k = 5$.
 
-M1 <- assays[[1]]; M2 <- assays[[2]]
-## A log-log plot silently drops non-positive values, so select them
-## explicitly: a gene with zero mean or zero variance is a real observation
-## about the data, not something to let a plotting default hide.
-.mv_m <- rowMeans(M1); .mv_v <- apply(M1, 1, var)
-.mv_ok <- .mv_m > 0 & .mv_v > 0
-if (any(!.mv_ok))
-  cat(sprintf("  (%d of %d genes have zero mean or zero variance and cannot\n   appear on log axes)\n",
-              sum(!.mv_ok), length(.mv_ok)))
-plot(.mv_m[.mv_ok], .mv_v[.mv_ok], log = "xy", pch = ".", col = "steelblue",
-     xlab = "mean", ylab = "variance", main = "Eq. (3.6): the assay fingerprint")
-points(rowMeans(M2), apply(M2, 1, var), pch = ".", col = "firebrick")
-lim <- 10^seq(0, 3.5, length.out = 50)
-lines(lim, lim, lty = 2); lines(lim, lim + 0.16 * lim^2, lty = 3)
-legend("topleft", c("Poisson", "NB", "Var=mean", "Var=mu+0.16mu^2"),
-       col = c("steelblue", "firebrick", "black", "black"),
-       pch = c(16, 16, NA, NA), lty = c(NA, NA, 2, 3), bty = "n", cex = 0.6)
+**What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of the
+good cells) and roughly 90 cells flagged.
 
-boxplot(library_size ~ batch, data = qc, col = "lightsteelblue",
-        main = "Library size by batch", xlab = "batch", ylab = "library size")
-plot(qc$library_size, qc$genes_detected, pch = 16, col = "steelblue",
-     xlab = "library size", ylab = "genes detected", main = "Detection is depth-driven")
-plot(pca$x[, 1], pca$x[, 2], pch = c(16, 17, 15)[factor(meta$batch)],
-     col = "steelblue", cex = 1.4,
-     xlab = sprintf("PC1 (%.0f%%)", 100 * pve[1]),
-     ylab = sprintf("PC2 (%.0f%%)", 100 * pve[2]),
-     main = "PCA coloured by BATCH")
-legend("topright", levels(factor(meta$batch)), pch = c(16, 17, 15), bty = "n", cex = 0.7)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "qc_panel.png"), "\n")
+```{r problem1}
+exercise({
+  mad_ <- median(abs(logc - .___))
+  sigma_hat <- .___ * mad_
+  n_flag <- sum(abs(logc - med) > 5 * sigma_hat)
+  cat(sprintf("MAD = %.3f, sigma_hat = %.3f, flagged with k = 5: %d\n", mad_, sigma_hat, n_flag))
+})
+## SOLUTION (uncomment to check)
+# mad_ <- median(abs(logc - median(logc)))
+# sigma_hat <- 1.4826 * mad_
+# n_flag <- sum(abs(logc - med) > 5 * sigma_hat)
+# cat(sprintf("MAD = %.3f, sigma_hat = %.3f, flagged with k = 5: %d\n", mad_, sigma_hat, n_flag))
 ```
 
-## Decision rules (from `stats.md` Topic 3)
+**Explanation.** The median and MAD ignore the damaged tail, so the threshold
+reflects the good cells. $k = 5$ is more lenient than 3; report which you used.
 
-1. Explore to diagnose data quality and choose a LIKELIHOOD, not a
-   HYPOTHESIS. Choosing the hypothesis after seeing the outcome is HARKing.
-2. Never delete an outlier without a documented, outcome-independent reason.
-3. Any preprocessing that uses the outcome must be abandoned or moved inside
-   the resampling loop (Module 31).
+## Problem 2: Read the dispersion off the mean-variance plot
 
-**Next:** `04_probability_and_sampling.R`
+**Your task.** From the simulated `counts` of section 3, estimate $\phi$ for
+genes with mean above 100 by the moment formula $\hat\phi = (s^2 - \bar y)/\bar y^2$,
+and take the median.
+
+**What you should see.** About 0.15, the value used to simulate.
+
+```{r problem2}
+exercise({
+  m_ <- rowMeans(counts); v_ <- apply(counts, 1, var)
+  high <- m_ > .___
+  phi_hat <- median((v_[high] - m_[high]) / m_[high]^.___)
+  cat(sprintf("median moment estimate of phi: %.3f (truth 0.15)\n", phi_hat))
+})
+## SOLUTION (uncomment to check)
+# m_ <- rowMeans(counts); v_ <- apply(counts, 1, var)
+# high <- m_ > 100
+# phi_hat <- median((v_[high] - m_[high]) / m_[high]^2)
+# cat(sprintf("median moment estimate of phi: %.3f (truth 0.15)\n", phi_hat))
+```
+
+**Explanation.** With 6 samples each gene's estimate is noisy (the median is
+slightly below the truth because the distribution of $s^2$ is skewed), which
+is why DESeq2 and edgeR borrow strength across genes (Topic 20).
+
+## What to take away
+
+1. With small $n$ the ECDF band is wide: shape tells you little.
+2. Use median/MAD for QC thresholds; the SD is dragged by the outliers.
+3. The mean-variance plot identifies the likelihood.
+4. Do not pretest normality; choose methods from the measurement process.
+5. Always plot library sizes, correlations and PCA by every [covariate](../../../glossary.md#covariate).
+
+**Next:** [Module 04](04_probability_and_sampling.nb.html).

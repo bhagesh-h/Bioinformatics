@@ -11,569 +11,310 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Applied 42: Deconvolution, batch integration, and zero-inflation
 #
 # **Curriculum link:** `stats.md` -> Topic 42, equations (42.1)-(42.6)
-# **Core modules used:** 11, 19, 13, 37, 26
+# ([Topic 42](../../../stats.md#topic-42-deconvolution-integration-and-zero-inflation))
+# **Core modules used:** 11 (collinearity), 13 (count models), 19 (batch), 26 (compositions)
+#
+# **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.ipynb).
 #
 # ## Dataset card
 #
 # | | |
 # |---|---|
-# | **Real analogue** | Bulk RNA-seq deconvolved with CIBERSORTx; scRNA-seq integrated with Harmony or MNN |
-# | **Key threats** | Wrong signature; collinear cell types; compositional output; over-correction; imaginary zero-inflation |
-# | **Here** | Simulated mixtures with known proportions, and UMI counts with a known zero mechanism |
+# | **Real analogue** | bulk RNA-seq of blood with a single-cell reference; two [scRNA-seq](../../../glossary.md#single-cell-data) batches; [UMI](../../../glossary.md#umi) counts |
+# | **Here** | simulated signatures of 4 immune cell types (two of them similar); a 2-D toy for [batch integration](../../../glossary.md#batch-integration); [NB](../../../glossary.md#negative-binomial-distribution) counts with and without extra zeros |
 #
-# ## Three claims to test
+# **Three claims to test.** Deconvolution recovers cell proportions;
+# integration removes batch without removing biology; single-cell data are
+# "zero-inflated".
 #
-# 1. Deconvolution is a constrained regression, and it inherits every problem
-#    regression has with collinear predictors.
-# 2. Integration trades mixing against biology, and one metric alone can
-#    always be made to look good.
-# 3. Zero-inflation in UMI data is mostly a myth, and testable.
+# ## What you will learn
+#
+# | Statistics | Python |
+# |---|---|
+# | [deconvolution](../../../glossary.md#deconvolution) as constrained [least squares](../../../glossary.md#least-squares), eq. (42.1)-(42.2) | projected gradient onto the simplex |
+# | collinear signatures and unstable estimates | [correlation](../../../glossary.md#correlation) of signatures |
+# | mutual nearest neighbours integration, eq. (42.3) | nearest-neighbour search |
+# | checking [zero-inflation](../../../glossary.md#zero-inflation) against the NB prediction, eq. (42.4)-(42.5) | moment estimates per gene |
+# | ligand-receptor scores with a [permutation](../../../glossary.md#permutation-test) null, eq. (42.6) | shuffling labels |
+#
+# **Where this fits.** Three tools that sit on top of Applied 20-21: splitting
+# bulk samples into cell types, integrating batches (Module 19) and checking
+# whether counts really need zero-inflation (Module 13).
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-import warnings
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from scipy.optimize import nnls
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "42_deconvolution_and_integration"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
+OUT = setup("42_deconvolution_and_integration")
 rng = np.random.default_rng(42)
 
 # %% [markdown]
-# ## 1. Deconvolution is constrained regression, eq. (42.1)-(42.2)
-
-# %%
-header("1. Recovering cell-type proportions from a mixture (42.1)-(42.2)")
-
-
-def make_signatures(n_genes=600, n_types=5, similarity=0.0, seed=0):
-    """Cell-type reference profiles. `similarity` makes two types alike,
-    which is what happens with, say, CD4 and CD8 T cells."""
-    r = np.random.default_rng(seed)
-    S = np.exp(r.normal(3.0, 1.0, (n_genes, n_types)))
-    if similarity > 0:
-        # Types 0 and 1 are pulled toward each other.
-        mid = (S[:, 0] + S[:, 1]) / 2
-        S[:, 0] = (1 - similarity) * S[:, 0] + similarity * mid
-        S[:, 1] = (1 - similarity) * S[:, 1] + similarity * mid
-    return S
-
-
-def deconvolve(y, S):
-    """Eq. (42.2): non-negative least squares, then rescale to a simplex."""
-    w, _ = nnls(S, y)
-    return w / w.sum() if w.sum() > 0 else np.full(S.shape[1], 1 / S.shape[1])
-
-
-S = make_signatures(seed=1)
-n_types = S.shape[1]
-true_w = np.array([0.40, 0.25, 0.15, 0.15, 0.05])
-print(f"  {S.shape[0]} genes, {n_types} cell types\n")
-print(f"  {'noise level':<14}" + "".join(f"{f'type {i}':>10}" for i in range(n_types))
-      + f"{'mean |error|':>15}")
-print(f"  {'TRUTH':<14}" + "".join(f"{w:>10.3f}" for w in true_w) + f"{'':>15}")
-for noise in (0.02, 0.10, 0.30):
-    est = []
-    for _ in range(200):
-        y = S @ true_w
-        y = y * np.exp(rng.normal(0, noise, len(y)))      # multiplicative noise
-        est.append(deconvolve(y, S))
-    est = np.array(est)
-    print(f"  {noise:<14.2f}" + "".join(f"{m:>10.3f}" for m in est.mean(0))
-          + f"{np.abs(est.mean(0) - true_w).mean():>15.4f}")
-
-print("""
-  With a correct signature matrix, deconvolution is accurate and degrades
-  gracefully with noise. Everything below is about what happens when one of
-  its assumptions fails.""")
-
-# %% [markdown]
-# ## 2. Collinear cell types, eq. (42.2)
-
-# %%
-header("2. Similar cell types are collinear predictors")
-
-print(f"  {'similarity of types 0 and 1':<30}{'corr(S0,S1)':>13}"
-      f"{'SD of w0':>11}{'SD of w0+w1':>14}")
-for sim in (0.0, 0.5, 0.85, 0.97):
-    S2 = make_signatures(similarity=sim, seed=2)
-    est = []
-    for _ in range(300):
-        y = S2 @ true_w
-        y = y * np.exp(rng.normal(0, 0.10, len(y)))
-        est.append(deconvolve(y, S2))
-    est = np.array(est)
-    r_ = np.corrcoef(S2[:, 0], S2[:, 1])[0, 1]
-    print(f"  {sim:<30.2f}{r_:>13.3f}{est[:, 0].std():>11.4f}"
-          f"{(est[:, 0] + est[:, 1]).std():>14.4f}")
-
-print("""
-  As the two signatures converge, the individual estimates become wildly
-  unstable while their SUM stays precise. The data determines how much
-  'type 0 or type 1' there is, and cannot split it.
-
-  This is the collinearity behaviour of Module 11, and it has a practical
-  consequence: report related cell types as a COMBINED fraction unless you can
-  show the signatures are separable. A paper reporting a shift from CD4 to
-  CD8 with a constant total is often reporting numerical instability.""")
-
-# %% [markdown]
-# ## 3. The output is compositional
-
-# %%
-header("3. Proportions cannot move independently")
-
-S3 = make_signatures(seed=3)
-# One cell type genuinely doubles; the others are untouched in absolute terms.
-abs_ctrl = np.array([1000, 600, 400, 400, 150], float)
-abs_case = abs_ctrl.copy(); abs_case[0] *= 2.0
-res = {"ctrl": [], "case": []}
-for _ in range(300):
-    for lab, ab in (("ctrl", abs_ctrl), ("case", abs_case)):
-        w = ab / ab.sum()
-        y = S3 @ w * np.exp(rng.normal(0, 0.08, S3.shape[0]))
-        res[lab].append(deconvolve(y, S3))
-c0 = np.array(res["ctrl"]); c1 = np.array(res["case"])
-
-print(f"  Only cell type 0 changed, and it DOUBLED in absolute abundance.\n")
-print(f"  {'type':<8}{'absolute change':>18}{'proportion ctrl':>18}"
-      f"{'proportion case':>18}{'apparent change':>18}")
-for i in range(n_types):
-    ab_ch = abs_case[i] / abs_ctrl[i]
-    print(f"  {i:<8}{ab_ch:>18.2f}{c0[:, i].mean():>18.3f}{c1[:, i].mean():>18.3f}"
-          f"{c1[:, i].mean()/c0[:, i].mean():>18.2f}")
-
-print("""
-  Four cell types did not change at all and every one of them appears to have
-  fallen by about a quarter. That is closure (Topic 26), not biology.
-
-  Deconvolution output is compositional and must be analysed as such: use
-  log-ratios, or anchor to an absolute measurement such as total cell count
-  per gram of tissue. Testing proportions directly with a t-test per cell type
-  produces exactly the correlated false positives Module 26 demonstrates.""")
-
-# %% [markdown]
-# ## 4. Batch integration, eq. (42.3)
-
-# %%
-header("4. MNN-style correction, and the metric that can be gamed (42.3)")
-
-
-def make_batches(n_per=300, n_genes=40, batch_shift=3.0, seed=0, shared=True):
-    """Two batches, two cell types. If shared is False, type B exists in only
-    one batch, which is what stops naive alignment being safe."""
-    r = np.random.default_rng(seed)
-    X, batch, ctype = [], [], []
-    for b in (0, 1):
-        types = (0, 1) if (shared or b == 0) else (0,)
-        for t in types:
-            n = n_per if shared else (n_per if t == 0 else n_per)
-            centre = np.zeros(n_genes)
-            centre[:5] = t * 4.0                              # biology
-            centre = centre + b * batch_shift                 # technical
-            X.append(r.normal(centre, 1.0, (n, n_genes)))
-            batch += [b] * n; ctype += [t] * n
-    return np.vstack(X), np.array(batch), np.array(ctype)
-
-
-def mnn_correct(X, batch, k=20):
-    """Eq. (42.3). Find mutual nearest neighbours across batches and subtract
-    the average difference."""
-    a, b = X[batch == 0], X[batch == 1]
-    d = ((a[:, None, :] - b[None, :, :]) ** 2).sum(2)
-    nn_a = np.argsort(d, axis=1)[:, :k]           # b-neighbours of each a
-    nn_b = np.argsort(d, axis=0)[:k, :].T         # a-neighbours of each b
-    pairs = [(i, j) for i in range(len(a)) for j in nn_a[i] if i in nn_b[j]]
-    if not pairs:
-        return X.copy()
-    vec = np.mean([a[i] - b[j] for i, j in pairs], axis=0)
-    out = X.copy()
-    out[batch == 1] = out[batch == 1] + vec
-    return out
-
-
-def mixing(X, batch, k=25):
-    """Fraction of each cell's neighbours from the other batch. 0.5 is ideal."""
-    d = ((X[:, None, :] - X[None, :, :]) ** 2).sum(2)
-    np.fill_diagonal(d, np.inf)
-    nn = np.argsort(d, axis=1)[:, :k]
-    return np.mean(batch[nn] != batch[:, None])
-
-
-def bio_preserved(X, ctype):
-    """Silhouette-like separation of the true cell types."""
-    c0, c1 = X[ctype == 0], X[ctype == 1]
-    between = np.linalg.norm(c0.mean(0) - c1.mean(0))
-    within = (c0.std(0).mean() + c1.std(0).mean()) / 2
-    return between / within
-
-
-X, batch, ctype = make_batches(seed=5)
-Xc = mnn_correct(X, batch)
-# An "integration" that destroys everything: project out all variation.
-X_over = X - X.mean(0)
-X_over = X_over * 0.02 + rng.normal(0, 0.5, X_over.shape)
-
-print(f"  {'state':<28}{'batch mixing':>15}{'biology preserved':>20}")
-for lab, D in (("before correction", X), ("MNN corrected (42.3)", Xc),
-               ("aggressive over-correction", X_over)):
-    print(f"  {lab:<28}{mixing(D, batch):>15.3f}{bio_preserved(D, ctype):>20.2f}")
-
-print("""
-  Read the two columns together, never one alone. The over-corrected version
-  has the BEST mixing score of the three, and it achieved that by deleting the
-  biology.
-
-  Any integration strong enough to remove all batch signal will remove biology
-  correlated with batch. Report a mixing metric AND a biology-preservation
-  metric, and if your design is confounded no correction can separate them
-  (Module 19).""")
-
-# %% [markdown]
-# ## 5. Integration when a population exists in only one batch
-
-# %%
-header("5. Mutual nearest neighbours protects against forced alignment")
-
-Xu, bu, cu = make_batches(seed=6, shared=False)
-Xu_c = mnn_correct(Xu, bu)
-only_in_0 = (cu == 1)
-print(f"  Cell type 1 appears in batch 0 only ({only_in_0.sum()} cells).\n")
-print(f"  {'':<26}{'mixing':>10}{'type-1 cells pulled toward batch 1':>38}")
-for lab, D in (("before", Xu), ("MNN corrected", Xu_c)):
-    d_to_b1 = np.linalg.norm(D[only_in_0].mean(0) - D[bu == 1].mean(0))
-    print(f"  {lab:<26}{mixing(D, bu):>10.3f}{d_to_b1:>38.2f}")
-
-print("""
-  The mutual criterion is what makes this safe. A cell in batch 0 with no
-  counterpart in batch 1 will rarely be part of a RECIPROCAL nearest-neighbour
-  pair, so it contributes little to the correction vector.
-
-  Methods that align batches globally, by matching distributions rather than
-  cells, have no such protection and will happily map a population that exists
-  in one batch onto an unrelated population in the other. Check what happens
-  to batch-specific populations before trusting any integration.""")
-
-# %% [markdown]
-# ## 6. Is there really zero-inflation? eq. (42.4)-(42.5)
-
-# %%
-header("6. Testing for zero-inflation instead of assuming it (42.4)-(42.5)")
-
-
-def nb_zero_prob(mu, disp):
-    """Eq. (42.5): P(Y=0) under a negative binomial."""
-    size = 1.0 / disp
-    return (size / (size + mu)) ** size
-
-
-def simulate_umi(n_cells=1500, n_genes=800, disp=0.25, pi_extra=0.0, seed=0):
-    r = np.random.default_rng(seed)
-    mu = np.exp(r.normal(0.5, 1.6, n_genes))
-    size = 1.0 / disp
-    lam = r.gamma(size, mu / size, (n_cells, n_genes))
-    y = r.poisson(lam)
-    if pi_extra > 0:
-        y = y * (r.random(y.shape) > pi_extra)           # true dropout
-    return y, mu
-
-
-print(f"  {'data':<34}{'mean obs zeros':>17}{'NB predicts':>14}{'excess':>10}")
-for lab, pi_x in (("plain NB (no inflation)", 0.0),
-                  ("NB + 20% true dropout", 0.20)):
-    y, mu = simulate_umi(pi_extra=pi_x, seed=17)
-    obs = (y == 0).mean(0)
-    mu_hat = y.mean(0)
-    v = y.var(0)
-    disp_hat = np.clip((v - mu_hat) / np.maximum(mu_hat ** 2, 1e-9), 1e-3, 10)
-    pred = nb_zero_prob(mu_hat, disp_hat)
-    print(f"  {lab:<34}{obs.mean():>17.3f}{pred.mean():>14.3f}"
-          f"{obs.mean()-pred.mean():>10.3f}")
-
-print("""
-  When the data really is negative binomial, the observed zeros match the NB
-  prediction, and fitting an extra inflation parameter would be fitting noise.
-  When there IS extra dropout, the excess shows up plainly.
-
-  This is a diagnostic anyone can run in three lines, and it is the reason the
-  scRNA-seq field moved away from zero-inflated models for UMI data. The
-  zeros were never unexplained; they are what a small mean produces.""")
-
-header("6b. What fitting an unnecessary zero-inflation costs")
-
-print("""  Data has NO zero-inflation. Forcing a ZI parameter anyway, by
-  attributing every zero beyond the POISSON expectation to dropout:
-""")
-print(f"  {'dispersion':<14}{'Q1':>10}{'Q2':>10}{'Q3':>10}{'Q4':>10}"
-      f"{'worst gene':>12}")
-for dsp in (0.25, 0.80, 2.00):
-    y, mu = simulate_umi(pi_extra=0.0, disp=dsp, seed=23)
-    mu_hat = y.mean(0)
-    obs0 = (y == 0).mean(0)
-    pi_forced = np.clip(obs0 - np.exp(-mu_hat), 0, 0.95)
-    mu_zinb = mu_hat / (1 - pi_forced)
-    q = np.quantile(mu, np.linspace(0, 1, 5))
-    cells = ""
-    for i in range(4):
-        m = (mu >= q[i]) & (mu <= q[i + 1])
-        cells += f"{(mu_zinb[m]/mu[m]).mean():>9.2f}x"
-    print(f"  {dsp:<14.2f}{cells}{(mu_zinb/mu).max():>11.2f}x")
-print("  (expression quartiles, Q1 lowest; each cell is the mean inflation "
-      "factor)")
-
-print("""
-  Read along a row first. The inflation is worst in the MIDDLE of the
-  expression range, not at the bottom. Very low-expressed genes have few
-  counts under either model, so the Poisson and NB zero predictions nearly
-  agree and little is misattributed. Very high-expressed genes have almost no
-  zeros at all. In between, the NB produces many more zeros than a Poisson
-  would, and every one of those gets blamed on dropout.
-
-  Now read down the columns. The size of the error is set by the DISPERSION,
-  because dispersion is what creates the extra zeros in the first place. At
-  dispersion 2.0 the typical mid-range gene's mean is inflated by nearly half,
-  and the worst gene by two thirds.
-
-  Test first (eq. 42.5). Model dropout only if the excess is there, and expect
-  the answer to depend on the protocol: plate-based and read-based assays
-  behave differently from UMI ones.""")
-
-# %% [markdown]
-# ## 7. Cell-cell communication, eq. (42.6)
-
-# %%
-header("7. Communication scores and the null they are tested against (42.6)")
-
-n_cells, n_types = 2000, 4
-r = rng
-ctype_cc = r.integers(0, n_types, n_cells)
-# Ligand and receptor expression depend ONLY on cell type abundance and a
-# shared technical factor. There is no communication in this simulation.
-depth = r.lognormal(0, 0.4, n_cells)
-lig = r.poisson(np.exp(1.2 + 0.4 * ctype_cc) * depth)
-rec = r.poisson(np.exp(1.0 + 0.3 * ctype_cc) * depth)
-
-def comm_score(lig, rec, ctype, a, b):
-    return lig[ctype == a].mean() * rec[ctype == b].mean()        # eq. (42.6)
-
-obs = {(a, b): comm_score(lig, rec, ctype_cc, a, b)
-       for a in range(n_types) for b in range(n_types)}
-null = {k: [] for k in obs}
-for _ in range(400):
-    perm = r.permutation(ctype_cc)
-    for k in obs:
-        null[k].append(comm_score(lig, rec, perm, *k))
-sig = {k: (1 + np.sum(np.array(v) >= obs[k])) / 401 for k, v in null.items()}
-n_sig = sum(p < 0.05 for p in sig.values())
-
-print(f"  {n_types}x{n_types} = {len(obs)} sender-receiver pairs, NO communication simulated")
-print(f"  pairs called significant by label permutation: {n_sig}")
-print(f"\n  {'pair':<12}{'score':>12}{'permutation p':>16}")
-for k in sorted(obs, key=lambda k: -obs[k])[:5]:
-    print(f"  {str(k):<12}{obs[k]:>12.1f}{sig[k]:>16.4f}")
-
-print("""
-  There is no signalling anywhere in this simulation. Ligand and receptor
-  levels rise with cell-type index and with sequencing depth, and that is
-  enough to produce significant 'interactions'.
-
-  Two reasons. The score in (42.6) is a product of expression magnitudes, so
-  abundant ligands and abundant cell types dominate it. And permuting cell
-  labels asks 'is this pair unusual for these cell types', which is not the
-  same question as 'do these cells communicate'.
-
-  Treat communication output as a ranked hypothesis list. A claim of signalling
-  needs perturbation evidence, not a permutation p-value.""")
-
-# %% [markdown]
-# ## 8. Figure
-
-# %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-sims = [0.0, 0.3, 0.6, 0.85, 0.95, 0.99]
-sd_ind, sd_sum = [], []
-for sim in sims:
-    S2 = make_signatures(similarity=sim, seed=2)
-    e = np.array([deconvolve(S2 @ true_w * np.exp(rng.normal(0, 0.1, S2.shape[0])), S2)
-                  for _ in range(150)])
-    sd_ind.append(e[:, 0].std()); sd_sum.append((e[:, 0] + e[:, 1]).std())
-ax[0].plot(sims, sd_ind, "o-", color="firebrick", label="w0 alone")
-ax[0].plot(sims, sd_sum, "o-", color="steelblue", label="w0 + w1")
-ax[0].set_xlabel("similarity of the two signatures"); ax[0].set_ylabel("SD of estimate")
-ax[0].set_title("Collinear cell types"); ax[0].legend(fontsize=8)
-
-for lab, D, colour in (("before", X, "grey"), ("MNN", Xc, "steelblue")):
-    Zp = (D - D.mean(0)) @ np.linalg.svd(D - D.mean(0), full_matrices=False)[2][:2].T
-    ax[1].scatter(Zp[batch == 0, 0], Zp[batch == 0, 1], s=4, alpha=0.4, color=colour)
-    ax[1].scatter(Zp[batch == 1, 0], Zp[batch == 1, 1], s=4, alpha=0.4,
-                  color=colour, marker="^")
-ax[1].set_title("Batches before (grey) and after (blue)")
-ax[1].set_xlabel("PC1")
-
-y0, mu0 = simulate_umi(pi_extra=0.0, seed=31)
-mh = y0.mean(0); vv = y0.var(0)
-dh = np.clip((vv - mh) / np.maximum(mh ** 2, 1e-9), 1e-3, 10)
-ax[2].scatter(np.log10(mh + 1e-3), (y0 == 0).mean(0), s=5, alpha=0.3,
-              color="steelblue", label="observed")
-o = np.argsort(mh)
-ax[2].plot(np.log10(mh[o] + 1e-3), nb_zero_prob(mh[o], dh[o]), color="firebrick",
-           lw=1.5, label="NB prediction (42.5)")
-ax[2].set_xlabel("log10 mean count"); ax[2].set_ylabel("fraction zero")
-ax[2].set_title("Zeros are explained by the mean"); ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "deconvolution_integration.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'deconvolution_integration.png')}")
-
-# %% [markdown]
-# # PROBLEMS
+# ## 1. Deconvolution is constrained regression
 #
-# ### Problem 1: A signature from the wrong tissue
+# A bulk profile is a weighted sum of cell-type signatures (eq. (42.1)):
+# $y = Sw + \varepsilon$ with $w_k \ge 0$ and $\sum_k w_k = 1$, where $y$ is
+# the bulk expression of $G$ genes, $S$ the $G\times K$ signature matrix (one
+# column per cell type) and $w$ the proportions. Estimate (eq. (42.2)):
 #
-# Deconvolve using a signature matrix that is systematically wrong, as happens
-# when the reference came from blood and the sample is tumour.
+# $$\hat w = \arg\min_{w\ge0,\ \mathbf 1^\top w = 1}\|y - Sw\|_2^2$$
+#
+# We solve it by **projected gradient descent**: step against the gradient
+# $S^\top(Sw - y)$, then project back onto the simplex (non-negative weights
+# summing to 1).
+#
+# **What this cell does.** Builds signatures for T, NK, B cells and monocytes
+# over 200 genes (NK is made similar to T), mixes 40 bulk samples with random
+# proportions plus noise, deconvolves them, and plots estimated against true
+# proportions. **Output:** a figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# S_true = make_signatures(seed=11)
-# print(f"  {'reference used':<34}" +
-#       "".join(f"{f'type {i}':>9}" for i in range(n_types)) + f"{'mean |err|':>13}")
-# print(f"  {'TRUTH':<34}" + "".join(f"{w:>9.3f}" for w in true_w) + f"{'':>13}")
-# for lab, pert in (("correct reference", 0.0), ("mildly wrong platform", 0.25),
-#                   ("wrong tissue", 0.8)):
-#     r2 = np.random.default_rng(12)
-#     S_used = S_true * np.exp(r2.normal(0, pert, S_true.shape))
-#     est = np.array([deconvolve(S_true @ true_w *
-#                                np.exp(r2.normal(0, 0.08, S_true.shape[0])), S_used)
-#                     for _ in range(200)])
-#     print(f"  {lab:<34}" + "".join(f"{m:>9.3f}" for m in est.mean(0))
-#           + f"{np.abs(est.mean(0)-true_w).mean():>13.4f}")
-#
-# # The estimates degrade steadily and, importantly, they degrade SILENTLY:
-# # NNLS always returns proportions that sum to one and always looks like a
-# # plausible answer. There is no residual diagnostic in the standard output
-# # that screams "wrong reference".
-# #
-# # The check worth running is the residual: compare the observed bulk profile
-# # against S @ w_hat. A reference that does not fit leaves structured, not
-# # random, residuals. Always report that fit, and always match the reference
-# # platform and tissue.
+types = ["T", "NK", "B", "Mono"]; Gs = 200
+base = rng.lognormal(2, 1, Gs)
+S = np.column_stack([base * rng.lognormal(0, 0.8, Gs) for _ in range(4)])
+S[:, 1] = S[:, 0] * rng.lognormal(0, 0.25, Gs)                           # NK resembles T
+def proj_simplex(v):
+    u = np.sort(v)[::-1]; css = np.cumsum(u); k = np.flatnonzero(u - (css - 1) / np.arange(1, len(v) + 1) > 0)[-1]
+    return np.maximum(v - (css[k] - 1) / (k + 1), 0)
+def deconvolve(y, S_, iters=3000):
+    w = np.full(S_.shape[1], 1 / S_.shape[1]); step = 1 / np.linalg.norm(S_, 2) ** 2
+    for _ in range(iters):
+        w = proj_simplex(w - step * S_.T @ (S_ @ w - y))                   # (42.2)
+    return w
+W_true = rng.dirichlet([3, 2, 2, 3], 40)
+Yb = (S @ W_true.T).T * rng.lognormal(0, 0.1, (40, Gs))                  # multiplicative noise
+W_hat = np.array([deconvolve(y, S) for y in Yb])
+fig, ax = plt.subplots(figsize=(5.5, 4.2))
+for k, col in enumerate(["blue", "orange", "green", "red"]):
+    ax.scatter(W_true[:, k], W_hat[:, k], s=18, color=COLORS[col], label=f"{types[k]}: r = {np.corrcoef(W_true[:, k], W_hat[:, k])[0, 1]:.2f}")
+ax.plot([0, 0.8], [0, 0.8], "k--", lw=0.8); ax.set_xlabel("true proportion"); ax.set_ylabel("estimated (42.2)"); ax.legend(fontsize=8)
+ax.set_title("Similar signatures (T, NK) are hard to separate")
+show(fig, "deconvolution")
 
 # %% [markdown]
-# ### Problem 2: Does correction help or harm when the design is confounded?
+# **What you see.** B cells and monocytes, with distinct signatures, are
+# recovered well. T and NK scatter much more: with nearly collinear columns in
+# $S$, the data cannot tell a little more T from a little more NK, exactly like
+# collinear predictors in Module 11. The estimates are also [compositional](../../../glossary.md#compositional-data): an
+# error in one type forces errors in others because they must sum to 1.
 #
-# Compare integration on a balanced design and a fully confounded one.
+# **What this cell does.** Quantifies the link: correlation between each pair
+# of signatures, and the estimation error per cell type. **Output:** a table.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# def confounded_batches(confound, seed=0, n_per=300, n_genes=40):
-#     r = np.random.default_rng(seed)
-#     X, b_, c_ = [], [], []
-#     for b in (0, 1):
-#         for t in (0, 1):
-#             # When confounded, batch 0 is almost all type 0 and vice versa.
-#             n = int(n_per * (0.9 if (b == t) else 0.1)) if confound else n_per
-#             if n == 0: continue
-#             centre = np.zeros(n_genes); centre[:5] = t * 4.0
-#             centre = centre + b * 3.0
-#             X.append(r.normal(centre, 1.0, (n, n_genes)))
-#             b_ += [b] * n; c_ += [t] * n
-#     return np.vstack(X), np.array(b_), np.array(c_)
-#
-# print(f"  {'design':<22}{'state':<18}{'mixing':>10}{'biology kept':>15}")
-# for lab, cf in (("balanced", False), ("confounded", True)):
-#     Xb, bb, cb = confounded_batches(cf, seed=21)
-#     Xbc = mnn_correct(Xb, bb)
-#     for st_, D in (("before", Xb), ("after MNN", Xbc)):
-#         print(f"  {lab:<22}{st_:<18}{mixing(D, bb):>10.3f}"
-#               f"{bio_preserved(D, cb):>15.2f}")
-#
-# # On the balanced design, correction improves mixing and leaves the biology
-# # intact. On the confounded design, correction improves mixing by destroying
-# # the biological separation, because the batch difference and the biological
-# # difference are the same direction in the data.
-# #
-# # The mixing metric improves in BOTH cases. If you reported only mixing, the
-# # confounded design would look like the bigger success. This is why Module 19
-# # insists that confounding is a design failure with no analytical remedy, and
-# # why the two metrics must always be read as a pair.
+show_table(pd.DataFrame({"RMSE": np.sqrt(((W_hat - W_true) ** 2).mean(0)),
+                         "max corr of signature with another": [np.max(np.delete(np.corrcoef(np.log(S).T)[k], k)) for k in range(4)]}, index=types))
 
 # %% [markdown]
-# ### Problem 3: When does zero-inflation actually appear?
+# **What you see.** The two cell types whose signatures correlate most have
+# by far the largest errors. Merge them, or report them jointly.
 #
-# Compare a UMI-like protocol with a read-based one where amplification adds
-# genuine dropout, and check whether the diagnostic distinguishes them.
+# ## 2. Batch integration with mutual nearest neighbours
+#
+# Eq. (42.3): for cell $i$ in one batch, with $\mathcal M_i$ its **mutual**
+# nearest neighbours in the other batch (each is among the other's $k$ nearest),
+#
+# $$\delta_i = \frac{1}{|\mathcal M_i|}\sum_{j\in\mathcal M_i}(x_j - x_i)$$
+#
+# where $x_i$ is the cell's expression vector; $\delta_i$ estimates the batch
+# shift at that point, and MNN subtracts a smoothed $\delta$. The mutual
+# requirement stops it from pairing a population that exists in only one batch.
+#
+# **What this cell does.** A 2-D toy: three populations; batch 2 is shifted
+# and **lacks population C**. Compares no correction, centring each batch on
+# its mean, and a simple MNN correction ($k = 15$, shift averaged over MNN
+# pairs with a [Gaussian](../../../glossary.md#normal-distribution) kernel). **Output:** a three-panel figure.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  {'protocol':<34}{'obs zeros':>12}{'NB predicts':>13}{'excess':>9}"
-#       f"{'verdict':>16}")
-# for lab, pi_x, disp in (("UMI, well behaved", 0.00, 0.25),
-#                         ("UMI, high dispersion", 0.00, 0.80),
-#                         ("read-based, real dropout", 0.25, 0.25),
-#                         ("severe dropout", 0.50, 0.25)):
-#     y, mu = simulate_umi(pi_extra=pi_x, disp=disp, seed=41)
-#     obs = (y == 0).mean(0).mean()
-#     mh = y.mean(0); vv = y.var(0)
-#     dh = np.clip((vv - mh) / np.maximum(mh ** 2, 1e-9), 1e-3, 20)
-#     pred = nb_zero_prob(mh, dh).mean()
-#     exc = obs - pred
-#     print(f"  {lab:<34}{obs:>12.3f}{pred:>13.3f}{exc:>9.3f}"
-#           f"{('inflated' if exc > 0.02 else 'no inflation'):>16}")
-#
-# # The diagnostic separates the cases correctly, and note the second row in
-# # particular: high dispersion produces MANY zeros, and the NB still predicts
-# # them. Lots of zeros is not evidence of zero-inflation. Only zeros in excess
-# # of what the fitted mean-variance relationship predicts are.
-# #
-# # That distinction is the whole argument. The scRNA-seq literature spent
-# # years treating "mostly zeros" as self-evident proof of a dropout process,
-# # when the negative binomial had already accounted for them. Estimate the
-# # dispersion first, then ask what is left over.
+cent = np.array([[0, 0], [4, 0], [2, 3.5]])
+def batch(npop, shift):
+    X_, lab_ = [], []
+    for p_, m_ in enumerate(npop):
+        X_.append(cent[p_] + rng.normal(0, 0.5, (m_, 2)) + shift); lab_ += [p_] * m_
+    return np.vstack(X_), np.array(lab_)
+X1, l1 = batch([150, 150, 150], np.zeros(2)); X2, l2 = batch([150, 150, 0], np.array([2.5, -1.5]))
+def knn(A, B, k):
+    d = ((A[:, None, :] - B[None, :, :]) ** 2).sum(2); return np.argsort(d, axis=1)[:, :k]
+n12, n21 = knn(X2, X1, 15), knn(X1, X2, 15)
+pairs = [(i, j) for i in range(len(X2)) for j in n12[i] if i in n21[j]]      # mutual pairs (batch-2 cell i, batch-1 cell j)
+P2 = np.array([X2[i] for i, j in pairs]); D = np.array([X1[j] - X2[i] for i, j in pairs])   # (42.3) shift vectors
+wk = np.exp(-((X2[:, None, :] - P2[None, :, :]) ** 2).sum(2) / (2 * 1.0 ** 2))
+X2_mnn = X2 + (wk @ D) / wk.sum(1, keepdims=True)
+X2_mean = X2 - X2.mean(0) + X1.mean(0)
+fig, axs = plt.subplots(1, 3, figsize=(12, 3.8), sharex=True, sharey=True)
+for ax, X2c, t in zip(axs, [X2, X2_mean, X2_mnn], ["no correction", "centre each batch", f"MNN ({len(pairs)} mutual pairs)"]):
+    for X_, l_, mk in [(X1, l1, "o"), (X2c, l2, "^")]:
+        ax.scatter(X_[:, 0], X_[:, 1], c=[COLORS[["blue", "orange", "green"][q]] for q in l_], marker=mk, s=8, alpha=0.6)
+    ax.set_title(t)
+axs[0].set_ylabel("dimension 2"); axs[1].set_xlabel("dimension 1 (circles batch 1, triangles batch 2; colour = population)")
+show(fig, "integration")
 
 # %% [markdown]
+# **What you see.** Uncorrected, batch 2 (triangles) sits away from batch 1.
+# Centring each batch misaligns everything, because batch 2 lacks population
+# C and its mean is in a different place. MNN pairs only cells of shared
+# populations, so A and B line up and C is left alone. Report a mixing metric
+# **and** a biology-preservation metric; if batch is confounded with biology,
+# no correction can tell them apart (Module 19).
+#
+# ## 3. Is there really zero-inflation?
+#
+# The zero-inflated NB (eq. (42.4)) adds structural zeros with probability
+# $\pi$: $\Pr(Y=0) = \pi + (1-\pi)\,\mathrm{NB}(0;\mu,\phi)$. Before adding
+# $\pi$, check whether the plain NB already predicts the zeros (eq. (42.5)):
+#
+# $$\Pr(Y=0) = \left(\frac{1/\phi}{1/\phi + \mu}\right)^{1/\phi}$$
+#
+# where $\mu$ is the gene's mean and $\phi$ its [dispersion](../../../glossary.md#dispersion).
+#
+# **What this cell does.** Simulates 1,000 cells x 400 genes of NB counts with
+# a wide range of means (no inflation), plus 40 genes with 30% extra zeros.
+# Estimates $\mu$ and $\phi$ per gene by moments
+# ($\hat\phi = (s^2 - \bar y)/\bar y^2$) and compares observed with predicted
+# zero fractions. **Output:** a figure.
+
+# %%
+nc, G3 = 1000, 440
+mu3 = np.exp(rng.uniform(np.log(0.05), np.log(20), G3)); phi3 = 0.5
+Y3 = rng.negative_binomial(1 / phi3, 1 / (1 + phi3 * mu3), (nc, G3))
+zi = np.arange(G3) >= 400; Y3[:, zi] *= rng.uniform(size=(nc, zi.sum())) > 0.3   # extra (structural) zeros
+m_, v_ = Y3.mean(0), Y3.var(0, ddof=1)
+ph_ = np.clip((v_ - m_) / m_ ** 2, 1e-3, None)
+pred0 = (1 / ph_ / (1 / ph_ + m_)) ** (1 / ph_)                          # (42.5)
+fig, ax = plt.subplots(figsize=(6.5, 4))
+ax.scatter(m_[~zi], (Y3[:, ~zi] == 0).mean(0), s=8, color=COLORS["grey"], label="NB genes: observed")
+ax.scatter(m_[zi], (Y3[:, zi] == 0).mean(0), s=12, color=COLORS["red"], label="genes with 30% extra zeros")
+o = np.argsort(m_); ax.plot(m_[o], np.exp(-m_[o]), color=COLORS["blue"], label="Poisson prediction")
+ax.scatter(m_[~zi], pred0[~zi], s=3, color="black", label="NB prediction (42.5)")
+ax.set_xscale("log"); ax.set_xlabel("gene mean"); ax.set_ylabel("fraction of zero counts"); ax.legend(fontsize=8)
+ax.set_title("Most zeros are predicted by the NB itself")
+show(fig, "zero_inflation")
+
+# %% [markdown]
+# **What you see.** Ordinary NB genes have many zeros, far more than a
+# [Poisson](../../../glossary.md#poisson-distribution) would predict, yet they sit on the NB prediction: "mostly zeros" is
+# not evidence of zero-inflation. The truly inflated genes (red) stand above the
+# curve (their moment estimates of $\phi$ are also inflated, which partly hides
+# them; a proper ZINB [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) comparison is sharper).
+#
+# ## 4. Cell-cell communication scores need a null
+#
+# Eq. (42.6): $C^{(a\to b)}_{LR} = f(\bar x^{(a)}_L, \bar x^{(b)}_R)$, a
+# function (here the product) of the ligand's mean expression in sender type
+# $a$ and the receptor's mean in receiver type $b$. High expression alone gives
+# high scores, so compare with a null from shuffled cell-type labels.
+#
+# **What this cell does.** 600 cells of 3 types; the ligand is high in type 1
+# and the receptor high in type 2. Scores the pair 1 to 2, and a pair of two
+# broadly expressed genes, against 999 label permutations. **Output:** a figure.
+
+# %%
+ct = rng.integers(0, 3, 600)
+lig = rng.poisson(np.where(ct == 0, 5.0, 1.0)); rec = rng.poisson(np.where(ct == 1, 5.0, 1.0))
+hk1, hk2 = rng.poisson(6.0, 600), rng.poisson(6.0, 600)                  # broadly expressed genes
+score = lambda L_, R_, lab: L_[lab == 0].mean() * R_[lab == 1].mean()    # (42.6), f = product
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.4))
+for ax, (L_, R_, t) in zip(axs, [(lig, rec, "specific ligand-receptor pair"), (hk1, hk2, "two broadly expressed genes")]):
+    obs = score(L_, R_, ct); null = np.array([score(L_, R_, rng.permutation(ct)) for _ in range(999)])
+    ax.hist(null, 30, color=COLORS["grey"]); ax.axvline(obs, color=COLORS["red"], lw=2)
+    ax.set_title(f"{t}: score {obs:.1f}, p = {(1 + np.sum(null >= obs)) / 1000:.3f}", fontsize=10); ax.set_xlabel("score 1 -> 2")
+axs[0].set_ylabel("permutations")
+show(fig, "communication")
+
+# %% [markdown]
+# **What you see.** The specific pair's score is far outside its null. The
+# broadly expressed pair has an even higher raw score (36 versus about 25) but
+# is unremarkable against its null: raw scores rank abundance, not
+# specificity. Communication claims are hypotheses for experiments.
+#
+# # Problems
+#
+# ## Problem 1: Zeros predicted by the NB
+#
+# **Your task.** Using eq. (42.5), compute the probability of a zero for a gene
+# with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
+#
+# **What you should see.** NB 0.907, Poisson 0.905: both near 91% with no
+# inflation at all.
+
+# %%
+with exercise():
+    mu1, phi1 = 0.1, 0.5
+    r1 = 1 / phi1
+    print(f"NB: {(r1 / (r1 + mu1)) ** ___:.3f};  Poisson: {np.exp(-mu1):.3f}")
+## SOLUTION (uncomment to check)
+# mu1, phi1 = 0.1, 0.5
+# r1 = 1 / phi1
+# print(f"NB: {(r1 / (r1 + mu1)) ** r1:.3f};  Poisson: {np.exp(-mu1):.3f}")
+
+# %% [markdown]
+# **Explanation.** Low-expressed genes are mostly zero whatever the model;
+# only zeros beyond the fitted NB curve suggest inflation.
+#
+# ## Problem 2: Deconvolution by hand
+#
+# **Your task.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
+# $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
+# sums to 1.
+#
+# **What you should see.** $w = (0.3, 0.7)$.
+
+# %%
+with exercise():
+    S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
+    w2 = deconvolve(___, S2)
+    print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
+## SOLUTION (uncomment to check)
+# S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
+# w2 = deconvolve(y2, S2)
+# print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
+
+# %% [markdown]
+# **Explanation.** The third gene is uninformative (equal in both types); the
+# first two identify the mixture exactly.
+#
+# ## Problem 3: One MNN shift vector
+#
+# **Your task.** A batch-2 cell has three mutual neighbours in batch 1 at
+# [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
+# $\delta_i$ (eq. (42.3)).
+#
+# **What you should see.** $(1, 2)$.
+
+# %%
+with exercise():
+    offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
+    print("delta =", np.round(offsets.mean(axis=___), 2))
+## SOLUTION (uncomment to check)
+# offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
+# print("delta =", np.round(offsets.mean(axis=0), 2))
+
+# %% [markdown]
+# **Explanation.** Averaging over several matches makes the local batch
+# estimate robust to any single mismatched pair.
+#
 # ## What to take away
 #
-# 1. Deconvolution is constrained regression (42.1)-(42.2) and inherits
-#    collinearity: report similar cell types as a combined fraction.
-# 2. Its output is **compositional**. One type rising forces the others down.
-# 3. Integration must be judged on **mixing and biology together**. Over-
-#    correction wins on mixing alone.
-# 4. Mutual nearest neighbours protects batch-specific populations; global
-#    distribution matching does not.
-# 5. **Test for zero-inflation** with eq. (42.5) before modelling it. Many
-#    zeros is not excess zeros.
-# 6. Communication scores (42.6) are driven by abundance, and their
-#    permutation null answers a different question than the one asked.
+# 1. Deconvolution is constrained regression: collinear signatures give
+#    unstable, compositional estimates; check the fit and match the reference.
+# 2. Integration must preserve biology; MNN's mutual pairing protects
+#    populations present in one batch only; report mixing and preservation.
+# 3. Test zero-inflation against the NB prediction before modelling it.
+# 4. Communication scores need a specificity null.
 #
-# **Next:** `43_advanced_statistical_genetics.py`
+# **Next:** [Applied 43](43_advanced_statistical_genetics.ipynb).

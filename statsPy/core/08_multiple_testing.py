@@ -11,390 +11,271 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 08: Multiple testing and selective inference
 #
-# **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11)
+# **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11a)
+# ([Topic 8](../../../stats.md#topic-8-multiple-testing-and-selective-inference))
+# **Assumes:** `06`, `07`.
+#
+# **Next:** [Module 09 Power and sample size](09_power_and_sample_size.ipynb).
 #
 # ## What you will learn
 #
-# 1. FWER (8.1) vs FDR (8.2): different guarantees, different use cases.
-# 2. Bonferroni (8.3), Holm (8.4), BH (8.5)-(8.7), BY (8.8) implemented from
-#    their definitions and checked against `statsmodels`.
-# 3. That **Holm dominates Bonferroni**: there is never a reason to use
-#    Bonferroni for FWER.
-# 4. Storey's $\hat\pi_0$ and q-values (8.9)-(8.10): recovering the power that
-#    BH leaves on the table.
-# 5. Local FDR (8.11): why a gene *at* the threshold is much less certain than
-#    the nominal 5%.
-# 6. Independent filtering: and the outcome-dependent filtering that breaks it.
+# | Statistics | Python |
+# |---|---|
+# | [FWER](../../../glossary.md#family-wise-error-rate) and [FDR](../../../glossary.md#false-discovery-rate), eqs. (8.1)-(8.2) | |
+# | [Bonferroni](../../../glossary.md#bonferroni-correction), Holm, [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg), BY, eqs. (8.3)-(8.8) | `multipletests(p, method=...)` |
+# | Storey's $\hat\pi_0$ and [q-values](../../../glossary.md#q-value), eqs. (8.9)-(8.10) | sorting and cumulative minima |
+# | local fdr, eq. (8.11) | |
+# | [independent filtering](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (8.11a) | |
+#
+# **Where this fits.** Running Module 07's test on 20,000 genes produces
+# hundreds of false positives by chance alone. This module controls them with
+# the family-wise error rate and the false discovery rate. Module 09 asks the
+# earlier question: how many samples are needed to find anything?
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 from statsmodels.stats.multitest import multipletests
-import matplotlib
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "08_multiple_testing"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("08_multiple_testing")
+rng = np.random.default_rng(8)
 
 # %% [markdown]
-# ## 1. A realistic screen
+# ## 1. A screen with known truth
 #
-# We simulate $G$ features of which a known subset is truly non-null, so we can
-# *measure* the realised FWER and FDR rather than trusting the label.
+# **What this cell does.** Simulates 10,000 genes, 10% truly changed, each tested
+# with a [t-test](../../../glossary.md#t-test) (4 vs 4 samples). Because we know which genes are real, we can
+# count true and false discoveries. **Output:** a [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram).
 
 # %%
-header("1. Simulating a differential-expression screen with known truth")
-
-def simulate_screen(G=10000, pi0=0.85, effect=1.1, n=6, seed=0):
-    """Return p-values, effect estimates, mean expression, and truth labels."""
-    rng = np.random.default_rng(seed)
-    is_alt = rng.random(G) >= pi0
-    # Mean expression governs POWER but is independent of the p-value under the
-    # null - the requirement for valid independent filtering (section 6).
-    base_mean = np.exp(rng.normal(2.0, 1.6, G))
-    noise_sd = 1.0 / np.sqrt(1 + base_mean / 10)      # more expression, less noise
-    delta = np.where(is_alt, effect * rng.choice([-1, 1], G), 0.0)
-    a = rng.normal(delta[:, None], noise_sd[:, None], (G, n))
-    b = rng.normal(0.0, noise_sd[:, None], (G, n))
-    res = st.ttest_ind(a, b, axis=1, equal_var=False)
-    return pd.DataFrame({
-        "p": res.pvalue,
-        "estimate": a.mean(axis=1) - b.mean(axis=1),
-        "base_mean": base_mean,
-        "is_alt": is_alt,
-    })
-
-
-screen = simulate_screen(seed=801)
-G = len(screen)
-print(f"  G = {G} features, true pi0 = {1 - screen['is_alt'].mean():.3f}")
-print(f"  unadjusted p < 0.05: {(screen['p'] < 0.05).sum()} features")
-print(f"    of which truly null: "
-      f"{((screen['p'] < 0.05) & ~screen['is_alt']).sum()}")
-print("  Testing 10,000 nulls at alpha=0.05 gives ~500 false positives by design.")
+G, n = 10_000, 4
+real = rng.random(G) < 0.10
+effect = np.where(real, rng.choice([-1, 1], G) * rng.uniform(1.5, 3.0, G), 0.0)
+A = rng.normal(0, 1, (G, n)); B = rng.normal(effect[:, None], 1, (G, n))
+p = st.ttest_ind(A, B, axis=1).pvalue
+fig, ax = plt.subplots()
+ax.hist(p[~real], bins=40, color=COLORS["grey"], alpha=0.8, label="null genes (flat)")
+ax.hist(p[real], bins=40, color=COLORS["red"], alpha=0.7, label="real effects (spike)")
+ax.set_xlabel("p-value"); ax.set_ylabel("genes"); ax.legend()
+ax.set_title(f"{G:,} genes, {real.sum()} truly changed; {np.sum(p < 0.05)} have p < 0.05")
+show(fig, "screen")
 
 # %% [markdown]
-# ## 2. The procedures, implemented from their definitions
+# **What you see.** About 450 null genes have $p < 0.05$ by chance (5% of 9,000),
+# so "p < 0.05" alone would give a list that is roughly half false.
+#
+# ## 2. Error rates and the procedures
+#
+# With $V$ false rejections and $R$ total rejections (eqs. (8.1)-(8.2)):
+#
+# $$\mathrm{FWER} = \Pr(V \ge 1), \qquad \mathrm{FDR} = \mathbb{E}\!\left[\frac{V}{\max(R,1)}\right]$$
+#
+# Bonferroni rejects $p_g \le \alpha/G$ (eq. (8.3)); Holm steps down, comparing
+# the $j$-th smallest p-value with $\alpha/(G-j+1)$ (eq. (8.4)); BH finds the
+# largest $j$ with $p_{(j)} \le j\alpha/G$ and rejects the $j$ smallest
+# (eqs. (8.5)-(8.7)):
+#
+# $$k = \max\Big\{ j : p_{(j)} \le \frac{j}{G}\alpha \Big\}, \qquad \tilde{p}_{(j)} = \min_{m \ge j}\min\Big( \frac{G}{m} p_{(m)},\ 1 \Big)$$
+#
+# where $p_{(j)}$ is the $j$-th smallest p-value and $\tilde p$ the BH-adjusted
+# p-value. BY divides the BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to
+# allow any dependence.
+#
+# **What this cell does.** Implements BH from eq. (8.7), checks it against the
+# library, applies all four procedures at 5%, and counts true and false
+# discoveries. **Output:** a table and a BH plot.
+#
+# **New code.**
+#
+# | Python | R | Meaning |
+# |---|---|---|
+# | `np.argsort(p)` | `order(p)` | positions that sort the p-values |
+# | `np.minimum.accumulate(x[::-1])[::-1]` | `rev(cummin(rev(x)))` | running minimum from the end |
 
 # %%
-header("2. Bonferroni (8.3), Holm (8.4), BH (8.5)-(8.7), BY (8.8)")
-
-def bonferroni_adjust(p):
-    """stats.md eq. (8.3)."""
-    return np.minimum(1.0, len(p) * np.asarray(p))
-
-
-def holm_adjust(p):
-    """stats.md eq. (8.4), expressed as adjusted p-values with monotonicity."""
-    p = np.asarray(p, float)
-    G = len(p)
-    order = np.argsort(p)
-    adj = np.empty(G)
-    running = 0.0
-    for rank, idx in enumerate(order):          # rank = j-1, 0-based
-        running = max(running, (G - rank) * p[idx])
-        adj[idx] = min(1.0, running)
-    return adj
-
-
 def bh_adjust(p):
-    """stats.md eq. (8.7): BH adjusted p-values (step-up, enforced monotone)."""
-    p = np.asarray(p, float)
-    G = len(p)
-    order = np.argsort(p)
-    ps = p[order]
-    raw = ps * G / np.arange(1, G + 1)
-    adj_sorted = np.minimum.accumulate(raw[::-1])[::-1]   # min over m >= j
-    adj = np.empty(G)
-    adj[order] = np.minimum(adj_sorted, 1.0)
-    return adj
-
-
-def by_adjust(p):
-    """stats.md eq. (8.8): BH with the harmonic-number penalty."""
-    G = len(p)
-    H_G = np.sum(1.0 / np.arange(1, G + 1))
-    return np.minimum(1.0, bh_adjust(p) * H_G)
-
-
-p = screen["p"].values
-mine = {"bonferroni": bonferroni_adjust(p), "holm": holm_adjust(p),
-        "BH": bh_adjust(p), "BY": by_adjust(p)}
-theirs = {k: multipletests(p, method=m)[1] for k, m in
-          [("bonferroni", "bonferroni"), ("holm", "holm"),
-           ("BH", "fdr_bh"), ("BY", "fdr_by")]}
-print(f"  {'method':<12}{'max |mine - statsmodels|':>26}")
-for k in mine:
-    print(f"  {k:<12}{np.max(np.abs(mine[k] - theirs[k])):>26.2e}")
-print("  (all ~1e-16: the from-scratch implementations are exact)")
-
-H_G = np.sum(1.0 / np.arange(1, G + 1))
-print(f"\n  Harmonic number H_G for G={G}: {H_G:.3f}  (~ ln G + 0.5772 = "
-      f"{np.log(G) + 0.5772:.3f})")
-print(f"  BY therefore pays a ~{H_G:.1f}-fold penalty over BH.")
-
-# %% [markdown]
-# ## 3. Measuring the realised error rates
-#
-# Because we know the truth, we can check that each procedure delivers what it
-# promises: and see what it costs in discoveries.
-
-# %%
-header("3. Realised FWER and FDR (8.1)-(8.2), and the power cost")
-
-def evaluate(reject, is_alt):
-    V = np.sum(reject & ~is_alt)            # false positives
-    S = np.sum(reject & is_alt)             # true positives
-    R = V + S
-    return {"rejected": R, "true pos": S, "false pos": V,
-            "FDP": V / max(R, 1), "sensitivity": S / max(is_alt.sum(), 1)}
-
-
+    o = np.argsort(p); m = len(p)
+    adj = np.minimum.accumulate((p[o] * m / np.arange(1, m + 1))[::-1])[::-1]
+    out = np.empty(m); out[o] = np.minimum(adj, 1); return out
+print("matches statsmodels:", np.allclose(bh_adjust(p), multipletests(p, method="fdr_bh")[1]))
 rows = []
-for name, adj in [("none", p)] + list(mine.items()):
-    r = evaluate(adj < 0.05, screen["is_alt"].values)
-    rows.append({"method": name, **r})
-print(pd.DataFrame(rows).round(4).to_string(index=False))
-print("\n  'FDP' is the realised false discovery PROPORTION in this one dataset;")
-print("  FDR (8.2) is its EXPECTATION over repeated experiments - shown next.")
-
-# %%
-print("\n--- Averaging over 200 repeated screens ---")
-res = {k: {"fwer": [], "fdp": [], "sens": []}
-       for k in ["bonferroni", "holm", "BH", "BY"]}
-for rep in range(200):
-    s = simulate_screen(G=3000, seed=9000 + rep)
-    truth = s["is_alt"].values
-    pv = s["p"].values
-    for name, fn in [("bonferroni", bonferroni_adjust), ("holm", holm_adjust),
-                     ("BH", bh_adjust), ("BY", by_adjust)]:
-        rej = fn(pv) < 0.05
-        V = np.sum(rej & ~truth)
-        res[name]["fwer"].append(V >= 1)
-        res[name]["fdp"].append(V / max(rej.sum(), 1))
-        res[name]["sens"].append(np.sum(rej & truth) / truth.sum())
-
-print(f"  {'method':<12}{'FWER':>9}{'FDR':>9}{'sensitivity':>13}  guarantee")
-guarantee = {"bonferroni": "FWER <= 0.05", "holm": "FWER <= 0.05",
-             "BH": "FDR  <= 0.05", "BY": "FDR  <= 0.05 (any dependence)"}
-for k in res:
-    print(f"  {k:<12}{np.mean(res[k]['fwer']):>9.3f}"
-          f"{np.mean(res[k]['fdp']):>9.3f}{np.mean(res[k]['sens']):>13.3f}"
-          f"  {guarantee[k]}")
-
-n_extra = sum(np.sum((holm_adjust(simulate_screen(G=3000, seed=9000+r)["p"].values) < 0.05))
-              - np.sum((bonferroni_adjust(simulate_screen(G=3000, seed=9000+r)["p"].values) < 0.05))
-              for r in range(40))
-print("\n  Bonferroni and Holm both keep FWER at/below 0.05. Holm rejects")
-print("  EVERYTHING Bonferroni rejects and sometimes more, so it weakly")
-print(f"  dominates: across 40 screens it made {n_extra} extra rejection(s).")
-print("  The two nearly coincide here because so few tests clear either")
-print("  threshold - but Holm is never worse, so there is no reason to")
-print("  prefer Bonferroni. BH trades controlled FDR for far more sensitivity.")
-print("  Note BH's realised FDR sits BELOW 0.05: it is conservative by the")
-print("  factor pi0 (eq. 8.6), which motivates Storey's correction.")
+for name, method in [("none (p < 0.05)", None), ("Bonferroni", "bonferroni"), ("Holm", "holm"), ("BH", "fdr_bh"), ("BY", "fdr_by")]:
+    rej = p < 0.05 if method is None else multipletests(p, 0.05, method=method)[0]
+    V = np.sum(rej & ~real); R = rej.sum()
+    rows.append({"procedure": name, "rejections R": R, "false V": V, "false share V/R": V / max(R, 1),
+                 "power": np.sum(rej & real) / real.sum()})
+show_table(pd.DataFrame(rows))
+ps = np.sort(p)[:1500]; j = np.arange(1, 1501)
+fig, ax = plt.subplots()
+ax.plot(j, ps, ".", ms=3, color=COLORS["blue"], label="sorted p-values")
+ax.plot(j, j / G * 0.05, color=COLORS["red"], label="BH line j * 0.05 / G")
+k = np.max(np.where(ps <= j / G * 0.05)[0]) + 1
+ax.axvline(k, color="black", ls=":", label=f"k = {k} rejected")
+ax.set_xlabel("rank j"); ax.set_ylabel("p-value"); ax.set_ylim(0, 0.02); ax.legend()
+ax.set_title("BH rejects everything up to the last p-value under the line")
+show(fig, "bh")
 
 # %% [markdown]
-# ## 4. Storey's $\hat\pi_0$ and q-values, eq. (8.9)-(8.10)
+# **What you see.** No correction: many false positives. Bonferroni and Holm:
+# almost no false positives but low [power](../../../glossary.md#power) (they control the chance of *any*
+# error). BH: the false share stays below 5% while keeping far more power. BY is
+# safer and weaker. For discovery screens, control the FDR.
+#
+# ## 3. Storey's $\hat\pi_0$ and q-values
+#
+# BH controls the FDR at $\pi_0\alpha$, where $\pi_0$ is the fraction of nulls
+# (eq. (8.6)); if $\pi_0 < 1$, estimate it from the flat part of the histogram
+# (eqs. (8.9)-(8.10)):
+#
+# $$\hat\pi_0(\lambda) = \frac{\#\{p_g > \lambda\}}{G(1-\lambda)}, \qquad \hat{q}(p_{(j)}) = \min_{t \ge p_{(j)}} \frac{\hat\pi_0 \, G \, t}{\#\{p_m \le t\}}$$
+#
+# where $\lambda \approx 0.5$ and $\hat q$ is the q-value.
+#
+# **What this cell does.** Estimates $\pi_0$ and computes q-values as
+# $\hat\pi_0 \times$ BH-adjusted p-values. **Output:** counts at 5%.
 
 # %%
-header("4. Recovering the power BH leaves on the table (8.9)-(8.10)")
-
-def storey_pi0(p, lam=0.5):
-    """stats.md eq. (8.9): estimate the null proportion from the flat tail."""
-    p = np.asarray(p)
-    return min(1.0, np.mean(p > lam) / (1.0 - lam))
-
-
-def qvalues(p, lam=0.5):
-    """stats.md eq. (8.10): Storey q-values."""
-    p = np.asarray(p, float)
-    G = len(p)
-    pi0 = storey_pi0(p, lam)
-    order = np.argsort(p)
-    ps = p[order]
-    raw = pi0 * G * ps / np.arange(1, G + 1)
-    q_sorted = np.minimum.accumulate(raw[::-1])[::-1]
-    q = np.empty(G)
-    q[order] = np.minimum(q_sorted, 1.0)
-    return q, pi0
-
-
-q, pi0_hat = qvalues(p)
-true_pi0 = 1 - screen["is_alt"].mean()
-print(f"  true pi0        = {true_pi0:.4f}")
-print(f"  Storey pi0_hat  = {pi0_hat:.4f}   (lambda = 0.5)")
-print(f"\n  {'lambda':>8}{'pi0_hat':>10}")
-for lam in [0.2, 0.4, 0.5, 0.6, 0.8]:
-    print(f"  {lam:>8.1f}{storey_pi0(p, lam):>10.4f}")
-print("  (pi0_hat is sensitive to lambda; the spline-smoothed version of")
-print("   Storey's method averages over a range of lambda.)")
-
-bh = bh_adjust(p)
-truth = screen["is_alt"].values
-print(f"\n  BH at 0.05      : {np.sum(bh < 0.05):>5} discoveries, "
-      f"FDP = {np.sum((bh < 0.05) & ~truth)/max(np.sum(bh<0.05),1):.4f}")
-print(f"  q-value at 0.05 : {np.sum(q < 0.05):>5} discoveries, "
-      f"FDP = {np.sum((q < 0.05) & ~truth)/max(np.sum(q<0.05),1):.4f}")
-print("  More discoveries, FDR still controlled.")
+pi0 = np.mean(p > 0.5) / 0.5
+q = np.minimum(pi0 * bh_adjust(p), 1)
+print(f"estimated pi0 = {pi0:.3f} (truth {1 - real.mean():.3f})")
+print(f"BH rejections: {np.sum(bh_adjust(p) <= 0.05)};  q-value rejections: {np.sum(q <= 0.05)};  false share {np.mean(~real[q <= 0.05]):.3f}")
 
 # %% [markdown]
-# ## 5. Local FDR, eq. (8.11): the gene *at* the threshold
+# **What you see.** $\hat\pi_0 \approx 0.9$; q-values reject a few more genes
+# while the false share stays near 5%. The gain is largest when many genes are
+# truly changed.
 #
-# $$\mathrm{fdr}(z)=\frac{\pi_0f_0(z)}{f(z)}$$
+# ## 4. Local fdr: the gene at the threshold
 #
-# FDR is the **average** over the whole rejection region. A feature that just
-# scraped past the 5% threshold has a much higher probability of being null.
+# (eq. (8.11)):
+#
+# $$\mathrm{fdr}(z) = \frac{\pi_0 f_0(z)}{f(z)}, \qquad f = \pi_0 f_0 + (1 - \pi_0) f_1$$
+#
+# where $z$ is the [test statistic](../../../glossary.md#test-statistic), $f_0$ its null density, $f_1$ its density
+# for real effects and $f$ the mixture. FDR is an *average* over the list; the
+# local fdr is the probability that one particular gene is null.
+#
+# **What this cell does.** For the genes on the BH list, bins them by p-value and
+# computes the observed fraction null in each bin. **Output:** a figure.
 
 # %%
-header("5. FDR is an average; local fdr is per-feature (8.11)")
-
-sel = bh < 0.05
-if sel.sum() > 30:
-    ranked = np.argsort(p)
-    ranked = ranked[sel[ranked]]                  # rejected, in p order
-    k = len(ranked)
-    edges = [(0, k // 5), (2 * k // 5, 3 * k // 5), (4 * k // 5, k)]
-    labels = ["strongest 20%", "middle 20%", "weakest 20% (at threshold)"]
-    print(f"  {'bin of the rejected list':<32}{'realised FDP':>14}")
-    for (lo, hi), lab in zip(edges, labels):
-        idx = ranked[lo:hi]
-        fdp = np.mean(~truth[idx])
-        print(f"  {lab:<32}{fdp:>14.3f}")
-    print(f"\n  Overall FDP across all {k} rejections: "
-          f"{np.mean(~truth[ranked]):.3f}")
-    print("  The features near the cut-off are FAR more likely to be null than")
-    print("  the nominal 5% suggests. Rank by effect size, and treat the tail")
-    print("  of a significant list with appropriate scepticism.")
+on_list = bh_adjust(p) <= 0.05
+edges = np.quantile(p[on_list], np.linspace(0, 1, 9))
+mids, frac = [], []
+for lo, hi in zip(edges[:-1], edges[1:]):
+    m = on_list & (p >= lo) & (p <= hi); mids.append(np.median(p[m])); frac.append(np.mean(~real[m]))
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.plot(mids, frac, "o-", color=COLORS["red"]); ax.axhline(np.mean(~real[on_list]), color="black", ls="--", label="average (the FDR)")
+ax.set_xscale("log"); ax.set_xlabel("p-value of genes on the BH list"); ax.set_ylabel("fraction null (local fdr)"); ax.legend()
+ax.set_title("Genes near the threshold are far more likely false")
+show(fig, "local_fdr")
 
 # %% [markdown]
-# ## 6. Independent filtering: and how to break it
+# **What you see.** The list's average false share is below 5%, but the genes
+# just inside the cut-off are null far more often. Rank by [effect size](../../../glossary.md#effect-size) and
+# confidence, not by position on the list.
 #
-# Filtering on a statistic that is independent of the p-value **under the null**
-# but predicts power (mean expression) raises discoveries while preserving FDR
-# control. Filtering on anything **outcome-dependent** invalidates everything.
+# ## 5. Independent filtering
+#
+# Removing low-information genes before BH raises power, provided the filter is
+# independent of the p-value under the null (eq. (8.11a)):
+#
+# $$\Pr\big(p_g \le t \mid A_g > a,\ H_{0g}\big) = t \quad \text{for every } t$$
+#
+# where $A_g$ is the filter statistic (for example mean expression) and $a$ the
+# cut-off.
+#
+# **What this cell does.** Gives genes a mean expression that raises power but is
+# unrelated to the null p-values, filters out the lowest 40%, and compares BH
+# before and after. It also shows the wrong way: filtering on the observed fold
+# change. **Output:** a table.
 
 # %%
-header("6. Independent filtering vs outcome-dependent filtering")
-
-s = simulate_screen(G=10000, seed=802)
-truth = s["is_alt"].values
-
-# (a) No filter
-rej_all = bh_adjust(s["p"].values) < 0.05
-
-# (b) VALID: filter on mean expression, which never saw the group labels.
-keep = s["base_mean"] > np.quantile(s["base_mean"], 0.40)
-rej_filt = np.zeros(len(s), bool)
-rej_filt[keep.values] = bh_adjust(s.loc[keep, "p"].values) < 0.05
-
-# (c) INVALID: filter on the observed effect size, which is outcome-derived.
-keep_bad = np.abs(s["estimate"]) > np.quantile(np.abs(s["estimate"]), 0.40)
-rej_bad = np.zeros(len(s), bool)
-rej_bad[keep_bad.values] = bh_adjust(s.loc[keep_bad, "p"].values) < 0.05
-
-for name, rej in [("no filter", rej_all),
-                  ("filter on mean expression (VALID)", rej_filt),
-                  ("filter on |effect size| (INVALID)", rej_bad)]:
-    V = np.sum(rej & ~truth)
-    print(f"  {name:<36} rejected={rej.sum():>5}  "
-          f"true pos={np.sum(rej & truth):>4}  FDP={V/max(rej.sum(),1):.4f}")
-
-# Show the invalidity properly: run it under a COMPLETE null.
-print("\n  Same three strategies under a COMPLETE null (no real effects at all):")
-fdr_bad, fdr_good = [], []
-for rep in range(120):
-    sn = simulate_screen(G=2000, pi0=1.0, seed=7000 + rep)
-    kg = sn["base_mean"] > np.quantile(sn["base_mean"], 0.40)
-    kb = np.abs(sn["estimate"]) > np.quantile(np.abs(sn["estimate"]), 0.40)
-    fdr_good.append(np.sum(bh_adjust(sn.loc[kg, "p"].values) < 0.05))
-    fdr_bad.append(np.sum(bh_adjust(sn.loc[kb, "p"].values) < 0.05))
-print(f"    mean false discoveries, expression filter : {np.mean(fdr_good):.2f}")
-print(f"    mean false discoveries, effect-size filter: {np.mean(fdr_bad):.2f}")
-print("  With NO real signal the valid filter finds ~0; the outcome-dependent")
-print("  filter manufactures discoveries out of noise.")
+expr = rng.lognormal(2, 1, G)
+p2 = np.where(real, np.minimum(p * np.exp(-expr / 20), 1), p)          # real genes: more power at high expression
+keep = expr > np.quantile(expr, 0.4)
+fc = np.abs(B.mean(1) - A.mean(1)); keep_bad = fc > np.quantile(fc, 0.4)
+rows = []
+for name, mask in [("no filter", np.ones(G, bool)), ("filter on expression", keep), ("filter on fold change (wrong)", keep_bad)]:
+    rej = np.zeros(G, bool); rej[mask] = bh_adjust(p2[mask]) <= 0.05
+    rows.append({"strategy": name, "discoveries": rej.sum(), "false share": np.mean(~real[rej]) if rej.any() else 0,
+                 "null p < 0.05 among kept": np.mean(p2[mask & ~real] < 0.05)})
+show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# ## 7. Defining the family
+# **What you see.** Filtering on expression keeps null p-values [uniform](../../../glossary.md#uniform-distribution) (5% below
+# 0.05) and adds discoveries. Filtering on the observed [fold change](../../../glossary.md#fold-change-and-log-fold-change) keeps the null
+# genes with small p-values (far more than 5% below 0.05), breaking the FDR
+# guarantee.
 #
-# This is a scientific decision, not a software default.
+# # Problems
+#
+# ## Problem 1: Bonferroni by hand
+#
+# **Your task.** Count the genes with $p \le 0.05/G$, and check against the
+# library's Bonferroni rejections.
+#
+# **What you should see.** The same count by hand and from the library function.
 
 # %%
-header("7. What is the family? (genes x cell types x contrasts)")
-
-n_genes, n_celltypes, n_contrasts = 20000, 8, 3
-print(f"  {n_genes} genes x {n_celltypes} cell types x {n_contrasts} contrasts "
-      f"= {n_genes*n_celltypes*n_contrasts:,} hypotheses")
-print(f"\n  {'adjustment family':<42}{'Bonferroni threshold':>22}")
-for label, m in [("within one gene list only", n_genes),
-                 ("genes x cell types", n_genes * n_celltypes),
-                 ("everything", n_genes * n_celltypes * n_contrasts)]:
-    print(f"  {label:<42}{0.05/m:>22.3e}")
-print("\n  Adjusting within each cell type answers: 'among the genes I called in")
-print("  THIS cell type and contrast, what fraction are wrong?' - a legitimate")
-print("  but DIFFERENT claim from a global one. State which you mean.")
+with exercise():
+    n_bonf = np.sum(p <= 0.05 / ___)
+    print(f"by hand: {n_bonf};  library: {multipletests(p, 0.05, method='bonferroni')[0].sum()}")
+## SOLUTION (uncomment to check)
+# n_bonf = np.sum(p <= 0.05 / G)
+# print(f"by hand: {n_bonf};  library: {multipletests(p, 0.05, method='bonferroni')[0].sum()}")
 
 # %% [markdown]
-# ## 8. Figure
+# **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$, which
+# four samples per group can rarely reach.
+#
+# ## Problem 2: How big is the family?
+#
+# A study tests 20,000 genes in 8 cell types for 3 [contrasts](../../../glossary.md#contrast).
+#
+# **Your task.** Compute the number of hypotheses and the Bonferroni threshold,
+# and the BY penalty $H_G$ for that many tests.
+#
+# **What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
+# $H_G \approx 13.6$.
 
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(14, 4))
-
-axes[0].hist(screen.loc[~screen["is_alt"], "p"], bins=40, range=(0, 1),
-             alpha=0.7, label="true null")
-axes[0].hist(screen.loc[screen["is_alt"], "p"], bins=40, range=(0, 1),
-             alpha=0.7, label="true alternative")
-axes[0].axhline(pi0_hat * G / 40, color="red", ls="--",
-                label=f"$\\hat\\pi_0$ level = {pi0_hat:.2f}")
-axes[0].set_xlabel("p-value"); axes[0].set_title("Eq. (8.9): estimating $\\pi_0$",
-                                                 fontsize=9)
-axes[0].legend(fontsize=7)
-
-ps = np.sort(p)
-j = np.arange(1, G + 1)
-axes[1].loglog(j, ps, ".", ms=1, label="sorted p")
-axes[1].loglog(j, 0.05 * j / G, "r-", label="BH line $j\\alpha/G$")
-axes[1].axhline(0.05 / G, color="g", ls="--", label="Bonferroni $\\alpha/G$")
-axes[1].set_xlabel("rank $j$"); axes[1].set_ylabel("p-value")
-axes[1].set_title("Eq. (8.5): the BH step-up rule", fontsize=9)
-axes[1].legend(fontsize=7)
-
-for k in res:
-    axes[2].scatter(np.mean(res[k]["fdp"]), np.mean(res[k]["sens"]), s=90)
-    axes[2].annotate(k, (np.mean(res[k]["fdp"]), np.mean(res[k]["sens"])),
-                     textcoords="offset points", xytext=(6, 4), fontsize=8)
-axes[2].axvline(0.05, color="red", ls="--", label="target FDR")
-axes[2].set_xlabel("realised FDR"); axes[2].set_ylabel("sensitivity")
-axes[2].set_title("The power/strictness trade-off", fontsize=9)
-axes[2].legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "multiple_testing.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/multiple_testing.png")
+with exercise():
+    G_family = 20_000 * 8 * ___
+    H = np.sum(1 / np.arange(1, G_family + 1))
+    print(f"hypotheses {G_family:,};  Bonferroni threshold {0.05 / G_family:.2e};  H_G = {H:.2f} (ln G + 0.5772 = {np.log(G_family) + 0.5772:.2f})")
+## SOLUTION (uncomment to check)
+# G_family = 20_000 * 8 * 3
+# H = np.sum(1 / np.arange(1, G_family + 1))
+# print(f"hypotheses {G_family:,};  Bonferroni threshold {0.05 / G_family:.2e};  H_G = {H:.2f} (ln G + 0.5772 = {np.log(G_family) + 0.5772:.2f})")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 8)
+# **Explanation.** Defining the family is a scientific choice: adjusting within
+# each cell type answers a different question from adjusting globally. State
+# which you did.
 #
-# 1. FDR (BH) for discovery screens; **Holm**: never plain Bonferroni - for a
-#    handful of confirmatory claims.
-# 2. Look at the p-value histogram (Module 06) first.
-# 3. Filter only on outcome-independent statistics, and pre-specify the rule.
-# 4. Rank the surviving list by effect size and its interval. A gene with
-#    $q=0.001$ and $\mathrm{LFC}=0.05$ is precise and uninteresting.
+# ## What to take away
 #
-# **Next:** `09_power_and_sample_size.py`
+# 1. Without correction, a list of "p < 0.05" genes can be mostly false.
+# 2. FWER methods (Bonferroni, Holm) guard against any error; FDR methods (BH)
+#    control the false share and keep power.
+# 3. $\hat\pi_0$ and q-values recover power when many genes change.
+# 4. Genes near the threshold are much more likely false than the FDR suggests.
+# 5. Filter only on statistics independent of the null p-values.
+#
+# **Next:** [Module 09](09_power_and_sample_size.ipynb).

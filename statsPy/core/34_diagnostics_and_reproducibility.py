@@ -11,473 +11,348 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 34: Diagnostics, sensitivity analysis, and reproducibility
 #
-# **Curriculum link:** `stats.md` -> Topics 34 and 35, equations (34.1)-(34.3)
+# **Curriculum link:** `stats.md` -> Topics 34-35, equations (34.1)-(34.3)
+# ([Topic 34](../../../stats.md#topic-34-model-diagnostics-and-sensitivity-analysis),
+# [Topic 35](../../../stats.md#topic-35-reproducible-statistical-workflows))
+# **Assumes:** `11`, `13`.
+#
+# **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.ipynb).
 #
 # ## What you will learn
 #
-# 1. **Randomised quantile residuals (34.1)**: the one residual that works for
-#    discrete outcomes.
-# 2. Leave-one-sample-out and leave-one-batch-out for omics results (34.2).
-# 3. **Specification-curve / multiverse analysis (34.3)**: is your conclusion
-#    stable or specification-dependent?
-# 4. The permuted-label negative control: the check that catches the most bugs.
-# 5. Simulation-based calibration.
-# 6. Property-based tests for statistical code, and seeding done right.
+# | Statistics | Python |
+# |---|---|
+# | [randomised](../../../glossary.md#randomisation) [quantile](../../../glossary.md#quantile) [residuals](../../../glossary.md#residual) for counts, eq. (34.1) | cdf and quantile functions; Q-Q plots |
+# | influence: dfbeta and leave-one-out, eq. (34.2) | refitting in a loop |
+# | multiverse / specification curve, eq. (34.3) | looping over every combination of choices |
+# | negative controls with permuted labels | shuffling labels |
+# | checking interval coverage by simulation | [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error |
+# | tests for statistical code, and seeds | assertions; `np.random.default_rng` |
+#
+# The story: a fitted model always returns numbers. This module is about
+# checking whether those numbers deserve belief: does the model fit, does one
+# sample drive the result, would a different defensible analysis agree, and does
+# the code find nothing when there is nothing?
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import itertools
-import warnings
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
 import statsmodels.api as sm
-import statsmodels.formula.api as smf
-import matplotlib
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "34_diagnostics_and_reproducibility"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("34_diagnostics_and_reproducibility")
+rng = np.random.default_rng(34)
 
 # %% [markdown]
-# ## 1. Randomised quantile residuals, eq. (34.1)
+# ## 1. Residuals that work for counts
 #
-# $$r_i=\Phi^{-1}(u_i),\qquad u_i\sim\mathrm{Uniform}\big(F(y_i-1),\ F(y_i)\big)$$
+# Raw residuals of counts fall on bands and are hard to judge. The randomised
+# [quantile residual](../../../glossary.md#randomised-quantile-residual) (eq. (34.1)) maps each count onto the normal scale:
 #
-# Raw residuals from a count model form useless discrete bands. Randomised
-# quantile residuals are exactly $\mathcal N(0,1)$ under a correct model, so a
-# Q-Q plot becomes interpretable.
+# $$r_i = \Phi^{-1}(u_i),\qquad u_i \sim \mathrm{Uniform}\big(F(y_i - 1;\hat\theta),\ F(y_i;\hat\theta)\big)$$
+#
+# where $y_i$ is the observed count, $F(\cdot;\hat\theta)$ the fitted model's
+# cumulative distribution function, $u_i$ a [uniform](../../../glossary.md#uniform-distribution) draw across the probability
+# step at $y_i$, and $\Phi^{-1}$ the [standard normal](../../../glossary.md#standard-normal-and-z-score) quantile function. If the
+# model is right, the $r_i$ are exactly $\mathcal N(0, 1)$.
+#
+# **What this cell does.** Simulates 300 counts with $\log\mu = 0.5 + 0.8x$,
+# once [Poisson](../../../glossary.md#poisson-distribution) and once [negative binomial](../../../glossary.md#negative-binomial-distribution) ([overdispersed](../../../glossary.md#overdispersion), size 2); fits a
+# Poisson [GLM](../../../glossary.md#generalised-linear-model) to both; plots raw residuals and Q-Q plots of the randomised
+# quantile residuals. **Output:** a three-panel figure.
 
 # %%
-header("1. Residuals that work for discrete outcomes (34.1)")
-
-def randomised_quantile_residuals(y, dist_cdf, seed=0):
-    """stats.md eq. (34.1). dist_cdf(k) must be vectorised over observations."""
-    rng = np.random.default_rng(seed)
-    lo = dist_cdf(np.asarray(y) - 1)
-    hi = dist_cdf(np.asarray(y))
-    u = rng.uniform(lo, hi)
-    return st.norm.ppf(np.clip(u, 1e-12, 1 - 1e-12))
-
-
-rng = np.random.default_rng(2401)
-n = 600
-x = rng.normal(0, 1, n)
-mu = np.exp(1.6 + 0.5 * x)
-PHI = 0.35
-r_nb = 1 / PHI
-y = rng.negative_binomial(r_nb, r_nb / (r_nb + mu), size=n)
-d = pd.DataFrame({"y": y, "x": x})
-
-m_pois = smf.glm("y ~ x", data=d, family=sm.families.Poisson()).fit()
-m_nb = smf.glm("y ~ x", data=d,
-               family=sm.families.NegativeBinomial(alpha=PHI)).fit()
-
-rq_pois = randomised_quantile_residuals(
-    y, lambda k: st.poisson.cdf(k, m_pois.fittedvalues), seed=1)
-mu_nb = m_nb.fittedvalues
-rq_nb = randomised_quantile_residuals(
-    y, lambda k: st.nbinom.cdf(k, r_nb, r_nb / (r_nb + mu_nb)), seed=1)
-
-print(f"  {'model':<22}{'mean':>9}{'SD':>8}{'Shapiro p':>12}"
-      f"{'KS vs N(0,1) p':>17}")
-for name, r in [("Poisson (WRONG)", rq_pois), ("neg. binomial (right)", rq_nb)]:
-    print(f"  {name:<22}{r.mean():>9.3f}{r.std(ddof=1):>8.3f}"
-          f"{st.shapiro(r[:500]).pvalue:>12.2e}"
-          f"{st.kstest(r, 'norm').pvalue:>17.4f}")
-print("\n  Under the correct model the residuals are exactly N(0,1); under the")
-print("  wrong one they are not. Ordinary deviance residuals cannot make this")
-print("  distinction nearly as cleanly for count data.")
+nq = 300; xq = rng.uniform(-1, 1.5, nq); mu = np.exp(0.5 + 0.8 * xq)
+y_pois = rng.poisson(mu)
+y_nb = rng.negative_binomial(2, 2 / (2 + mu))                  # mean mu, size 2
+def rqr_poisson(y, mu_hat):
+    u = rng.uniform(st.poisson.cdf(y - 1, mu_hat), st.poisson.cdf(y, mu_hat))   # (34.1)
+    return st.norm.ppf(u)
+Xq = sm.add_constant(xq)
+fits = {name: sm.GLM(yy, Xq, family=sm.families.Poisson()).fit() for name, yy in [("Poisson data", y_pois), ("NB data", y_nb)]}
+fig, axs = plt.subplots(1, 3, figsize=(11, 3.6))
+f0 = fits["Poisson data"]
+axs[0].scatter(f0.fittedvalues, y_pois - f0.fittedvalues, s=6, color=COLORS["grey"])
+axs[0].set_xlabel("fitted mean"); axs[0].set_ylabel("raw residual y - mu"); axs[0].set_title("Raw residuals: bands")
+for ax, (name, yy), col in zip(axs[1:], [("Poisson data", y_pois), ("NB data", y_nb)], ["blue", "red"]):
+    r = np.sort(rqr_poisson(yy, fits[name].fittedvalues))
+    ax.scatter(st.norm.ppf((np.arange(nq) + 0.5) / nq), r, s=6, color=COLORS[col])
+    ax.plot([-3, 3], [-3, 3], "k--", lw=0.8); ax.set_xlabel("normal quantile"); ax.set_ylabel("quantile residual")
+    ax.set_title(f"Poisson fit to {name}")
+show(fig, "quantile_residuals")
 
 # %% [markdown]
-# ## 2. Leave-one-sample-out and leave-one-batch-out, eq. (34.2)
+# **What you see.** Left: raw residuals form stripes (one per count value) and
+# say little. Middle: with the right model the quantile residuals lie on the
+# diagonal. Right: fitted to overdispersed data, the Poisson model's residuals
+# fan out at both ends: the tails are much heavier than the model allows, so its
+# [standard errors](../../../glossary.md#standard-error) and [p-values](../../../glossary.md#p-value) are too small.
 #
-# If dropping one sample removes 40% of your discoveries, **that is the
-# headline**, not a footnote.
+# ## 2. Influence: does one sample drive the result?
+#
+# For coefficient $k$ and observation $i$ (eq. (34.2)):
+#
+# $$\mathrm{dfbeta}_{ik} = \hat\beta_k - \hat\beta_k^{(-i)}$$
+#
+# where $\hat\beta_k$ is fitted on all data and $\hat\beta_k^{(-i)}$ without
+# observation $i$. For an omics pipeline the same idea is leave-one-sample-out
+# (or leave-one-batch-out): rerun everything without each sample.
+#
+# **What this cell does.** 20 samples where expression barely depends on age,
+# plus one extreme sample; fits the slope with and without each sample and plots
+# dfbeta. **Output:** a two-panel figure.
 
 # %%
-header("2. How much does one sample drive the result? (34.2)")
-
-rng = np.random.default_rng(2402)
-G, n_per = 3000, 6
-is_de = np.zeros(G, bool); is_de[:150] = True
-delta = np.where(is_de, 1.3, 0.0)
-A = rng.normal(delta[:, None], 1.0, (G, n_per))
-B = rng.normal(0.0, 1.0, (G, n_per))
-# Inject ONE influential outlier sample in group A.
-A[:, 0] += rng.normal(0, 2.5, G)
-
-def de_hits(A, B, alpha=0.05):
-    p = st.ttest_ind(A, B, axis=1).pvalue
-    return set(np.where(st.false_discovery_control(p) < alpha)[0])
-
-
-full_hits = de_hits(A, B)
-print(f"  full analysis: {len(full_hits)} discoveries at FDR 5%")
-print(f"\n  {'dropped sample':<20}{'discoveries':>13}{'% of full':>11}"
-      f"{'Jaccard vs full':>18}")
-for j in range(n_per):
-    h = de_hits(np.delete(A, j, axis=1), B)
-    jac = len(h & full_hits) / max(len(h | full_hits), 1)
-    flag = "  <-- influential" if len(h) < 0.7 * len(full_hits) or \
-                                 len(h) > 1.4 * len(full_hits) else ""
-    print(f"  {'A' + str(j):<20}{len(h):>13}{len(h)/max(len(full_hits),1):>10.0%}"
-          f"{jac:>18.3f}{flag}")
-
-print("\n  Sample A0 is the injected outlier, and the leave-one-out scan finds")
-print("  it without being told. Run this for ANY small-n omics result and")
-print("  report the range, not just the headline count.")
+xa = np.r_[rng.uniform(20, 60, 20), 85.0]; ya = np.r_[5 + 0.0 * xa[:20] + rng.normal(0, 1, 20), 11.0]
+slope = lambda x, y: np.polyfit(x, y, 1)[0]
+b_all = slope(xa, ya)
+dfb = np.array([b_all - slope(np.delete(xa, i), np.delete(ya, i)) for i in range(len(xa))])   # (34.2)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.8))
+ax1.scatter(xa[:20], ya[:20], color=COLORS["blue"]); ax1.scatter(xa[20], ya[20], color=COLORS["red"], s=60, label="sample 21")
+xs = np.array([15, 90])
+ax1.plot(xs, np.polyval(np.polyfit(xa, ya, 1), xs), color=COLORS["red"], label=f"all samples: slope {b_all:.3f}")
+ax1.plot(xs, np.polyval(np.polyfit(xa[:20], ya[:20], 1), xs), color=COLORS["blue"], ls="--", label=f"without 21: slope {slope(xa[:20], ya[:20]):.3f}")
+ax1.set_xlabel("age"); ax1.set_ylabel("expression"); ax1.legend(fontsize=8); ax1.set_title("One sample makes a trend")
+ax2.bar(np.arange(1, 22), dfb, color=[COLORS["grey"]] * 20 + [COLORS["red"]])
+ax2.set_xlabel("sample left out"); ax2.set_ylabel("dfbeta for the slope"); ax2.set_title("dfbeta (34.2) flags it")
+show(fig, "dfbeta")
 
 # %% [markdown]
-# ## 3. Specification curve / multiverse analysis, eq. (34.3)
+# **What you see.** The "age effect" exists only because of sample 21; its
+# dfbeta dwarfs the others. Report the result with and without it, and find out
+# why that sample is different; do not silently delete it.
 #
-# Enumerate the defensible analytic choices, fit all $S$ combinations, and plot
-# the estimates ordered by magnitude.
+# ## 3. Multiverse: would a different defensible analysis agree?
+#
+# List every defensible choice, fit all combinations (eq. (34.3)):
+#
+# $$\big\{\hat\theta_s, \mathrm{CI}_s\big\}_{s=1}^{S},\qquad S = \prod_c(\text{options in choice } c)$$
+#
+# where $s$ indexes the specifications, $\hat\theta_s$ and $\mathrm{CI}_s$ are
+# the estimate and interval from specification $s$, and $c$ runs over the
+# choices. Plot them sorted: a **specification curve**.
+#
+# **What this cell does.** A treatment effect on a [skewed](../../../glossary.md#skewness) biomarker (80
+# patients), with three choices: transform (raw, log), [outlier](../../../glossary.md#outlier) rule (none, drop
+# $|z| > 3$, drop $|z| > 2$) and age adjustment (no, yes), so $S = 2\times3\times2 = 12$.
+# Each effect is divided by the residual SD so that raw and log scales are
+# comparable. **Output:** a specification curve with the choices marked below.
 
 # %%
-header("3. Multiverse analysis (34.3)")
-
-rng = np.random.default_rng(2403)
-n = 220
-batch = rng.integers(0, 3, n)
-age = rng.normal(55, 12, n)
-sex = rng.binomial(1, 0.5, n)
-treat = rng.binomial(1, 0.5, n)
-TRUE = 0.30
-y_raw = np.exp(2.0 + TRUE * treat + 0.02 * age + 0.15 * sex
-               + 0.25 * batch + rng.normal(0, 0.5, n))
-dm = pd.DataFrame({"y_raw": y_raw, "treat": treat, "age": age,
-                   "sex": sex, "batch": batch})
-# A few extreme values, as real assays produce.
-dm.loc[rng.choice(n, 6, replace=False), "y_raw"] *= 6
-
-choices = {
-    "transform": ["log", "raw", "rank"],
-    "outliers": ["keep", "trim 1%", "winsorise"],
-    "covariates": ["none", "+age+sex", "+age+sex+batch"],
-    "se": ["classical", "HC3"],
-}
-
+n3 = 80; trt = np.repeat([0, 1], 40); age3 = rng.normal(55, 10, n3)
+bio = np.exp(1 + 0.4 * trt + 0.02 * (age3 - 55) + rng.normal(0, 0.6, n3))
 rows = []
-for combo in itertools.product(*choices.values()):
-    tf, out, cov, se_type = combo
-    d2 = dm.copy()
-    if out == "trim 1%":
-        lo, hi = d2["y_raw"].quantile([0.005, 0.995])
-        d2 = d2[(d2["y_raw"] >= lo) & (d2["y_raw"] <= hi)]
-    elif out == "winsorise":
-        lo, hi = d2["y_raw"].quantile([0.01, 0.99])
-        d2["y_raw"] = d2["y_raw"].clip(lo, hi)
-    if tf == "log":
-        d2["y"] = np.log(d2["y_raw"])
-    elif tf == "raw":
-        d2["y"] = d2["y_raw"] / d2["y_raw"].std()
-    else:
-        d2["y"] = st.rankdata(d2["y_raw"]) / len(d2)
-    form = "y ~ treat" + {"none": "", "+age+sex": " + age + sex",
-                          "+age+sex+batch": " + age + sex + C(batch)"}[cov]
-    f = smf.ols(form, data=d2).fit()
-    if se_type == "HC3":
-        f = f.get_robustcov_results("HC3")
-        est, p = f.params[1], f.pvalues[1]
-        ci = f.conf_int()[1]
-    else:
-        est, p = f.params["treat"], f.pvalues["treat"]
-        ci = f.conf_int().loc["treat"].values
-    rows.append({"transform": tf, "outliers": out, "covariates": cov,
-                 "se": se_type, "estimate": est, "p": p,
-                 "lo": ci[0], "hi": ci[1]})
-
-spec = pd.DataFrame(rows).sort_values("estimate").reset_index(drop=True)
-print(f"  {len(spec)} defensible specifications "
-      f"({' x '.join(str(len(v)) for v in choices.values())})")
-print(f"  estimate range : [{spec['estimate'].min():.3f}, "
-      f"{spec['estimate'].max():.3f}]")
-print(f"  median estimate: {spec['estimate'].median():.3f}")
-print(f"  sign stable?   : "
-      f"{bool(np.all(np.sign(spec['estimate']) == np.sign(spec['estimate'].iloc[0])))}")
-print(f"  p < 0.05 in    : {np.mean(spec['p'] < 0.05):.1%} of specifications")
-
-print("\n  Which single choice moves the result most?")
-for c in choices:
-    g = spec.groupby(c)["estimate"].mean()
-    print(f"    {c:<12} spread across levels = {g.max()-g.min():.4f}   "
-          + ", ".join(f"{k}:{v:.3f}" for k, v in g.items()))
-
-print("\n  A conclusion that holds in 5 of 54 specifications is a")
-print("  SPECIFICATION-DEPENDENT conclusion, and saying so is a finding.")
-print("  Note the transform changes the SCALE of the coefficient, so compare")
-print("  SIGN and SIGNIFICANCE across transforms, magnitudes only within one.")
+for tf, cut, adj in itertools.product(["raw", "log"], [None, 3, 2], [False, True]):
+    yv = np.log(bio) if tf == "log" else bio
+    keep = np.ones(n3, bool) if cut is None else np.abs((yv - yv.mean()) / yv.std()) <= cut
+    X = np.column_stack([np.ones(n3), trt] + ([age3] if adj else []))[keep]
+    f = sm.OLS(yv[keep], X).fit(); sd = np.sqrt(f.scale)
+    lo, hi = f.conf_int()[1]
+    rows.append([tf, "none" if cut is None else f"|z|>{cut}", "yes" if adj else "no", f.params[1] / sd, lo / sd, hi / sd])
+spec = pd.DataFrame(rows, columns=["transform", "outliers", "age", "effect", "lo", "hi"]).sort_values("effect").reset_index(drop=True)
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 5.5), sharex=True, gridspec_kw={"height_ratios": [2, 1.3]})
+ax1.errorbar(spec.index, spec.effect, yerr=[spec.effect - spec.lo, spec.hi - spec.effect], fmt="o", color=COLORS["blue"], capsize=2)
+ax1.axhline(0, color="black", lw=0.8); ax1.set_ylabel("effect / residual SD\n(95% CI)"); ax1.set_title(f"Specification curve: S = {len(spec)} analyses")
+labels = [("transform", "log"), ("outliers", "none"), ("outliers", "|z|>3"), ("outliers", "|z|>2"), ("age", "yes")]
+for j, (col, val) in enumerate(labels):
+    on = spec[col] == val
+    ax2.scatter(spec.index[on], [j] * on.sum(), color="black", s=20); ax2.scatter(spec.index[~on], [j] * (~on).sum(), color=COLORS["grey"], s=6)
+ax2.set_yticks(range(len(labels)), [f"{c}: {v}" for c, v in labels]); ax2.invert_yaxis(); ax2.set_xlabel("specification (sorted by effect)")
+show(fig, "specification_curve")
+print(f"{(spec.lo > 0).mean():.0%} of specifications have a CI above 0")
 
 # %% [markdown]
-# ## 4. The permuted-label negative control
+# **What you see.** Each column is one complete analysis; the dots below say
+# which choices it used. If the sign and significance hold across the curve, the
+# finding is robust; if they depend on one choice (for example the log
+# transform), that choice is the finding and must be justified in advance.
 #
-# The single check that catches the most real bugs.
-
-# %%
-header("4. Negative control: does your pipeline find nothing in noise?")
-
-def pipeline_under_test(A, B, broken=False):
-    """A toy 'analysis pipeline'. `broken=True` introduces a realistic bug:
-    filtering features by their between-group difference before testing."""
-    if broken:
-        # OUTCOME-DEPENDENT filtering - invalidates everything downstream.
-        diff = np.abs(A.mean(axis=1) - B.mean(axis=1))
-        keep = diff > np.quantile(diff, 0.5)
-        A, B = A[keep], B[keep]
-    p = st.ttest_ind(A, B, axis=1).pvalue
-    return p
-
-
-rng = np.random.default_rng(2404)
-G, n_per = 4000, 5
-for label, broken in [("correct pipeline", False), ("pipeline with a bug", True)]:
-    hits, hist = [], []
-    for rep in range(40):
-        r = np.random.default_rng(3000 + rep)
-        A = r.normal(0, 1, (G, n_per))
-        B = r.normal(0, 1, (G, n_per))
-        # Permuted labels: there is NOTHING to find, by construction.
-        p = pipeline_under_test(A, B, broken=broken)
-        hits.append(np.sum(st.false_discovery_control(p) < 0.05))
-        hist.append(np.mean(p < 0.05))
-    print(f"  {label:<24} mean discoveries at FDR 5% = {np.mean(hits):7.1f}"
-          f"   P(p<0.05) = {np.mean(hist):.3f}")
-
-print("\n  A correct pipeline on permuted labels yields ~0 discoveries and a")
-print("  FLAT p-value histogram. Anything else means the pipeline is broken -")
-print("  usually leakage, outcome-dependent filtering, or unmodelled")
-print("  dependence. Run this before you trust ANY result.")
-
-# %% [markdown]
-# ## 5. Simulation-based calibration
-
-# %%
-header("5. Do your nominal 95% intervals actually cover 95%?")
-
-def calibration_check(fit_and_interval, simulate, truth, n_sim=1500, seed=0):
-    """Fraction of simulated datasets whose interval contains the truth."""
-    rng = np.random.default_rng(seed)
-    cov = 0
-    for _ in range(n_sim):
-        d = simulate(rng)
-        lo, hi = fit_and_interval(d)
-        cov += lo <= truth <= hi
-    return cov / n_sim
-
-
-TRUE_BETA = 0.5
-
-def sim_independent(rng, n=40):
-    x = rng.normal(0, 1, n)
-    return pd.DataFrame({"x": x, "y": TRUE_BETA * x + rng.normal(0, 1, n)})
-
-
-def sim_clustered(rng, n_clust=8, per=5):
-    cl = np.repeat(rng.normal(0, 1.2, n_clust), per)
-    x = np.repeat(rng.normal(0, 1, n_clust), per) + rng.normal(0, 0.3, n_clust*per)
-    y = TRUE_BETA * x + cl + rng.normal(0, 0.5, n_clust * per)
-    return pd.DataFrame({"x": x, "y": y,
-                         "cl": np.repeat(np.arange(n_clust), per)})
-
-
-def ols_ci(d):
-    f = smf.ols("y ~ x", data=d).fit()
-    return f.conf_int().loc["x"].values
-
-
-def cluster_ci(d):
-    f = smf.ols("y ~ x", data=d).fit(cov_type="cluster",
-                                     cov_kwds={"groups": d["cl"]})
-    return f.conf_int().loc["x"].values
-
-
-print(f"  {'scenario':<44}{'coverage of nominal 95% CI':>28}")
-print(f"  {'independent data, OLS interval':<44}"
-      f"{calibration_check(ols_ci, sim_independent, TRUE_BETA, seed=1):>27.1%}")
-print(f"  {'CLUSTERED data, naive OLS interval':<44}"
-      f"{calibration_check(ols_ci, sim_clustered, TRUE_BETA, seed=2):>27.1%}")
-print(f"  {'CLUSTERED data, cluster-robust interval':<44}"
-      f"{calibration_check(cluster_ci, sim_clustered, TRUE_BETA, seed=3):>27.1%}")
-print("\n  Two findings here, and the second is the more interesting one:")
-print("   * Naive OLS on clustered data covers ~61% instead of 95%. That is")
-print("     the pseudoreplication of Module 01, measured directly.")
-print("   * The cluster-robust interval FIXES MOST BUT NOT ALL of it (~80%).")
-print("     With only 8 clusters the sandwich estimator (eq. 14.8) is itself")
-print("     badly biased - exactly the J >= 40 guidance from Module 14. With")
-print("     few clusters, use a mixed model or aggregate to the cluster level.")
-print("\n  Simulate from your assumed model, run your EXACT analysis, and check")
-print("  that nominal coverage is delivered. This is how you validate a")
-print("  pipeline before applying it to data you cannot check - and how you")
-print("  discover that a 'robust' method is not robust at YOUR sample size.")
-
-# %% [markdown]
-# ## 6. Property-based tests for statistical code
+# ## 4. Negative control: does the pipeline find nothing in noise?
 #
-# Test *properties*, not just that the code runs.
-
-# %%
-header("6. The five property tests every analysis script should have")
-
-rng = np.random.default_rng(2405)
-tests = []
-
-
-def check(name, ok, detail=""):
-    tests.append(ok)
-    print(f"  [{'PASS' if ok else 'FAIL'}] {name}"
-          f"{('  ' + detail) if detail else ''}")
-
-
-# (1) KNOWN-ANSWER: from-scratch OLS matches statsmodels to 1e-10.
-X = rng.normal(0, 1, (50, 3))
-yv = X @ np.array([1.0, -2.0, 0.5]) + rng.normal(0, 1, 50)
-Xd = np.column_stack([np.ones(50), X])
-mine = np.linalg.lstsq(Xd, yv, rcond=None)[0]
-theirs = sm.OLS(yv, Xd).fit().params
-check("known-answer: OLS matches statsmodels",
-      np.allclose(mine, theirs, atol=1e-10),
-      f"max diff {np.max(np.abs(mine - theirs)):.2e}")
-
-# (2) INVARIANCE: row order must not change the fit.
-perm = rng.permutation(50)
-mine_perm = np.linalg.lstsq(Xd[perm], yv[perm], rcond=None)[0]
-check("invariance: row permutation leaves coefficients unchanged",
-      np.allclose(mine, mine_perm, atol=1e-10))
-
-# (3) EQUIVARIANCE: scaling the outcome scales coefficients predictably.
-mine_scaled = np.linalg.lstsq(Xd, 3.0 * yv, rcond=None)[0]
-check("equivariance: y -> 3y scales coefficients by 3",
-      np.allclose(3.0 * mine, mine_scaled, atol=1e-10))
-
-# (4) ALIGNMENT: assay columns must match metadata rows (stats.md eq. 2.1).
-assay = pd.DataFrame(rng.normal(size=(10, 6)),
-                     columns=[f"S{i}" for i in range(6)])
-meta = pd.DataFrame({"grp": list("aaabbb")},
-                    index=[f"S{i}" for i in range(6)])
-check("alignment: assay columns == metadata index (eq. 2.1)",
-      assay.columns.equals(meta.index))
-
-# (5) NULL CALIBRATION: false-positive rate is at the nominal level.
-fp = np.mean([smf.ols("y ~ x",
-                      data=pd.DataFrame({"x": rng.normal(0, 1, 40),
-                                         "y": rng.normal(0, 1, 40)})
-                      ).fit().pvalues["x"] < 0.05
-              for _ in range(2000)])
-check("null calibration: FPR within 1% of nominal 0.05",
-      abs(fp - 0.05) < 0.01, f"observed {fp:.4f}")
-
-# (6) BOUNDARY: degenerate inputs must fail loudly, not silently.
-try:
-    const = pd.DataFrame({"x": np.ones(20), "y": rng.normal(0, 1, 20)})
-    f = smf.ols("y ~ x", data=const).fit()
-    ok = np.isnan(f.pvalues.get("x", np.nan)) or np.linalg.matrix_rank(
-        np.column_stack([np.ones(20), np.ones(20)])) < 2
-except Exception:
-    ok = True
-check("boundary: a constant predictor does not silently return nonsense", ok)
-
-print(f"\n  {sum(tests)}/{len(tests)} property tests passed.")
-
-# %% [markdown]
-# ## 7. Seeding, done right
-
-# %%
-header("7. Reproducibility mechanics")
-
-print("  (a) Named generators per stochastic step, not one global seed:")
-print("      rng_boot   = np.random.default_rng(101)")
-print("      rng_perm   = np.random.default_rng(202)")
-print("      rng_cvsplit= np.random.default_rng(303)")
-print("      -> inserting a cell above cannot shift any downstream draw.")
-
-print("\n  (b) Parallel-safe streams via SeedSequence.spawn:")
-parent = np.random.SeedSequence(2024)
-kids = [np.random.default_rng(s) for s in parent.spawn(3)]
-print(f"      three worker first-draws: "
-      f"{[round(float(k.normal()), 4) for k in kids]}")
-
-print("\n  (c) Environment record, emitted with every run:")
-import sys, platform
-from importlib.metadata import version
-print(f"      python {sys.version.split()[0]} on {platform.system()}")
-for pkg in ["numpy", "scipy", "pandas", "statsmodels", "scikit-learn"]:
-    print(f"      {pkg:<14} {version(pkg)}")
-
-print("\n  (d) Project layout that makes `results/` disposable:")
-print("      data/raw/      read-only, checksummed, never written by code")
-print("      data/derived/  regenerable; safe to delete")
-print("      results/       figures and tables; regenerable")
-print("      If one command cannot rebuild results/ from data/raw/, the")
-print("      analysis is not reproducible.")
-
-print("\n  (e) Export the FULL statistic table, not the filtered list:")
-print("      estimate, SE, statistic, raw p, adjusted p, n, base mean.")
-print("      Someone will want to re-threshold, meta-analyse, or run a")
-print("      competitive gene-set test - all of which need every feature.")
-
-# %% [markdown]
-# ## 8. Figure
-
-# %%
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
-
-ax = axes[0, 0]
-st.probplot(rq_pois, dist="norm", plot=ax)
-ax.set_title("Randomised quantile residuals: WRONG (Poisson) model", fontsize=9)
-
-ax = axes[0, 1]
-st.probplot(rq_nb, dist="norm", plot=ax)
-ax.set_title("Same residuals under the CORRECT (NB) model", fontsize=9)
-
-ax = axes[1, 0]
-ax.errorbar(spec.index, spec["estimate"],
-            yerr=[spec["estimate"] - spec["lo"], spec["hi"] - spec["estimate"]],
-            fmt="o", ms=3, lw=0.6, capsize=0)
-ax.axhline(0, color="k", lw=1)
-ax.set_xlabel("specification (ordered by estimate)")
-ax.set_ylabel("treatment coefficient")
-ax.set_title(f"Eq. (34.3): specification curve ({len(spec)} analyses)",
-             fontsize=9)
-
-ax = axes[1, 1]
-r = np.random.default_rng(99)
-A0 = r.normal(0, 1, (4000, 5)); B0 = r.normal(0, 1, (4000, 5))
-ax.hist(pipeline_under_test(A0, B0, False), bins=40, alpha=0.7,
-        label="correct pipeline")
-ax.hist(pipeline_under_test(A0, B0, True), bins=40, alpha=0.7,
-        label="pipeline with a bug")
-ax.set_xlabel("p-value on PERMUTED (null) data")
-ax.set_title("Negative control: the histogram must be flat", fontsize=9)
-ax.legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "diagnostics.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/diagnostics.png")
-
-# %% [markdown]
-# ## Decision rules (from `stats.md` Topics 34-35)
+# Shuffle the sample labels and rerun the whole pipeline. Any "discoveries" now
+# are false by construction; a correct pipeline makes about $\alpha$ of them in
+# error-rate terms, and its p-values are uniform.
 #
-# 1. Diagnose every model you report, with residuals appropriate to its family.
-# 2. Run leave-one-sample-out and leave-one-batch-out for any small-$n$ result.
-# 3. Pre-specify the primary analysis; report the multiverse around it.
-# 4. Always run the permuted-label negative control.
-# 5. Seed at the point of use, pin the environment, version-stamp annotations,
-#    and export full statistic tables.
+# **What this cell does.** 2,000 genes, 6 vs 6 samples, 100 genes truly
+# changed; runs gene-wise [t-tests](../../../glossary.md#t-test) + [BH](../../../glossary.md#benjamini-hochberg) with the real labels and with shuffled
+# labels. **Output:** p-value [histograms](../../../glossary.md#histogram) and discovery counts.
+
+# %%
+Gq = 2000; lab = np.repeat([0, 1], 6)
+E = rng.normal(0, 1, (Gq, 12)); E[:100, lab == 1] += 2
+def pipeline(labels):
+    p = st.ttest_ind(E[:, labels == 1], E[:, labels == 0], axis=1).pvalue
+    ranked = np.sort(p) * Gq / np.arange(1, Gq + 1)                   # BH adjusted, before the monotone step
+    adj = np.minimum.accumulate(ranked[::-1])[::-1]
+    return p, int((adj <= 0.05).sum())
+p_real, d_real = pipeline(lab)
+perm = rng.permutation(lab); p_perm, d_perm = pipeline(perm)
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.5), sharey=True)
+for ax, pv, t, col in [(axs[0], p_real, f"real labels: {d_real} discoveries", "blue"), (axs[1], p_perm, f"shuffled labels: {d_perm} discoveries", "grey")]:
+    ax.hist(pv, bins=20, color=COLORS[col]); ax.set_xlabel("p-value"); ax.set_title(t)
+axs[0].set_ylabel("genes")
+show(fig, "negative_control")
+
+# %% [markdown]
+# **What you see.** Real labels: a spike of small p-values over a flat
+# background. Shuffled labels: a flat histogram and (almost always) zero
+# discoveries. A pipeline that "finds" things after shuffling has a leak or a
+# bug. (A shuffle can by chance keep some true group structure, so run several.)
 #
-# **Next:** `36_modern_multiple_testing.py`
+# ## 5. Do your 95% intervals cover 95%?
+#
+# Coverage is checked by simulation: generate data with a known mean many times,
+# build the interval, count how often it contains the truth. The Monte Carlo
+# standard error of an estimated coverage $\hat c$ from $B$ simulations is
+# $\sqrt{\hat c(1-\hat c)/B}$.
+#
+# **What this cell does.** For $n = 5, 10, 30$ compares three intervals for a
+# mean: the $z$ interval ($\bar x \pm 1.96\,s/\sqrt n$) and the $t$ interval on
+# normal data, and the $t$ interval on skewed ([log-normal](../../../glossary.md#log-normal-distribution)) data; 4,000
+# simulations each. **Output:** a figure with coverage and Monte Carlo error
+# bars.
+
+# %%
+B = 4000
+def coverage(n_, gen, true_mean, crit):
+    x = gen((B, n_)); m = x.mean(1); se = x.std(1, ddof=1) / np.sqrt(n_)
+    return np.mean(np.abs(m - true_mean) <= crit(n_) * se)
+cases = {"z interval, normal data": (lambda s: rng.normal(0, 1, s), 0.0, lambda n_: 1.96),
+         "t interval, normal data": (lambda s: rng.normal(0, 1, s), 0.0, lambda n_: st.t.ppf(0.975, n_ - 1)),
+         "t interval, log-normal data": (lambda s: rng.lognormal(0, 1, s), np.exp(0.5), lambda n_: st.t.ppf(0.975, n_ - 1))}
+ns = [5, 10, 30]
+cov = pd.DataFrame({k: [coverage(n_, *v) for n_ in ns] for k, v in cases.items()}, index=[f"n = {n_}" for n_ in ns])
+fig, ax = plt.subplots(figsize=(7, 3.8))
+for j, (k, col) in enumerate(zip(cov.columns, ["orange", "blue", "red"])):
+    c = cov[k].values
+    ax.errorbar(np.arange(3) + (j - 1) * 0.2, c, yerr=1.96 * np.sqrt(c * (1 - c) / B), fmt="o", color=COLORS[col], capsize=3, label=k)
+ax.axhline(0.95, ls="--", color="black"); ax.set_xticks(range(3), cov.index); ax.set_ylabel("coverage")
+ax.set_title("Nominal 95% is not always 95%"); ax.legend(fontsize=8, loc="lower right")
+show(fig, "coverage")
+show_table(cov)
+
+# %% [markdown]
+# **What you see.** The $z$ interval undercovers at small $n$ (it ignores the
+# uncertainty in $s$); the $t$ interval is right for normal data; with skewed
+# data even the $t$ interval undercovers until $n$ is large. The error bars
+# show the simulation's own uncertainty.
+#
+# ## 6. Tests for statistical code, and seeds
+#
+# Analysis code deserves tests like any other software. Useful properties:
+# agreement with a trusted implementation; invariance (shifting both groups
+# does not change $t$); symmetry (swapping groups flips the sign); a known
+# answer on constructed data; and reproducibility with a fixed seed.
+#
+# **What this cell does.** Writes a two-sample $t$ statistic by hand and checks
+# five properties on random inputs. **Output:** five PASS lines.
+
+# %%
+def my_t(a, b):
+    sp2 = ((len(a) - 1) * a.var(ddof=1) + (len(b) - 1) * b.var(ddof=1)) / (len(a) + len(b) - 2)
+    return (a.mean() - b.mean()) / np.sqrt(sp2 * (1 / len(a) + 1 / len(b)))
+a, b = rng.normal(1, 1, 8), rng.normal(0, 2, 11)
+tests = {"matches scipy": np.isclose(my_t(a, b), st.ttest_ind(a, b).statistic),
+         "shift invariant": np.isclose(my_t(a + 100, b + 100), my_t(a, b)),
+         "swap flips sign": np.isclose(my_t(b, a), -my_t(a, b)),
+         "known answer": np.isclose(my_t(np.array([1.0, 2, 3]), np.array([1.0, 2, 3])), 0),
+         "same seed, same data": np.array_equal(np.random.default_rng(1).normal(size=5), np.random.default_rng(1).normal(size=5))}
+for name, ok in tests.items():
+    print(f"{'PASS' if ok else 'FAIL'}  {name}")
+
+# %% [markdown]
+# **What you see.** All five pass. In a real project these live in a test file
+# that runs automatically (this repository's `tools/run_python_tests.sh` and
+# `tools/run_r_tests.sh`), and the seed, package versions and container image
+# are recorded with the results (Topic 35).
+#
+# # Problems
+#
+# ## Problem 1: How big is the multiverse?
+#
+# **Your task.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
+# transforms and two tests. Compute $S$ (eq. (34.3)).
+#
+# **What you should see.** $S = 48$.
+
+# %%
+with exercise():
+    options = [2, 3, 2, 2, ___]
+    check(int(np.prod(options)), 48, what="S")
+## SOLUTION (uncomment to check)
+# options = [2, 3, 2, 2, 2]
+# check(int(np.prod(options)), 48, what="S")
+
+# %% [markdown]
+# **Explanation.** Choices multiply. Even a modest list gives dozens of
+# analyses; picking the one that "works" after the fact is p-hacking.
+#
+# ## Problem 2: dfbeta for one sample
+#
+# **Your task.** Recompute the dfbeta of sample 21 in section 2 by refitting the
+# slope without it.
+#
+# **What you should see.** The same value as the red bar.
+
+# %%
+with exercise():
+    b_without = slope(xa[:20], ya[:20])
+    my_dfb = b_all - ___
+    check(my_dfb, dfb[20], what="dfbeta of sample 21")
+## SOLUTION (uncomment to check)
+# b_without = slope(xa[:20], ya[:20])
+# my_dfb = b_all - b_without
+# check(my_dfb, dfb[20], what="dfbeta of sample 21")
+
+# %% [markdown]
+# **Explanation.** A dfbeta comparable to the slope itself means that one sample
+# creates the result.
+#
+# ## Problem 3: Is 93% coverage a real problem?
+#
+# **Your task.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
+# nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
+# below 0.95 the result is.
+#
+# **What you should see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
+# is real.
+
+# %%
+with exercise():
+    B3, c_hat = 2000, 0.93
+    mcse = np.sqrt(0.95 * (1 - 0.95) / ___)
+    print(f"MC SE = {mcse:.4f};  (0.95 - 0.93) / SE = {(0.95 - c_hat) / mcse:.1f}")
+## SOLUTION (uncomment to check)
+# B3, c_hat = 2000, 0.93
+# mcse = np.sqrt(0.95 * (1 - 0.95) / B3)
+# print(f"MC SE = {mcse:.4f};  (0.95 - 0.93) / SE = {(0.95 - c_hat) / mcse:.1f}")
+
+# %% [markdown]
+# **Explanation.** Always report the Monte Carlo error of a simulation result;
+# without it you cannot tell a real defect from simulation noise (Topic 40).
+#
+# ## What to take away
+#
+# 1. Use randomised quantile residuals to check count models.
+# 2. Check influence (dfbeta, leave-one-sample-out) and report it.
+# 3. Show a specification curve over defensible analysis choices.
+# 4. Run negative controls with shuffled labels.
+# 5. Verify coverage and error rates by simulation, with Monte Carlo error.
+# 6. Test your statistical code and fix your seeds and environment.
+#
+# **Next:** [Module 36](36_modern_multiple_testing.ipynb).

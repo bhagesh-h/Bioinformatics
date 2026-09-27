@@ -11,652 +11,367 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 36: Multiple testing beyond Benjamini-Hochberg
 #
 # **Curriculum link:** `stats.md` -> Topic 36, equations (36.1)-(36.6)
-# **Assumes:** Module 08.
+# ([Topic 36](../../../stats.md#topic-36-multiple-testing-beyond-benjamini-hochberg))
+# **Assumes:** `08`.
+#
+# **Next:** [Module 37 Measurement error](37_measurement_error_and_regression.ipynb).
 #
 # ## What you will learn
 #
-# 1. **Weighted BH (36.1)** and why the weights must not come from the p-values.
-# 2. **IHW (36.2)**: independent filtering is a blunt weight, and a smooth one
-#    recovers the power the blunt one throws away.
-# 3. What BH actually promises under dependence, and what it does not.
-# 4. **E-values (36.3)** and **e-BH (36.4)**: FDR control under *any* dependence.
-# 5. **Knockoffs (36.5)-(36.6)**: FDR control when the features are correlated
-#    and no p-value is available.
+# | Statistics | Python |
+# |---|---|
+# | [weighted BH](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (36.1); covariate-based weights with cross-fitting, eq. (36.2) | binning a [covariate](../../../glossary.md#covariate); per-bin estimates |
+# | why weights must not peek at the [p-values](../../../glossary.md#p-value) | repeated simulation of an error rate |
+# | what BH promises under dependence: the [FDP](../../../glossary.md#false-discovery-proportion) lottery | a shared factor to create [correlation](../../../glossary.md#correlation) |
+# | [e-values](../../../glossary.md#e-value-multiple-testing) and e-BH, eq. (36.3)-(36.4) | likelihood-ratio e-values |
+# | [knockoffs](../../../glossary.md#knockoff-filter), eq. (36.5)-(36.6) | building fake copies of features |
+#
+# The story: [BH](../../../glossary.md#benjamini-hochberg) treats every gene alike and says nothing about how
+# variable the realised false discovery proportion is. When some genes are more
+# likely to be real, or tests are correlated, or features are selected in a
+# regression, there are better tools.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-import warnings
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import scipy.stats as st
-import matplotlib
+OUT = setup("36_modern_multiple_testing")
+rng = np.random.default_rng(36)
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from sklearn.linear_model import lasso_path
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "36_modern_multiple_testing"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
-
-rng = np.random.default_rng(25)
-ALPHA = 0.05
-
-
-def bh(p, alpha=ALPHA):
-    """Benjamini-Hochberg. Returns a boolean rejection vector."""
-    m = len(p)
-    order = np.argsort(p)
-    thresh = alpha * np.arange(1, m + 1) / m
-    passed = p[order] <= thresh
-    k = np.max(np.nonzero(passed)[0]) + 1 if passed.any() else 0
+def bh(p, alpha=0.05):
+    """Benjamini-Hochberg: True for rejected hypotheses (p may be weighted, even > 1)."""
+    m = len(p); o = np.argsort(p)
+    ok = np.flatnonzero(p[o] <= alpha * np.arange(1, m + 1) / m)
     rej = np.zeros(m, bool)
-    rej[order[:k]] = True
+    if len(ok): rej[o[:ok.max() + 1]] = True
     return rej
 
-
-def weighted_bh(p, w, alpha=ALPHA):
-    """Weighted BH, eq. (36.1). Weights must average to 1 and be independent
-    of p. A weight of zero removes the hypothesis entirely."""
-    w = np.asarray(w, float)
-    w = w / w.mean()
-    pw = np.where(w > 0, p / np.maximum(w, 1e-12), np.inf)
-    return bh(pw, alpha)
-
-
-def fdp_tpr(rej, truth):
-    return ((rej & ~truth).sum() / max(rej.sum(), 1),
-            (rej & truth).sum() / max(truth.sum(), 1))
-
-
 # %% [markdown]
-# ## 1. A screen where power depends on a covariate
+# ## 1. A screen in which power depends on a covariate
 #
-# In RNA-seq, a gene's mean expression predicts how much power it has, and is
-# independent of its p-value when the gene is null. That is exactly the
-# situation weighting is built for.
+# In RNA-seq, highly expressed genes have more reads, so a real change is easier
+# to detect. Mean expression is known **before** testing and is unrelated to
+# the p-value when the null is true: an ideal covariate.
+#
+# **What this cell does.** Simulates 10,000 genes with log10 mean expression
+# between 0 and 4; 10% are truly changed, with a signal that grows with
+# expression; computes [two-sided](../../../glossary.md#one-sided-and-two-sided-tests) z-test p-values and draws their [histograms](../../../glossary.md#histogram) in
+# three expression bands. **Output:** a figure.
 
 # %%
-header("1. A screen in which power varies with an observable covariate")
-
-
-def simulate_screen(m=8000, pi1=0.10, seed=0):
-    """Effects exist only among well-measured features; the covariate is the
-    measurement precision, which is knowable without looking at the outcome."""
-    r = np.random.default_rng(seed)
-    # Covariate: mean expression, spanning four orders of magnitude.
-    mu = np.exp(r.normal(3.0, 1.8, m))
-    se = 1.0 / np.sqrt(mu) + 0.05          # precision improves with expression
-    is_de = r.random(m) < pi1
-    effect = np.where(is_de, r.normal(0, 0.55, m), 0.0)
-    z = (effect + r.normal(0, se, m)) / se
-    p = 2 * st.norm.sf(np.abs(z))
-    return p, is_de, mu
-
-
-p, truth, cov = simulate_screen(seed=1)
-print(f"  {len(p):,} hypotheses, {truth.sum():,} truly non-null "
-      f"({truth.mean():.1%})")
-print(f"  covariate (mean expression) spans {cov.min():.1f} to {cov.max():,.0f}")
-print("\n  power is not spread evenly across the covariate:")
-print(f"  {'expression quartile':<22}{'features':>10}{'true DE':>10}{'p<0.05':>10}")
-qs = np.quantile(cov, [0, .25, .5, .75, 1.0])
-for i in range(4):
-    m_ = (cov >= qs[i]) & (cov <= qs[i + 1])
-    print(f"  {f'Q{i+1}':<22}{m_.sum():>10,}{truth[m_].sum():>10,}"
-          f"{(p[m_] < 0.05).mean():>10.3f}")
-print("""
-  The covariate is informative about POWER but, for a null feature, carries no
-  information about the p-value. That is the condition eq. (36.1) needs.""")
+m = 10000
+logmean = rng.uniform(0, 4, m); true = rng.uniform(size=m) < 0.1
+z = rng.normal(np.where(true, 0.5 + 0.9 * logmean, 0), 1)
+p = 2 * st.norm.sf(np.abs(z))
+band = np.digitize(logmean, [4 / 3, 8 / 3])
+fig, axs = plt.subplots(1, 3, figsize=(11, 3.3), sharey=True)
+for b, ax in enumerate(axs):
+    ax.hist(p[band == b], bins=20, color=COLORS["blue"])
+    ax.set_title(["low", "middle", "high"][b] + " mean expression"); ax.set_xlabel("p-value")
+axs[0].set_ylabel("genes")
+show(fig, "p_by_covariate")
 
 # %% [markdown]
-# ## 2. Independent filtering is a weight of zero or one
+# **What you see.** All three bands have the same flat floor (the true nulls),
+# but the spike near 0 grows with expression: the low band carries almost no
+# detectable signal and only adds to the multiple-testing burden.
+#
+# ## 2. Filtering and weighting
+#
+# **Weighted BH.** Give hypothesis $i$ a weight $w_i \ge 0$ with (eq. (36.1))
+#
+# $$\frac1m\sum_{i=1}^m w_i = 1$$
+#
+# where $m$ is the number of hypotheses, and apply BH to $p_i/w_i$. A weight of
+# 2 halves a p-value; the average must be 1 so the error budget balances. [FDR](../../../glossary.md#false-discovery-rate)
+# control holds for any weights chosen **independently of the p-values**.
+#
+# **Independent filtering** is the special case of weights 0 (dropped) or a
+# constant. **IHW** learns smooth weights by cross-weighting (eq. (36.2)):
+# hypotheses are split into folds and the weights for fold $k$ are learned only
+# from the other folds. IHW chooses weights that maximise rejections; to keep
+# the code short we use a simpler rule with the same cross-fitting: weight each
+# expression bin by its estimated fraction of real effects,
+# $\hat\pi_1 = 1 - \hat\pi_0$ (Storey, eq. (8.9)), learned on the other fold.
+#
+# **What this cell does.** Compares plain BH, filtering out the lowest 40% of
+# expression, and cross-fitted weights (10 bins, 2 folds). Because this is a
+# simulation we know the truth and can compute each method's FDP.
+# **Output:** a two-panel figure and a table.
 
 # %%
-header("2. BH, filtering, and what filtering throws away")
-
-print(f"  {'procedure':<40}{'discov.':>9}{'FDP':>8}{'power':>8}")
-rej_bh = bh(p)
-f1, t1 = fdp_tpr(rej_bh, truth)
-print(f"  {'BH on everything':<40}{rej_bh.sum():>9}{f1:>8.3f}{t1:>8.3f}")
-
-for q in (0.2, 0.4, 0.6):
-    keep = cov >= np.quantile(cov, q)
-    rej = weighted_bh(p, keep.astype(float))
-    f_, t_ = fdp_tpr(rej, truth)
-    print(f"  {f'independent filtering, drop bottom {q:.0%}':<40}"
-          f"{rej.sum():>9}{f_:>8.3f}{t_:>8.3f}")
-
-print("""
-  Filtering is weighted BH with weights in {0, c}: a hypothesis is either in
-  the family or removed from it. It helps, and the FDP stays controlled,
-  because the filter statistic is independent of the p-value under the null.
-
-  But a hard cut throws away the gradient. A feature just below the threshold
-  gets weight zero; one just above gets full weight. Nothing about the biology
-  changes at that line.""")
+bins = np.digitize(logmean, np.quantile(logmean, np.linspace(0.1, 0.9, 9)))   # 10 bins
+fold = rng.integers(0, 2, m)
+w = np.empty(m)
+for k in (0, 1):
+    other = fold != k
+    pi1 = np.array([max(0.0, 1 - np.mean(p[other & (bins == b)] > 0.5) / 0.5) for b in range(10)])
+    wk = pi1[bins[fold == k]] + 0.01
+    w[fold == k] = wk / wk.mean()                        # mean weight 1 within the fold (36.1)
+keep = logmean > np.quantile(logmean, 0.4)
+res = {"BH": bh(p), "filter lowest 40%, then BH": np.zeros(m, bool), "weighted BH (cross-fitted)": bh(p / w)}
+res["filter lowest 40%, then BH"][keep] = bh(p[keep])
+tab = pd.DataFrame({"discoveries": [r.sum() for r in res.values()],
+                    "true discoveries": [(r & true).sum() for r in res.values()],
+                    "FDP": [(r & ~true).sum() / max(1, r.sum()) for r in res.values()]}, index=list(res))
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+ax1.scatter(logmean, w, s=2, c=np.where(fold == 0, COLORS["blue"], COLORS["orange"]))
+ax1.set_xlabel("log10 mean expression"); ax1.set_ylabel("weight w_i"); ax1.set_title("Learned weights (colour = fold)")
+ax2.barh(tab.index, tab["true discoveries"], color=COLORS["green"], label="true")
+ax2.barh(tab.index, tab.discoveries - tab["true discoveries"], left=tab["true discoveries"], color=COLORS["red"], label="false")
+ax2.invert_yaxis(); ax2.set_xlabel("discoveries at FDR 0.05"); ax2.legend(fontsize=8, loc="lower right"); ax2.set_title("More power, same error rate")
+show(fig, "weighting")
+show_table(tab)
 
 # %% [markdown]
-# ## 3. IHW: learn a smooth weight, eq. (36.2)
+# **What you see.** The weights rise with expression, as the p-value histograms
+# suggested. Filtering and weighting both find more real genes than plain BH,
+# and their FDP stays near or below 0.05. Weighting keeps the low-expression
+# genes in play with a small weight instead of discarding them.
 #
-# Stratify on the covariate, estimate how much signal each stratum carries, and
-# weight accordingly. The estimate for each fold uses only the *other* folds,
-# which is what keeps the weights independent of the p-values they act on.
+# ## 3. The trap: weights that peek at the p-values
+#
+# **What this cell does.** On data with **no** real effects (1,000 genes, all
+# null), a "clever" rule gives weight 5 to genes with $p < 0.1$ and rescales the
+# rest so the mean is 1. Repeats 1,000 times and counts how often at least one
+# gene is declared significant; with all nulls true this equals the FDR.
+# **Output:** a figure.
 
 # %%
-header("3. Independent hypothesis weighting (36.2)")
-
-
-def storey_pi0(pvals, lam=0.5):
-    """Proportion of nulls in a set of p-values (Topic 8)."""
-    if len(pvals) == 0:
-        return 1.0
-    return min(1.0, np.mean(pvals > lam) / (1 - lam))
-
-
-def ihw(p, covariate, alpha=ALPHA, n_strata=8, n_folds=5, seed=0):
-    """A simplified IHW: weight each stratum by its estimated signal fraction,
-    learned by cross-weighting so the weights never see their own p-values."""
-    r = np.random.default_rng(seed)
-    m = len(p)
-    edges = np.quantile(covariate, np.linspace(0, 1, n_strata + 1))
-    edges[-1] += 1e-9
-    stratum = np.clip(np.digitize(covariate, edges) - 1, 0, n_strata - 1)
-    fold = r.integers(0, n_folds, m)
-    w = np.ones(m)
-    for k in range(n_folds):
-        other = fold != k
-        # Signal fraction per stratum, estimated WITHOUT this fold.
-        sig = np.array([1.0 - storey_pi0(p[other & (stratum == g)])
-                        for g in range(n_strata)])
-        sig = np.maximum(sig, 1e-3)
-        sig = sig / sig.mean()                 # eq. (36.1): weights average 1
-        w[fold == k] = sig[stratum[fold == k]]
-    return weighted_bh(p, w, alpha), w, stratum
-
-
-rej_ihw, w_ihw, stratum = ihw(p, cov, seed=2)
-f_i, t_i = fdp_tpr(rej_ihw, truth)
-best_filter = max(
-    (fdp_tpr(weighted_bh(p, (cov >= np.quantile(cov, q)).astype(float)), truth)[1], q)
-    for q in (0.2, 0.4, 0.6))
-
-print(f"  {'procedure':<40}{'discov.':>9}{'FDP':>8}{'power':>8}")
-print(f"  {'BH':<40}{rej_bh.sum():>9}{f1:>8.3f}{t1:>8.3f}")
-kb = weighted_bh(p, (cov >= np.quantile(cov, best_filter[1])).astype(float))
-fb, tb = fdp_tpr(kb, truth)
-print(f"  {f'best filter (drop bottom {best_filter[1]:.0%})':<40}"
-      f"{kb.sum():>9}{fb:>8.3f}{tb:>8.3f}")
-print(f"  {'IHW (36.2)':<40}{rej_ihw.sum():>9}{f_i:>8.3f}{t_i:>8.3f}")
-
-print(f"\n  learned weights by covariate stratum (low to high expression):")
-wm = [w_ihw[stratum == g].mean() for g in range(8)]
-print("   " + "".join(f"{x:7.2f}" for x in wm))
-print(f"""
-  The weights rise with expression, because that is where the signal is. No
-  hypothesis is discarded; the low-expression strata simply need stronger
-  evidence. IHW finds more than BH and more than the best hard filter, at the
-  same realised FDP.""")
+def any_rejection(peek):
+    p0 = rng.uniform(size=1000)
+    if not peek:
+        return bh(p0).any()
+    w0 = np.where(p0 < 0.1, 5.0, 1.0); small = p0 < 0.1
+    w0[~small] = (1000 - 5.0 * small.sum()) / (~small).sum()     # rescale so the mean weight is 1
+    return bh(p0 / w0).any()
+fdr = {"BH": np.mean([any_rejection(False) for _ in range(1000)]),
+       "weights from the same p-values": np.mean([any_rejection(True) for _ in range(1000)])}
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.barh(list(fdr), list(fdr.values()), color=[COLORS["blue"], COLORS["red"]])
+ax.axvline(0.05, ls="--", color="black"); ax.invert_yaxis(); ax.set_xlabel("FDR when every null is true (target 0.05)")
+ax.set_title("Peeking at the p-values breaks the guarantee")
+show(fig, "peeking")
+print(fdr)
 
 # %% [markdown]
-# ## 4. The trap: weights that peek at the p-values
+# **What you see.** BH holds 0.05; the peeking rule roughly quadruples the
+# error rate. Covariates must be fixed before testing and independent of the
+# p-values under the null (mean expression, not [fold change](../../../glossary.md#fold-change-and-log-fold-change) or [variance](../../../glossary.md#variance)
+# computed with the group labels).
+#
+# ## 4. Under dependence, the FDP is a lottery
+#
+# BH controls the *expected* FDP (the FDR) under [independence](../../../glossary.md#independence-of-observations) and positive
+# dependence. With strongly correlated tests the FDR can still be near its
+# target on average while the FDP of any single experiment varies wildly.
+#
+# **What this cell does.** 500 experiments of 1,000 tests (10% real, shift 3),
+# once independent and once with a shared factor giving correlation 0.8 between
+# [test statistics](../../../glossary.md#test-statistic). Plots the FDP distribution. **Output:** a figure.
 
 # %%
-header("4. Weights must not come from the p-values they weight")
-
-# A tempting shortcut: weight by how significant each feature already looks.
-cheat_w = 1.0 / np.maximum(p, 1e-8)
-rej_cheat = weighted_bh(p, cheat_w)
-f_c, t_c = fdp_tpr(rej_cheat, truth)
-print(f"  {'weights from the covariate (IHW)':<42}{rej_ihw.sum():>9}{f_i:>8.3f}")
-print(f"  {'weights from the p-values themselves':<42}{rej_cheat.sum():>9}{f_c:>8.3f}")
-
-# And the same on data with NO signal at all.
-p0, truth0, cov0 = simulate_screen(pi1=0.0, seed=7)
-print(f"\n  On a screen with NO non-null features at all:")
-print(f"  {'BH':<42}{bh(p0).sum():>9} discoveries")
-print(f"  {'IHW':<42}{ihw(p0, cov0, seed=3)[0].sum():>9} discoveries")
-print(f"  {'weights from the p-values':<42}"
-      f"{weighted_bh(p0, 1.0 / np.maximum(p0, 1e-8)).sum():>9} discoveries")
-print("""
-  Weighting by the p-value inflates the FDP, and on a pure null it manufactures
-  discoveries from nothing. The rule in eq. (36.1) is not a technicality: the
-  weights carry no information about the outcome, or the guarantee is void.
-
-  A covariate is admissible if, for a NULL feature, it tells you nothing about
-  the p-value. Mean expression, feature variance and prior published evidence
-  qualify. The observed effect size does not.""")
+def fdp_run(rho):
+    tr = np.arange(1000) < 100
+    zz = 3 * tr + np.sqrt(rho) * rng.normal() + np.sqrt(1 - rho) * rng.normal(size=1000)
+    r = bh(2 * st.norm.sf(np.abs(zz)))
+    return (r & ~tr).sum() / max(1, r.sum())
+fdps = {rho: np.array([fdp_run(rho) for _ in range(500)]) for rho in (0.0, 0.8)}
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+bins_ = np.linspace(0, 1, 41)
+for rho, col in [(0.0, "blue"), (0.8, "red")]:
+    ax.hist(fdps[rho], bins_, alpha=0.6, color=COLORS[col], label=f"correlation {rho}: mean FDP {fdps[rho].mean():.3f}")
+ax.axvline(0.05, ls="--", color="black"); ax.set_yscale("log"); ax.set_xlabel("false discovery proportion in one experiment")
+ax.set_ylabel("experiments (log scale)"); ax.legend(fontsize=8); ax.set_title("Same FDR target, very different FDP spread")
+show(fig, "fdp_dependence")
 
 # %% [markdown]
-# ## 5. What BH promises under dependence
+# **What you see.** With independent tests the FDP is always close to 0.05 or
+# below. With correlated tests most experiments have an FDP near 0 but some
+# have a large one; the average still looks fine. An FDR guarantee is about the
+# average over experiments, not about yours.
 #
-# BH controls the **expected** FDP. Under dependence the expectation still
-# holds but the spread widens, and you only ever run the experiment once.
+# ## 5. E-values and e-BH
+#
+# An **e-value** is a non-negative statistic whose mean under the null is at
+# most 1 (eq. (36.3)): $\mathbb E_{H_0}[e] \le 1$. By Markov's inequality
+# $\Pr_{H_0}(e \ge 1/\alpha) \le \alpha$, so $e \ge 20$ is evidence at level
+# 0.05. A [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) ratio is an e-value: for $z\sim\mathcal N(0,1)$ under $H_0$
+# and $\mathcal N(\mu, 1)$ under the alternative, $e = \exp(\mu z - \mu^2/2)$.
+# **e-BH** sorts $e_{(1)} \ge \dots \ge e_{(m)}$ and rejects the $k^*$ largest
+# (eq. (36.4)):
+#
+# $$k^* = \max\Big\{k : \frac{m}{k\,\alpha} \le e_{(k)}\Big\}$$
+#
+# where $\alpha$ is the target FDR. It controls FDR under **any** dependence.
+#
+# **What this cell does.** Checks numerically that the likelihood-ratio e-value
+# has null mean 1; then, for one experiment from section 4 (independent, 1,000
+# tests), computes e-values with $\mu = 3$ and compares e-BH with BH on the
+# one-sided p-values. **Output:** a figure of the e-BH rule.
 
 # %%
-header("5. Under dependence, the FDP becomes a lottery")
-
-
-def correlated_screen(m=2000, pi1=0.1, rho=0.0, n_blocks=40, seed=0):
-    """Equicorrelated blocks, the structure genes in a pathway really have."""
-    r = np.random.default_rng(seed)
-    per = m // n_blocks
-    z = np.empty(m)
-    for b in range(n_blocks):
-        shared = r.normal(0, 1)
-        idx = slice(b * per, (b + 1) * per)
-        z[idx] = np.sqrt(rho) * shared + np.sqrt(1 - rho) * r.normal(0, 1, per)
-    is_de = r.random(m) < pi1
-    z = z + is_de * r.normal(3.0, 0.5, m)
-    return 2 * st.norm.sf(np.abs(z)), is_de
-
-
-print(f"  {'rho':<8}{'mean FDP':>11}{'SD of FDP':>12}{'FDP > 0.10':>12}"
-      f"{'FDP > 0.20':>12}")
-for rho in (0.0, 0.3, 0.7):
-    fdps = []
-    for i in range(300):
-        pc, tc = correlated_screen(rho=rho, seed=1000 + i)
-        fdps.append(fdp_tpr(bh(pc), tc)[0])
-    fdps = np.array(fdps)
-    print(f"  {rho:<8.1f}{fdps.mean():>11.3f}{fdps.std():>12.3f}"
-          f"{(fdps > 0.10).mean():>12.1%}{(fdps > 0.20).mean():>12.1%}")
-
-print("""
-  The mean column stays controlled: BH is valid here, because equicorrelated
-  positive dependence satisfies PRDS. Read the other three columns.
-
-  As dependence grows, the FDP of a SINGLE experiment becomes wildly variable.
-  At rho = 0.7 a substantial fraction of runs exceed twice the nominal rate.
-  "FDR = 5%" is a statement about the average over experiments you will never
-  run. Your gene list is one draw from that distribution.""")
+grid = np.linspace(-12, 12, 20001)
+print(f"null mean of exp(3z - 4.5): {np.trapezoid(np.exp(3 * grid - 4.5) * st.norm.pdf(grid), grid):.4f}")
+tr5 = np.arange(1000) < 100; z5 = 3 * tr5 + rng.normal(size=1000)
+e5 = np.exp(3 * z5 - 4.5)                                  # likelihood-ratio e-values
+def ebh(e, alpha=0.05):
+    m_ = len(e); es = np.sort(e)[::-1]; k = np.arange(1, m_ + 1)
+    ok = np.flatnonzero(es >= m_ / (k * alpha))
+    return 0 if len(ok) == 0 else ok.max() + 1
+k_e = ebh(e5); k_p = bh(st.norm.sf(z5)).sum()
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+kk = np.arange(1, 1001)
+ax.plot(kk, np.sort(e5)[::-1], color=COLORS["blue"], label="sorted e-values e_(k)")
+ax.plot(kk, 1000 / (kk * 0.05), color=COLORS["red"], ls="--", label="threshold m / (k alpha)")
+ax.axvline(k_e, color=COLORS["grey"], ls=":"); ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlabel("rank k"); ax.set_ylabel("e-value")
+ax.set_title(f"e-BH rejects {k_e}; BH on p-values rejects {k_p}"); ax.legend(fontsize=8)
+show(fig, "ebh")
 
 # %% [markdown]
-# ## 6. E-values and e-BH, eq. (36.3)-(36.4)
+# **What you see.** The null mean is 1.0000. e-BH rejects where the sorted
+# e-values stay above the threshold curve; it finds fewer genes than BH here:
+# the price of a guarantee that holds under any dependence.
 #
-# An e-value is calibrated by its **mean** rather than its tail. That single
-# change buys FDR control under arbitrary dependence.
+# ## 6. Knockoffs: FDR control for feature selection
+#
+# For regression-style selection, create a **knockoff** copy $\tilde X_j$ of
+# each feature that mimics its correlations but is unrelated to the outcome.
+# Compare each feature with its copy (eq. (36.5)): $W_j = Z_j - \tilde Z_j$,
+# where $Z_j$ and $\tilde Z_j$ are importance statistics of feature $j$ and its
+# knockoff. Null $W_j$ are symmetric around 0. The knockoff+ threshold
+# (eq. (36.6)) is
+#
+# $$\tau = \min\Big\{ t > 0 : \frac{1 + \#\{j : W_j \le -t\}}{\#\{j : W_j \ge t\}} \le \alpha \Big\}$$
+#
+# where $\#\{\cdot\}$ counts features, $t$ is a candidate threshold and $\alpha$
+# the target FDR; select $\{j: W_j \ge \tau\}$. The negative side estimates how
+# many selections on the positive side are false.
+#
+# **What this cell does.** Uses 200 independent [standard normal](../../../glossary.md#standard-normal-and-z-score) features (so a
+# valid knockoff is simply a fresh independent copy; correlated features need
+# a model-based construction), $n = 300$ samples, 20 true effects of 0.3. The
+# importance is $Z_j = |\mathbf x_j^\top\mathbf y|/n$. **Output:** a figure of
+# the $W_j$ with $\pm\tau$ at $\alpha = 0.1$.
 
 # %%
-header("6. e-BH: valid under any dependence (36.3)-(36.4)")
-
-
-def p_to_e(p, kappa=0.5):
-    """A standard calibrator. Under the null p ~ U(0,1), so
-    E[e] = int_0^1 kappa p^(kappa-1) dp = 1, satisfying eq. (36.3)."""
-    return kappa * np.power(np.maximum(p, 1e-300), kappa - 1.0)
-
-
-def ebh(e, alpha=ALPHA):
-    """e-BH, eq. (36.4)."""
-    m = len(e)
-    order = np.argsort(-e)
-    es = e[order]
-    k_ok = np.nonzero(m / (np.arange(1, m + 1) * alpha) <= es)[0]
-    k = k_ok.max() + 1 if len(k_ok) else 0
-    rej = np.zeros(m, bool)
-    rej[order[:k]] = True
-    return rej
-
-
-u = rng.random(200_000)
-print(f"  calibrator check: mean e-value under the null = "
-      f"{p_to_e(u).mean():.3f}  (must be <= 1, eq. 36.3)")
-
-print(f"\n  {'rho':<8}{'BH FDP':>10}{'BH power':>11}{'BY FDP':>10}"
-      f"{'BY power':>11}{'e-BH FDP':>11}{'e-BH power':>12}")
-for rho in (0.0, 0.7):
-    acc = np.zeros(6)
-    R = 200
-    for i in range(R):
-        pc, tc = correlated_screen(rho=rho, seed=5000 + i)
-        m_ = len(pc)
-        by = bh(pc, ALPHA / np.sum(1.0 / np.arange(1, m_ + 1)))   # eq. (8.8)
-        for j, rj in enumerate((bh(pc), by, ebh(p_to_e(pc)))):
-            f_, t_ = fdp_tpr(rj, tc)
-            acc[2 * j] += f_; acc[2 * j + 1] += t_
-    acc /= R
-    print(f"  {rho:<8.1f}{acc[0]:>10.3f}{acc[1]:>11.3f}{acc[2]:>10.3f}"
-          f"{acc[3]:>11.3f}{acc[4]:>11.3f}{acc[5]:>12.3f}")
-
-print("\n  e-BH's power here is essentially ZERO, not merely reduced. Why:")
-print(f"  {'discoveries wanted (k)':<26}{'e-value needed':>18}{'i.e. p below':>16}")
-for k_ in (1, 100, 200):
-    e_need = 2000 / (k_ * ALPHA)
-    print(f"  {k_:<26}{e_need:>18,.0f}{(0.5 * k_ * ALPHA / 2000) ** 2:>16.2e}")
-print("""
-  To reject even one hypothesis out of 2000, e-BH needs a p-value below about
-  1e-10. The signal in this screen produces p-values near 0.003. So nothing is
-  rejected, and that is the calibrator's fault rather than e-BH's.
-
-  Turning a p-value into an e-value is LOSSY. The calibrator has to work for
-  every possible null distribution, so it throws away most of the evidence. An
-  e-value that comes directly from the analysis -- a likelihood ratio, a
-  betting martingale, a sequential test's wealth process -- is far sharper, and
-  that is the setting where e-BH is genuinely competitive.
-
-  BY is the fair comparison for "the same input, a stronger guarantee": it
-  halves BH's power (0.50 to 0.24) and holds under any dependence.
-
-  The practical reading: BH remains the right default for genomics, where
-  positive dependence is the norm. Reach for e-BH when the dependence is
-  unknown or negative, or when you need to combine evidence across analyses,
-  which e-values do by simple averaging and p-values do not.""")
+n6, p6 = 300, 200
+X6 = rng.normal(size=(n6, p6)); Xk = rng.normal(size=(n6, p6))   # knockoffs
+beta6 = np.where(np.arange(p6) < 20, 0.3, 0.0); y6 = X6 @ beta6 + rng.normal(size=n6)
+W = np.abs(X6.T @ y6) / n6 - np.abs(Xk.T @ y6) / n6               # (36.5)
+def knockoff_tau(W, alpha=0.1):
+    for t in np.sort(np.abs(W[W != 0])):
+        if (1 + np.sum(W <= -t)) / max(1, np.sum(W >= t)) <= alpha:   # (36.6)
+            return t
+    return np.inf
+tau = knockoff_tau(W); sel = W >= tau; real = beta6 != 0
+fig, ax = plt.subplots(figsize=(7, 3.8))
+o = np.argsort(-W)
+ax.bar(np.arange(p6), W[o], color=np.where(real[o], COLORS["red"], COLORS["grey"]), width=1.0)
+ax.axhline(tau, color=COLORS["blue"], ls="--"); ax.axhline(-tau, color=COLORS["blue"], ls="--")
+ax.set_xlabel("feature (sorted by W)"); ax.set_ylabel("W_j = Z_j - Z~_j")
+ax.set_title(f"Selected {sel.sum()} (red = real): false {(sel & ~real).sum()}, tau = {tau:.3f}")
+show(fig, "knockoffs")
 
 # %% [markdown]
-# ## 7. Knockoffs, eq. (36.5)-(36.6)
+# **What you see.** Real features (red) have large positive $W$; nulls
+# scatter symmetrically around 0. Everything above $+\tau$ is selected; the
+# count below $-\tau$ bounds the false selections. Knockoffs are random, so a
+# rerun gives a slightly different set; derandomised knockoffs combine many
+# runs through e-values.
 #
-# Selecting features in a regression is not a p-value problem. Knockoffs give
-# FDR control directly, with no independence assumption between features.
+# # Problems
+#
+# ## Problem 1: Normalise weights
+#
+# **Your task.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
+# satisfy eq. (36.1) and compute the weighted p-values for
+# $p = (0.01, 0.02, 0.03, 0.04)$.
+#
+# **What you should see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
+# 0.025.
 
 # %%
-header("7. Knockoff filter for correlated feature selection (36.5)-(36.6)")
-
-
-def gaussian_knockoffs(X, Sigma, r):
-    """Equicorrelated model-X knockoffs for Gaussian features.
-
-    Build Xt with the same covariance as X but conditionally independent of y.
-    s is chosen so 2*Sigma - diag(s) stays positive semi-definite, which is
-    what makes the construction valid."""
-    pdim = X.shape[1]
-    lam_min = np.linalg.eigvalsh(Sigma).min()
-    s = np.full(pdim, min(1.0, 2.0 * lam_min) * 0.99)
-    Sinv = np.linalg.inv(Sigma)
-    mu_t = X - X @ Sinv @ np.diag(s)
-    V = 2 * np.diag(s) - np.diag(s) @ Sinv @ np.diag(s)
-    V = (V + V.T) / 2 + 1e-9 * np.eye(pdim)
-    L = np.linalg.cholesky(V)
-    return mu_t + r.normal(size=X.shape) @ L.T
-
-
-def knockoff_filter(X, y, Sigma, r, alpha=ALPHA):
-    """W from lasso entry order, then the knockoff+ threshold, eq. (36.6)."""
-    Xt = gaussian_knockoffs(X, Sigma, r)
-    Z = np.hstack([X, Xt])
-    Z = Z / np.sqrt((Z ** 2).sum(0, keepdims=True))
-    # `alphas` takes the COUNT here; `n_alphas` was deprecated in sklearn 1.9.
-    alphas, coefs, _ = lasso_path(Z, y, alphas=150)
-    # Entry statistic: the largest penalty at which a variable is still non-zero.
-    entry = np.array([alphas[np.nonzero(coefs[j])[0][0]] if np.any(coefs[j]) else 0.0
-                      for j in range(Z.shape[1])])
-    pdim = X.shape[1]
-    W = entry[:pdim] - entry[pdim:]                       # eq. (36.5)
-    ts = np.sort(np.abs(W[W != 0]))
-    sel = np.zeros(pdim, bool)
-    for t in ts:
-        ratio = (1 + np.sum(W <= -t)) / max(np.sum(W >= t), 1)
-        if ratio <= alpha:                                # eq. (36.6)
-            sel = W >= t
-            break
-    return sel, W
-
-
-n, pdim, k_true, RHO = 700, 200, 60, 0.3
-Sigma = RHO * np.ones((pdim, pdim)) + (1 - RHO) * np.eye(pdim)
-L = np.linalg.cholesky(Sigma)
-truth_k = np.zeros(pdim, bool); truth_k[:k_true] = True
-
-print(f"  n = {n}, p = {pdim}, {k_true} true signals, feature correlation {RHO}")
-print(f"\n  {'method':<34}{'selected':>10}{'FDP':>8}{'power':>8}")
-res = {"knockoff": [], "bh": []}
-for i in range(10):
-    r = np.random.default_rng(600 + i)
-    signal = np.zeros(pdim)
-    signal[:k_true] = 4.0 * r.choice([-1.0, 1.0], k_true)   # mixed signs
-    X = r.normal(size=(n, pdim)) @ L.T
-    y = X @ signal + r.normal(0, 1, n)
-    sel, W = knockoff_filter(X, y, Sigma, r)
-    res["knockoff"].append((*fdp_tpr(sel, truth_k), sel.sum()))
-    # Marginal p-values plus BH, the naive alternative.
-    pv = np.array([st.pearsonr(X[:, j], y)[1] for j in range(pdim)])
-    rb = bh(pv)
-    res["bh"].append((*fdp_tpr(rb, truth_k), rb.sum()))
-for name, lab in (("bh", "marginal p-values + BH"),
-                  ("knockoff", "knockoff filter (36.6)")):
-    a = np.array(res[name], float)
-    print(f"  {lab:<34}{a[:, 2].mean():>10.1f}{a[:, 0].mean():>8.3f}"
-          f"{a[:, 1].mean():>8.3f}")
-
-print("""
-  Marginal testing has no chance here: with features correlated at 0.3, a null
-  feature correlates with y through its correlated neighbours, so BH on
-  marginal p-values selects a large number of them.
-
-  Knockoffs test each feature CONDITIONAL on all the others, and the symmetry
-  of W under the null (36.5) supplies the false-discovery estimate in (36.6)
-  without any p-value or independence assumption.
-
-  The cost: knockoffs are randomised. Two runs on the same data give different
-  answers, which is what derandomised knockoffs fix by aggregating several
-  runs through e-values.""")
-
-# A property of (36.6) that surprises people the first time they hit it.
-header("7b. Knockoffs cannot make fewer than 1/alpha discoveries")
-print("""  Look again at the threshold rule:
-
-      (1 + #{W <= -t}) / #{W >= t}  <=  alpha
-
-  The numerator is at least 1, always. So the rule can only be satisfied if
-  #{W >= t} >= 1/alpha. At alpha = 0.05 that is TWENTY selections. A knockoff
-  filter physically cannot report 5 discoveries at the 5% level: it reports at
-  least 20, or none at all.""")
-for a_, k_ in ((0.05, 20), (0.10, 10), (0.20, 5)):
-    print(f"    alpha = {a_:<5} -> minimum possible selection size = {k_}")
-print("""
-  That is why the run below finds nothing. Same data-generating process, only
-  the number of true signals changed:""")
-for kk in (8, 25, 60):
-    hits = []
-    for i in range(4):
-        r = np.random.default_rng(770 + i)
-        sg = np.zeros(pdim); sg[:kk] = 4.0 * r.choice([-1.0, 1.0], kk)
-        X = r.normal(size=(n, pdim)) @ L.T
-        y = X @ sg + r.normal(0, 1, n)
-        hits.append(knockoff_filter(X, y, Sigma, r)[0].sum())
-    print(f"    {kk:>3} true signals -> mean selections = {np.mean(hits):.1f}")
-print("""
-  With 8 real signals the filter is silent, not because it failed to find them
-  but because the guarantee forbids a small answer. Knockoffs are a method for
-  screens where you expect many discoveries. For a handful of candidates, use
-  a p-value procedure.""")
+with exercise():
+    raw = np.array([1, 2, 3, 4.0]); p1 = np.array([0.01, 0.02, 0.03, 0.04])
+    w1 = raw / ___                 # divide by the mean weight
+    print("weights:", w1, " weighted p:", p1 / w1)
+## SOLUTION (uncomment to check)
+# raw = np.array([1, 2, 3, 4.0]); p1 = np.array([0.01, 0.02, 0.03, 0.04])
+# w1 = raw / raw.mean()
+# print("weights:", w1, " weighted p:", p1 / w1)
 
 # %% [markdown]
-# ## 8. Figure
+# **Explanation.** Dividing by the mean makes the average weight 1, so the
+# weights redistribute the error budget without enlarging it.
+#
+# ## Problem 2: The cost of converting a p-value to an e-value
+#
+# **Your task.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
+# $p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
+#
+# **What you should see.** $e = 15.8$, below 20: not significant as an e-value.
 
 # %%
-fig, ax = plt.subplots(1, 3, figsize=(14, 4.2))
-
-ax[0].scatter(np.log10(cov), -np.log10(np.maximum(p, 1e-30)), s=2, alpha=0.18,
-              color="grey")
-ax[0].scatter(np.log10(cov[truth]), -np.log10(np.maximum(p[truth], 1e-30)),
-              s=3, alpha=0.5, color="firebrick")
-ax[0].set_xlabel("log10 mean expression (the covariate)")
-ax[0].set_ylabel("-log10 p")
-ax[0].set_title("Power varies with an observable covariate")
-
-ax[1].step(range(1, 9), wm, where="mid", color="steelblue", lw=2)
-ax[1].axhline(1.0, ls="--", color="grey")
-ax[1].set_xlabel("covariate stratum (low to high)")
-ax[1].set_ylabel("learned weight")
-ax[1].set_title("IHW weights (36.2)")
-
-for rho, colour in ((0.0, "steelblue"), (0.7, "firebrick")):
-    fd = []
-    for i in range(200):
-        pc, tc = correlated_screen(rho=rho, seed=9000 + i)
-        fd.append(fdp_tpr(bh(pc), tc)[0])
-    ax[2].hist(fd, bins=24, alpha=0.6, color=colour, label=f"rho = {rho}")
-ax[2].axvline(ALPHA, color="black", ls="--")
-ax[2].set_xlabel("realised FDP in one experiment")
-ax[2].set_title("BH controls the mean, not your run")
-ax[2].legend(fontsize=8)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "modern_multiple_testing.png"), dpi=110)
-plt.close(fig)
-print(f"\nFigure written to {os.path.join(OUT, 'modern_multiple_testing.png')}")
+with exercise():
+    p2 = 0.001
+    e2 = 0.5 * p2 ** (-___)
+    print(f"e = {e2:.1f};  significant at 0.05: {e2 >= 1 / 0.05}")
+## SOLUTION (uncomment to check)
+# p2 = 0.001
+# e2 = 0.5 * p2 ** (-0.5)
+# print(f"e = {e2:.1f};  significant at 0.05: {e2 >= 1 / 0.05}")
 
 # %% [markdown]
-# # PROBLEMS
+# **Explanation.** Calibrated e-values are much more conservative than
+# p-values; e-values built directly as likelihood ratios (section 5) lose less.
 #
-# ### Problem 1: Is your covariate admissible?
+# ## Problem 3: The knockoff+ ratio
 #
-# IHW needs a covariate independent of the p-value **under the null**. Test
-# three candidates: mean expression, the observed effect size, and a random
-# number. Measure the FDP each produces.
+# **Your task.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
+# $W_j \le -t$. Compute the knockoff+ estimate of the FDP (eq. (36.6)); is it
+# $\le 0.1$? What is the smallest number of selections that could ever pass
+# at $\alpha = 0.1$?
+#
+# **What you should see.** 0.167, not accepted; at least 10 selections.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# # The admissibility test: for a NULL feature, does the covariate predict the
-# # p-value? Measure it on a screen with signal, using only the true nulls.
-# ps, ts, cs = simulate_screen(pi1=0.10, seed=99)
-# eff = np.abs(st.norm.isf(ps / 2))                    # observed effect size
-# rnd = np.random.default_rng(4).random(len(ps))
-# print(f"  {'covariate':<26}{'corr with p | null':>20}{'FDP':>9}{'power':>8}"
-#       f"{'verdict':>14}")
-# for name, c in (("mean expression", cs), ("observed effect size", eff),
-#                 ("a random number", rnd)):
-#     rho_null = st.spearmanr(c[~ts], ps[~ts]).statistic
-#     rj = ihw(ps, c, seed=5, n_strata=40)[0]
-#     f_, t_ = fdp_tpr(rj, ts)
-#     verdict = "INADMISSIBLE" if abs(rho_null) > 0.1 else "ok"
-#     print(f"  {name:<26}{rho_null:>20.3f}{f_:>9.3f}{t_:>8.3f}{verdict:>14}")
-# print(f"\n  nominal FDR = {ALPHA}")
-#
-# # Read the correlation column first, because that is the actual condition in
-# # eq. (36.1) and it is checkable before you look at any result. Mean
-# # expression and the random number sit near zero among the nulls. The
-# # observed effect size is perfectly rank-correlated with the p-value by
-# # construction, because it IS the p-value in another coordinate.
-# #
-# # The FDP column then shows the consequence: weighting by the effect size
-# # concentrates weight exactly where the small p-values already are, and the
-# # realised FDP rises above nominal.
-# #
-# # Two further points worth noticing.
-# #
-# # The random number is ADMISSIBLE but USELESS. It cannot break FDR control,
-# # because it is independent of the p-value, but it carries no information
-# # about power either, so the weights are noise. Admissibility and usefulness
-# # are separate properties and you need both.
-# #
-# # The damage from an inadmissible covariate also depends on how FINE the
-# # weighting is. With few strata the weights are coarse and the inflation is
-# # mild; with many strata the procedure can track the p-value closely and the
-# # inflation is severe. That is an argument for choosing the covariate on
-# # principle rather than tuning the stratification until the answer looks good.
+with exercise():
+    n_pos, n_neg, alpha = 12, 1, 0.1
+    ratio = (1 + ___) / n_pos
+    print(f"ratio = {ratio:.3f}, accepted: {ratio <= alpha};  minimum selections = {int(np.ceil(1 / alpha))}")
+## SOLUTION (uncomment to check)
+# n_pos, n_neg, alpha = 12, 1, 0.1
+# ratio = (1 + n_neg) / n_pos
+# print(f"ratio = {ratio:.3f}, accepted: {ratio <= alpha};  minimum selections = {int(np.ceil(1 / alpha))}")
 
 # %% [markdown]
-# ### Problem 2: How much does e-BH cost you?
+# **Explanation.** The "+1" makes knockoff+ valid but means it can never select
+# fewer than $1/\alpha$ features: with few real signals it may select nothing.
 #
-# Measure the power of BH, BY and e-BH across a range of signal strengths under
-# independence, where BH is valid. What are you paying for the guarantee?
-
-# %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  {'effect size':<14}{'BH power':>11}{'BY power':>11}{'e-BH power':>12}"
-#       f"{'BH FDP':>9}{'e-BH FDP':>10}")
-# for eff in (2.0, 3.0, 4.0, 5.0):
-#     acc = np.zeros(5); R = 150
-#     for i in range(R):
-#         r2 = np.random.default_rng(7000 + i)
-#         m2 = 2000
-#         de = r2.random(m2) < 0.1
-#         z = r2.normal(0, 1, m2) + de * eff
-#         pv = 2 * st.norm.sf(np.abs(z))
-#         byv = bh(pv, ALPHA / np.sum(1.0 / np.arange(1, m2 + 1)))
-#         a = fdp_tpr(bh(pv), de); b = fdp_tpr(byv, de); c = fdp_tpr(ebh(p_to_e(pv)), de)
-#         acc += [a[1], b[1], c[1], a[0], c[0]]
-#     acc /= R
-#     print(f"  {eff:<14.1f}{acc[0]:>11.3f}{acc[1]:>11.3f}{acc[2]:>12.3f}"
-#           f"{acc[3]:>9.3f}{acc[4]:>10.3f}")
-#
-# # e-BH sits between BH and BY, and the gap closes as the signal strengthens:
-# # when effects are obvious, the price of the stronger guarantee is small.
-# # When effects are marginal, which is when you most want discoveries, the
-# # price is large.
-# #
-# # This is the general shape of the trade. Stronger guarantees cost power
-# # exactly in the regime where power is scarce. That is an argument for
-# # choosing the guarantee deliberately rather than defaulting to the safest
-# # one, and for reporting which you used.
-
-# %% [markdown]
-# ### Problem 3: Derandomising knockoffs
-#
-# Run the knockoff filter several times on the *same* data and count how much
-# the selected set changes. Then aggregate the runs by selection frequency.
-
-# %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# r0 = np.random.default_rng(321)
-# Xf = r0.normal(size=(n, pdim)) @ L.T
-# yf = Xf @ signal + r0.normal(0, 1, n)
-# runs = []
-# for i in range(15):
-#     sel, _ = knockoff_filter(Xf, yf, Sigma, np.random.default_rng(900 + i))
-#     runs.append(sel)
-# runs = np.array(runs)
-# jac = []
-# for i in range(len(runs)):
-#     for j in range(i + 1, len(runs)):
-#         u_ = (runs[i] | runs[j]).sum()
-#         jac.append((runs[i] & runs[j]).sum() / max(u_, 1))
-# print(f"  15 runs on IDENTICAL data")
-# print(f"    selections per run : min {runs.sum(1).min()}, max {runs.sum(1).max()}")
-# print(f"    pairwise Jaccard   : {np.mean(jac):.2f}")
-# freq = runs.mean(0)
-# for thr in (0.3, 0.5, 0.8):
-#     sel = freq >= thr
-#     f_, t_ = fdp_tpr(sel, truth_k)
-#     print(f"    selected in >= {thr:.0%} of runs: {sel.sum():>3}  "
-#           f"FDP {f_:.3f}  power {t_:.3f}")
-#
-# # The data never changed, only the knockoff draw, and the answer moves. That
-# # is uncomfortable to report and impossible to reproduce exactly.
-# #
-# # Aggregating by selection frequency stabilises it, and this is the idea
-# # behind derandomised knockoffs: each run contributes an e-value, and e-values
-# # average legitimately (eq. 36.3), which a p-value cannot do. Averaging
-# # p-values across runs would have no validity at all.
-# #
-# # The general lesson applies well beyond knockoffs: if a method is randomised,
-# # report how much its output moves, and aggregate rather than reporting one
-# # arbitrary draw.
-
-# %% [markdown]
 # ## What to take away
 #
-# 1. Weighted BH (36.1) is valid for any weights **independent of the
-#    p-values**. That is the whole condition, and it is easy to violate.
-# 2. Independent filtering is a binary weight. **IHW** (36.2) is the smooth
-#    version and recovers the power the binary cut discards.
-# 3. BH controls the **expected** FDP. Under dependence a single experiment's
-#    FDP can be far from nominal, and you run one experiment.
-# 4. **E-values** (36.3) are calibrated by their mean, so they combine by
-#    averaging and give FDR control under any dependence, at a power cost.
-# 5. **Knockoffs** (36.5)-(36.6) give conditional feature selection with FDR
-#    control and no independence assumption, at the price of randomness.
+# 1. Use a covariate that predicts [power](../../../glossary.md#power) but is independent of the null
+#    p-values (mean expression) to filter or weight; weight with cross-fitting.
+# 2. Never derive weights from the p-values being weighted.
+# 3. FDR is an average; under dependence your FDP can be far from it.
+# 4. e-BH controls FDR under any dependence, at a cost in power.
+# 5. Knockoffs control FDR for feature selection with correlated features.
 #
-# **Next:** `37_measurement_error_and_regression.py`
+# **Next:** [Module 37](37_measurement_error_and_regression.ipynb).

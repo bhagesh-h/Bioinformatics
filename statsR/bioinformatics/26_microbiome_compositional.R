@@ -1,381 +1,347 @@
 #' ---
 #' title: "Applied 26 - Microbiome and compositional data"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
+
+#' # Applied 26: Microbiome and compositional data
+#'
 #' **Curriculum link:** `stats.md` -> Topic 26, equations (26.1)-(26.6)
+#' ([Topic 26](../../../stats.md#topic-26-microbiome-and-compositional-data))
+#' **Core modules used:** 02 (closure), 10 (spurious [correlation](../../../glossary.md#correlation)), 18 (distances), 07 ([permutation tests](../../../glossary.md#permutation-test))
 #'
-#' ## Why this module is different
+#' **Next:** [Applied 27 Spatial omics](27_spatial_omics.nb.html).
 #'
-#' We simulate ABSOLUTE abundances and then close them, so we can answer the
-#' question real data cannot: **which findings are biology and which are
-#' arithmetic?**
+#' ## Dataset card
+#'
+#' | | |
+#' |---|---|
+#' | **Real analogue** | a 16S case/control stool study, about 100 taxa |
+#' | **Assay** | amplicon read counts: only **relative** abundance is observed |
+#' | **Key threats** | closure, zeros, varying depth, dispersion versus location |
+#' | **Here** | simulated from **known absolute abundances**, then turned into reads |
+#'
+#' **Why this module is different.** We simulate the absolute truth first, so
+#' we can see exactly what sequencing (which only measures shares) hides.
+#'
+#' ## What you will learn
+#'
+#' | Statistics | R |
+#' |---|---|
+#' | sequencing as a [multinomial](../../../glossary.md#multinomial-distribution) draw of shares, eq. (26.1) | `rmultinom` |
+#' | [compositional](../../../glossary.md#compositional-data) closure and spurious correlation, eq. (2.7) | row-normalising a matrix |
+#' | [clr](../../../glossary.md#centred-log-ratio) and alr log-ratios, eq. (26.2)-(26.3); zeros | geometric means, pseudocounts |
+#' | bias-corrected differential abundance, eq. (26.4) | per-sample median centring |
+#' | alpha diversity and rarefaction, eq. (26.5) | subsampling reads |
+#' | [PERMANOVA](../../../glossary.md#permanova) and the dispersion trap, eq. (26.6) | distance matrices and permutations |
+#'
+#' **Where this fits.** Microbiome counts only tell us shares of a whole. The
+#' closure problem met briefly in Applied 21-22 becomes the central issue here,
+#' handled with log-ratios and distance-based tests.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-MODULE_NAME <- "26_microbiome_compositional"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. Simulate ABSOLUTE abundances, then close them, eq. (26.1)
+course_setup("26_microbiome_compositional")
+set.seed(26)
+
+#' ## 1. Absolute truth, relative observation
+#'
+#' Sequencing draws $N_j$ reads from the **shares** of the absolute abundances
+#' $\mathbf A_j$ (eq. (26.1)):
+#'
+#' $$\mathbf Y_j \sim \mathrm{Multinomial}\big(N_j,\ \mathbf A_j/\textstyle\sum_d A_{dj}\big)$$
+#'
+#' where $\mathbf Y_j$ are the read counts of the $D$ taxa in sample $j$ and
+#' $N_j$ its sequencing depth. Only ratios of $\mathbf A_j$ survive.
+#'
+#' **What this cell does.** 40 samples (20 control, 20 case), 100 taxa. In
+#' cases the dominant taxon blooms 20-fold and taxa 2-11 rise 3-fold; the other
+#' 89 taxa do not change in absolute terms. Rare taxa are absent from some
+#' samples (structural zeros). Depth varies from 5,000 to 50,000 reads. A qPCR
+#' total-load measurement is also simulated. **Output:** a figure of relative
+#' abundances.
 
 #+ simulate
-header("1. Absolute truth -> relative observation (26.1)")
-simulate_microbiome <- function(n = 120, D = 180, n_changed = 45, log_effect = 1.9,
-                                depth_lo = 5000, depth_hi = 60000) {
-  group <- factor(rep(c("ctrl","case"), c(n %/% 2, n - n %/% 2)), levels = c("ctrl","case"))
-  base <- exp(rnorm(D, 5.5, 2.2))
-  true_log_fc <- numeric(D)
-  changed <- sample(D, n_changed)
-  ## Deliberately ASYMMETRIC: most changed taxa INCREASE, so the total shifts.
-  true_log_fc[changed] <- abs(rnorm(n_changed, 0, log_effect))
-  A <- t(sapply(seq_len(n), function(i) {
-    eff <- if (group[i] == "case") true_log_fc else 0
-    base * exp(eff + rnorm(D, 0, 0.55))
-  }))
-  A[matrix(runif(n*D), n) < 0.25] <- 0            # structural zeros
-  depth <- sample(depth_lo:depth_hi, n, TRUE)
-  Y <- t(sapply(seq_len(n), function(i) rmultinom(1, depth[i], A[i, ]/sum(A[i, ]))))
-  dimnames(Y) <- list(sprintf("S%03d", seq_len(n)), sprintf("Taxon%03d", seq_len(D)))
-  dimnames(A) <- dimnames(Y)
-  list(counts = Y, absolute = A,
-       meta = data.frame(group = group, depth = depth, row.names = rownames(Y)),
-       truth = data.frame(log_fc = true_log_fc, changed = true_log_fc != 0,
-                          row.names = colnames(Y)))
-}
-set.seed(3601)
-sim <- simulate_microbiome()
-counts <- sim$counts; absolute <- sim$absolute; meta <- sim$meta; truth <- sim$truth
-D <- ncol(counts)
-cat(sprintf("  %d samples x %d taxa\n", nrow(counts), D))
-cat(sprintf("  sequencing depth: %s - %s (%.1fx range)\n",
-            format(min(meta$depth), big.mark=","), format(max(meta$depth), big.mark=","),
-            max(meta$depth)/min(meta$depth)))
-cat(sprintf("  zeros: %.1f%% of the table\n", 100*mean(counts == 0)))
-cat(sprintf("  taxa with a TRUE absolute increase: %d\n", sum(truth$changed)))
-tc <- mean(rowSums(absolute)[meta$group == "ctrl"])
-ts <- mean(rowSums(absolute)[meta$group == "case"])
-cat(sprintf("\n  TRUE total absolute load: ctrl %s, case %s  (%.2fx)\n",
-            format(round(tc), big.mark=","), format(round(ts), big.mark=","), ts/tc))
-cat("  The total went UP. Sequencing cannot see that - it only ever returns a\n")
-cat("  FIXED number of reads. Everything below follows from that fact.\n")
+nS <- 40; D <- 100; grp <- rep(0:1, each = 20)
+mu_d <- rnorm(D, 4, 1.5); mu_d[1] <- 9                                    # taxon 1 is dominant
+eff <- numeric(D); eff[1] <- log(20); eff[2:11] <- log(3); changed <- eff != 0
+A <- exp(matrix(mu_d, nS, D, byrow = TRUE) + matrix(rnorm(nS * D, 0, 0.8), nS) + outer(grp, eff))
+A <- A * (matrix(runif(nS * D), nS) > matrix(ifelse(mu_d < 3, 0.4, 0), nS, D, byrow = TRUE))   # structural zeros
+depth <- sample(5000:50000, nS)
+Y <- t(sapply(1:nS, function(j) rmultinom(1, depth[j], A[j, ] / sum(A[j, ]))))
+load <- rowSums(A) * exp(rnorm(nS, 0, 0.1))                               # qPCR total load (with error)
+prop <- Y / rowSums(Y)
+top <- order(-colMeans(prop))[1:8]
+show_plot("composition", function() {
+  M_ <- rbind(t(prop[, top]), other = 1 - rowSums(prop[, top]))
+  par(mar = c(4.5, 4.5, 4, 1), xpd = TRUE)
+  barplot(M_, col = c(hcl.colors(8, "Dark 3"), "lightgrey"), border = NA, space = 0.1, xlab = "sample (left 20 controls, right 20 cases)",
+          ylab = "relative abundance")
+  legend("top", inset = -0.2, c(paste("taxon", top), "other"), fill = c(hcl.colors(8, "Dark 3"), "lightgrey"), ncol = 9, bty = "n", cex = 0.7)
+}, width = 9, height = 3.8)
 
-#' ## 2. What closure does to the truth, eq. (2.7)
+#' **What you see.** In cases one taxon takes most of the reads, so every other
+#' taxon's share shrinks, including the 89 that did not change at all.
+#'
+#' ## 2. What closure does to an unchanged taxon
+#'
+#' **What this cell does.** Compares one unchanged taxon between groups on the
+#' absolute scale (truth) and as a relative abundance. **Output:** a two-panel
+#' figure.
 
 #+ closure
-header("2. Relative abundance of UNCHANGED taxa must fall (2.7)")
-rel <- counts/rowSums(counts)
-cat(sprintf("  %-26s%16s%16s%12s\n", "taxa", "mean rel. ctrl", "mean rel. case",
-            "log2 ratio"))
-for (row_ in list(list("TRULY increased", truth$changed),
-                  list("TRULY unchanged", !truth$changed))) {
-  rc <- mean(rel[meta$group == "ctrl", row_[[2]]])
-  rs <- mean(rel[meta$group == "case", row_[[2]]])
-  cat(sprintf("  %-26s%16.5f%16.5f%12.3f\n", row_[[1]], rc, rs, log2(rs/rc)))
-}
-cat("\n  The UNCHANGED taxa APPEAR to decrease in relative terms, because a\n")
-cat("  fixed number of reads is shared with taxa that genuinely grew. This is\n")
-cat("  arithmetic, not ecology (eq. 2.7).\n")
+d0 <- order(-mu_d)[16]                                                    # a common, unchanged taxon
+show_plot("closure", function() {
+  par(mfrow = c(1, 2))
+  boxplot(log10(A[, d0] + 1) ~ factor(grp, labels = c("control", "case")), xlab = "", ylab = "log10 absolute abundance",
+          main = sprintf("Taxon %d: absolute (unchanged)", d0))
+  boxplot(log10(prop[, d0] + 1e-5) ~ factor(grp, labels = c("control", "case")), xlab = "", ylab = "log10 relative abundance",
+          main = "Relative: appears to fall")
+}, width = 9, height = 3.6)
 
-#' ## 3. Log-ratio transformations, eq. (26.2)-(26.3)
+#' **What you see.** The absolute abundance is the same in both groups; the
+#' relative abundance drops several-fold in cases. A test on proportions would
+#' call it "depleted". Relative data cannot say whether taxon 1 bloomed or
+#' everything else shrank.
+#'
+#' ## 3. Log-ratios, zeros, and spurious correlation
+#'
+#' The centred log-ratio (eq. (26.2)) and additive log-ratio (eq. (26.3)):
+#'
+#' $$\operatorname{clr}(\mathbf x) = \Big(\log\frac{x_1}{g(\mathbf x)},\dots,\log\frac{x_D}{g(\mathbf x)}\Big),\qquad \operatorname{alr}(\mathbf x) = \Big(\log\frac{x_1}{x_D},\dots,\log\frac{x_{D-1}}{x_D}\Big)$$
+#'
+#' where $\mathbf x$ are one sample's abundances of $D$ taxa and
+#' $g(\mathbf x) = (x_1\cdots x_D)^{1/D}$ their geometric mean. Ratios do not
+#' change under closure, so log-ratios are the natural scale. $\log 0$ is
+#' undefined, so zeros need a pseudocount (here 0.5): report it and check that
+#' results survive another choice.
+#'
+#' **What this cell does.** Computes pairwise correlations among 40 common
+#' unchanged taxa across samples, on the absolute scale (truth), on relative
+#' abundances, and on clr values. **Output:** a figure.
 
-#+ logratio
-header("3. clr / alr transforms and the zero problem (26.2)-(26.3)")
-clr <- function(X, pseudocount = 0.5) {                          # eq. (26.2)
-  Xp <- X + pseudocount; Xp <- Xp/rowSums(Xp)
-  lg <- log(Xp); lg - rowMeans(lg)
-}
-Z <- clr(counts)
-cat(sprintf("  clr rows sum to zero: max |row sum| = %.2e\n", max(abs(rowSums(Z)))))
-cat(sprintf("  -> the clr covariance matrix is SINGULAR (rank %d of %d), which is\n",
-            D - 1, D))
-cat("     why you cannot invert it directly for a graphical model (10.6).\n")
-tx <- rownames(truth)[truth$changed][1]
-cat(sprintf("\n  Pseudocount sensitivity - the same taxon's clr effect:\n"))
-cat(sprintf("  %14s%26s%12s\n", "pseudocount", "clr effect (case-ctrl)", "p-value"))
-for (pc in c(0.1, 0.5, 1, 5)) {
-  Zp <- clr(counts, pc)
-  a <- Zp[meta$group == "ctrl", tx]; b <- Zp[meta$group == "case", tx]
-  cat(sprintf("  %14.1f%26.4f%12.2e\n", pc, mean(b) - mean(a), t.test(a, b)$p.value))
-}
-cat("\n  Report the pseudocount and show conclusions survive changing it.\n")
-cat("  Distinguish SAMPLING zeros (present but unseen at this depth - a\n")
-cat("  pseudocount is reasonable) from STRUCTURAL zeros (genuinely absent -\n")
-cat("  these should be MODELLED, not filled).\n")
+#+ clrcorr
+clr <- function(M_, pc = 0.5) { L <- log(M_ + pc); L - rowMeans(L) }     # (26.2)
+common <- setdiff(order(-mu_d)[1:50], which(changed))[1:40]
+pair_corr <- function(M_) { C <- cor(M_[, common]); C[upper.tri(C)] }
+cors <- list("absolute (truth)" = pair_corr(log(A + 1)), "relative abundance" = pair_corr(prop), "clr" = pair_corr(clr(Y)))
+show_plot("spurious_correlation", function() {
+  b <- seq(-1, 1, length.out = 41); cols <- adjustcolor(COL[c("grey", "red", "blue")], 0.55)
+  h <- lapply(cors, function(v) hist(v, b, plot = FALSE)$counts)
+  plot(NA, xlim = c(-1, 1), ylim = c(0, max(unlist(h))), xlab = "correlation between two unchanged taxa", ylab = "pairs", main = "Closure manufactures correlation")
+  for (i in 1:3) rect(b[-41], 0, b[-1], h[[i]], col = cols[i], border = NA)
+  legend("topleft", sprintf("%s: mean r = %.2f", names(cors), sapply(cors, mean)), fill = cols, bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
 
-#' ## 4. Differential abundance: four strategies vs the known truth
+#' **What you see.** Truly independent taxa (grey) have correlations centred on
+#' 0. As relative abundances they are strongly positively correlated: they all
+#' shrink together when taxon 1 blooms. The clr removes most of this. Never build
+#' a correlation network on relative abundances; use log-ratio based methods
+#' (proportionality, SparCC, SPIEC-EASI).
+#'
+#' ## 4. Differential abundance against the known truth
+#'
+#' ANCOM-BC's idea (eq. (26.4)):
+#' $\mathbb E[\log Y_{dj}] = \log A_{dj} + \log d_j$, where $d_j$ is sample $j$'s
+#' unknown sampling fraction, shared by all its taxa. If most taxa do not change,
+#' $\log d_j$ can be estimated as the sample's median (over taxa) deviation of
+#' $\log Y_{dj}$ from each taxon's average, and removed. A spike-in or qPCR
+#' total load instead measures the scaling directly.
+#'
+#' **What this cell does.** Tests every taxon (Welch [t-test](../../../glossary.md#t-test), [BH](../../../glossary.md#benjamini-hochberg) at 0.05) on four
+#' scales: relative abundance; clr; bias-corrected log counts; and absolute
+#' abundance estimated from the qPCR load. The truth is 11 changed taxa.
+#' **Output:** a figure.
 
 #+ da
-header("4. Differential abundance against a KNOWN absolute truth")
-da_relative_ttest <- function(counts, meta) {
-  rel <- counts/rowSums(counts)
-  apply(rel, 2, function(v) tryCatch(t.test(v ~ meta$group)$p.value, error = function(e) 1))
+test <- function(M_) {
+  p_ <- apply(M_, 2, function(v) tryCatch(t.test(v[grp == 1], v[grp == 0])$p.value, error = function(e) 1))
+  p.adjust(p_, "BH") < 0.05
 }
-da_clr_ttest <- function(counts, meta, pc = 0.5) {
-  Z <- clr(counts, pc)
-  apply(Z, 2, function(v) tryCatch(t.test(v ~ meta$group)$p.value, error = function(e) 1))
-}
-da_ancombc_like <- function(counts, meta, pc = 0.5) {
-  ## ANCOM-BC-style bias correction, eq. (26.4):
-  ##     E[log Y_dj] = log A_dj + log d_j
-  ## The sample-specific sampling fraction log d_j is a location shift COMMON
-  ## to every taxon within a sample. Estimate it robustly (the median log
-  ## abundance), subtract, then test taxon-wise linear models.
-  logY <- log(counts + pc)
-  corrected <- logY - apply(logY, 1, median)
-  g <- as.numeric(meta$group == "case")
-  X <- cbind(1, g)
-  beta <- qr.coef(qr(X), corrected)
-  resid <- corrected - X %*% beta
-  dof <- nrow(X) - 2
-  se <- sqrt(colSums(resid^2)/dof * chol2inv(qr.R(qr(X)))[2, 2])
-  2*pt(abs(beta[2, ]/pmax(se, 1e-12)), dof, lower.tail = FALSE)
-}
-score <- function(p, label) {
-  q <- p.adjust(p, "BH"); rej <- q < 0.05
-  tp <- sum(rej & truth$changed); fp <- sum(rej & !truth$changed)
-  cat(sprintf("  %-40s%7d%6d%6d%9.2f%8.3f\n", label, sum(rej), tp, fp,
-              tp/sum(truth$changed), fp/max(sum(rej), 1)))
-}
-cat(sprintf("  Truth = an ABSOLUTE increase in %d taxa.\n", sum(truth$changed)))
-cat(sprintf("  %-40s%7s%6s%6s%9s%8s\n", "method", "rej", "TP", "FP", "sens", "FDP"))
-score(da_relative_ttest(counts, meta), "t-test on relative abundance")
-score(da_clr_ttest(counts, meta), "clr + t-test (26.2)")
-score(da_ancombc_like(counts, meta), "ANCOM-BC-style bias correction (26.4)")
-cat("\n  The naive relative test produces a large number of false positives -\n")
-cat("  the UNCHANGED taxa whose SHARE fell because the changed ones grew.\n")
-cat("  Estimating and removing the sample-specific sampling fraction (26.4) is\n")
-cat("  what ANCOM-BC2 does, and it is why it controls FDR where naive\n")
-cat("  relative-abundance tests do not.\n")
+Lc <- log(Y + 0.5)
+logd <- apply(sweep(Lc, 2, colMeans(Lc)), 1, median)                     # (26.4): sample-specific bias
+scales <- list("relative abundance" = prop, "clr" = clr(Y), "bias-corrected log counts" = Lc - logd,
+               "absolute (qPCR anchor)" = log(prop * load + 1e-3))
+res <- t(sapply(scales, function(v) { s <- test(v); c(true = sum(s & changed), false = sum(s & !changed)) }))
+show_plot("differential_abundance", function() {
+  par(mar = c(4.5, 12, 3, 1))
+  barplot(t(res[4:1, ]), horiz = TRUE, las = 1, col = COL[c("green", "red")], xlab = "taxa called differentially abundant",
+          main = "The scale decides the answer", cex.names = 0.8)
+  legend("bottomright", c("true (11 taxa changed)", "false"), fill = COL[c("green", "red")], bty = "n", cex = 0.8)
+}, width = 7, height = 3.6)
+show_table(res)
 
-#' ## 5. Alpha diversity is depth-dependent, eq. (26.5)
+#' **What you see.** Tests on relative abundance call dozens of unchanged taxa
+#' "depleted". clr and [bias](../../../glossary.md#bias) correction remove most of that, because only a few
+#' taxa changed; the absolute anchor answers the absolute question directly.
+#' State whether your claim is about relative or absolute abundance.
+#'
+#' ## 5. Alpha diversity depends on depth
+#'
+#' Within-sample diversity (eq. (26.5)):
+#'
+#' $$H = -\sum_d p_d\ln p_d,\qquad D_{\text{Simpson}} = 1 - \sum_d p_d^2,\qquad \text{Chao1} = S_{\text{obs}} + \frac{f_1^2}{2f_2}$$
+#'
+#' where $p_d$ is taxon $d$'s share, $S_{\text{obs}}$ the number of taxa
+#' observed, and $f_1, f_2$ the numbers of taxa seen exactly once and twice.
+#'
+#' **What this cell does.** Subsamples the reads of one sample to increasing
+#' depths (rarefaction) and computes observed richness, Chao1 and Shannon.
+#' **Output:** a two-panel figure.
 
-#+ diversity
-header("5. Alpha diversity and rarefaction (26.5)")
-shannon <- function(x) { p <- x[x > 0]/sum(x); -sum(p*log(p)) }
-chao1 <- function(x) {
-  s <- sum(x > 0); f1 <- sum(x == 1); f2 <- sum(x == 2)
-  if (f2 > 0) s + f1^2/(2*f2) else s + f1*(f1-1)/2
+#+ alpha
+alpha <- function(counts) {
+  c_ <- counts[counts > 0]; p_ <- c_ / sum(c_); f1 <- sum(c_ == 1); f2 <- sum(c_ == 2)
+  c(length(c_), length(c_) + if (f2 > 0) f1^2 / (2 * f2) else f1 * (f1 - 1) / 2, -sum(p_ * log(p_)))
 }
-div <- data.frame(observed = rowSums(counts > 0),
-                  shannon = apply(counts, 1, shannon),
-                  chao1 = apply(counts, 1, chao1),
-                  depth = meta$depth, group = meta$group)
-cat("  Correlation of each index with sequencing DEPTH (a pure artefact):\n")
-for (c_ in c("observed","shannon","chao1"))
-  cat(sprintf("    %-10s Spearman = %+.3f\n", c_,
-              cor(div$depth, div[[c_]], method = "spearman")))
-set.seed(5)
-min_depth <- min(meta$depth)
-rare <- t(sapply(seq_len(nrow(counts)), function(i)
-  rmultinom(1, min_depth, counts[i, ]/sum(counts[i, ]))))
-cat(sprintf("\n  After rarefying to %s reads:\n", format(min_depth, big.mark=",")))
-cat(sprintf("    observed   Spearman with depth = %+.3f\n",
-            cor(meta$depth, rowSums(rare > 0), method = "spearman")))
-cat(sprintf("    shannon    Spearman with depth = %+.3f\n",
-            cor(meta$depth, apply(rare, 1, shannon), method = "spearman")))
-cat("\n  Diversity estimation is one of the FEW places rarefying is defensible -\n")
-cat("  richness is intrinsically depth-dependent. For DIFFERENTIAL ABUNDANCE,\n")
-cat("  rarefying throws away data and power; use an offset or a bias-corrected\n")
-cat("  model instead.\n")
-for (c_ in c("observed","shannon")) {
-  v <- if (c_ == "observed") rowSums(rare > 0) else apply(rare, 1, shannon)
-  cat(sprintf("    %-10s ctrl %8.3f  case %8.3f  p = %.4f\n", c_,
-              mean(v[meta$group == "ctrl"]), mean(v[meta$group == "case"]),
-              t.test(v ~ meta$group)$p.value))
-}
+j0 <- which.max(depth); depths <- c(100, 200, 500, 1000, 2000, 5000, 10000, depth[j0])
+reads <- rep(1:D, Y[j0, ])
+curves <- t(sapply(depths, function(k) rowMeans(replicate(20, alpha(tabulate(sample(reads, k), D))))))
+show_plot("rarefaction", function() {
+  par(mfrow = c(1, 2))
+  plot(depths, curves[, 2], log = "x", type = "o", pch = 15, col = COL["orange"], ylim = range(curves[, 1:2]), xlab = "reads (subsampled)",
+       ylab = "number of taxa", main = "Richness keeps rising with depth")
+  lines(depths, curves[, 1], type = "o", pch = 19, col = COL["blue"])
+  legend("bottomright", c("observed richness", "Chao1"), col = COL[c("blue", "orange")], pch = c(19, 15), lty = 1, bty = "n", cex = 0.8)
+  plot(depths, curves[, 3], log = "x", type = "o", pch = 19, col = COL["green"], xlab = "reads (subsampled)", ylab = "Shannon H",
+       main = "Shannon stabilises early")
+}, width = 10, height = 3.8)
 
-#' ## 6. Beta diversity: PERMANOVA and the dispersion trap, eq. (26.6)
+#' **What you see.** Observed richness climbs with depth, so samples sequenced
+#' more deeply look more diverse; Chao1 corrects part of this; Shannon
+#' stabilises after a few thousand reads. Compare richness only at a common
+#' depth (rarefying is defensible here, not for differential abundance).
+#'
+#' ## 6. PERMANOVA and the dispersion trap
+#'
+#' PERMANOVA (eq. (26.6)) tests group differences on a distance matrix:
+#'
+#' $$F = \frac{\mathrm{SS}_{\text{between}}/(a-1)}{\mathrm{SS}_{\text{within}}/(N-a)}$$
+#'
+#' with $\mathrm{SS}_{\text{total}} = \frac1N\sum_{i<j}d_{ij}^2$,
+#' $\mathrm{SS}_{\text{within}} = \sum_g\frac1{n_g}\sum_{i<j\in g}d_{ij}^2$ and
+#' $\mathrm{SS}_{\text{between}} = \mathrm{SS}_{\text{total}} - \mathrm{SS}_{\text{within}}$,
+#' where $a$ is the number of groups, $N$ the number of samples, $n_g$ the size
+#' of group $g$ and $d_{ij}$ the distance between samples $i$ and $j$; the [p-value](../../../glossary.md#p-value)
+#' comes from permuting labels. It reacts to different **spread** as well as
+#' different **centres**, so pair it with a dispersion test (PERMDISP: compare
+#' distances to each group's centroid).
+#'
+#' **What this cell does.** Builds two groups with the **same** centre but
+#' twice the spread (in clr space, Aitchison distance = Euclidean distance of
+#' clr vectors, eq. (18.5)); runs PERMANOVA and PERMDISP with 999 permutations.
+#' **Output:** a two-panel figure.
 
 #+ permanova
-header("6. PERMANOVA must be paired with a DISPERSION test (26.6)")
-aitchison_distance <- function(counts, pc = 0.5) dist(clr(counts, pc))   # eq. (18.5)
-bray_curtis_matrix <- function(counts) {
-  R <- counts/rowSums(counts); n <- nrow(R)
-  D <- matrix(0, n, n)
-  for (i in seq_len(n)) D[i, ] <- rowSums(abs(sweep(R, 2, R[i, ])))/rowSums(sweep(R, 2, R[i, ], "+"))
-  as.dist(D)
+g6 <- rep(0:1, each = 20)
+Z6 <- matrix(rnorm(40 * 30), 40) * ifelse(g6 == 1, 2, 1)                  # same centre, different spread
+Dm <- as.matrix(dist(Z6))
+permanova_F <- function(Dm, g) {
+  N_ <- length(g); sst <- sum(Dm[upper.tri(Dm)]^2) / N_
+  ssw <- sum(sapply(0:1, function(k) { Dk <- Dm[g == k, g == k]; sum(Dk[upper.tri(Dk)]^2) / sum(g == k) }))
+  (sst - ssw) / (ssw / (N_ - 2))
 }
-permanova <- function(D, group, n_perm = 299) {
-  D2 <- as.matrix(D)^2; n <- nrow(D2); g <- as.character(group)
-  pf <- function(lab) {
-    total <- sum(D2)/(2*n); within <- 0
-    for (lv in unique(lab)) { m <- lab == lv; within <- within + sum(D2[m, m])/(2*sum(m)) }
-    a <- length(unique(lab))
-    ((total - within)/(a - 1))/(within/(n - a))
-  }
-  f <- pf(g)
-  null <- replicate(n_perm, pf(sample(g)))
-  c(F = f, p = (1 + sum(null >= f))/(n_perm + 1))
+disp_F <- function(Z_, g) {
+  dc <- sapply(seq_along(g), function(i) sqrt(sum((Z_[i, ] - colMeans(Z_[g == g[i], ]))^2)))
+  list(F = summary(aov(dc ~ factor(g)))[[1]][1, "F value"], dc = dc)
 }
-permdisp <- function(D, group, n_perm = 299) {
-  Dm <- as.matrix(D); g <- as.character(group)
-  disp <- numeric(length(g))
-  for (lv in unique(g)) {
-    m <- which(g == lv)
-    medoid <- m[which.min(rowSums(Dm[m, m, drop = FALSE]))]
-    disp[m] <- Dm[m, medoid]
-  }
-  lv <- unique(g)
-  obs <- abs(mean(disp[g == lv[1]]) - mean(disp[g == lv[2]]))
-  null <- replicate(n_perm, {
-    pg <- sample(g); abs(mean(disp[pg == lv[1]]) - mean(disp[pg == lv[2]]))
-  })
-  c(diff = obs, p = (1 + sum(null >= obs))/(n_perm + 1))
-}
-set.seed(3602)
-for (row_ in list(list("Aitchison (18.5)", aitchison_distance(counts)),
-                  list("Bray-Curtis (18.4)", bray_curtis_matrix(counts)))) {
-  pv <- permanova(row_[[2]], meta$group); dv <- permdisp(row_[[2]], meta$group)
-  cat(sprintf("  %-22s PERMANOVA F = %6.3f, p = %.4f   |   dispersion diff = %.4f, p = %.4f\n",
-              row_[[1]], pv["F"], pv["p"], dv["diff"], dv["p"]))
-}
-cat("\n  TRAP DEMO - groups with IDENTICAL centroids but different spread.\n")
-cat("  How often does PERMANOVA wrongly declare a location difference?\n\n")
-cat(sprintf("  %-34s%10s%27s\n", "design", "sd ratio", "PERMANOVA rejection rate"))
-for (cfg in list(c(60, 60, 1), c(100, 20, 2), c(20, 100, 3))) {
-  na_ <- cfg[1]; nb_ <- cfg[2]
-  lab <- c("balanced (60 vs 60)", "unbalanced, SMALL grp dispersed",
-           "unbalanced, LARGE grp dispersed")[cfg[3]]
-  for (sdr in c(2, 3)) {
-    rate <- mean(replicate(25, {
-      Zt <- rbind(matrix(rnorm(na_*20, 0, 1), na_), matrix(rnorm(nb_*20, 0, sdr), nb_))
-      permanova(dist(Zt), rep(c("a","b"), c(na_, nb_)), n_perm = 149)["p"] < 0.05
-    }))
-    cat(sprintf("  %-34s%10.1f%26.0f%%\n", lab, sdr, 100*rate))
-  }
-}
-cat("\n  The result is sharper than the usual warning. PERMANOVA is fairly\n")
-cat("  ROBUST to dispersion differences when the design is BALANCED. It breaks\n")
-cat("  down badly when the groups are UNBALANCED and the SMALLER group is the\n")
-cat("  more dispersed one - then it rejects almost always, with identical\n")
-cat("  centroids. (Anderson & Walsh 2013 document exactly this asymmetry.)\n")
-cat("\n  Two practical consequences:\n")
-cat("   * Balance your group sizes - yet another payoff from design.\n")
-cat("   * Always report PERMDISP alongside PERMANOVA, and say which of\n")
-cat("     'different centroids' and 'different spread' your data support.\n")
+F_obs <- permanova_F(Dm, g6); dd <- disp_F(Z6, g6)
+perm <- replicate(999, sample(g6), simplify = FALSE)
+p_perm <- (1 + sum(sapply(perm, function(q) permanova_F(Dm, q) >= F_obs))) / 1000
+p_disp <- (1 + sum(sapply(perm, function(q) disp_F(Z6, q)$F >= dd$F))) / 1000
+xy <- prcomp(Z6)$x[, 1:2]
+show_plot("permanova_dispersion", function() {
+  par(mfrow = c(1, 2))
+  plot(xy, pch = 19, col = ifelse(g6 == 1, COL["red"], COL["blue"]), xlab = "PC1", ylab = "PC2", main = sprintf("PERMANOVA p = %.3f", p_perm))
+  boxplot(dd$dc ~ factor(g6, labels = c("group A", "group B")), xlab = "", ylab = "distance to group centroid",
+          main = sprintf("PERMDISP p = %.3f: a spread difference", p_disp))
+}, width = 10, height = 4)
 
-#' ## 7. Figure
-
-#+ figure
-png(file.path(OUT, "microbiome.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-ma_c <- colMeans(absolute[meta$group == "ctrl", ]); ma_s <- colMeans(absolute[meta$group == "case", ])
-mr_c <- colMeans(rel[meta$group == "ctrl", ]); mr_s <- colMeans(rel[meta$group == "case", ])
-ok <- ma_c > 0 & mr_c > 0
-plot(log2(ma_s[ok]/ma_c[ok]), log2(mr_s[ok]/mr_c[ok]), pch = 16, cex = 0.5,
-     col = ifelse(truth$changed[ok], "firebrick", adjustcolor("grey50", 0.5)),
-     xlab = "TRUE log2 FC (absolute)", ylab = "observed log2 FC (relative)",
-     main = "Eq. (2.7): closure shifts everything down")
-abline(h = 0); abline(v = 0); abline(0, 1, lty = 2)
-plot(div$depth, div$observed, pch = 16, cex = 0.6, col = "steelblue",
-     xlab = "sequencing depth", ylab = "observed taxa",
-     main = "Eq. (26.5): richness tracks depth")
-points(div$depth, rowSums(rare > 0), pch = 16, cex = 0.6, col = "darkorange")
-legend("bottomright", c("raw","rarefied"), col = c("steelblue","darkorange"),
-       pch = 16, bty = "n", cex = 0.7)
-pco <- cmdscale(aitchison_distance(counts), k = 2)
-plot(pco, pch = 16, cex = 0.7, col = c("steelblue","darkorange")[meta$group],
-     xlab = "PCoA 1", ylab = "PCoA 2", main = "Aitchison PCoA (eq. 18.5)")
-legend("topright", levels(meta$group), col = c("steelblue","darkorange"),
-       pch = 16, bty = "n", cex = 0.7)
-set.seed(6)
-Zc <- rbind(matrix(rnorm(100*20, 0, 1), 100), matrix(rnorm(20*20, 0, 3), 20))
-plot(Zc[, 1], Zc[, 2], pch = 16, cex = 0.6,
-     col = c(rep("steelblue", 100), rep("darkorange", 20)),
-     main = "Trap: same centroid, unbalanced dispersion", xlab = "", ylab = "")
-legend("topright", c("large n, tight","small n, dispersed"),
-       col = c("steelblue","darkorange"), pch = 16, bty = "n", cex = 0.65)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "microbiome.png"), "\n")
-
-#' # PROBLEMS
+#' **What you see.** The groups share a centre (left), yet PERMANOVA can come
+#' out significant because group B is more spread out, which PERMDISP confirms
+#' (right). A significant PERMANOVA alone does not mean "the communities
+#' differ in composition"; report both tests.
 #'
-#' ### Problem 1: Spurious correlation from closure
+#' # Problems
 #'
-#' Correlate taxa whose ABSOLUTE abundances are independent, on the relative and
-#' clr scales. Which is honest?
+#' ## Problem 1: clr by hand
+#'
+#' **Your task.** A sample has abundances 10, 20, 40. Compute the geometric
+#' mean and the clr (eq. (26.2)).
+#'
+#' **What you should see.** $g = 20$; clr $= (-0.693, 0, 0.693)$.
 
 #+ problem1
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  x1 <- c(10, 20, 40)
+  g1 <- exp(mean(log(x1)))
+  cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / .___), 3), "\n")
+})
+## SOLUTION (uncomment to check)
+# x1 <- c(10, 20, 40)
+# g1 <- exp(mean(log(x1)))
+# cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / g1), 3), "\n")
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# sub <- colnames(counts)[1:40]
-# Cabs <- cor(absolute[, sub]); Crel <- cor(rel[, sub]); Cclr <- cor(clr(counts)[, sub])
-# off <- upper.tri(Cabs)
-# for (row_ in list(list("ABSOLUTE (the truth)", Cabs), list("relative (closed)", Crel),
-#                   list("clr", Cclr)))
-#   cat(sprintf("  %-24s mean off-diag r = %+.4f, max |r| = %.3f\n", row_[[1]],
-#               mean(row_[[2]][off]), max(abs(row_[[2]][off]))))
-#
-# ## Closure forces the AVERAGE correlation negative (eq. 2.7). The clr partially
-# ## removes it but is NOT a complete fix: clr rows also sum to zero, so clr
-# ## values carry a residual negative constraint. For network inference use
-# ## proportionality (phi, rho_p) or SPIEC-EASI, which estimate a sparse
-# ## PRECISION matrix (eq. 10.6) on log-ratios rather than raw correlations.
-
-#' ### Problem 2: Absolute quantification rescues the analysis
+#' **Explanation.** Multiplying every abundance by the same factor (a different
+#' depth) leaves the clr unchanged: that is why it suits relative data.
 #'
-#' Suppose you also measured total bacterial load by qPCR. Multiply relative
-#' abundances by the (known) total and redo the test. How much does it improve?
+#' ## Problem 2: Shannon and Simpson
+#'
+#' **Your task.** Compute Shannon $H$ and Simpson's index for shares
+#' $(0.5, 0.25, 0.25)$ (eq. (26.5)).
+#'
+#' **What you should see.** $H = 1.040$; Simpson $= 0.625$.
 
 #+ problem2
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  p2 <- c(0.5, 0.25, 0.25)
+  cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^.___)))
+})
+## SOLUTION (uncomment to check)
+# p2 <- c(0.5, 0.25, 0.25)
+# cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^2)))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# total_load <- rowSums(absolute)                    # the "qPCR" measurement
-# abs_est <- rel * total_load
-# logA <- log(abs_est + 1)
-# g <- as.numeric(meta$group == "case"); X <- cbind(1, g)
-# beta <- qr.coef(qr(X), logA); resid <- logA - X %*% beta
-# se <- sqrt(colSums(resid^2)/(nrow(X)-2) * chol2inv(qr.R(qr(X)))[2,2])
-# p_abs <- 2*pt(abs(beta[2, ]/pmax(se, 1e-12)), nrow(X)-2, lower.tail = FALSE)
-# cat(sprintf("  %-40s%7s%6s%6s%9s%8s\n", "method","rej","TP","FP","sens","FDP"))
-# score(da_ancombc_like(counts, meta), "bias-corrected relative (26.4)")
-# score(p_abs, "ABSOLUTE abundance (rel x qPCR total)")
-#
-# ## With an absolute anchor the question becomes answerable DIRECTLY and both
-# ## sensitivity and FDP improve. This is why spike-ins and qPCR total-load
-# ## measurements are worth the effort: they convert an unidentifiable question
-# ## into an identifiable one. Without them, state that your claim is about
-# ## RELATIVE abundance.
-
-#' ### Problem 3: Prevalence filtering
+#' **Explanation.** Simpson is the chance that two random reads come from
+#' different taxa; Shannon weights rare taxa more.
 #'
-#' Filter taxa present in at least 10%, 25% and 50% of samples. Why must the
-#' filter be outcome-independent?
+#' ## Problem 3: Chao1
+#'
+#' **Your task.** A sample shows 30 taxa, 8 of them seen once and 4 seen twice.
+#' Compute Chao1.
+#'
+#' **What you should see.** 38.
 
 #+ problem3
-## ---- YOUR CODE HERE ----------------------------------------------------
+exercise({
+  S_obs <- 30; f1 <- 8; f2 <- 4
+  cat(sprintf("Chao1 = %.0f\n", S_obs + f1^2 / (2 * .___)))
+})
+## SOLUTION (uncomment to check)
+# S_obs <- 30; f1 <- 8; f2 <- 4
+# cat(sprintf("Chao1 = %.0f\n", S_obs + f1^2 / (2 * f2)))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# cat(sprintf("  %19s%12s%7s%6s%6s%9s%8s\n", "prevalence filter","taxa kept",
-#             "rej","TP","FP","sens","FDP"))
-# for (thr in c(0, 0.10, 0.25, 0.50)) {
-#   keep <- colMeans(counts > 0) >= thr
-#   p <- da_ancombc_like(counts[, keep, drop = FALSE], meta)
-#   q <- p.adjust(p, "BH"); rej <- q < 0.05
-#   t0 <- truth[names(p), ]
-#   cat(sprintf("  %18.0f%%%12d%7d%6d%6d%9.2f%8.3f\n", 100*thr, sum(keep), sum(rej),
-#               sum(rej & t0$changed), sum(rej & !t0$changed),
-#               sum(rej & t0$changed)/sum(truth$changed),
-#               sum(rej & !t0$changed)/max(sum(rej), 1)))
-# }
-#
-# ## Prevalence is computed from the COUNTS alone, with no reference to the
-# ## group labels, so it is OUTCOME-INDEPENDENT and cannot break FDR control
-# ## (Module 08, section 6). Filtering on "taxa that differ between groups"
-# ## would. Note the trade-off: aggressive filtering removes rare taxa that may
-# ## be exactly the interesting ones. Pre-specify the rule.
-
+#' **Explanation.** Many singletons relative to doubletons signal many taxa not
+#' yet seen; Chao1 estimates that unseen part.
+#'
 #' ## What to take away
 #'
-#' 1. State whether your claim is about RELATIVE or ABSOLUTE abundance.
-#' 2. Transform with log-ratios before distance, ordination, correlation or PCA.
-#' 3. Handle zeros explicitly; report the pseudocount and a sensitivity analysis.
-#' 4. Use bias-corrected differential abundance (26.4).
-#' 5. **Pair every PERMANOVA with a dispersion test.**
-#' 6. Rarefy only for diversity, never for differential abundance.
+#' 1. Sequencing measures shares; state whether a claim is relative or absolute.
+#' 2. Use log-ratios (clr, alr, ilr) before distances, correlations or [PCA](../../../glossary.md#principal-component-analysis), and
+#'    report how zeros were handled.
+#' 3. Use bias-corrected differential abundance, or an absolute anchor.
+#' 4. Rarefy only for diversity comparisons.
+#' 5. Pair every PERMANOVA with a dispersion test.
 #'
-#' **Next:** `27_spatial_omics.R`
+#' **Next:** [Applied 27](27_spatial_omics.nb.html).

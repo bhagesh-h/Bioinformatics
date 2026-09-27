@@ -11,321 +11,247 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 06: Hypothesis tests and p-values
 #
 # **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.7)
+# ([Topic 6](../../../stats.md#topic-6-hypothesis-tests-and-p-values))
+# **Assumes:** `05`, `F5`.
+#
+# **Next:** [Module 07 t-tests, rank tests and permutation](07_ttests_ranks_permutation.ipynb).
 #
 # ## What you will learn
 #
-# 1. What probability a p-value reports (6.1): and the three things it does not.
-# 2. Uniformity under the null (6.2) and **the p-value histogram**, the single
-#    most useful diagnostic in high-throughput biology.
-# 3. False-positive risk (6.4): why "significant" often means "probably wrong".
-# 4. Type S and Type M errors (6.5): the winner's curse.
-# 5. Combining p-values (6.6)-(6.7).
+# | Statistics | Python |
+# |---|---|
+# | [p-values](../../../glossary.md#p-value) are [uniform](../../../glossary.md#uniform-distribution) under the null, eqs. (6.1)-(6.2) | |
+# | reading p-value [histograms](../../../glossary.md#histogram) | |
+# | false-positive risk (PPV), eqs. (6.3)-(6.4) | |
+# | Type S and Type M errors (the winner's curse), eq. (6.5) | |
+# | one- vs [two-sided](../../../glossary.md#one-sided-and-two-sided-tests), eq. (6.5a) | `alternative="greater"` |
+# | combining p-values: Fisher and Stouffer, eqs. (6.6)-(6.7) | `st.chi2.sf`, `st.norm.ppf` |
+#
+# **Where this fits.** Estimates with [standard errors](../../../glossary.md#standard-error) (Module 05) lead
+# naturally to asking whether an effect could be zero: [test statistics](../../../glossary.md#test-statistic),
+# p-values, and errors of type I and II. Module 07 applies this to the
+# commonest comparison, two groups.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "06_hypothesis_tests_and_pvalues"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("06_hypothesis_tests_and_pvalues")
+rng = np.random.default_rng(6)
 
 # %% [markdown]
-# ## 1. Uniformity under the null, eq. (6.2)
+# ## 1. p-values are uniform under the null
 #
-# $$p \mid H_0 \sim \mathrm{Uniform}(0,1)$$
+# (eqs. (6.1)-(6.2)):
 #
-# Everything in Topic 8 (multiple testing) rests on this. Let us confirm it, and
-# then see what it looks like when assumptions are violated.
+# $$p = \Pr\big(T \ge t_{\text{obs}} \mid H_0 \text{ and all model assumptions}\big), \qquad p \mid H_0 \sim \mathrm{Uniform}(0,1)$$
+#
+# where $T$ is the test statistic and $t_{\text{obs}}$ its observed value. The
+# conditioning includes the **whole model** ([independence](../../../glossary.md#independence-of-observations), distribution): if any
+# assumption fails, the histogram of null p-values is no longer flat.
+#
+# **What this cell does.** Produces four sets of 5,000 p-values: (A) valid tests
+# of true nulls; (B) 20% real effects; (C) a test that ignores pairing
+# (conservative); (D) a test that ignores [clustering](../../../glossary.md#clustering) (anti-conservative). It plots
+# their histograms. **Output:** a four-panel figure.
 
 # %%
-header("1. p-values are uniform under the null (6.2)")
-
-rng = np.random.default_rng(601)
-
-def pvalues_under_null(n_tests=20000, n=8, seed=0, kind="clean"):
-    """Generate p-values from a true null under several scenarios."""
-    rng = np.random.default_rng(seed)
-    if kind == "clean":
-        a = rng.normal(0, 1, (n_tests, n))
-        b = rng.normal(0, 1, (n_tests, n))
-        return st.ttest_ind(a, b, axis=1, equal_var=False).pvalue
-    if kind == "unmodelled_batch":
-        # A batch effect shared by the first half of each group, ignored by the
-        # test. The null is still "no condition effect" but the model is wrong.
-        batch = rng.normal(0, 1.2, (n_tests, 1))
-        a = rng.normal(0, 1, (n_tests, n)) + batch
-        b = rng.normal(0, 1, (n_tests, n)) - batch
-        return st.ttest_ind(a, b, axis=1, equal_var=False).pvalue
-    if kind == "discrete":
-        # Small-count Fisher exact tests: p-values are discrete and conservative.
-        out = np.empty(n_tests)
-        for i in range(n_tests):
-            tbl = rng.binomial(10, 0.3, size=(2, 2)) + 1
-            out[i] = st.fisher_exact(tbl).pvalue
-        return out
-    raise ValueError(kind)
-
-
-for kind in ["clean", "unmodelled_batch", "discrete"]:
-    p = pvalues_under_null(5000, seed=hash(kind) % 999, kind=kind)
-    ks = st.kstest(p, "uniform")
-    print(f"  {kind:<18} P(p<0.05) = {np.mean(p < 0.05):.4f}   "
-          f"KS vs Uniform p = {ks.pvalue:.2e}")
-
-print("\n  clean            -> ~0.05, uniform. The test is calibrated.")
-print("  unmodelled_batch -> inflated. A small p indicts the WHOLE model")
-print("                      (eq. 6.1 conditions on every assumption), not")
-print("                      just the null of no condition effect.")
-print("  discrete         -> conservative: P(p<0.05) < 0.05.")
-
-# %% [markdown]
-# ### How to read a p-value histogram
-#
-# Do this before adjusting anything (Topic 8). The shape tells you what is wrong.
-
-# %%
-header("Diagnosing four p-value histograms")
-
-rng = np.random.default_rng(602)
-G = 8000
-
-scenarios = {}
-# (a) Healthy: mostly null, some real signal.
-null_p = np.random.default_rng(1).uniform(0, 1, int(0.85 * G))
-alt_z = np.random.default_rng(2).normal(3.5, 1, G - len(null_p))
-scenarios["healthy (flat + spike at 0)"] = np.concatenate(
-    [null_p, 2 * st.norm.sf(np.abs(alt_z))])
-# (b) Anticonservative: unmodelled dependence.
-scenarios["anticonservative (all small)"] = st.beta.rvs(
-    0.3, 1, size=G, random_state=3)
-# (c) Conservative: discrete/over-corrected.
-scenarios["conservative (hump near 1)"] = st.beta.rvs(
-    1, 0.4, size=G, random_state=4)
-# (d) Hump in the middle: wrong null or correlated features.
-scenarios["mid-hump (wrong null)"] = np.clip(
-    np.random.default_rng(5).normal(0.5, 0.13, G), 1e-6, 1 - 1e-6)
-
-print(f"{'histogram shape':<32}{'P(p<0.05)':>11}{'P(p>0.9)':>10}  interpretation")
-interp = {
-    "healthy (flat + spike at 0)": "proceed to FDR",
-    "anticonservative (all small)": "fix the model first",
-    "conservative (hump near 1)": "discreteness/over-correction",
-    "mid-hump (wrong null)": "wrong null or strong dependence",
-}
-for name, p in scenarios.items():
-    print(f"{name:<32}{np.mean(p < 0.05):>11.3f}{np.mean(p > 0.9):>10.3f}  "
-          f"{interp[name]}")
-
-print("\n  RULE: adjusting a pathological histogram produces confident nonsense.")
-
-# %% [markdown]
-# ## 2. False-positive risk, eq. (6.4)
-#
-# $$\mathrm{PPV}=\frac{(1-\beta)\pi}{(1-\beta)\pi+\alpha(1-\pi)}$$
-#
-# The probability that a "significant" finding is real depends on the **prior**
-# probability that the hypothesis was true: which p-values say nothing about.
-
-# %%
-header("2. What fraction of 'significant' findings are real? (6.4)")
-
-def ppv(power, prior, alpha=0.05):
-    """stats.md eq. (6.4)."""
-    return power * prior / (power * prior + alpha * (1 - prior))
-
-
-print(f"{'prior P(H1)':>12}" + "".join(f"{f'power={p}':>13}"
-                                       for p in [0.2, 0.5, 0.8, 0.95]))
-for prior in [0.01, 0.05, 0.10, 0.30, 0.50]:
-    row = "".join(f"{ppv(p, prior):>12.1%} " for p in [0.2, 0.5, 0.8, 0.95])
-    print(f"{prior:>12.2f}{row}")
-
-print("\n  Worked example from stats.md: prior = 0.10, power = 0.5, alpha = 0.05")
-print(f"    PPV = {ppv(0.5, 0.10):.1%}  -> nearly half of 'significant' results")
-print("    are false, with PERFECT statistical practice.")
-print("\n  Lowering alpha helps, but raising POWER helps more and also fixes")
-print("  the Type M problem below.")
-
-# Verify by direct simulation of a screen.
-rng = np.random.default_rng(603)
-G, PRIOR, EFFECT, n = 20000, 0.10, 1.2, 10
-is_alt = rng.random(G) < PRIOR
-delta = np.where(is_alt, EFFECT, 0.0)
-a = rng.normal(delta[:, None], 1.0, (G, n))
-b = rng.normal(0.0, 1.0, (G, n))
-p = st.ttest_ind(a, b, axis=1, equal_var=False).pvalue
-sig = p < 0.05
-emp_power = np.mean(sig[is_alt])
-print(f"\n  Simulated screen: G={G}, prior={PRIOR}, per-test power="
-      f"{emp_power:.2f}")
-print(f"    observed PPV among significant = {np.mean(is_alt[sig]):.1%}")
-print(f"    predicted by eq. (6.4)         = {ppv(emp_power, PRIOR):.1%}")
-
-# %% [markdown]
-# ## 3. Type S and Type M errors, eq. (6.5): the winner's curse
-
-# %%
-header("3. Conditioning on significance exaggerates effects (6.5)")
-
-rng = np.random.default_rng(604)
-SIGMA = 1.0
-print(f"{'true effect':>12}{'power':>9}{'Type S':>9}{'Type M (exaggeration)':>24}")
-for true_effect in [0.1, 0.2, 0.5, 1.0, 2.0]:
-    n = 10
-    est = rng.normal(true_effect, SIGMA * np.sqrt(2 / n), 60000)
-    se = SIGMA * np.sqrt(2 / n)
-    sig = np.abs(est / se) > 1.96
-    power = sig.mean()
-    if sig.sum() > 0:
-        type_s = np.mean(np.sign(est[sig]) != np.sign(true_effect))
-        type_m = np.mean(np.abs(est[sig])) / abs(true_effect)
-    else:
-        type_s = type_m = np.nan
-    print(f"{true_effect:>12.2f}{power:>9.1%}{type_s:>9.1%}{type_m:>23.2f}x")
-
-print("\n  At low power the published effect is 2-5x too large, and can even have")
-print("  the WRONG SIGN. This is why underpowered findings 'fail to replicate'")
-print("  even when the effect is genuinely non-zero.")
-
-# %% [markdown]
-# ## 4. One-sided vs two-sided
-
-# %%
-header("4. Sidedness is a design decision, not a data decision")
-
-rng = np.random.default_rng(605)
-n, TRUE = 12, 0.6
-p_two, p_right, p_wrong_side = [], [], []
+def two_sample_p(shift=0.0, n=10):
+    return st.ttest_ind(rng.normal(shift, 1, n), rng.normal(0, 1, n)).pvalue
+pA = np.array([two_sample_p() for _ in range(5000)])
+pB = np.array([two_sample_p(1.2 if rng.random() < 0.2 else 0) for _ in range(5000)])
+pC = []                                                     # paired data analysed as unpaired
 for _ in range(5000):
-    x = rng.normal(TRUE, 1, n)
-    p_two.append(st.ttest_1samp(x, 0).pvalue)
-    p_right.append(st.ttest_1samp(x, 0, alternative="greater").pvalue)
-    p_wrong_side.append(st.ttest_1samp(x, 0, alternative="less").pvalue)
-print(f"  true effect = +{TRUE}, n = {n}")
-print(f"    two-sided power                  : {np.mean(np.array(p_two)<0.05):.1%}")
-print(f"    one-sided, correct direction     : {np.mean(np.array(p_right)<0.05):.1%}")
-print(f"    one-sided, wrong direction       : {np.mean(np.array(p_wrong_side)<0.05):.1%}")
-print("\n  A one-sided test gains power in the predicted direction and has ZERO")
-print("  power against the opposite one. Choose the side before seeing data.")
+    base = rng.normal(0, 2, 10); pC.append(st.ttest_ind(base + rng.normal(0, 0.5, 10), base + rng.normal(0, 0.5, 10)).pvalue)
+pD = []                                                     # 3 donors x 20 cells analysed as 60 cells
+for _ in range(5000):
+    x = np.repeat(rng.normal(0, 1, 3), 20) + rng.normal(0, 1, 60); y = np.repeat(rng.normal(0, 1, 3), 20) + rng.normal(0, 1, 60)
+    pD.append(st.ttest_ind(x, y).pvalue)
+fig, ax = plt.subplots(1, 4, figsize=(14, 3), sharey=True)
+for a, p, t in zip(ax, [pA, pB, pC, pD], ["A: valid, all null", "B: 20% real effects", "C: pairing ignored", "D: clustering ignored"]):
+    a.hist(p, bins=20, range=(0, 1), color=COLORS["blue"]); a.axhline(250, color="black", ls="--"); a.set_title(t); a.set_xlabel("p")
+show(fig, "four_histograms")
 
 # %% [markdown]
-# ## 5. Combining p-values, eq. (6.6)-(6.7)
+# **What you see.** A: flat. B: flat plus a spike near 0 (signal). C: too few
+# small p-values (the test is conservative, because pairing was ignored and the
+# [variance](../../../glossary.md#variance) overstated). D: too many small p-values everywhere (anti-conservative,
+# [pseudoreplication](../../../glossary.md#pseudoreplication)). The shape diagnoses the analysis.
+#
+# ## 2. False-positive risk
+#
+# $\alpha$ controls $P(\text{significant} \mid H_0)$, not the chance a significant
+# result is real. With a fraction $\pi$ of true hypotheses (eqs. (6.3)-(6.4)):
+#
+# $$\alpha = \Pr(\text{reject} \mid H_0), \quad \beta = \Pr(\text{fail to reject} \mid H_1), \qquad \mathrm{PPV} = \Pr(H_1 \mid \text{reject}) = \frac{(1-\beta)\pi}{(1-\beta)\pi + \alpha(1-\pi)}$$
+#
+# where PPV is the positive predictive value: the fraction of significant
+# results that are true.
+#
+# **What this cell does.** Plots the PPV against [power](../../../glossary.md#power) for three [priors](../../../glossary.md#prior-and-posterior) $\pi$.
 
 # %%
-header("5. Fisher and Stouffer combination (6.6)-(6.7)")
-
-def fisher_combine(pvals):
-    """stats.md eq. (6.6): X2 = -2 sum log p ~ chi2_2K."""
-    stat = -2.0 * np.sum(np.log(pvals))
-    return stat, st.chi2.sf(stat, 2 * len(pvals))
-
-
-def stouffer_combine(pvals, weights=None, signs=None):
-    """stats.md eq. (6.7): weighted z, preserving direction."""
-    z = st.norm.isf(np.asarray(pvals))
-    if signs is not None:
-        z = z * np.asarray(signs)
-    w = np.ones_like(z) if weights is None else np.asarray(weights, float)
-    stat = np.sum(w * z) / np.sqrt(np.sum(w ** 2))
-    return stat, st.norm.sf(stat)
-
-
-studies = pd.DataFrame({
-    "study": ["A", "B", "C", "D"],
-    "n": [20, 150, 40, 300],
-    "p_one_sided": [0.12, 0.04, 0.20, 0.03],
-    "direction": [+1, +1, -1, +1],       # study C points the OTHER way
-})
-print(studies.to_string(index=False))
-
-f_stat, f_p = fisher_combine(studies["p_one_sided"].values)
-s_stat, s_p = stouffer_combine(studies["p_one_sided"].values,
-                               weights=np.sqrt(studies["n"].values))
-s_dir_stat, s_dir_p = stouffer_combine(
-    studies["p_one_sided"].values, weights=np.sqrt(studies["n"].values),
-    signs=studies["direction"].values)
-
-print(f"\n  Fisher (6.6)                     : X2={f_stat:.3f}, p={f_p:.5f}")
-print(f"  Stouffer, weights sqrt(n)        : z ={s_stat:.3f}, p={s_p:.5f}")
-print(f"  Stouffer, direction-aware        : z ={s_dir_stat:.3f}, p={s_dir_p:.5f}")
-print("\n  Fisher ignores direction entirely, so four studies pointing in four")
-print("  different directions can still look 'significant'. For meta-analysis")
-print("  across studies, use the direction-aware version - or better, combine")
-print("  EFFECT SIZES rather than p-values (Topic 5).")
+pw = np.linspace(0.05, 1, 100)
+fig, ax = plt.subplots(figsize=(7, 3.6))
+for pi_, c in [(0.01, "red"), (0.1, "orange"), (0.5, "blue")]:
+    ax.plot(pw, pw * pi_ / (pw * pi_ + 0.05 * (1 - pi_)), color=COLORS[c], lw=2, label=f"prior pi = {pi_}")
+ax.axvline(0.5, color=COLORS["grey"], ls=":")
+ax.set_xlabel("power 1 - beta"); ax.set_ylabel("PPV: significant results that are real"); ax.legend()
+ax.set_title("At pi = 0.1 and power 0.5, half the 'discoveries' are false (alpha = 0.05)")
+show(fig, "ppv")
 
 # %% [markdown]
-# ## 6. Figure: the four p-value histograms
+# **What you see.** With plausible priors and low power, significance is weak
+# evidence. Power (Module 09) and multiplicity (Module 08) are not bureaucracy.
+#
+# ## 3. Type S and Type M errors: the winner's curse
+#
+# (eq. (6.5)):
+#
+# $$\text{Type S} = \Pr\big(\operatorname{sign}(\hat\theta) \ne \operatorname{sign}(\theta) \mid |\hat\theta| > c\big), \qquad \text{Type M} = \frac{\mathbb{E}\big[|\hat\theta| \;\big|\; |\hat\theta| > c\big]}{|\theta|}$$
+#
+# where $\hat\theta$ is the estimate, $\theta$ the truth and $c = 1.96\,\mathrm{SE}$
+# the significance threshold.
+#
+# **What this cell does.** For true effects of 0.25 to 3 SE, simulates 50,000
+# estimates each and computes power, Type S and Type M among the significant
+# ones. **Output:** a table and a figure.
 
 # %%
-fig, axes = plt.subplots(2, 3, figsize=(14, 7))
-for ax, (name, p) in zip(axes.ravel()[:4], scenarios.items()):
-    ax.hist(p, bins=40, range=(0, 1), color="steelblue", edgecolor="white")
-    ax.axhline(len(p) / 40, color="red", ls="--", lw=1, label="uniform")
-    ax.set_title(name, fontsize=9)
-    ax.set_xlabel("p-value")
-    ax.legend(fontsize=7)
-
-# PPV curve
-priors = np.linspace(0.005, 0.5, 200)
-for pw in [0.2, 0.5, 0.8]:
-    axes[1, 1].plot(priors, ppv(pw, priors), label=f"power={pw}")
-axes[1, 1].axhline(0.5, color="k", ls=":")
-axes[1, 1].set_xlabel("prior P(H1 true)")
-axes[1, 1].set_ylabel("PPV")
-axes[1, 1].set_title("Eq. (6.4): false-positive risk", fontsize=9)
-axes[1, 1].legend(fontsize=7)
-
-# Type M
-rng = np.random.default_rng(606)
-effs = np.linspace(0.05, 2.0, 40)
-tm = []
-for te in effs:
-    est = rng.normal(te, np.sqrt(2 / 10), 30000)
-    sig = np.abs(est / np.sqrt(2 / 10)) > 1.96
-    tm.append(np.mean(np.abs(est[sig])) / te if sig.sum() else np.nan)
-axes[1, 2].plot(effs, tm, lw=2)
-axes[1, 2].axhline(1, color="k", ls="--")
-axes[1, 2].set_xlabel("true effect size")
-axes[1, 2].set_ylabel("exaggeration ratio")
-axes[1, 2].set_title("Eq. (6.5): the winner's curse", fontsize=9)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "pvalues.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/pvalues.png")
+rows = []
+for theta in [0.25, 0.5, 1.0, 2.0, 3.0]:
+    est = rng.normal(theta, 1, 50_000); sig = np.abs(est) > 1.96
+    rows.append({"true effect (SE units)": theta, "power": sig.mean(),
+                 "Type S": np.mean(est[sig] < 0), "Type M": np.abs(est[sig]).mean() / theta})
+tsm = pd.DataFrame(rows)
+show_table(tsm)
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.plot(tsm["power"], tsm["Type M"], "o-", color=COLORS["red"])
+ax.axhline(1, color="black", ls="--"); ax.set_xlabel("power"); ax.set_ylabel("exaggeration (Type M)")
+ax.set_title("Low power: significant estimates are inflated")
+show(fig, "type_m")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 6)
+# **What you see.** At 7% power, significant estimates are about 7 times too
+# large and a quarter have the wrong sign. Published effects from small studies
+# shrink on replication for this reason alone.
 #
-# 1. Report the exact p-value alongside the estimate and interval. Never stars,
-#    never "n.s.".
-# 2. "$p>0.05$" means the data are compatible with $H_0$: and with many
-#    non-zero effects. Use TOST (Module 05) to claim equivalence.
-# 3. Decide sidedness, stopping rule, covariates, filtering and the multiplicity
-#    family **before** the analysis.
-# 4. Check the p-value histogram before adjusting anything.
+# ## 4. One-sided vs two-sided
 #
-# ## Self-check
+# (eq. (6.5a)):
 #
-# * A p-value of 0.001: what is it the probability of? *(Of a statistic at
-#   least this extreme, IF the null and every model assumption hold.)*
-# * Prior 5%, power 40%, alpha = 0.05. What fraction of your hits are real?
-#   *(`ppv(0.4, 0.05)` ~= 29.6%.)*
+# $$p_{\text{one-sided}} = \Pr_{H_0}(T \ge t_{\text{obs}}), \qquad p_{\text{two-sided}} = 2\min\{\Pr_{H_0}(T \ge t_{\text{obs}}),\ \Pr_{H_0}(T \le t_{\text{obs}})\}$$
 #
-# **Next:** `07_ttests_ranks_permutation.py`
+# **What this cell does.** For an effect in the predicted direction and one in the
+# opposite direction, computes both p-values. **Output:** a table.
+
+# %%
+x = rng.normal(0.8, 1, 12); y = rng.normal(0, 1, 12)
+show_table(pd.DataFrame({"comparison": ["x - y (predicted direction)", "y - x (opposite direction)"],
+                         "two-sided p": [st.ttest_ind(x, y).pvalue, st.ttest_ind(y, x).pvalue],
+                         "one-sided p (greater)": [st.ttest_ind(x, y, alternative="greater").pvalue,
+                                                   st.ttest_ind(y, x, alternative="greater").pvalue]}), digits=4)
+
+# %% [markdown]
+# **What you see.** In the predicted direction the one-sided p is half the
+# two-sided one; in the opposite direction it is close to 1: a one-sided test
+# cannot detect the unexpected. Choose the side before seeing the data.
+#
+# ## 5. Combining independent p-values
+#
+# (eqs. (6.6)-(6.7)):
+#
+# $$X^2 = -2\sum_{k=1}^{K}\log p_k \sim \chi^2_{2K}, \qquad Z = \frac{\sum_k w_k \Phi^{-1}(1 - p_k)}{\sqrt{\sum_k w_k^2}}, \quad w_k \propto \sqrt{n_k}$$
+#
+# where $p_k$ is the one-sided p-value of study $k$, $K$ the number of studies,
+# $\Phi^{-1}$ the normal [quantile](../../../glossary.md#quantile) function and $n_k$ the study size.
+#
+# **What this cell does.** Combines five modest one-sided p-values both ways.
+
+# %%
+pk = np.array([0.08, 0.12, 0.04, 0.20, 0.09]); nk = np.array([20, 30, 25, 15, 40])
+X2 = -2 * np.log(pk).sum(); p_fisher = st.chi2.sf(X2, 2 * len(pk))
+w = np.sqrt(nk); Z = (w * st.norm.ppf(1 - pk)).sum() / np.sqrt((w ** 2).sum()); p_stouffer = st.norm.sf(Z)
+print(f"Fisher:   X2 = {X2:.2f} on {2 * len(pk)} df, p = {p_fisher:.4f}")
+print(f"Stouffer: Z = {Z:.2f}, p = {p_stouffer:.4f}")
+
+# %% [markdown]
+# **What you see.** None of the five is significant alone; together they are.
+# Combined p-values test "no study has an effect"; they give no [effect size](../../../glossary.md#effect-size), and
+# a [meta-analysis](../../../glossary.md#meta-analysis) (Module 38) is usually the better tool.
+#
+# # Problems
+#
+# ## Problem 1: The false-positive risk by simulation
+#
+# **Your task.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
+# about 17% at $\alpha = 0.05$ two-sided). Among significant ones, what fraction
+# are null? Compare with eq. (6.4).
+#
+# **What you should see.** About 0.73 null: most discoveries are false.
+
+# %%
+with exercise():
+    true = rng.random(50_000) < ___
+    est = rng.normal(np.where(true, 1.0, 0.0), 1)
+    sig = np.abs(est) > ___
+    power = np.mean(sig[true])
+    formula = 1 - power * 0.1 / (power * 0.1 + 0.05 * 0.9)
+    print(f"power {power:.3f};  null share among significant: simulated {np.mean(~true[sig]):.3f}, eq. (6.4) {formula:.3f}")
+## SOLUTION (uncomment to check)
+# true = rng.random(50_000) < 0.1
+# est = rng.normal(np.where(true, 1.0, 0.0), 1)
+# sig = np.abs(est) > 1.96
+# power = np.mean(sig[true])
+# formula = 1 - power * 0.1 / (power * 0.1 + 0.05 * 0.9)
+# print(f"power {power:.3f};  null share among significant: simulated {np.mean(~true[sig]):.3f}, eq. (6.4) {formula:.3f}")
+
+# %% [markdown]
+# **Explanation.** The simulation and eq. (6.4) agree: with low power and a low
+# prior, $p < 0.05$ mostly flags noise.
+#
+# ## Problem 2: Diagnose a histogram
+#
+# Histogram D above came from ignoring clustering. **Your task.** Compute the
+# fraction of `pD` below 0.05 and the fraction above 0.5 (a valid null would give
+# 0.05 and 0.5).
+#
+# **What you should see.** Far more than 5% below 0.05 and less than 50% above 0.5.
+
+# %%
+with exercise():
+    print(f"P(p < 0.05) = {np.mean(pD < ___):.3f};  P(p > 0.5) = {np.mean(pD > ___):.3f}")
+## SOLUTION (uncomment to check)
+# pD = np.array(pD)
+# print(f"P(p < 0.05) = {np.mean(pD < 0.05):.3f};  P(p > 0.5) = {np.mean(pD > 0.5):.3f}")
+
+# %% [markdown]
+# **Explanation.** The whole histogram is tilted toward 0: a broken null, not
+# discovery. The fix is to test donors, not cells (Module 01).
+#
+# ## What to take away
+#
+# 1. Valid null p-values are uniform; the histogram diagnoses the analysis.
+# 2. $\alpha$ is not the false-positive risk; that depends on prior and power.
+# 3. Significant estimates from underpowered studies are exaggerated (Type M)
+#    and sometimes of the wrong sign (Type S).
+# 4. Sidedness is a design decision.
+# 5. Combined p-values test a global null only.
+#
+# **Next:** [Module 07](07_ttests_ranks_permutation.ipynb).

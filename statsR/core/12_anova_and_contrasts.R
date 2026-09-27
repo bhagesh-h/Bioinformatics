@@ -1,228 +1,232 @@
 #' ---
-#' title: "Module 12 - ANOVA, factorial designs, and contrasts"
-#' output: html_document
+#' title: "Module 12 - [ANOVA](../../../glossary.md#anova), factorial designs, and contrasts"
+#' output: html_notebook
 #' ---
 #'
+
+#' # Module 12: ANOVA, factorial designs, and contrasts
+#'
 #' **Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.7)
+#' ([Topic 12](../../../stats.md#topic-12-anova-factorial-designs-and-contrasts))
+#' **Assumes:** `11`, `08`.
+#'
+#' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. The SS decomposition (12.1) and F = t^2 for two groups (12.2).
-#' 2. **Contrasts (12.3) are where the science lives** -- with `emmeans`.
-#' 3. Coding schemes change parameter MEANING, not fit.
-#' 4. Interaction as a difference of differences (12.4)-(12.5).
-#' 5. Type I/II/III sums of squares, and why the argument is a distraction.
-#' 6. Effect sizes (12.6) and post-hoc multiplicity (12.7).
+#' | Statistics | R |
+#' |---|---|
+#' | the sum-of-squares decomposition and the F test, eqs. (12.1)-(12.2) | `anova` |
+#' | [contrasts](../../../glossary.md#contrast), eq. (12.3) | a weight vector times group means |
+#' | coding schemes: treatment vs sum-to-zero | `contrasts = list(g = "contr.sum")` |
+#' | factorial designs and [interaction](../../../glossary.md#interaction), eqs. (12.4)-(12.5b) | `a * b` |
+#' | $\omega^2$ and Tukey's HSD, eqs. (12.6)-(12.7) | `TukeyHSD` |
+#'
+#' **Where this fits.** ANOVA and contrasts are [linear models](../../../glossary.md#linear-regression) (Module 11) with
+#' categorical predictors: several groups, factorial designs and the specific
+#' comparisons biologists want. Module 13 extends linear models to counts and
+#' yes/no outcomes.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(emmeans))
-MODULE_NAME <- "12_anova_and_contrasts"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-#' ## 1. The decomposition and the omnibus F, eq. (12.1)-(12.2)
+course_setup("12_anova_and_contrasts")
+set.seed(12)
 
-#+ decomposition
-header("1. SS decomposition and F (12.1)-(12.2)")
-set.seed(1201)
-true_means <- c(10, 10.6, 11.6, 13.0)     # a dose-response, roughly linear
-n_per <- 8
-d <- data.frame(y = unlist(lapply(true_means, function(m) rnorm(n_per, m, 1.2))),
-                dose = factor(rep(paste0("D", 0:3), each = n_per)),
-                dose_num = rep(0:3, each = n_per))
-grand <- mean(d$y); gm <- tapply(d$y, d$dose, mean); cnt <- table(d$dose)
-ss_total <- sum((d$y - grand)^2)
-ss_between <- sum(cnt * (gm - grand)^2)
-ss_within <- sum((d$y - gm[d$dose])^2)
-k <- nlevels(d$dose); N <- nrow(d)
-Fstat <- (ss_between/(k-1)) / (ss_within/(N-k))
-cat(sprintf("  SS_total   = %9.4f\n  SS_between = %9.4f\n  SS_within  = %9.4f\n",
-            ss_total, ss_between, ss_within))
-cat(sprintf("  sum        = %9.4f   <- eq. (12.1) holds exactly\n",
-            ss_between + ss_within))
-cat(sprintf("\n  F(%d, %d) = %.4f, p = %.3e\n", k-1, N-k, Fstat,
-            pf(Fstat, k-1, N-k, lower.tail = FALSE)))
-cat(sprintf("  anova(lm): F = %.4f\n", anova(lm(y ~ dose, d))[["F value"]][1]))
-two <- subset(d, dose %in% c("D0", "D3"))
-tt <- t.test(y ~ dose, data = two, var.equal = TRUE)
-cat(sprintf("\n  k=2 check: t^2 = %.6f   F = %.6f   <- eq. (B.6)\n",
-            tt$statistic^2, anova(lm(y ~ dose, two))[["F value"]][1]))
+#' ## 1. The sum-of-squares decomposition and the F test
+#'
+#' With $k$ groups of size $n_j$ and $N = \sum n_j$ (eqs. (12.1)-(12.2)):
+#'
+#' $$\underbrace{\sum_{j}\sum_{i}(y_{ij}-\bar{y}_{\cdot\cdot})^2}_{\mathrm{SS}_{\text{total}}} = \underbrace{\sum_j n_j(\bar{y}_j - \bar{y}_{\cdot\cdot})^2}_{\mathrm{SS}_{\text{between}}} + \underbrace{\sum_j\sum_i (y_{ij}-\bar{y}_j)^2}_{\mathrm{SS}_{\text{within}}}, \qquad F = \frac{\mathrm{SS}_{\text{between}}/(k-1)}{\mathrm{SS}_{\text{within}}/(N-k)}$$
+#'
+#' where $y_{ij}$ is observation $i$ in group $j$, $\bar y_j$ the group mean and
+#' $\bar y_{\cdot\cdot}$ the grand mean.
+#'
+#' **What this cell does.** Four doses with 6 mice each; computes the three sums
+#' of squares by hand, the F statistic, and compares with the library ANOVA table.
+#' **Output:** tables and a figure.
 
-#' ## 2. Contrasts: where the science lives, eq. (12.3)
+#+ anova
+doses <- c("control", "low", "mid", "high"); mu <- c(10, 10.5, 11.5, 12)
+d <- data.frame(dose = factor(rep(doses, each = 6), levels = doses), y = unlist(lapply(mu, function(m) rnorm(6, m, 1.2))))
+gm <- mean(d$y); means <- ave(d$y, d$dose)
+ss_b <- sum((means - gm)^2); ss_w <- sum((d$y - means)^2); ss_t <- sum((d$y - gm)^2)
+F <- (ss_b / 3) / (ss_w / 20)
+show_table(data.frame(SS = c("between", "within", "total", "between + within"), value = c(ss_b, ss_w, ss_t, ss_b + ss_w)))
+cat(sprintf("F = %.3f, p = %.4f\n", F, pf(F, 3, 20, lower.tail = FALSE)))
+print(anova(lm(y ~ dose, d)))
+show_plot("anova", function() {
+  stripchart(y ~ dose, d, vertical = TRUE, pch = 19, col = COL["blue"], method = "jitter", ylab = "response",
+             main = "Between: red bars vs dashed line. Within: dots vs red bars")
+  segments(1:4 - 0.3, tapply(d$y, d$dose, mean), 1:4 + 0.3, tapply(d$y, d$dose, mean), col = COL["red"], lwd = 3)
+  abline(h = gm, lty = 2)
+})
+
+#' **What you see.** Between + within = total exactly, and the hand-made F matches
+#' the table. The F test asks only "are the means all equal?"; the scientific
+#' questions come next.
+#'
+#' ## 2. Contrasts
+#'
+#' (eq. (12.3)):
+#'
+#' $$L = \sum_{j} c_j \mu_j,\ \sum_j c_j = 0; \qquad \hat L = \sum_j c_j \bar y_j, \quad \widehat{\operatorname{Var}}(\hat L) = \hat\sigma^2\sum_j \frac{c_j^2}{n_j}$$
+#'
+#' where $c_j$ are weights chosen to ask one question and
+#' $\hat\sigma^2 = \mathrm{SS}_{\text{within}}/(N - k)$; then
+#' $t = \hat L / \mathrm{SE}(\hat L) \sim t_{N-k}$.
+#'
+#' **What this cell does.** Tests three contrasts: high vs control, any dose vs
+#' control, and a linear trend. **Output:** a table.
 
 #+ contrasts
-header("2. Building and testing contrasts (12.3)")
-test_contrast <- function(d, weights, label = "") {
-  levs <- levels(d$dose)
-  means <- tapply(d$y, d$dose, mean)[levs]
-  ns <- table(d$dose)[levs]
-  ms_w <- sum((d$y - means[d$dose])^2) / (nrow(d) - length(levs))
-  cc <- as.numeric(weights)
-  stopifnot(abs(sum(cc)) < 1e-10)                 # weights MUST sum to zero
-  est <- sum(cc * means)
-  se <- sqrt(ms_w * sum(cc^2 / ns))               # eq. (12.3)
-  df <- nrow(d) - length(levs)
-  t <- est / se
-  list(label = label, estimate = est, se = se, t = t, df = df,
-       p = 2*pt(abs(t), df, lower.tail = FALSE),
-       ci = est + c(-1, 1) * qt(0.975, df) * se)
+gmeans <- tapply(d$y, d$dose, mean); s2 <- ss_w / 20
+res <- data.frame()
+for (cc in list(list("high vs control", c(-1, 0, 0, 1)), list("treated vs control", c(-1, 1/3, 1/3, 1/3)), list("linear trend", c(-3, -1, 1, 3)))) {
+  w <- cc[[2]]; L <- sum(w * gmeans); se <- sqrt(s2 * sum(w^2) / 6); t <- L / se
+  res <- rbind(res, data.frame(contrast = cc[[1]], L = L, SE = se, t = t, p = 2 * pt(abs(t), 20, lower.tail = FALSE)))
 }
-contrasts_list <- list(
-  "any treated vs control" = c(-1, 1/3, 1/3, 1/3),
-  "highest vs lowest"      = c(-1, 0, 0, 1),
-  "linear trend"           = c(-3, -1, 1, 3),
-  "quadratic trend"        = c(1, -1, -1, 1),
-  "cubic trend"            = c(-1, 3, -3, 1))
-cat(sprintf("  %-26s%10s%8s%8s%11s%22s\n", "contrast", "estimate", "SE", "t", "p", "95% CI"))
-results <- lapply(names(contrasts_list), function(nm) {
-  r <- test_contrast(d, contrasts_list[[nm]], nm)
-  cat(sprintf("  %-26s%10.4f%8.4f%8.3f%11.3e   [%+.3f, %+.3f]\n",
-              nm, r$estimate, r$se, r$t, r$p, r$ci[1], r$ci[2]))
-  r })
-cat("\n  The LINEAR TREND contrast is by far the most significant - it is the\n")
-cat("  question the design was built to answer.\n")
+show_table(res)
 
-cat("\n  The same thing with emmeans (what you would use in practice):\n")
-em <- emmeans(lm(y ~ dose, d), ~ dose)
-print(contrast(em, list(linear = c(-3, -1, 1, 3),
-                        `treated vs control` = c(-1, 1/3, 1/3, 1/3))))
-
-cat("\n  Orthogonality of the trend contrasts (balanced design):\n")
-trend <- contrasts_list[grepl("trend", names(contrasts_list))]
-for (i in 1:(length(trend)-1)) for (j in (i+1):length(trend))
-  cat(sprintf("    <%-16s, %-16s> = %+.1f\n", names(trend)[i], names(trend)[j],
-              sum(trend[[i]] * trend[[j]])))
-cat("  All zero -> they partition SS_between into independent pieces.\n")
-
+#' **What you see.** Each contrast answers one precise question with its own
+#' estimate and [p-value](../../../glossary.md#p-value). With ordered doses the trend contrast uses all groups and
+#' is typically the most powerful single question.
+#'
 #' ## 3. Coding schemes change meaning, not fit
+#'
+#' With treatment coding $\beta_0$ is the reference group's mean and $\beta_j$ the
+#' difference from it; with sum-to-zero coding $\beta_0$ is the unweighted grand
+#' mean and $\beta_j$ the deviation of group $j$ from it.
+#'
+#' **What this cell does.** Fits both codings and compares coefficients and
+#' fitted values. **Output:** a table.
 
 #+ coding
-header("3. Treatment vs sum-to-zero coding")
-fit_treat <- lm(y ~ dose, data = d)                             # R default
-d2 <- d; contrasts(d2$dose) <- contr.sum(4)
-fit_sum <- lm(y ~ dose, data = d2)
-cat(sprintf("  Treatment coding: intercept = %.4f  (= mean of reference D0 = %.4f)\n",
-            coef(fit_treat)[1], gm["D0"]))
-cat(sprintf("  Sum-to-zero     : intercept = %.4f  (= unweighted grand mean = %.4f)\n",
-            coef(fit_sum)[1], mean(gm)))
-cat(sprintf("\n  RSS identical?  %s  (%.6f vs %.6f)\n",
-            isTRUE(all.equal(sum(residuals(fit_treat)^2), sum(residuals(fit_sum)^2))),
-            sum(residuals(fit_treat)^2), sum(residuals(fit_sum)^2)))
-cat(sprintf("  Fitted values identical? %s\n",
-            isTRUE(all.equal(fitted(fit_treat), fitted(fit_sum)))))
-cat("\n  Same model, different parameterisation. Reporting 'the effect of\n")
-cat("  treatment' without stating the coding is ambiguous.\n")
+f_tr <- lm(y ~ dose, d); f_sum <- lm(y ~ dose, d, contrasts = list(dose = "contr.sum"))
+cat("treatment coding:", round(coef(f_tr), 3), "\n")
+cat("sum coding:      ", round(coef(f_sum), 3), "\n")
+cat("same fitted values:", isTRUE(all.equal(fitted(f_tr), fitted(f_sum))), "\n")
 
-#' ## 4. Factorial designs and interaction, eq. (12.4)-(12.5)
-
-#+ factorial
-header("4. Interaction is a difference of differences (12.4)-(12.5)")
-set.seed(1202)
-cells <- list(c("WT","veh",10), c("WT","drug",12), c("KO","veh",10.5), c("KO","drug",10.7))
-fac <- do.call(rbind, lapply(cells, function(z)
-  data.frame(y = rnorm(10, as.numeric(z[3])), genotype = z[1], treatment = z[2])))
-fac$genotype <- factor(fac$genotype); fac$treatment <- factor(fac$treatment)
-cm <- tapply(fac$y, list(fac$genotype, fac$treatment), mean)
-print(round(cm, 3))
-simple_wt <- cm["WT","drug"] - cm["WT","veh"]
-simple_ko <- cm["KO","drug"] - cm["KO","veh"]
-cat(sprintf("\n  simple effect of drug in WT = %+.4f\n", simple_wt))
-cat(sprintf("  simple effect of drug in KO = %+.4f\n", simple_ko))
-cat(sprintf("  interaction (difference of differences) = %+.4f\n", simple_wt - simple_ko))
-m_add <- lm(y ~ genotype + treatment, fac); m_int <- lm(y ~ genotype * treatment, fac)
-av <- anova(m_add, m_int)
-cat(sprintf("\n  interaction test: F = %.3f, p = %.4f\n", av[["F"]][2], av[["Pr(>F)"]][2]))
-main_drug <- mean(cm[, "drug"]) - mean(cm[, "veh"])
-cat(sprintf("\n  'main effect' of drug (averaged over genotype) = %+.4f\n", main_drug))
-cat("  But the drug does nothing in KO. The main effect describes a\n")
-cat("  hypothetical average genotype nobody studied. When an interaction is\n")
-cat("  present, REPORT SIMPLE EFFECTS (eq. 12.5):\n")
-print(contrast(emmeans(m_int, ~ treatment | genotype), "pairwise"))
-
-#' ## 5. Type I / II / III sums of squares
-
-#+ ss-types
-header("5. Type I/II/III SS: only matters when unbalanced")
-cat("  BALANCED design - Type I SS with both term orders:\n")
-for (form in c("y ~ genotype + treatment", "y ~ treatment + genotype")) {
-  a1 <- anova(lm(as.formula(form), fac))
-  cat(sprintf("    %-34s %s\n", form,
-              paste(sprintf("%s=%.3f", rownames(a1)[1:2], a1[["Sum Sq"]][1:2]),
-                    collapse = "  ")))
-}
-set.seed(1203)
-drop_idx <- sample(which(fac$genotype == "KO" & fac$treatment == "drug"), 6)
-unbal <- fac[-drop_idx, ]
-cat(sprintf("\n  UNBALANCED design (cell sizes %s):\n",
-            paste(table(unbal$genotype, unbal$treatment), collapse = " ")))
-for (form in c("y ~ genotype + treatment", "y ~ treatment + genotype")) {
-  a1 <- anova(lm(as.formula(form), unbal))
-  cat(sprintf("    Type I, %-34s %s\n", form,
-              paste(sprintf("%s=%.3f", rownames(a1)[1:2], a1[["Sum Sq"]][1:2]),
-                    collapse = "  ")))
-}
-## Type II by hand: each main effect adjusted for the OTHER main effect only.
-ss2_geno <- anova(lm(y ~ treatment, unbal), lm(y ~ treatment + genotype, unbal))[["Sum of Sq"]][2]
-ss2_trt  <- anova(lm(y ~ genotype, unbal), lm(y ~ genotype + treatment, unbal))[["Sum of Sq"]][2]
-cat(sprintf("    Type II (order-independent)            genotype=%.3f  treatment=%.3f\n",
-            ss2_geno, ss2_trt))
-cat("\n  Type I depends on term ORDER; Type II does not. Type III requires\n")
-cat("  SUM-TO-ZERO contrasts to be meaningful - with R's DEFAULT treatment\n")
-cat("  coding it tests hypotheses nobody wants. The honest framing: write\n")
-cat("  down the two models you want to compare and use anova().\n")
-
-#' ## 6. Effect sizes and post-hoc multiplicity, eq. (12.6)-(12.7)
-
-#+ effect-multiplicity
-header("6. eta^2 vs omega^2 (12.6); Tukey HSD (12.7)")
-ms_within <- ss_within / (N - k)
-eta2 <- ss_between / ss_total
-omega2 <- (ss_between - (k-1)*ms_within) / (ss_total + ms_within)   # eq. (12.6)
-cat(sprintf("  eta^2   = %.4f   (biased upward)\n", eta2))
-cat(sprintf("  omega^2 = %.4f   (eq. 12.6, less biased)\n", omega2))
-cat("\n  All-pairs comparisons via TukeyHSD (12.7):\n")
-print(round(TukeyHSD(aov(y ~ dose, d))$dose, 4))
-cat(sprintf("\n  Tukey controls FWER across all %d pairs. But the single\n", choose(k, 2)))
-cat(sprintf("  pre-specified LINEAR TREND contrast had p = %.2e, far stronger\n",
-            results[[3]]$p))
-cat("  than any adjusted pairwise test. Pre-specify!\n")
-
-#' ## 7. Figure
-
-#+ figure
-png(file.path(OUT, "anova.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-stripchart(y ~ dose, d, vertical = TRUE, method = "jitter", pch = 16,
-           col = "steelblue", xlab = "dose", ylab = "response",
-           main = "Eq. (12.1): between vs within variation")
-for (i in seq_along(gm)) segments(i - 0.25, gm[i], i + 0.25, gm[i], lwd = 2)
-abline(h = grand, col = "red", lty = 2)
-
-est <- sapply(results, `[[`, "estimate")
-lo <- sapply(results, function(r) r$ci[1]); hi <- sapply(results, function(r) r$ci[2])
-plot(est, seq_along(est), pch = 16, xlim = range(c(lo, hi)), yaxt = "n",
-     xlab = "contrast estimate", ylab = "",
-     main = "Eq. (12.3): contrasts with 95% CIs")
-segments(lo, seq_along(est), hi, seq_along(est))
-axis(2, seq_along(est), sapply(results, `[[`, "label"), las = 1, cex.axis = 0.55)
-abline(v = 0, lty = 2)
-
-matplot(t(cm), type = "b", pch = 16, lty = 1, lwd = 2, xaxt = "n",
-        col = c("steelblue", "darkorange"), xlab = "", ylab = "response",
-        main = "Eq. (12.5): non-parallel lines = interaction")
-axis(1, 1:2, colnames(cm))
-legend("topleft", rownames(cm), col = c("steelblue", "darkorange"), lwd = 2,
-       bty = "n", cex = 0.7)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "anova.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 12)
+#' **What you see.** Different coefficients, identical fits. Always say which
+#' coding produced a reported coefficient.
 #'
-#' 1. Pre-specify contrasts; omnibus F then all-pairs is rarely best.
-#' 2. Check the interaction before interpreting main effects.
-#' 3. For ordered doses a trend contrast has far more power than all-pairs.
-#' 4. Balance the design when you can.
+#' ## 4. Factorial designs and interaction
 #'
-#' **Next:** `13_generalized_linear_models.R`
+#' (eqs. (12.4)-(12.5)):
+#'
+#' $$\mathbb{E}[y_{ijk}] = \mu + \alpha_i + \beta_j + (\alpha\beta)_{ij}, \qquad (\alpha\beta) \text{ captures } \big(\mu_{11} - \mu_{12}\big) - \big(\mu_{21} - \mu_{22}\big)$$
+#'
+#' where $\alpha_i$ is the effect of level $i$ of factor A ([genotype](../../../glossary.md#genotype)), $\beta_j$
+#' of level $j$ of factor B (drug), and $(\alpha\beta)_{ij}$ the interaction: how
+#' much the drug effect differs between genotypes.
+#'
+#' **What this cell does.** Simulates a 2 x 2 design where the drug works only in
+#' wild type, fits the model with interaction, and draws the interaction plot.
+
+#+ interaction
+fd <- expand.grid(rep = 1:8, treat = c("placebo", "drug"), genotype = c("WT", "KO"))
+fd$y <- 10 + 2 * (fd$genotype == "WT" & fd$treat == "drug") + rnorm(nrow(fd))
+fi <- lm(y ~ genotype * treat, fd)
+print(anova(fi))
+cm <- tapply(fd$y, list(fd$genotype, fd$treat), mean)
+cat("difference of differences:", round((cm["WT", "drug"] - cm["WT", "placebo"]) - (cm["KO", "drug"] - cm["KO", "placebo"]), 3), "\n")
+show_plot("interaction", function() {
+  plot(1:2, cm["WT", c("placebo", "drug")], type = "b", pch = 19, lwd = 2, col = COL["blue"], ylim = range(cm), xaxt = "n",
+       xlab = "", ylab = "mean response", main = "Non-parallel lines = interaction", xlim = c(0.8, 2.2))
+  lines(1:2, cm["KO", c("placebo", "drug")], type = "b", pch = 19, lwd = 2, col = COL["red"])
+  axis(1, 1:2, c("placebo", "drug")); legend("topleft", c("WT", "KO"), col = COL[c("blue", "red")], lwd = 2, bty = "n")
+}, width = 6, height = 3.6)
+
+#' **What you see.** The drug raises wild type by about 2 and knockouts by about
+#' 0: a difference of differences of about 2, and a significant interaction. With
+#' an interaction, the "main effect of drug" (about 1) is an average that
+#' describes neither genotype: report the simple effects.
+#'
+#' ## 5. Effect size and all-pairs comparisons
+#'
+#' (eqs. (12.6)-(12.7)):
+#'
+#' $$\omega^2 = \frac{\mathrm{SS}_{\text{between}} - (k-1)\mathrm{MS}_{\text{within}}}{\mathrm{SS}_{\text{total}} + \mathrm{MS}_{\text{within}}}, \qquad \bar{y}_i - \bar{y}_j \pm \frac{q_{1-\alpha;\,k,\,N-k}}{\sqrt{2}}\,\hat\sigma\sqrt{\frac{1}{n_i}+\frac{1}{n_j}}$$
+#'
+#' where $\mathrm{MS}_{\text{within}} = \mathrm{SS}_{\text{within}}/(N-k)$, $\eta^2 =
+#' \mathrm{SS}_{\text{between}}/\mathrm{SS}_{\text{total}}$ is the [biased](../../../glossary.md#bias) version,
+#' and $q$ is the studentised range [quantile](../../../glossary.md#quantile) used by Tukey's HSD.
+#'
+#' **What this cell does.** Computes $\eta^2$ and $\omega^2$, and all six pairwise
+#' comparisons with Tukey's HSD. **Output:** numbers and a table.
+
+#+ tukey
+ms_w <- ss_w / 20
+cat(sprintf("eta^2 = %.3f;  omega^2 = %.3f\n", ss_b / ss_t, (ss_b - 3 * ms_w) / (ss_t + ms_w)))
+print(TukeyHSD(aov(y ~ dose, d)))
+
+#' **What you see.** $\omega^2 < \eta^2$ (the correction removes chance
+#' between-group variation). Tukey's intervals are wider than unadjusted ones
+#' because they cover all six comparisons at once.
+#'
+#' # Problems
+#'
+#' ## Problem 1: A contrast of your own
+#'
+#' **Your task.** Test "mid and high together vs control and low together" with
+#' weights $(-1/2, -1/2, 1/2, 1/2)$.
+#'
+#' **What you should see.** A positive $\hat L$ (about 1.5) with a small p-value.
+
+#+ problem1
+exercise({
+  w <- c(-0.5, -0.5, .___, 0.5)
+  L <- sum(w * gmeans); se <- sqrt(s2 * sum(w^2) / .___)
+  cat(sprintf("L = %.3f, SE = %.3f, p = %.4f\n", L, se, 2 * pt(abs(L / se), 20, lower.tail = FALSE)))
+})
+## SOLUTION (uncomment to check)
+# w <- c(-0.5, -0.5, 0.5, 0.5)
+# L <- sum(w * gmeans); se <- sqrt(s2 * sum(w^2) / 6)
+# cat(sprintf("L = %.3f, SE = %.3f, p = %.4f\n", L, se, 2 * pt(abs(L / se), 20, lower.tail = FALSE)))
+
+#' **Explanation.** The weights sum to 0 and define exactly one question; the SE
+#' follows from eq. (12.3).
+#'
+#' ## Problem 2: F equals t squared
+#'
+#' **Your task.** With only the control and high groups, check that the ANOVA $F$
+#' equals the square of the pooled t statistic.
+#'
+#' **What you should see.** $t^2$ and $F$ equal to every printed decimal.
+
+#+ problem2
+exercise({
+  two <- droplevels(d[d$dose %in% c("control", .___), ])
+  t <- t.test(y ~ dose, two, var.equal = TRUE)$statistic
+  F2 <- anova(lm(y ~ dose, two))$`F value`[1]
+  cat(sprintf("t^2 = %.4f;  F = %.4f\n", t^2, F2))
+})
+## SOLUTION (uncomment to check)
+# two <- droplevels(d[d$dose %in% c("control", "high"), ])
+# t <- t.test(y ~ dose, two, var.equal = TRUE)$statistic
+# F2 <- anova(lm(y ~ dose, two))$`F value`[1]
+# cat(sprintf("t^2 = %.4f;  F = %.4f\n", t^2, F2))
+
+#' **Explanation.** With two groups ANOVA and the [t-test](../../../glossary.md#t-test) are the same linear
+#' model.
+#'
+#' ## What to take away
+#'
+#' 1. Total SS = between + within; F compares their mean squares.
+#' 2. Contrasts ask the scientific questions.
+#' 3. Coding changes coefficient meanings, never the fit.
+#' 4. Interaction = difference of differences; report simple effects when present.
+#' 5. Use $\omega^2$ and Tukey (or Holm) for [effect size](../../../glossary.md#effect-size) and multiplicity.
+#'
+#' **Next:** [Module 13](13_generalized_linear_models.nb.html).

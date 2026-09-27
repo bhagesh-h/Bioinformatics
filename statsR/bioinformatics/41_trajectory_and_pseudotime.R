@@ -1,443 +1,285 @@
 #' ---
 #' title: "Applied 41 - Trajectory inference and pseudotime"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
+
+#' # Applied 41: Trajectory inference and pseudotime
+#'
 #' **Curriculum link:** `stats.md` -> Topic 41, equations (41.1)-(41.3)
-#' **Core modules used:** 17, 18, 11, 21
+#' ([Topic 41](../../../stats.md#topic-41-trajectory-inference-and-pseudotime))
+#' **Core modules used:** 11 ([splines](../../../glossary.md#spline)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 18 (double dipping), 21 (single cell)
+#'
+#' **Next:** [Applied 42 Deconvolution and integration](42_deconvolution_and_integration.nb.html).
 #'
 #' ## Dataset card
 #'
 #' | | |
 #' |---|---|
-#' | **Real analogue** | Differentiation time course profiled by scRNA-seq, analysed with Slingshot or Monocle |
-#' | **Input** | Cells x genes, reduced to a few dimensions |
-#' | **Key threats** | Pseudotime is an ordering, not time; **double dipping**; unstable branches |
-#' | **Here** | Simulated cells along a known trajectory, plus a null with no trajectory at all |
+#' | **Real analogue** | [scRNA-seq](../../../glossary.md#single-cell-data) of a differentiation process (e.g. haematopoiesis) |
+#' | **Here** | 600 cells on a known time course, 100 genes (30 dynamic); cells dwell in a middle stage |
 #'
-#' ## The single most important fact
+#' **The single most important fact.** Each cell is observed once, at one
+#' moment. [Pseudotime](../../../glossary.md#pseudotime) is an ordering inferred from expression, and testing
+#' genes against it reuses the same data.
 #'
-#' The pseudotime you test genes against was **computed from those genes**.
-#' That is the clustering problem of Module 18 in a continuous disguise, and
-#' it produces significant genes on data with no trajectory whatsoever.
+#' ## What you will learn
+#'
+#' | Statistics | R |
+#' |---|---|
+#' | pseudotime as projection onto a curve, eq. (41.1) | PCA, a fitted curve, nearest points |
+#' | testing genes along pseudotime, eq. (41.2) | [Poisson](../../../glossary.md#poisson-distribution) GLM with a polynomial basis, [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) ratio test |
+#' | double dipping and a gene-split defence | splitting genes |
+#' | pseudotime is not time | [rank correlation](../../../glossary.md#rank-correlation) |
+#' | RNA velocity steady state, eq. (41.3) | a phase portrait |
+#'
+#' **Where this fits.** Single cells (Applied 21) can be ordered along a
+#' biological process. This module shows how pseudotime is built from PCA
+#' (Module 17) and why testing genes against it repeats the double dipping of
+#' Module 18.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(splines))
-MODULE_NAME <- "41_trajectory_and_pseudotime"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("41_trajectory_and_pseudotime")
 set.seed(41)
 
 #' ## 1. Cells along a known trajectory
+#'
+#' **What this cell does.** Draws 600 cells at true times between 0 and 1,
+#' with more cells in the middle stage (0.35-0.65), as if cells dwell there.
+#' 30 genes change smoothly with time (rising, falling or peaking); 70 do not.
+#' Counts are Poisson around a [size factor](../../../glossary.md#size-factor) times the gene's mean. Then
+#' log-normalises and computes the first two principal components.
+#' **Output:** a figure.
 
 #+ simulate
-header("1. A differentiation trajectory with a known ordering")
-#' Cells sampled along a latent progression. When has_trajectory is FALSE the
-#' latent variable is removed and only noise remains.
-simulate_trajectory <- function(n_cells = 1200, n_genes = 400, n_dynamic = 80,
-                                has_trajectory = TRUE, seed = 0) {
-  set.seed(seed)
-  t_true <- runif(n_cells)
-  base <- exp(rnorm(n_genes, 2.5, 0.9))
-  log_mu <- matrix(log(base), n_cells, n_genes, byrow = TRUE)
-  dyn <- rep(FALSE, n_genes)
-  if (has_trajectory) {
-    dyn[seq_len(n_dynamic)] <- TRUE
-    peak <- runif(n_dynamic)                  # each gene peaks somewhere
-    width <- runif(n_dynamic, 0.12, 0.35)
-    amp <- runif(n_dynamic, 1.0, 2.2)
-    shape <- outer(t_true, peak, function(a, b) a - b)
-    shape <- sweep(shape, 2, width, "/")
-    log_mu[, seq_len(n_dynamic)] <- log_mu[, seq_len(n_dynamic)] +
-      sweep(exp(-0.5 * shape^2), 2, amp, "*")
+n <- 600; G <- 100; n_dyn <- 30
+cells <- function(n_dyn_ = n_dyn) {
+  t_ <- ifelse(runif(n) < 0.6, runif(n, 0.35, 0.65), runif(n))
+  s_ <- exp(rnorm(n, 0, 0.3)); base <- exp(rnorm(G, 1, 0.5))
+  shape <- matrix(0, n, G)
+  if (n_dyn_ > 0) for (g in 1:n_dyn_) shape[, g] <- switch((g - 1) %% 3 + 1, 2.5 * t_, 2.5 * (1 - t_), 3 * exp(-((t_ - 0.5) / 0.15)^2))
+  list(t = t_, s = s_, Y = matrix(rpois(n * G, s_ * outer(rep(1, n), base) * exp(shape)), n))
+}
+pcs <- function(Y_, genes = NULL) {
+  L <- log1p(Y_ / rowSums(Y_) * 1e3); if (!is.null(genes)) L <- L[, genes]
+  L <- L[, apply(L, 2, sd) > 0, drop = FALSE]; prcomp(L, scale. = TRUE)$x[, 1:2]
+}
+ce <- cells(); t_true <- ce$t; s <- ce$s; Y <- ce$Y
+Zc <- pcs(Y)
+show_plot("pca_time", function() {
+  pal <- hcl.colors(100, "viridis")
+  plot(Zc, pch = 19, cex = 0.5, col = pal[ceiling(t_true * 99) + 1], xlab = "PC1", ylab = "PC2", main = "Cells form a curved path (colour = true time)")
+}, width = 5.5, height = 4.4)
+
+#' **What you see.** The cells trace a curved path whose colour runs from early
+#' to late: the structure a trajectory method tries to recover.
+#'
+#' ## 2. Pseudotime as a projection onto a curve
+#'
+#' Eq. (41.1): $t_i = \arg\min_t\|z_i - g(t)\|^2$, where $z_i$ is cell $i$'s
+#' position in PC space, $g(t)$ a curve through the cloud and $t_i$ the
+#' pseudotime: where on the curve the cell is closest. We fit a principal curve
+#' simply: start from PC1 ranks, fit a cubic polynomial for each PC as a
+#' function of $t$, re-project every cell onto the curve, and repeat.
+#'
+#' **What this cell does.** Fits the curve, rescales pseudotime to [0, 1] by
+#' arclength, orients it to start at the early cells' end, and compares it with
+#' true time. **Output:** a two-panel figure.
+
+#+ pseudotime
+pseudotime <- function(Z_, iters = 5) {
+  t_ <- rank(Z_[, 1]) / nrow(Z_); grid <- seq(0, 1, length.out = 300)
+  for (it in 1:iters) {
+    curve <- sapply(1:2, function(k) predict(lm(Z_[, k] ~ poly(t_, 3, raw = TRUE)), data.frame(t_ = grid)))
+    arc <- c(0, cumsum(sqrt(rowSums(diff(curve)^2)))); arc <- arc / arc[length(arc)]
+    nearest <- apply(Z_, 1, function(z) which.min(colSums((t(curve) - z)^2)))   # (41.1)
+    t_ <- arc[nearest]
   }
-  size <- rlnorm(n_cells, 0, 0.35)
-  mu <- exp(log_mu) * size
-  list(counts = matrix(rpois(length(mu), mu), n_cells), t_true = t_true,
-       dyn = dyn, size = size)
+  list(t = t_, curve = curve)
 }
-S <- simulate_trajectory(seed = 1)
-counts <- S$counts; t_true <- S$t_true; is_dynamic <- S$dyn; size <- S$size
-n_cells <- nrow(counts); n_genes <- ncol(counts)
-cat(sprintf("  %d cells x %d genes, %d truly dynamic\n", n_cells, n_genes,
-            sum(is_dynamic)))
-cat(sprintf("  library size varies %.2f to %.2f fold\n", min(size), max(size)))
-cat("\n  The latent t is a POSITION along a progression. It has no units and
-  no direction that the data can identify: reversing it fits equally well.\n")
+pf <- pseudotime(Zc); pt <- pf$t
+if (cor(pt, t_true, method = "spearman") < 0) pt <- 1 - pt             # orientation needs outside knowledge
+show_plot("pseudotime", function() {
+  par(mfrow = c(1, 2)); pal <- hcl.colors(100, "Plasma")
+  plot(Zc, pch = 19, cex = 0.5, col = pal[ceiling(pt * 99) + 1], xlab = "PC1", ylab = "PC2", main = "Fitted curve; colour = pseudotime")
+  lines(pf$curve, lwd = 2)
+  plot(t_true, pt, pch = 19, cex = 0.4, col = COL["blue"], xlab = "true time", ylab = "pseudotime",
+       main = sprintf("Spearman %.2f; the middle is stretched", cor(pt, t_true, method = "spearman")))
+  abline(0, 1, lty = 2)
+}, width = 10, height = 4.2)
 
-#' ## 2. Inferring pseudotime, eq. (41.1)
+#' **What you see.** The ordering matches true time well (high rank
+#' [correlation](../../../glossary.md#correlation)), but the relation is S-shaped: the crowded middle stage takes up
+#' most of the pseudotime axis. Pseudotime is an ordering, not a clock. The
+#' direction (which end is "early") also had to be supplied from outside.
 #'
-#' $$\min_{f}\sum_i\|z_i-f(\lambda_i)\|^2,\qquad
-#'   \lambda_i=\arg\min_\lambda\|z_i-f(\lambda)\| \qquad (41.1)$$
+#' ## 3. Testing genes along pseudotime
 #'
-#' Reduce, fit a curve, project. This is what Slingshot and Monocle do, with
-#' more care about branches.
-
-#+ principal-curve
-header("2. A principal curve and the ordering it induces (41.1)")
-normalise <- function(counts) log1p(counts / rowSums(counts) * 1e4)
-#' Iterate: project points onto the curve, then re-smooth the curve through
-#' the ordered points. This is eq. (41.1) solved by alternation.
-principal_curve <- function(Z, n_iter = 12, n_knots = 24) {
-  lam <- Z[, 1]
-  for (it in seq_len(n_iter)) {
-    grid <- seq(min(lam), max(lam), length.out = n_knots)
-    bw <- 0.12 * diff(range(lam))
-    W <- exp(-0.5 * outer(lam, grid, "-")^2 / bw^2)
-    curve <- (t(W) %*% Z) / colSums(W)
-    d2 <- outer(rowSums(Z^2), rowSums(curve^2), "+") - 2 * Z %*% t(curve)
-    lam <- grid[max.col(-d2, ties.method = "first")]
-  }
-  list(lam = (lam - min(lam)) / diff(range(lam)), curve = curve)
-}
-embed <- function(counts, k = 3) {
-  Y <- normalise(counts)
-  Yc <- sweep(Y, 2, colMeans(Y))
-  sv <- svd(Yc, nu = k, nv = 0)
-  sv$u %*% diag(sv$d[seq_len(k)])
-}
-Z <- embed(counts)
-pc <- principal_curve(Z); pt <- pc$lam; curve <- pc$curve
-r_sp <- cor(pt, t_true, method = "spearman")
-if (r_sp < 0) { pt <- 1 - pt; r_sp <- -r_sp }
-cat(sprintf("  Spearman(pseudotime, true t) = %.3f\n", r_sp))
-cat(sprintf("  Spearman after flipping direction would be %.3f\n", -r_sp))
-cat("\n  The ordering is recovered well. The DIRECTION is not: the data cannot
-  say which end is the start, and every trajectory tool asks you to supply a
-  root cell or a marker. That choice is biology, not inference.
-
-  Equal steps in pseudotime are also not equal steps in real time. Cells
-  accumulate where transitions are slow, so density along the curve reflects
-  dwell time, not sampling time.\n")
-
-#' ## 3. Testing genes along the trajectory, eq. (41.2)
+#' Eq. (41.2): $\log\mathbb E[Y_{gi}] = \log s_i + \sum_{k=1}^K\beta_{gk}b_k(t_i)$,
+#' where $Y_{gi}$ is gene $g$'s count in cell $i$, $s_i$ its size factor and
+#' $b_k$ basis functions of pseudotime (here $t, t^2, t^3$; tradeSeq uses
+#' splines). Test $H_0: \beta_{g1} = \dots = \beta_{gK} = 0$ by a likelihood ratio
+#' test with $K = 3$ [degrees of freedom](../../../glossary.md#degrees-of-freedom).
 #'
-#' $$\log \mathbb{E}[Y_{ig}]=\log s_i+\sum_k\beta_{gk}B_k(\lambda_i)
-#'   \qquad (41.2)$$
+#' **What this cell does.** Tests all 100 genes and plots the [p-values](../../../glossary.md#p-value) of
+#' dynamic and static genes. **Output:** a figure.
 
-#+ gene-test
-header("3. A spline GLM along pseudotime (41.2)")
-#' Poisson with a spline in pseudotime. A real analysis would fit the negative
-#' binomial dispersion as well; the double-dipping lesson below is unaffected.
-trajectory_test <- function(counts, pseudotime, size, df = 5, genes) {
-  B <- bs(pseudotime, df = df)
-  off <- log(size)
-  sapply(genes, function(g) {
-    y <- counts[, g]
-    out <- try({
-      f1 <- glm(y ~ B, family = poisson(), offset = off)
-      f0 <- glm(y ~ 1, family = poisson(), offset = off)
-      pchisq(max(f0$deviance - f1$deviance, 0), df, lower.tail = FALSE)
-    }, silent = TRUE)
-    if (inherits(out, "try-error")) 1 else out
-  })
-}
-SUB <- seq(1, n_genes, by = 2)          # half the genes, for speed
-p_real <- trajectory_test(counts, pt, size, genes = SUB)
-rej <- p.adjust(p_real, "BH") < 0.05
-tr <- is_dynamic[SUB]
-cat(sprintf("  tested %d genes against the INFERRED pseudotime\n", length(SUB)))
-cat(sprintf("    discoveries : %d\n", sum(rej)))
-cat(sprintf("    truly dynamic among them : %d\n", sum(rej & tr)))
-cat(sprintf("    FDP : %.3f\n", sum(rej & !tr) / max(sum(rej), 1)))
-cat(sprintf("    power : %.3f\n", sum(rej & tr) / max(sum(tr), 1)))
-cat("\n  Good sensitivity, and the FDP looks acceptable. Now run exactly the
-  same pipeline on data with no trajectory in it.\n")
+#+ genetests
+gene_tests <- function(Y_, t_, s_) sapply(1:ncol(Y_), function(g) {
+  f1 <- glm(Y_[, g] ~ t_ + I(t_^2) + I(t_^3) + offset(log(s_)), family = poisson)
+  f0 <- glm(Y_[, g] ~ 1 + offset(log(s_)), family = poisson)
+  pchisq(2 * (logLik(f1) - logLik(f0)), 3, lower.tail = FALSE)
+})
+p_real <- gene_tests(Y, pt, s)
+show_plot("gene_tests", function() {
+  plot(1:G, -log10(pmax(p_real, 1e-300)), pch = 19, col = ifelse(1:G <= n_dyn, COL["red"], COL["grey"]), xlab = "gene (first 30 dynamic)",
+       ylab = "-log10 p (capped)", main = sprintf("Static genes significant at 0.05: %.0f%%", 100 * mean(p_real[-(1:n_dyn)] < 0.05)))
+  abline(h = -log10(0.05 / G), lty = 2, col = COL["blue"])
+}, width = 6.5, height = 3.6)
 
-#' ## 4. The double dipping problem, eq. (41.3)
-
-#+ double-dipping
-header("4. The same analysis on data with NO trajectory")
-S0 <- simulate_trajectory(has_trajectory = FALSE, seed = 7)
-counts0 <- S0$counts; size0 <- S0$size
-pt0 <- principal_curve(embed(counts0))$lam
-p_null <- trajectory_test(counts0, pt0, size0, genes = SUB)
-rej0 <- p.adjust(p_null, "BH") < 0.05
-cat("  There is NO latent trajectory. Every gene is independent noise.\n\n")
-cat(sprintf("  %-44s%10s\n", "quantity", "value"))
-cat(sprintf("  %-44s%10d\n", "genes called dynamic at FDR 5%", sum(rej0)))
-cat(sprintf("  %-44s%10s\n", sprintf("of %d tested", length(SUB)), ""))
-cat(sprintf("  %-44s%10.3f\n", "raw p < 0.05", mean(p_null < 0.05)))
-cat(sprintf("  %-44s%10s\n", "(should be 0.05)", ""))
-# Compare with a pseudotime that was NOT derived from these genes.
-pt_indep <- sample(pt0)
-p_indep <- trajectory_test(counts0, pt_indep, size0, genes = SUB)
-cat("\n  Same genes, but ordered by a pseudotime unrelated to them:\n")
-cat(sprintf("  %-44s%10.3f\n", "raw p < 0.05", mean(p_indep < 0.05)))
-cat(sprintf("  %-44s%10d\n", "genes called dynamic",
-            sum(p.adjust(p_indep, "BH") < 0.05)))
-cat("\n  The curve was fitted to whatever structure the noise happened to
-  contain, and then the genes were tested for agreement with the structure
-  they themselves created. The p-values are not uniform and the discoveries
-  are entirely fictitious.
-
-  Break the circularity, as in the last block, and the test behaves.
-
-  This is eq. (41.3), and it is the same error as testing the genes that
-  defined a cluster (Module 18). It is easier to miss here because pseudotime
-  feels like an external covariate, like age or dose. It is not: it is a
-  function of the expression matrix.\n")
-
-#' ## 5. A defence that works: split the genes
-
-#+ split
-header("5. Building the trajectory on one half, testing the other")
-split_gene_test <- function(counts, size, seed = 0) {
-  set.seed(seed)
-  g <- sample(ncol(counts))
-  half <- ncol(counts) %/% 2
-  build <- g[seq_len(half)]; test <- g[(half + 1):ncol(counts)]
-  ptb <- principal_curve(embed(counts[, build]))$lam
-  sub <- test[seq_len(length(test) %/% 2)]
-  list(p = trajectory_test(counts, ptb, size, genes = sub), sub = sub)
-}
-cat(sprintf("  %-26s%-34s%13s\n", "data", "analysis", "discoveries"))
-s0 <- split_gene_test(counts0, size0, seed = 3)
-cat(sprintf("  %-26s%-34s%13d\n", "NO trajectory",
-            "naive (same genes build and test)", sum(rej0)))
-cat(sprintf("  %-26s%-34s%13d\n", "NO trajectory",
-            "split: build on other genes", sum(p.adjust(s0$p, "BH") < 0.05)))
-s1 <- split_gene_test(counts, size, seed = 3)
-rj1 <- p.adjust(s1$p, "BH") < 0.05
-cat(sprintf("  %-26s%-34s%13d\n", "real trajectory",
-            "split: build on other genes", sum(rj1)))
-cat(sprintf("\n  On real data the split analysis still recovers %d of %d dynamic
-  genes (FDP %.3f).\n", sum(rj1 & is_dynamic[s1$sub]), sum(is_dynamic[s1$sub]),
-            sum(rj1 & !is_dynamic[s1$sub]) / max(sum(rj1), 1)))
-cat("\n  Splitting genes costs power, because the trajectory is built from
-  half the information. It buys a test that says nothing when there is
-  nothing.
-
-  Other defences: build the trajectory on one set of CELLS and project the
-  rest; or use marker genes chosen a priori to define the ordering. The
-  principle is always the same, the ordering must not be a function of the
-  quantities you test.\n")
-
-#' ## 6. The ordering is uncertain, and the uncertainty is rarely propagated
-
-#+ bootstrap
-header("6. Bootstrap the cells and watch the ordering move")
-NB <- 12
-boots <- numeric(NB)
-ranks <- matrix(NA_real_, NB, n_cells)
-for (b in seq_len(NB)) {
-  set.seed(500 + b)
-  idx <- sample(n_cells, n_cells, replace = TRUE)
-  ptb <- principal_curve(embed(counts[idx, ]))$lam
-  if (cor(ptb, t_true[idx], method = "spearman") < 0) ptb <- 1 - ptb
-  boots[b] <- cor(ptb, t_true[idx], method = "spearman")
-  for (k in seq_along(idx)) ranks[b, idx[k]] <- ptb[k]
-}
-sd_cell <- apply(ranks, 2, sd, na.rm = TRUE)
-early <- t_true < 0.2
-mid <- t_true > 0.4 & t_true < 0.6
-late <- t_true > 0.8
-cat(sprintf("  Spearman with truth across %d bootstraps: %.3f (SD %.3f)\n\n",
-            NB, mean(boots), sd(boots)))
-cat(sprintf("  %-22s%28s\n", "cells", "SD of assigned pseudotime"))
-cat(sprintf("  %-22s%28.4f\n", "early (t < 0.2)", mean(sd_cell[early], na.rm = TRUE)))
-cat(sprintf("  %-22s%28.4f\n", "middle (0.4-0.6)", mean(sd_cell[mid], na.rm = TRUE)))
-cat(sprintf("  %-22s%28.4f\n", "late (t > 0.8)", mean(sd_cell[late], na.rm = TRUE)))
-cat("\n  The global ordering is essentially fixed (Spearman SD 0.000), yet individual
-  cells still move between runs, and they do not all move by the same amount.
-
-  Note that the MIDDLE is the least stable band here, not the ends. That is
-  worth pausing on, because the usual intuition says the opposite. It is an
-  artefact of the estimator: cells are projected onto a fixed grid of knots
-  along the curve, and a cell at either extreme is pinned against the end of
-  that grid, so its position cannot vary much in one direction. A cell in the
-  middle is free to shift either way.
-
-  The lesson is not \"middles are unstable\". It is that the uncertainty
-  structure belongs to the ALGORITHM as much as to the data, so measure it on
-  your own pipeline rather than assuming the textbook picture.
-
-  Almost no published analysis propagates any of this into the gene-level
-  p-values, which are computed as though pseudotime were measured without
-  error. That is a measurement-error problem (Module 37), and it biases the
-  estimated shapes toward flatness.\n")
-
-#' ## 7. RNA velocity, eq. (41.3)
+#' **What you see.** The dynamic genes (red) are extremely significant. Some
+#' static genes also pass 0.05, more than the 5% expected: the pseudotime was
+#' estimated from all genes, including these, so it has partly aligned with
+#' their noise.
 #'
-#' $$\frac{du}{dt}=\alpha-\beta u,\qquad
-#'   \frac{ds}{dt}=\beta u-\gamma s \qquad (41.3)$$
+#' ## 4. Double dipping, and a defence
+#'
+#' **What this cell does.** Simulates cells with **no** dynamic genes at all,
+#' runs the same pipeline (PCA, curve, pseudotime, tests), and compares with a
+#' gene-split version: build the pseudotime from genes 1-50 and test only genes
+#' 51-100. **Output:** p-value [histograms](../../../glossary.md#histogram).
+
+#+ doubledip
+c0 <- cells(0)
+pt0 <- pseudotime(pcs(c0$Y))$t
+p_dd <- gene_tests(c0$Y, pt0, c0$s)
+pt_split <- pseudotime(pcs(c0$Y, genes = 1:50))$t
+p_split <- gene_tests(c0$Y[, 51:100], pt_split, c0$s)
+show_plot("double_dipping", function() {
+  par(mfrow = c(1, 2))
+  hist(p_dd, breaks = seq(0, 1, 0.1), col = COL["red"], border = "white", xlab = "p-value (no real trajectory)", ylab = "genes",
+       main = sprintf("same genes build and test: %.0f%% p < 0.05", 100 * mean(p_dd < 0.05)), cex.main = 0.9)
+  hist(p_split, breaks = seq(0, 1, 0.1), col = COL["blue"], border = "white", xlab = "p-value (no real trajectory)", ylab = "genes",
+       main = sprintf("trajectory from genes 1-50, test 51-100: %.0f%% p < 0.05", 100 * mean(p_split < 0.05)), cex.main = 0.9)
+}, width = 10, height = 3.6)
+
+#' **What you see.** Without any trajectory, the pipeline still returns an
+#' ordering and "significant" genes when the same genes build and test it. With
+#' the genes split, the p-values of the held-out genes are roughly flat. The
+#' pipeline never says "there is no trajectory here": compare with a null.
+#'
+#' ## 5. RNA velocity: a steady-state phase portrait
+#'
+#' Eq. (41.3): $\frac{du}{dt} = \alpha - \beta u$,
+#' $\frac{ds}{dt} = \beta u - \gamma s$, where $u$ and $s$ are unspliced and
+#' spliced RNA, $\alpha$ the transcription rate, $\beta$ splicing and $\gamma$
+#' degradation. At steady state $s = (\beta/\gamma)u$, so the slope of $s$
+#' on $u$ in cells at the extremes estimates $\beta/\gamma$; cells above the line
+#' are being switched off, below it switched on.
+#'
+#' **What this cell does.** Solves the equations for a gene switched on then
+#' off (with $\beta = 1$, $\gamma = 0.5$), samples noisy cells along it, and
+#' draws the phase portrait. **Output:** a figure.
 
 #+ velocity
-header("7. Velocity assumes constant kinetics across cells")
-cat("  The steady-state estimator reads gamma off the slope of spliced on
-  unspliced among the extreme cells, then calls a cell 'increasing' when
-  s - gamma*u > 0.\n")
-for (z in list(list("same kinetics in both states", 1.0),
-               list("gamma differs 3-fold", 3.0))) {
-  set.seed(99)
-  u_a <- rgamma(600, 3, 1); s_a <- u_a / 1.0 + rnorm(600, 0, 0.25)
-  u_b <- rgamma(600, 3, 1); s_b <- u_b / z[[2]] + rnorm(600, 0, 0.25)
-  u <- c(u_a, u_b); s <- c(s_a, s_b)
-  hi <- u >= quantile(u, 0.95)
-  gamma_hat <- sum(u[hi] * s[hi]) / sum(u[hi]^2)
-  vel <- s - gamma_hat * u
-  cat(sprintf("\n  %s\n", z[[1]]))
-  cat(sprintf("    fitted single gamma = %.2f\n", gamma_hat))
-  cat(sprintf("    cells called 'increasing': group A %.0f%%, group B %.0f%%\n",
-              100 * mean(vel[1:600] > 0), 100 * mean(vel[601:1200] > 0)))
-}
-cat("\n  With one kinetic rate the arrows are meaningless in aggregate but
-  unbiased. When the two populations genuinely differ, a single fitted gamma
-  declares one population to be increasing and the other decreasing, with
-  confidence, purely because the model forced them to share a parameter.
+dt <- 0.01; tt <- seq(0, 20 - dt, by = dt); u <- sp <- numeric(length(tt))
+alpha <- ifelse(tt < 10, 2, 0)
+for (i in 2:length(tt)) { u[i] <- u[i - 1] + dt * (alpha[i - 1] - u[i - 1]); sp[i] <- sp[i - 1] + dt * (u[i - 1] - 0.5 * sp[i - 1]) }
+idx <- sample(length(tt), 400, replace = TRUE); uo <- u[idx] * rlnorm(400, 0, 0.1); so <- sp[idx] * rlnorm(400, 0, 0.1)
+show_plot("velocity", function() {
+  plot(so, uo, pch = 19, cex = 0.5, col = ifelse(tt[idx] < 10, COL["red"], COL["blue"]), xlab = "spliced s", ylab = "unspliced u",
+       main = "Induction (red) above, repression (blue) below")
+  lines(sp, u, lwd = 0.8); abline(0, 0.5, lty = 2, col = COL["grey"])
+  legend("topleft", "steady state u = (gamma/beta) s", lty = 2, col = COL["grey"], bty = "n", cex = 0.8)
+}, width = 5.5, height = 4.2)
 
-  Treat velocity as a hypothesis generator. It is a strong assumption stated
-  as a picture, and pictures are persuasive out of proportion to their
-  evidence.\n")
-
-#' ## 8. Figure
-
-#+ figure, fig.width = 13, fig.height = 4.5
-png(file.path(OUT, "trajectory.png"), width = 1300, height = 450)
-par(mfrow = c(1, 3), mar = c(4.5, 4.5, 3, 1))
-cols <- hcl.colors(50, "viridis")[cut(t_true, 50, labels = FALSE)]
-plot(Z[, 1], Z[, 2], col = cols, pch = 16, cex = 0.4, xlab = "PC1",
-     ylab = "PC2", main = sprintf("Principal curve (41.1), rho = %.2f", r_sp))
-lines(curve[, 1], curve[, 2], col = "firebrick", lwd = 3)
-h1 <- hist(p_null, breaks = 25, plot = FALSE)
-h2 <- hist(p_indep, breaks = 25, plot = FALSE)
-plot(h1, freq = FALSE, col = adjustcolor("firebrick", 0.7), border = NA,
-     xlab = "p-value", main = "NO trajectory in the data",
-     ylim = c(0, max(h1$density, h2$density)))
-plot(h2, freq = FALSE, col = adjustcolor("steelblue", 0.6), border = NA,
-     add = TRUE)
-abline(h = 1, lty = 2)
-legend("topright", c("pseudotime from these genes", "independent ordering"),
-       bty = "n", cex = 0.8,
-       fill = adjustcolor(c("firebrick", "steelblue"), 0.7))
-plot(t_true, sd_cell, pch = 16, cex = 0.3, col = adjustcolor("steelblue", 0.35),
-     xlab = "true position", ylab = "SD of pseudotime (bootstrap)",
-     main = "Uncertainty is not uniform")
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "trajectory.png"), "\n")
-
-#' # PROBLEMS
+#' **What you see.** Cells being switched on have more unspliced RNA than the
+#' steady-state line predicts; cells being switched off have less. Velocity
+#' methods read direction from this, assuming constant rates for all cells,
+#' which is often false: treat velocity arrows as hypotheses.
 #'
-#' ### Problem 1: How much signal does it take to invent a trajectory?
+#' # Problems
 #'
-#' Vary the strength of the real trajectory from zero upward, and record both
-#' the correlation with truth and the number of "dynamic" genes found naively.
-
-## ---- YOUR CODE HERE ----------------------------------------------------
-
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# cat(sprintf("  %-26s%16s%20s\n", "dynamic genes in truth", "rho with truth",
-#             "naive discoveries"))
-# for (nd in c(0, 10, 40, 120)) {
-#   Sl <- simulate_trajectory(n_dynamic = max(nd, 1), has_trajectory = nd > 0,
-#                             seed = 200 + nd)
-#   ptl <- principal_curve(embed(Sl$counts))$lam
-#   rho <- abs(cor(ptl, Sl$t_true, method = "spearman"))
-#   pl <- trajectory_test(Sl$counts, ptl, Sl$size, genes = SUB)
-#   cat(sprintf("  %-26d%16.3f%20d\n", nd, rho,
-#               sum(p.adjust(pl, "BH") < 0.05)))
-# }
-#
-# ## With zero dynamic genes the correlation with "truth" is meaningless, yet
-# ## the naive test still returns discoveries. The pipeline never refuses: it
-# ## always produces a curve, an ordering and a gene list.
-# ##
-# ## That is the practical danger. There is no step in a standard trajectory
-# ## workflow that says "there is no trajectory here". You have to build that
-# ## check yourself, by running the same pipeline on permuted or simulated
-# ## null data and comparing.
-
-#' ### Problem 2: Does the trajectory even exist?
+#' ## Problem 1: Steady state of the velocity model
 #'
-#' Build a null for the trajectory itself. Permute each gene independently
-#' across cells, which destroys any coordinated structure but keeps every
-#' gene's marginal distribution, then compare a measure of curve quality.
-
-## ---- YOUR CODE HERE ----------------------------------------------------
-
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# curve_quality <- function(c_) {
-#   Yl <- normalise(c_); Yl <- sweep(Yl, 2, colMeans(Yl))
-#   d <- svd(Yl, nu = 0, nv = 0)$d
-#   d[1]^2 / sum(d^2)
-# }
-# gene_permute <- function(c_, seed) {
-#   set.seed(seed); apply(c_, 2, sample)
-# }
-# for (z in list(list("real trajectory", counts), list("no trajectory", counts0))) {
-#   obs <- curve_quality(z[[2]])
-#   null <- sapply(1:20, function(i) curve_quality(gene_permute(z[[2]], 900 + i)))
-#   cat(sprintf("  %-20s observed %.4f  null %.4f +/- %.4f   z = %7.1f\n",
-#               z[[1]], obs, mean(null), sd(null), (obs - mean(null)) / sd(null)))
-# }
-#
-# ## The real dataset sits far above its permutation null; the null dataset
-# ## does not. This is the check the standard workflow omits, and it costs one
-# ## line of code.
-# ##
-# ## Note what the permutation preserves: every gene's own distribution, its
-# ## mean, its dispersion, its zeros. What it destroys is the COORDINATION
-# ## between genes, which is the only thing a trajectory can be made of. That
-# ## is what makes it the right null here, and it is the same reasoning used
-# ## for gene-set tests in Module 29.
-
-#' ### Problem 3: Pseudotime is not time
+#' **Your task.** With $\alpha = 2$, $\beta = 1$, $\gamma = 0.5$, set both
+#' derivatives in eq. (41.3) to 0 and solve for $u^*$ and $s^*$.
 #'
-#' Sample cells non-uniformly in real time, so that some stages are
-#' over-represented, and check whether pseudotime recovers real time or
-#' something else.
+#' **What you should see.** $u^* = 2$, $s^* = 4$.
 
-## ---- YOUR CODE HERE ----------------------------------------------------
+#+ problem1
+exercise({
+  a1 <- 2; b1 <- 1; g1 <- 0.5
+  u_star <- a1 / b1
+  cat(sprintf("u* = %.0f;  s* = %.0f\n", u_star, b1 * u_star / .___))
+})
+## SOLUTION (uncomment to check)
+# a1 <- 2; b1 <- 1; g1 <- 0.5
+# u_star <- a1 / b1
+# cat(sprintf("u* = %.0f;  s* = %.0f\n", u_star, b1 * u_star / g1))
 
-## ---- SOLUTION (uncomment to check) -------------------------------------
-# set.seed(55)
-# ## Real time is uniform, but cells DWELL in the middle stage, so we capture
-# ## far more of them there.
-# real_time <- c(runif(200, 0, 0.35), runif(800, 0.35, 0.65),
-#                runif(200, 0.65, 1.0))
-# n_c <- length(real_time)
-# base <- exp(rnorm(300, 2.5, 0.9))
-# peak <- runif(60); width <- runif(60, 0.12, 0.3)
-# lm_ <- matrix(log(base), n_c, 300, byrow = TRUE)
-# sh <- sweep(outer(real_time, peak, "-"), 2, width, "/")
-# lm_[, 1:60] <- lm_[, 1:60] + 1.8 * exp(-0.5 * sh^2)
-# sz <- rlnorm(n_c, 0, 0.3)
-# cc <- matrix(rpois(n_c * 300, exp(lm_) * sz), n_c)
-# ptl <- principal_curve(embed(cc))$lam
-# if (cor(ptl, real_time, method = "spearman") < 0) ptl <- 1 - ptl
-# cat(sprintf("  Spearman(pseudotime, real time) = %.3f\n",
-#             cor(ptl, real_time, method = "spearman")))
-# cat(sprintf("\n  %-22s%8s%26s\n", "real-time window", "cells",
-#             "pseudotime span covered"))
-# for (w in list(c(0, 0.35), c(0.35, 0.65), c(0.65, 1.0))) {
-#   m <- real_time >= w[1] & real_time < w[2]
-#   cat(sprintf("  %-22s%8d%26.3f\n", sprintf("[%.2f, %.2f)", w[1], w[2]),
-#               sum(m), diff(range(ptl[m]))))
-# }
-#
-# ## The rank correlation is high, so pseudotime "works". But look at the span
-# ## column: the crowded middle stage, which occupies 30% of real time, is
-# ## stretched across most of the pseudotime axis, because pseudotime is
-# ## arclength through the data cloud and the cloud is dense where cells dwell.
-# ##
-# ## So a gene that changes steeply in pseudotime may be changing slowly in
-# ## real time, and vice versa. Any statement of the form "gene X switches on
-# ## halfway through differentiation" is a statement about the sampling, not
-# ## about the biology, unless you have external time points to anchor it.
+#' **Explanation.** The steady-state slope $s^*/u^* = \beta/\gamma = 2$ is what
+#' velocity estimates from extreme cells.
+#'
+#' ## Problem 2: The critical value of the trajectory test
+#'
+#' **Your task.** The [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) of eq. (41.2) with $K = 3$ basis
+#' functions compares twice the log-likelihood gain with $\chi^2_3$. Find the
+#' 5% critical value.
+#'
+#' **What you should see.** 7.81.
 
+#+ problem2
+exercise({
+  cat(sprintf("chi-square(3) 95%% quantile: %.2f\n", qchisq(0.95, .___)))
+})
+## SOLUTION (uncomment to check)
+# cat(sprintf("chi-square(3) 95%% quantile: %.2f\n", qchisq(0.95, 3)))
+
+#' **Explanation.** The degrees of freedom are the number of basis
+#' coefficients set to zero under $H_0$.
+#'
+#' ## Problem 3: Why the middle is stretched
+#'
+#' **Your task.** 60% of cells sit in a stage that lasts 30% of real time.
+#' How many times denser (cells per unit time) is that stage than the rest?
+#'
+#' **What you should see.** 3.5 times.
+
+#+ problem3
+exercise({
+  frac_cells <- 0.6; frac_time <- 0.3
+  ratio <- (frac_cells / frac_time) / ((1 - frac_cells) / (1 - .___))
+  cat(sprintf("density ratio = %.1f\n", ratio))
+})
+## SOLUTION (uncomment to check)
+# frac_cells <- 0.6; frac_time <- 0.3
+# ratio <- (frac_cells / frac_time) / ((1 - frac_cells) / (1 - frac_time))
+# cat(sprintf("density ratio = %.1f\n", ratio))
+
+#' **Explanation.** Pseudotime follows the density of cells, so dense stages
+#' are stretched: "halfway through pseudotime" is not "halfway through time".
+#'
 #' ## What to take away
 #'
-#' 1. Pseudotime is an **ordering**, with no units and no identifiable
-#'    direction. Density along it reflects dwell time, not elapsed time.
-#' 2. Testing genes against a pseudotime built from those genes is **double
-#'    dipping** and produces discoveries on data with no trajectory (41.3).
-#' 3. Split genes or cells so the ordering is not a function of what you test.
-#' 4. Bootstrap the ordering. Cell positions move between runs, the pattern
-#'    of that movement depends on the algorithm, and it is almost never
-#'    propagated into the gene-level p-values.
-#' 5. **Velocity** (41.3) assumes shared kinetic rates. When they differ it
-#'    reports confident arrows that are artefacts of the shared parameter.
+#' 1. Pseudotime is an ordering fitted to the data, with an externally chosen
+#'    direction; it is not a clock.
+#' 2. Testing genes against a pseudotime built from them is double dipping;
+#'    split genes or cells, or compare with a null.
+#' 3. The pipeline always finds a trajectory; check that one exists.
+#' 4. RNA velocity rests on strong kinetic assumptions.
 #'
-#' **Next:** `42_deconvolution_and_integration.R`
+#' **Next:** [Applied 42](42_deconvolution_and_integration.nb.html).

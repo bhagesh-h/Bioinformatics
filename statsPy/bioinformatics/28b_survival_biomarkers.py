@@ -11,629 +11,327 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Applied 28b: Survival analysis with molecular biomarkers
 #
-# **Curriculum link:** `stats.md` -> Topic 28, equations (28.4)-(28.13)
-# **Core modules used:** 28a (survival), 31 (validation), 32 (causal), 08
+# **Curriculum link:** `stats.md` -> Topic 28, equations (28.6)-(28.12)
+# ([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
+# **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../glossary.md#bias)), 08 (multiplicity)
+#
+# **Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.ipynb).
 #
 # ## Dataset card
 #
 # | | |
 # |---|---|
-# | **Real analogue** | A TCGA-style cohort: expression + clinical outcome |
-# | **Assay** | Gene expression (log2 CPM) + time-to-event with censoring |
-# | **Key threats** | Optimal cut-point bias, immortal time, overfitting, competing risks |
-# | **Here** | Simulated with a known prognostic gene and known null genes |
+# | **Real analogue** | a TCGA-style cohort: tumour expression plus overall survival |
+# | **Assay** | gene expression (standardised log2 [CPM](../../../glossary.md#tpm-and-cpm)) + time to death with [censoring](../../../glossary.md#censoring) |
+# | **Key threats** | optimal cut-point bias, [overfitting](../../../glossary.md#overfitting), [immortal time](../../../glossary.md#selection-bias-and-immortal-time) |
+# | **Here** | 300 patients, 200 genes, one truly prognostic gene (HR 1.6 per SD) |
 #
-# ## The question
+# **The question.** Which genes predict survival, and how well does a score
+# built from them predict for new patients?
 #
-# Is a gene **prognostic**, and would a risk score built from expression
-# generalise to the next cohort?
+# ## What you will learn
+#
+# | Statistics | Python |
+# |---|---|
+# | [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve) with an at-risk table, eq. (28.6)-(28.7) | `lifelines.KaplanMeierFitter` |
+# | gene-wise Cox screening, eq. (28.9)-(28.10) | `CoxPHFitter` in a loop |
+# | the optimal cut-point trap | scanning [log-rank tests](../../../glossary.md#log-rank-test) |
+# | RMST, eq. (28.12); proportional [hazards](../../../glossary.md#hazard-and-hazard-ratio) check, eq. (28.11) | area under a step function |
+# | building and validating a risk score (C-index) | train/test split |
+# | immortal time bias and landmark analysis | time-dependent classification |
+#
+# **Where this fits.** The survival machinery of Module 28a meets high-
+# dimensional biomarkers: screening many genes, building and validating risk
+# scores (Module 31), and avoiding biases specific to time-to-event data.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-import warnings
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 from lifelines import KaplanMeierFitter, CoxPHFitter
-from lifelines.statistics import logrank_test, proportional_hazard_test
+from lifelines.statistics import logrank_test
 from lifelines.utils import concordance_index
-from sklearn.model_selection import KFold
-import matplotlib
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "28b_survival_biomarkers"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("28b_survival_biomarkers")
+rng = np.random.default_rng(282)
 
 # %% [markdown]
-# ## 1. Simulate a molecular survival cohort
-
-# %%
-header("1. A TCGA-like cohort with one truly prognostic gene")
-
-def simulate_survival_cohort(n=400, G=300, n_prog=5, beta=0.55,
-                             censor_scale=9.0, seed=0):
-    """Exponential survival driven by a handful of genes, plus stage and age."""
-    rng = np.random.default_rng(seed)
-    expr = rng.normal(0, 1, (n, G))
-    # Genes are correlated in modules, as real expression is.
-    for b in range(0, G, 25):
-        latent = rng.normal(0, 1, n)
-        expr[:, b:b+25] = 0.6 * latent[:, None] + 0.8 * expr[:, b:b+25]
-    expr = (expr - expr.mean(0)) / expr.std(0)
-
-    age = rng.normal(62, 11, n)
-    stage = rng.choice([1, 2, 3], n, p=[0.4, 0.35, 0.25])
-
-    prog = np.arange(n_prog)
-    lp = (expr[:, prog] @ np.full(n_prog, beta)
-          + 0.02 * (age - 62) + 0.45 * (stage - 1))
-    baseline = 0.06
-    T = rng.exponential(1 / (baseline * np.exp(lp)))
-    C = rng.exponential(censor_scale, n)   # size=n is essential: without it
-    #                                        numpy returns a SCALAR and every
-    #                                        patient shares one censoring time.
-    df = pd.DataFrame(expr, columns=[f"G{g:03d}" for g in range(G)])
-    df["time"] = np.minimum(T, C)
-    df["event"] = (T <= C).astype(int)
-    df["age"] = age
-    df["stage"] = stage
-    truth = np.zeros(G, bool); truth[prog] = True
-    return df, pd.Series(truth, index=[f"G{g:03d}" for g in range(G)])
-
-
-d, is_prog = simulate_survival_cohort(seed=3801)
-genes = [c for c in d.columns if c.startswith("G")]
-print(f"  n = {len(d)}, events = {d['event'].sum()} "
-      f"({d['event'].mean():.0%}), censored = {(1-d['event']).sum()}")
-print(f"  {len(genes)} genes, {int(is_prog.sum())} truly prognostic: "
-      f"{list(is_prog.index[is_prog])}")
-print(f"  median follow-up (censored): "
-      f"{d.loc[d['event']==0,'time'].median():.2f}")
-print(f"\n  Effective sample size for a Cox model is the NUMBER OF EVENTS")
-print(f"  ({d['event'].sum()}), not the number of patients. Guidance: >= 10")
-print(f"  events per covariate -> at most {d['event'].sum()//10} covariates.")
-
-# %% [markdown]
-# ## 2. Kaplan-Meier and the at-risk table, eq. (28.6)-(28.7)
-
-# %%
-header("2. Kaplan-Meier with the at-risk table (28.6)-(28.7)")
-
-km = KaplanMeierFitter().fit(d["time"], d["event"])
-print(f"  median survival = {km.median_survival_time_:.2f}")
-print(f"\n  {'time':>8}{'at risk':>10}{'S(t)':>9}{'95% CI':>22}")
-for t in [1, 2, 4, 8, 12, 16]:
-    n_risk = int((d["time"] >= t).sum())
-    if n_risk == 0:
-        continue
-    s = float(km.survival_function_at_times(t).iloc[0])
-    ci = km.confidence_interval_survival_function_
-    idx = ci.index[ci.index <= t]
-    if len(idx):
-        lo, hi = ci.loc[idx[-1]].values
-    else:
-        lo = hi = np.nan
-    print(f"  {t:>8}{n_risk:>10}{s:>9.3f}   [{lo:.3f}, {hi:.3f}]")
-print("\n  Watch the at-risk column collapse. The right tail of a KM curve is")
-print("  estimated from a handful of patients and looks far more precise than")
-print("  it is. ALWAYS publish the number-at-risk table under the curve.")
-
-# %% [markdown]
-# ## 3. Gene-wise Cox screening, eq. (28.9)-(28.10)
-
-# %%
-header("3. Screening genes with Cox models (28.9)-(28.10)")
-
-def cox_screen(d, genes, adjust=("age", "stage")):
-    out = []
-    for g in genes:
-        cols = ["time", "event", g] + list(adjust)
-        try:
-            f = CoxPHFitter().fit(d[cols], duration_col="time", event_col="event")
-            out.append((g, f.params_[g], f.summary.loc[g, "se(coef)"],
-                        f.summary.loc[g, "p"]))
-        except Exception:
-            out.append((g, np.nan, np.nan, 1.0))
-    r = pd.DataFrame(out, columns=["gene", "logHR", "se", "p"]).set_index("gene")
-    r["HR"] = np.exp(r["logHR"])
-    r["padj"] = st.false_discovery_control(np.nan_to_num(r["p"], nan=1.0))
-    return r
-
-
-res = cox_screen(d, genes)
-rej = res["padj"] < 0.05
-print(f"  {rej.sum()} genes at FDR 5%; "
-      f"{int((rej & is_prog.reindex(res.index)).sum())} of them truly prognostic")
-print(f"\n  Top 8 by p-value:")
-print(f"  {'gene':>8}{'HR':>8}{'logHR':>9}{'p':>12}{'padj':>11}{'truth':>9}")
-for g in res.nsmallest(8, "p").index:
-    print(f"  {g:>8}{res.loc[g,'HR']:>8.3f}{res.loc[g,'logHR']:>9.3f}"
-          f"{res.loc[g,'p']:>12.2e}{res.loc[g,'padj']:>11.2e}"
-          f"{'PROG' if is_prog[g] else '-':>9}")
-
-print("\n  exp(beta) is a HAZARD RATIO: a ratio of instantaneous event rates")
-print("  among those still at risk. It is NOT a risk ratio, and NOT a ratio of")
-print("  survival times. A HR of 1.7 does not mean patients die 1.7x sooner.")
-
-# %% [markdown]
-# ## 4. The optimal cut-point trap
+# ## 1. A molecular survival cohort
 #
-# Dichotomising a continuous biomarker at the "most significant" threshold is a
-# maximally-selected statistic with a badly inflated Type I error rate.
+# Proportional hazards (eq. (28.9)): $h_i(t) = h_0(t)\exp(\mathbf x_i^\top\boldsymbol\beta)$,
+# where $h_0$ is the baseline hazard and $\mathbf x_i$ patient $i$'s
+# [covariates](../../../glossary.md#covariate). We simulate exponential survival with gene 1 raising the hazard
+# by $\exp(0.47) = 1.6$ per SD, plus [uniform](../../../glossary.md#uniform-distribution) censoring.
+#
+# **What this cell does.** Simulates the cohort and draws Kaplan-Meier curves
+# (eq. (28.6), $\hat S(t) = \prod_{t_i\le t}(1 - d_i/n_i)$, with $d_i$ deaths
+# and $n_i$ at risk at time $t_i$) for thirds of gene 1, with the number at
+# risk below. **Output:** a figure.
 
 # %%
-header("4. Optimal cut-point bias, measured")
-
-def best_cutpoint_p(d, gene, qs=np.arange(0.2, 0.81, 0.05)):
-    best_p, best_q = 1.0, None
-    for q in qs:
-        thr = d[gene].quantile(q)
-        hi = d[gene] > thr
-        if hi.sum() < 10 or (~hi).sum() < 10:
-            continue
-        lr = logrank_test(d.loc[~hi, "time"], d.loc[hi, "time"],
-                          d.loc[~hi, "event"], d.loc[hi, "event"])
-        if lr.p_value < best_p:
-            best_p, best_q = lr.p_value, q
-    return best_p, best_q
-
-
-# IMPORTANT: pick null genes from a DIFFERENT correlation module. Genes 0-24
-# form one module and contain the 5 truly prognostic genes, so their
-# module-mates are genuinely (indirectly) associated with survival - they are
-# not nulls. Using them would measure correlation, not the cut-point bias.
-null_genes = [g for g in genes[50:] if not is_prog[g]][:120]
-p_best = []
-p_cont = []
-for g in null_genes:
-    bp, _ = best_cutpoint_p(d, g)
-    p_best.append(bp)
-    p_cont.append(res.loc[g, "p"])
-p_best, p_cont = np.array(p_best), np.array(p_cont)
-print(f"  Tested {len(null_genes)} genes from correlation modules containing NO")
-print(f"  prognostic gene (so they are true nulls, directly and indirectly):")
-print(f"    'best cut-point' p < 0.05      : {np.mean(p_best < 0.05):.1%}"
-      f"   <- should be 5%")
-print(f"    continuous Cox p < 0.05        : {np.mean(p_cont < 0.05):.1%}")
-print(f"    'best cut-point' p < 0.01      : {np.mean(p_best < 0.01):.1%}")
-print("\n  Searching over cut-points and reporting the best one inflates the")
-print("  error rate several-fold. Keep the biomarker CONTINUOUS (with a spline")
-print("  if the effect may be nonlinear), or pre-specify the cut-point and")
-print("  validate it in an independent cohort.")
-
-# The honest alternative when you must dichotomise: report the p-value from a
-# permutation null of the WHOLE cut-point search.
-g0 = null_genes[0]
-obs_p, obs_q = best_cutpoint_p(d, g0)
-rng = np.random.default_rng(5)
-null_best = []
-for _ in range(99):
-    dp = d.copy()
-    dp[g0] = rng.permutation(dp[g0].values)
-    null_best.append(best_cutpoint_p(dp, g0)[0])
-print(f"\n  For gene {g0}: naive best-cutpoint p = {obs_p:.4f}")
-print(f"  permutation-calibrated p (search included) = "
-      f"{(1 + np.sum(np.array(null_best) <= obs_p)) / 100:.3f}")
+n, G = 300, 200
+X = rng.normal(size=(n, G))
+T_event = rng.exponential(1 / (0.15 * np.exp(0.47 * X[:, 0])))
+C = rng.uniform(2, 10, n)
+time, event = np.minimum(T_event, C), (T_event <= C).astype(int)
+print(f"{event.sum()} deaths among {n} patients")
+tert = np.digitize(X[:, 0], np.quantile(X[:, 0], [1 / 3, 2 / 3]))
+fig, ax = plt.subplots(figsize=(7, 4.4))
+ticks = [0, 2, 4, 6, 8]
+for k, (lab, col) in enumerate(zip(["low", "middle", "high"], ["blue", "grey", "red"])):
+    km = KaplanMeierFitter().fit(time[tert == k], event[tert == k], label=f"gene 1 {lab}")
+    km.plot_survival_function(ax=ax, color=COLORS[col], ci_show=False)
+    for t_ in ticks:
+        ax.text(t_, -0.12 - 0.06 * k, str(np.sum(time[tert == k] >= t_)), color=COLORS[col], ha="center", fontsize=8, transform=ax.get_xaxis_transform())
+ax.text(-0.9, -0.06, "at risk:", fontsize=8, transform=ax.get_xaxis_transform())
+ax.set_xlabel(""); ax.set_ylabel("survival probability"); ax.set_title("Kaplan-Meier by thirds of gene 1 (time in years)")
+fig.subplots_adjust(bottom=0.3)
+show(fig, "km_gene1")
 
 # %% [markdown]
-# ## 5. Proportional hazards and RMST, eq. (28.11)-(28.12)
+# **What you see.** Patients with high gene 1 die sooner. The at-risk numbers
+# show how quickly information thins out at later times: the right-hand end of
+# a KM curve rests on few patients.
+#
+# ## 2. Gene-wise Cox screening
+#
+# For each gene fit a Cox model (eq. (28.9)); $\hat\beta$ maximises the partial
+# [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) (eq. (28.10)), which compares each patient who dies with those
+# still at risk at that time. $\exp(\hat\beta)$ is the hazard ratio per SD.
+#
+# **What this cell does.** Fits 200 one-gene Cox models, applies [BH](../../../glossary.md#benjamini-hochberg), and plots
+# log hazard ratio against $-\log_{10} p$. **Output:** a figure.
 
 # %%
-header("5. Checking PH, and an estimand that does not need it (28.11)-(28.12)")
-
-top_gene = res.nsmallest(1, "p").index[0]
-cph = CoxPHFitter().fit(d[["time", "event", top_gene, "age", "stage"]],
-                        duration_col="time", event_col="event")
-zph = proportional_hazard_test(cph, d[["time", "event", top_gene, "age", "stage"]],
-                               time_transform="rank")
-print(f"  PH test (scaled Schoenfeld residuals, eq. 28.11):")
-print(zph.summary.round(4).to_string())
-
-def rmst(time, event, tau):
-    """stats.md eq. (28.12): area under the KM curve up to tau."""
-    k = KaplanMeierFitter().fit(time, event)
-    sf = k.survival_function_
-    ts = sf.index.values
-    ss = sf.iloc[:, 0].values
-    ts = np.r_[ts[ts <= tau], tau]
-    ss = np.r_[ss[:len(ts) - 1], ss[len(ts) - 2] if len(ts) > 1 else 1.0]
-    return float(np.sum(ss[:-1] * np.diff(ts)) + ss[0] * ts[0])
-
-
-TAU = 10.0
-hi = d[top_gene] > d[top_gene].median()
-r_hi = rmst(d.loc[hi, "time"], d.loc[hi, "event"], TAU)
-r_lo = rmst(d.loc[~hi, "time"], d.loc[~hi, "event"], TAU)
-print(f"\n  RMST up to tau = {TAU} (eq. 28.12):")
-print(f"    low  {top_gene}: {r_lo:.3f}")
-print(f"    high {top_gene}: {r_hi:.3f}")
-print(f"    difference     : {r_lo - r_hi:+.3f} time units within {TAU}")
-print("  RMST differences are directly interpretable as 'time gained' and need")
-print("  NO proportional-hazards assumption - increasingly preferred when the")
-print("  PH test fails or the curves cross.")
+def cox_one(x, t_, e_):
+    df = pd.DataFrame({"x": x, "T": t_, "E": e_})
+    f = CoxPHFitter().fit(df, "T", "E"); return f.params_["x"], f.summary.loc["x", "p"]
+cox = np.array([cox_one(X[:, g], time, event) for g in range(G)])
+padj = np.minimum(1, np.minimum.accumulate((np.sort(cox[:, 1]) * G / np.arange(1, G + 1))[::-1])[::-1])[np.argsort(np.argsort(cox[:, 1]))]
+fig, ax = plt.subplots(figsize=(6, 4))
+ax.scatter(cox[1:, 0], -np.log10(cox[1:, 1]), s=10, color=COLORS["grey"], label="null genes")
+ax.scatter(cox[0, 0], -np.log10(cox[0, 1]), s=50, color=COLORS["red"], label="gene 1 (true HR 1.6)")
+ax.axhline(-np.log10(0.05 / G), ls="--", color=COLORS["blue"], label="Bonferroni 0.05")
+ax.set_xlabel("log hazard ratio per SD"); ax.set_ylabel("-log10 p"); ax.legend(fontsize=8); ax.set_title(f"{np.sum(padj < 0.05)} gene(s) at FDR 0.05")
+show(fig, "cox_screen")
 
 # %% [markdown]
-# ## 6. Building and validating a risk score, eq. (31.3)-(31.4)
+# **What you see.** Gene 1 stands far above the rest; the null genes form a
+# symmetric cloud near 0 with a few nominal [p-values](../../../glossary.md#p-value) below 0.05, as expected
+# among 199 null tests.
+#
+# ## 3. The optimal cut-point trap
+#
+# **What this cell does.** For each of 199 **null** genes, splits patients
+# into high and low at every 5th percentile from the 20th to the 80th, runs a
+# log-rank test at each, and keeps the smallest p-value (the "optimal"
+# cut-point). **Output:** a [histogram](../../../glossary.md#histogram) of those minimum p-values.
 
 # %%
-header("6. A multi-gene risk score, honestly validated")
-
-def build_score(train, genes, p_thresh=0.01, adjust=("age", "stage")):
-    """Screen on the TRAINING fold only, then fit a Cox model on the survivors."""
-    r = cox_screen(train, genes, adjust=adjust)
-    sel = list(r.index[r["p"] < p_thresh])
-    if not sel:
-        sel = list(r.nsmallest(3, "p").index)
-    f = CoxPHFitter(penalizer=0.1).fit(
-        train[["time", "event"] + sel + list(adjust)],
-        duration_col="time", event_col="event")
-    return f, sel
-
-
-# (a) HONEST: nested selection + fitting inside each CV fold.
-kf = KFold(5, shuffle=True, random_state=0)
-c_honest, sizes = [], []
-for tr, te in kf.split(d):
-    f, sel = build_score(d.iloc[tr], genes)
-    risk = f.predict_partial_hazard(d.iloc[te][sel + ["age", "stage"]])
-    c_honest.append(concordance_index(d.iloc[te]["time"], -risk,
-                                      d.iloc[te]["event"]))
-    sizes.append(len(sel))
-
-# (b) LEAKY: select genes using ALL the data, then cross-validate the fit.
-r_all = cox_screen(d, genes)
-sel_all = list(r_all.index[r_all["p"] < 0.01])
-c_leaky = []
-for tr, te in kf.split(d):
-    f = CoxPHFitter(penalizer=0.1).fit(
-        d.iloc[tr][["time", "event"] + sel_all + ["age", "stage"]],
-        duration_col="time", event_col="event")
-    risk = f.predict_partial_hazard(d.iloc[te][sel_all + ["age", "stage"]])
-    c_leaky.append(concordance_index(d.iloc[te]["time"], -risk,
-                                     d.iloc[te]["event"]))
-
-# (c) Apparent performance: fit and evaluate on the same data.
-f_all, _ = build_score(d, genes)
-risk_all = f_all.predict_partial_hazard(d[sel_all + ["age", "stage"]]
-                                        if sel_all else d[["age", "stage"]])
-c_apparent = concordance_index(d["time"], -risk_all, d["event"])
-
-# (d) Clinical-only baseline - the comparison that is usually missing.
-f_clin = CoxPHFitter().fit(d[["time", "event", "age", "stage"]],
-                           duration_col="time", event_col="event")
-c_clin = []
-for tr, te in kf.split(d):
-    fc = CoxPHFitter().fit(d.iloc[tr][["time", "event", "age", "stage"]],
-                           duration_col="time", event_col="event")
-    rr = fc.predict_partial_hazard(d.iloc[te][["age", "stage"]])
-    c_clin.append(concordance_index(d.iloc[te]["time"], -rr, d.iloc[te]["event"]))
-
-print(f"  {'evaluation':<46}{'C-index':>10}")
-print(f"  {'apparent (fit and test on all data)':<46}{c_apparent:>10.3f}")
-print(f"  {'CV, genes selected on ALL data (LEAKY)':<46}{np.mean(c_leaky):>10.3f}")
-print(f"  {'CV, selection INSIDE each fold (honest)':<46}{np.mean(c_honest):>10.3f}")
-print(f"  {'CV, age + stage only (clinical baseline)':<46}{np.mean(c_clin):>10.3f}")
-print(f"\n  genes selected per fold: {sizes}")
-print(f"  optimism from the leak: "
-      f"{np.mean(c_leaky) - np.mean(c_honest):+.3f}")
-print(f"  gain over the clinical baseline: "
-      f"{np.mean(c_honest) - np.mean(c_clin):+.3f}")
-print("""
-  Read the leak line carefully: the optimism is tiny. That is NOT evidence the
-  leak is harmless. The 5 true genes here have a large effect and are selected
-  in EVERY fold, so 'selecting on all the data' picks the same genes anyway.
-  A strong signal hides the leak. Section 6b turns the signal off.
-
-  The other lesson stands on its own: ALWAYS report the clinical-only
-  baseline. A molecular score that does not beat age and stage is not a useful
-  biomarker, however significant its p-value.""")
+cuts = np.arange(20, 81, 5)
+def min_p(x):
+    ps = []
+    for c_ in cuts:
+        hi = x > np.percentile(x, c_)
+        ps.append(logrank_test(time[hi], time[~hi], event[hi], event[~hi]).p_value)
+    return min(ps)
+minp = np.array([min_p(X[:, g]) for g in range(1, G)])
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.hist(minp, bins=20, range=(0, 1), color=COLORS["red"]); ax.axhline((G - 1) / 20, ls="--", color="black", label="what valid p-values would give")
+ax.set_xlabel("smallest log-rank p over 13 cut-points (null genes)"); ax.set_ylabel("genes"); ax.legend(fontsize=8)
+ax.set_title(f"{np.mean(minp < 0.05):.0%} of null genes 'significant' at 0.05")
+show(fig, "cutpoint_trap")
 
 # %% [markdown]
-# ## 6b. The same leak, measured where it is visible
+# **What you see.** Instead of a flat histogram, the minimum p-values pile up
+# near 0: several times the nominal 5% of null genes look prognostic. Keep the
+# biomarker continuous, or fix the cut-point in advance and validate it
+# elsewhere.
+#
+# ## 4. RMST and the proportional hazards check
+#
+# The restricted mean survival time (eq. (28.12)),
+# $\mathrm{RMST}(\tau) = \int_0^\tau S(t)\,dt$, is the average survival time up
+# to a horizon $\tau$: the area under the KM curve. It needs no proportional
+# hazards assumption and is in years, which patients understand. The PH
+# assumption itself is checked with scaled Schoenfeld [residuals](../../../glossary.md#residual) (eq. (28.11)).
+#
+# **What this cell does.** Splits at the median of gene 1 (pre-specified),
+# computes RMST to 8 years in each group from the KM step function, and runs
+# the PH test. **Output:** a figure and test results.
 
 # %%
-header("6b. Measuring the selection leak on cohorts with NO prognostic gene")
-
-# Turn the signal off (beta = 0). Any apparent skill from the gene score is
-# now pure leakage, and the reference is the CLINICAL baseline rather than
-# 0.5, because age and stage stay genuinely prognostic.
-REP = 12
-cl, ch, cc = [], [], []
-for i in range(REP):
-    d0, _ = simulate_survival_cohort(n=150, G=200, n_prog=0, beta=0.0,
-                                     seed=3800 + i)
-    g0 = [c for c in d0.columns if c.startswith("G")]
-    kf0 = KFold(5, shuffle=True, random_state=100 + i)
-    r0 = cox_screen(d0, g0)
-    sel0 = list(r0.index[r0["p"] < 0.01]) or list(r0.nsmallest(3, "p").index)
-    a, b, c = [], [], []
-    for tr, te in kf0.split(d0):
-        trd, ted = d0.iloc[tr], d0.iloc[te]
-        # honest: reselect inside the fold
-        fh, sh = build_score(trd, g0)
-        a.append(concordance_index(ted["time"],
-                 -fh.predict_partial_hazard(ted[sh + ["age", "stage"]]),
-                 ted["event"]))
-        # leaky: genes chosen on all the data
-        fl = CoxPHFitter(penalizer=0.1).fit(
-            trd[["time", "event"] + sel0 + ["age", "stage"]],
-            duration_col="time", event_col="event")
-        b.append(concordance_index(ted["time"],
-                 -fl.predict_partial_hazard(ted[sel0 + ["age", "stage"]]),
-                 ted["event"]))
-        # the true ceiling: clinical variables only
-        fc = CoxPHFitter().fit(trd[["time", "event", "age", "stage"]],
-                               duration_col="time", event_col="event")
-        c.append(concordance_index(ted["time"],
-                 -fc.predict_partial_hazard(ted[["age", "stage"]]),
-                 ted["event"]))
-    ch.append(np.mean(a)); cl.append(np.mean(b)); cc.append(np.mean(c))
-ch, cl, cc = np.array(ch), np.array(cl), np.array(cc)
-
-print(f"  {REP} null cohorts (n = 150, 200 genes, NO true prognostic gene):")
-print(f"  {'evaluation':<42}{'mean C':>10}{'beats clinical':>16}")
-print(f"  {'CV, genes selected on ALL data (LEAKY)':<42}{cl.mean():>10.3f}"
-      f"{np.mean(cl > cc):>16.0%}")
-print(f"  {'CV, selection INSIDE each fold (honest)':<42}{ch.mean():>10.3f}"
-      f"{np.mean(ch > cc):>16.0%}")
-print(f"  {'CV, age + stage only (the true ceiling)':<42}{cc.mean():>10.3f}"
-      f"{'-':>16}")
-print(f"\n  leaky  - clinical baseline: {np.mean(cl - cc):+.3f}"
-      f"   <- entirely spurious")
-print(f"  honest - clinical baseline: {np.mean(ch - cc):+.3f}")
-print("""
-  Note the reference is the CLINICAL baseline, not 0.5: age and stage stay
-  prognostic here, so even a gene score built from pure noise inherits their
-  skill. Read the two gaps against it:
-
-    honest CV lands BELOW the clinical baseline. Correct - the noise genes add
-    parameters and no signal, so they cost precision and degrade the model. An
-    honest evaluation is able to say 'these genes make it worse'.
-
-    leaky CV lands ABOVE it. The genes were chosen while looking at the test
-    fold, so the score is scored on the very data that defined it. Select
-    features INSIDE the fold - the same leak as Module 31.""")
+def km_steps(t_, e_):
+    km = KaplanMeierFitter().fit(t_, e_); sf = km.survival_function_
+    return sf.index.values, sf.iloc[:, 0].values
+def rmst(t_, e_, tau):
+    tt, ss = km_steps(t_, e_); tt = np.append(tt[tt < tau], tau); ss = ss[: len(tt) - 1]
+    return np.sum(np.diff(tt) * ss)                                          # area under the step function
+hi = X[:, 0] > np.median(X[:, 0]); tau = 8
+r_hi, r_lo = rmst(time[hi], event[hi], tau), rmst(time[~hi], event[~hi], tau)
+fig, ax = plt.subplots(figsize=(6.5, 4))
+for m_, col, lab, r_ in [(~hi, "blue", "low", r_lo), (hi, "red", "high", r_hi)]:
+    tt, ss = km_steps(time[m_], event[m_]); keep = tt <= tau
+    ax.step(tt[keep], ss[keep], where="post", color=COLORS[col], label=f"gene 1 {lab}: RMST {r_:.2f} y")
+    ax.fill_between(tt[keep], ss[keep], step="post", color=COLORS[col], alpha=0.12)
+ax.set_xlim(0, tau); ax.set_xlabel("years"); ax.set_ylabel("survival probability"); ax.legend(fontsize=8)
+ax.set_title(f"RMST difference to {tau} years: {r_lo - r_hi:.2f} years")
+show(fig, "rmst")
+ph = CoxPHFitter().fit(pd.DataFrame({"gene1": X[:, 0], "T": time, "E": event}), "T", "E")
+from lifelines.statistics import proportional_hazard_test
+print(f"PH test for gene 1 (Schoenfeld residuals): p = {proportional_hazard_test(ph, pd.DataFrame({'gene1': X[:, 0], 'T': time, 'E': event})).p_value[0]:.3f}")
 
 # %% [markdown]
-# ## 7. Immortal time bias
+# **What you see.** Patients with low gene 1 live on average about a year
+# longer within the first 8 years (the gap between shaded areas). The PH test
+# is not significant, as expected: the simulation has proportional hazards.
+#
+# ## 5. Building and validating a risk score
+#
+# **What this cell does.** Splits patients into training (200) and test
+# (100). Selects the 10 genes with the smallest Cox p-values, fits a
+# multivariable Cox model, and computes the C-index (the probability that of
+# two patients the one who dies first has the higher risk score; 0.5 is a
+# coin flip): (a) in the training set, (b) in the test set when genes were
+# selected on everyone (leak), (c) in the test set with selection on training
+# data only. **Output:** a figure.
 
 # %%
-header("7. Immortal time bias and the landmark fix")
-
-rng = np.random.default_rng(3802)
-d2 = d.copy()
-LANDMARK = 2.0
-# "Responders" can only be assessed at the landmark - so a responder must
-# first SURVIVE to it. The label has NO real effect on survival.
-d2["responder"] = ((d2["time"] > LANDMARK) &
-                   (rng.random(len(d2)) < 0.5)).astype(int)
-# A small penalizer keeps the fit stable: `responder` is 0 for everyone who
-# died before the landmark, which is a near-degenerate design.
-cph_bad = CoxPHFitter(penalizer=0.01).fit(
-    d2[["time", "event", "responder"]], duration_col="time", event_col="event")
-land = d2[d2["time"] > LANDMARK].copy()
-land["time"] = land["time"] - LANDMARK
-cph_land = CoxPHFitter(penalizer=0.01).fit(
-    land[["time", "event", "responder"]], duration_col="time", event_col="event")
-print(f"  TRUE effect of 'responder' = NONE (assigned at random)")
-print(f"  naive Cox HR            = {np.exp(cph_bad.params_['responder']):.3f}"
-      f"  (p = {cph_bad.summary.loc['responder','p']:.2e})   <- spurious")
-print(f"  landmark analysis at t={LANDMARK}: HR = "
-      f"{np.exp(cph_land.params_['responder']):.3f}"
-      f"  (p = {cph_land.summary.loc['responder','p']:.3f})   <- corrected")
-print("\n  The bias is structural: to be classified you must survive long")
-print("  enough to be classified. Fix with a landmark analysis or a")
-print("  time-dependent covariate. This is the same 'time zero' problem that")
-print("  target-trial emulation is designed to prevent (Module 32).")
+train = rng.permutation(n) < 200
+def risk_score(sel_rows, fit_rows, eval_rows):
+    ps = np.array([cox_one(X[sel_rows, g], time[sel_rows], event[sel_rows])[1] for g in range(G)]); top10 = np.argsort(ps)[:10]
+    df = pd.DataFrame(X[:, top10], columns=[f"g{g}" for g in top10]); df["T"], df["E"] = time, event
+    f = CoxPHFitter(penalizer=0.01).fit(df[fit_rows], "T", "E")
+    risk = f.predict_partial_hazard(df[eval_rows]).values
+    return concordance_index(time[eval_rows], -risk, event[eval_rows])
+cidx = {"training data\n(same patients)": risk_score(train, train, train),
+        "test, genes chosen\non everyone (leak)": risk_score(np.ones(n, bool), train, ~train),
+        "test, honest": risk_score(train, train, ~train)}
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.bar(list(cidx), list(cidx.values()), color=[COLORS["red"], COLORS["orange"], COLORS["blue"]]); ax.axhline(0.5, ls="--", color="black")
+ax.set_ylim(0.4, 0.9); ax.set_ylabel("C-index"); ax.set_title("Only the honest split tells you what to expect")
+show(fig, "cindex")
 
 # %% [markdown]
-# ## 8. Figure
+# **What you see.** The training C-index is flattering because nine of the ten
+# genes were chosen for fitting noise; the honest test C-index is lower and
+# reflects mostly gene 1. Selecting genes on all patients before splitting
+# leaks too (Module 31).
+#
+# ## 6. Immortal time bias
+#
+# **What this cell does.** Simulates 400 patients whose survival does **not**
+# depend on treatment response. Response happens at a random time; a patient
+# who dies first can never become a "responder". Compares (a) responders versus
+# non-responders from time 0, and (b) a landmark analysis at 1 year: only
+# patients alive at 1 year, classified by response by then, followed from 1
+# year. **Output:** a two-panel figure.
 
 # %%
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
-
-ax = axes[0, 0]
-for lab, m, c in [("low", ~hi, "C0"), ("high", hi, "C1")]:
-    k = KaplanMeierFitter().fit(d.loc[m, "time"], d.loc[m, "event"],
-                                label=f"{top_gene} {lab}")
-    k.plot_survival_function(ax=ax, color=c)
-lr = logrank_test(d.loc[~hi, "time"], d.loc[hi, "time"],
-                  d.loc[~hi, "event"], d.loc[hi, "event"])
-ax.set_title(f"KM by median split (log-rank p = {lr.p_value:.1e})", fontsize=9)
-ax.set_xlabel("time"); ax.set_ylabel("S(t)")
-
-ax = axes[0, 1]
-ax.hist(p_best, bins=25, alpha=0.7, label="'best' cut-point")
-ax.hist(p_cont, bins=25, alpha=0.7, label="continuous Cox")
-ax.axvline(0.05, color="red", ls="--")
-ax.set_xlabel("p-value (genes with NO true effect)")
-ax.set_title("Optimal cut-point bias", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 0]
-vals = [c_apparent, np.mean(c_leaky), np.mean(c_honest), np.mean(c_clin)]
-labs = ["apparent", "leaky CV", "honest CV", "clinical only"]
-ax.bar(range(4), vals, color=["C3", "C1", "C0", "grey"])
-ax.axhline(0.5, color="k", ls="--", label="chance")
-ax.set_xticks(range(4)); ax.set_xticklabels(labs, fontsize=7, rotation=15)
-ax.set_ylabel("C-index"); ax.set_ylim(0.4, 1.0)
-ax.set_title("Eq. (31.4): apparent vs validated", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 1]
-ok = res["p"].notna()
-ax.scatter(res.loc[ok & ~is_prog.reindex(res.index), "logHR"],
-           -np.log10(res.loc[ok & ~is_prog.reindex(res.index), "p"]),
-           s=8, alpha=0.4, color="grey", label="null gene")
-ax.scatter(res.loc[is_prog.reindex(res.index).fillna(False), "logHR"],
-           -np.log10(res.loc[is_prog.reindex(res.index).fillna(False), "p"]),
-           s=40, color="C3", label="truly prognostic")
-ax.set_xlabel("log hazard ratio"); ax.set_ylabel("$-\\log_{10}p$")
-ax.set_title("Cox screen (eq. 28.10)", fontsize=9)
-ax.legend(fontsize=7)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "survival_biomarkers.png"), dpi=110,
-            bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/survival_biomarkers.png")
+n6 = 400
+Td = rng.exponential(1 / 0.2, n6); Tr = rng.exponential(1 / 0.5, n6); Cc = np.full(n6, 10.0)
+t6, e6 = np.minimum(Td, Cc), (Td <= Cc).astype(int)
+resp = Tr < t6                                                          # responded before death/censoring
+land = t6 > 1.0; resp_l = (Tr < 1.0)[land]                             # landmark at 1 year
+fig, axs = plt.subplots(1, 2, figsize=(11, 3.8), sharey=True)
+for ax, (tt, ee, grp, title, off) in zip(axs, [(t6, e6, resp, "From time 0: responders look protected", 0.0),
+                                                (t6[land], e6[land], resp_l, "Landmark at 1 year: no difference", 1.0)]):
+    for g_, col, lab in [(True, "green", "responders"), (False, "grey", "non-responders")]:
+        KaplanMeierFitter().fit(tt[grp == g_] - off, ee[grp == g_], label=lab).plot_survival_function(ax=ax, color=COLORS[col], ci_show=False)
+    p_ = logrank_test(tt[grp] - off, tt[~grp] - off, ee[grp], ee[~grp]).p_value
+    ax.set_title(f"{title}\nlog-rank p = {p_:.2g}", fontsize=10); ax.set_xlabel("years from start of follow-up")
+axs[0].set_ylabel("survival probability")
+show(fig, "immortal_time")
 
 # %% [markdown]
-# # PROBLEMS
-
-# %% [markdown]
-# ### Problem 1: Events, not patients
+# **What you see.** From time 0, responders survive far longer, yet response
+# does nothing here: responders simply had to live long enough to respond.
+# From a landmark, with status fixed at the landmark, the curves overlap.
+# Time-dependent covariates are the other correct approach.
 #
-# Re-run the Cox screen on subsets with 400, 200 and 100 patients, and separately
-# on subsets chosen to have 100, 60 and 30 EVENTS. Which quantity predicts the
-# power better?
+# # Problems
+#
+# ## Problem 1: Events, not patients
+#
+# **Your task.** Schoenfeld's formula gives the number of **events** needed to
+# detect a hazard ratio HR with a 1:1 split:
+# $d = (z_{1-\alpha/2} + z_{1-\beta})^2 / (p(1-p)(\log \mathrm{HR})^2)$ with
+# $p = 0.5$. Compute $d$ for HR = 1.5, $\alpha = 0.05$, [power](../../../glossary.md#power) 0.8.
+#
+# **What you should see.** About 191 events.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# rng_e = np.random.default_rng(9)
-# print(f"  {'subset':<28}{'patients':>10}{'events':>9}{'prognostic found':>19}")
-# for n_sub in [400, 200, 100]:
-#     idx = rng_e.choice(len(d), n_sub, replace=False)
-#     sub = d.iloc[idx]
-#     r = cox_screen(sub, list(is_prog.index[is_prog]))
-#     print(f"  {f'{n_sub} random patients':<28}{n_sub:>10}"
-#           f"{int(sub['event'].sum()):>9}{int((r['p']<0.05).sum()):>19}")
-# # Now hold PATIENTS roughly constant but vary CENSORING so events change.
-# for cs in [20.0, 6.0, 2.5]:
-#     dd, ip = simulate_survival_cohort(n=300, censor_scale=cs, seed=42)
-#     r = cox_screen(dd, list(ip.index[ip]))
-#     print(f"  {f'n=300, censor scale {cs}':<28}{300:>10}"
-#           f"{int(dd['event'].sum()):>9}{int((r['p']<0.05).sum()):>19}")
-#
-# # Power tracks EVENTS, not patients. A large cohort with few events is a small
-# # study. This is why survival trials are powered on the number of events and
-# # why 'events per variable >= 10' is the standard rule of thumb.
+with exercise():
+    za, zb, HR = st.norm.ppf(0.975), st.norm.ppf(0.8), 1.5
+    d_needed = (za + zb) ** 2 / (0.25 * np.log(___) ** 2)
+    print(f"events needed: {d_needed:.0f}")
+## SOLUTION (uncomment to check)
+# za, zb, HR = st.norm.ppf(0.975), st.norm.ppf(0.8), 1.5
+# d_needed = (za + zb) ** 2 / (0.25 * np.log(HR) ** 2)
+# print(f"events needed: {d_needed:.0f}")
 
 # %% [markdown]
-# ### Problem 2: Competing risks
+# **Explanation.** Power depends on events. A cohort of 1,000 patients with 50
+# deaths is a small study.
 #
-# Add a competing cause of death. Compare $1-\mathrm{KM}$ for the event of
-# interest against the cumulative incidence function (eq. 28.13).
+# ## Problem 2: RMST by hand
+#
+# **Your task.** A survival curve is 1 on [0, 1), 0.8 on [1, 3) and 0.5 on
+# [3, 5). Compute RMST(5) (eq. (28.12)).
+#
+# **What you should see.** 3.6 years.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# rng_cr = np.random.default_rng(13)
-# n = 900
-# T1 = rng_cr.exponential(14, n)         # relapse (the event of interest)
-# T2 = rng_cr.exponential(9, n)          # death from another cause
-# Cc = rng_cr.exponential(30, n)
-# obs = np.minimum(np.minimum(T1, T2), Cc)
-# cause = np.where((T1 <= T2) & (T1 <= Cc), 1,
-#                  np.where((T2 < T1) & (T2 <= Cc), 2, 0))
-# t_eval = 10.0
-# km_n = KaplanMeierFitter().fit(obs, (cause == 1).astype(int))
-# naive = 1 - float(km_n.survival_function_at_times(t_eval).iloc[0])
-# def cif(time, cause, k, t_eval):
-#     o = np.argsort(time); time, cause = time[o], cause[o]
-#     S, out = 1.0, 0.0
-#     for ti in np.unique(time[cause > 0]):
-#         n_i = np.sum(time >= ti)
-#         d_k = np.sum((time == ti) & (cause == k))
-#         d_all = np.sum((time == ti) & (cause > 0))
-#         if ti <= t_eval:
-#             out += S * d_k / n_i
-#         S *= (1 - d_all / n_i)
-#     return out
-# truth_risk = np.mean((T1 <= t_eval) & (T1 <= T2))
-# print(f"  at t = {t_eval}:")
-# print(f"    TRUE probability of relapse   = {truth_risk:.4f}")
-# print(f"    1 - Kaplan-Meier (naive)      = {naive:.4f}   <- overestimates")
-# print(f"    cumulative incidence (28.13)  = {cif(obs, cause, 1, t_eval):.4f}")
-#
-# # Treating the competing death as CENSORING asks 'what would the relapse risk
-# # be in a world where nobody died of anything else?' - rarely the clinical
-# # question. Use the CIF for absolute risk, cause-specific hazards for
-# # aetiology, and Fine-Gray for subdistribution modelling.
+with exercise():
+    widths, heights = np.array([1, 2, 2]), np.array([1.0, 0.8, ___])
+    print(f"RMST(5) = {np.sum(widths * heights):.1f} years")
+## SOLUTION (uncomment to check)
+# widths, heights = np.array([1, 2, 2]), np.array([1.0, 0.8, 0.5])
+# print(f"RMST(5) = {np.sum(widths * heights):.1f} years")
 
 # %% [markdown]
-# ### Problem 3: Nonlinear biomarker effects
+# **Explanation.** RMST is the area under the step function: width x height,
+# summed.
 #
-# Fit the top gene with a natural spline in the Cox model and compare to the
-# linear fit. Is the linear assumption adequate?
+# ## Problem 3: Hazard ratios per SD
+#
+# **Your task.** A Cox coefficient is 0.47 per SD of expression. Compute the
+# HR per SD and per 2 SD.
+#
+# **What you should see.** 1.60 and 2.56.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# def ortho_poly(x, degree):
-#     """Orthogonal polynomial basis, the equivalent of R's poly().
-#
-#     A raw basis (x, x^2, x^3) is severely collinear, and a spline basis such
-#     as patsy's cr() or bs() sums to a constant - which a Cox model cannot
-#     absorb, because it has no intercept. Either one makes the Newton-Raphson
-#     step singular and lifelines raises a ConvergenceError.
-#
-#     Orthogonalising fixes both problems, and has a second benefit: the FIRST
-#     column is the linear term, so the polynomial model strictly NESTS the
-#     linear one and a likelihood-ratio test is valid.
-#     """
-#     z = (x - x.mean()) / x.std()
-#     M = np.column_stack([z ** k for k in range(1, degree + 1)])
-#     Q, _ = np.linalg.qr(M - M.mean(0))
-#     return Q
-#
-# DEGREE = 3
-# P = ortho_poly(d[top_gene].values, DEGREE)
-# dp = pd.concat(
-#     [d[["time", "event", "age", "stage"]].reset_index(drop=True),
-#      pd.DataFrame({f"poly{k+1}": P[:, k] for k in range(DEGREE)})], axis=1)
-#
-# # Nested pair: the linear model keeps only poly1.
-# f_lin = CoxPHFitter().fit(dp[["time", "event", "poly1", "age", "stage"]],
-#                           duration_col="time", event_col="event")
-# f_pol = CoxPHFitter().fit(dp, duration_col="time", event_col="event")
-# lr = 2 * (f_pol.log_likelihood_ - f_lin.log_likelihood_)
-# ddf = DEGREE - 1
-# print(f"  linear      partial log-lik = {f_lin.log_likelihood_:.3f}")
-# print(f"  polynomial  partial log-lik = {f_pol.log_likelihood_:.3f}")
-# print(f"  LRT chi2 = {lr:.3f} on {ddf} df, p = {st.chi2.sf(max(lr, 0), ddf):.4f}")
-#
-# # The truth in this simulation IS linear, so the extra curvature terms should
-# # NOT improve the fit significantly - and they do not. That is a negative
-# # control for the method: a test for nonlinearity that fired on linear data
-# # would be useless.
-# #
-# # On real data a significant LRT means the linear hazard assumption is
-# # inadequate. The response is to KEEP the flexible fit and plot it, not to
-# # fall back on dichotomising - which section 4 showed is far worse. A spline
-# # or polynomial says "the risk rises steeply above the median and flattens
-# # again"; a median split says "high versus low" and throws that away.
+with exercise():
+    b3 = 0.47
+    print(f"HR per SD = {np.exp(b3):.2f};  per 2 SD = {np.exp(___ * b3):.2f}")
+## SOLUTION (uncomment to check)
+# b3 = 0.47
+# print(f"HR per SD = {np.exp(b3):.2f};  per 2 SD = {np.exp(2 * b3):.2f}")
 
 # %% [markdown]
+# **Explanation.** Effects multiply on the hazard scale: two SD is $1.6^2$.
+#
 # ## What to take away
 #
-# 1. Count **events**, not patients.
-# 2. Publish the at-risk table with every KM curve.
-# 3. Never dichotomise a biomarker at a data-chosen optimal cut-point.
-# 4. Check PH; switch estimand to RMST when it fails.
-# 5. Select features **inside** the fold, and always report the clinical-only
-#    baseline.
-# 6. Competing risks need the CIF, never $1-\mathrm{KM}$.
+# 1. Show KM curves with at-risk numbers; power depends on events.
+# 2. Screen genes with continuous Cox models and control [FDR](../../../glossary.md#false-discovery-rate).
+# 3. Never report an "optimal" cut-point p-value.
+# 4. Report RMST alongside hazard ratios and check proportional hazards.
+# 5. Validate risk scores on patients not used to build them.
+# 6. Avoid immortal time bias with landmarks or time-dependent covariates.
 #
-# **Next:** `29_gene_set_enrichment.py`
+# **Next:** [Applied 29](29_gene_set_enrichment.ipynb).

@@ -1,362 +1,658 @@
 ---
-title: "Foundations 2 - Probability, independence, and conditional probability"
-output: html_document
+title: "Foundations 2 - Probability, [independence](../../../glossary.md#independence-of-observations), and conditional probability"
+output: html_notebook
 ---
 
-**Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.1)-(0.9)
+# Foundations 2: Probability, independence, and conditional probability
+
+**Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.5)-(0.16)
+([0.4 Probability from scratch](../../../stats.md#04-probability-from-scratch))
 **Assumes:** `F1`.
+
+**Next:** [F3 Distributions](F3_distributions.nb.html).
 
 ## Why you need this
 
-Your sample could have come out otherwise. Probability is the mathematics
-of "could have come out otherwise", which is why it sits underneath every
-p-value, confidence interval and error rate in this course.
+Your [sample](../../../glossary.md#sample) could have come out otherwise: F1 showed a different sample [mean](../../../glossary.md#mean)
+every time. **[Probability](../../../glossary.md#probability)** is the
+mathematics of "could have come out otherwise", and it sits underneath every
+[p-value](../../../glossary.md#p-value), [confidence interval](../../../glossary.md#confidence-interval) and error rate in this course.
 
-You need surprisingly little of it. This module covers all of it.
+## What you will learn
 
-```{r setup, message = FALSE}
-MODULE_NAME <- "F2_probability_basics"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-set.seed(102)
+| Statistics | R |
+|---|---|
+| probability as a long-run frequency | comparisons that give TRUE/FALSE (`x == 1`) |
+| the "or" and "and" rules, and the assumption the "and" rule needs | combining conditions (`&`, `\|`) |
+| [independence](../../../glossary.md#independent-events), the assumption biology breaks most often | the mean of TRUE/FALSE is a proportion |
+| [conditional probability](../../../glossary.md#conditional-probability) and [Bayes' theorem](../../../glossary.md#bayes-theorem) | picking rows that meet a condition |
+| [expected value](../../../glossary.md#expected-value), [variance](../../../glossary.md#variance), and why averaging works | running totals (`cumsum`) |
+
+**Where this fits.** F1 showed that a sample only approximates its
+[population](../../../glossary.md#population). To say how far off it can be we need probability: the rules of
+chance, independence (which pseudoreplication breaks), conditional
+probability, and expected value and variance. F3 turns these rules into
+whole [distributions](../../../glossary.md#distribution).
+
+## 0. Setup
+
+**What this cell does.** Loads the course helpers (explained in F1), creates
+`results/r/F2_probability_basics/` and fixes the random seed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("F2_probability_basics")
+set.seed(1)
 ```
 
 ## 1. A probability is a long-run frequency
 
-```{r longrun}
-header("1. Probability is what happens in the long run")
-flips <- rbinom(20000, 1, 0.5)          # 0 = tails, 1 = heads
-cat(sprintf("  %-26s%20s\n", "after this many flips", "proportion heads"))
-for (n in c(10, 100, 1000, 10000, 20000))
-  cat(sprintf("  %-26s%20.4f\n", format(n, big.mark = ","), mean(flips[1:n])))
-cat("
-  The proportion wanders a lot early on and settles down later. That is all a
-  probability is: the value the proportion settles to.
+"The probability of heads is 0.5" is a claim about what happens if you keep
+flipping, not about the next flip. If you repeat a process $n$ times and the
+[outcome](../../../glossary.md#outcome) $A$ happens $n_A$ times,
 
-  Note what it does NOT tell you - whether the next flip is heads. A
-  probability is a statement about a PROCESS repeated, never about a single
-  outcome. That is exactly the distinction that makes confidence intervals and
-  p-values so easy to misread (F5).\n")
+$$P(A) \approx \frac{n_A}{n} \quad\text{for large } n, \qquad \sum_{\text{all outcomes } o} P(o) = 1$$
+
+where $P(A)$ is the probability of $A$, $n_A$ the number of times it happened
+in $n$ tries, and the second formula (eq. (0.5)) says the probabilities of all
+possible outcomes add up to 1.
+
+**What this cell does.** Flips a fair coin 20,000 times and prints the
+proportion of heads after 10, 100, ... flips.
+**Inputs:** 20,000 random 0s and 1s (1 = heads). **Output:** a table.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `flips[:n]` | `flips[1:n]` | the first `n` values (Python counts from 0, R from 1) |
+| `np.cumsum(x)` | `cumsum(x)` | running total: 1st, 1st+2nd, 1st+2nd+3rd, ... |
+| `np.arange(1, n + 1)` | `1:n` | the numbers 1, 2, ..., n |
+
+```{r flips}
+flips <- rbinom(20000, 1, 0.5)                # 0 = tails, 1 = heads
+checkpoints <- c(10, 100, 1000, 10000, 20000)
+show_table(data.frame(flips_so_far = checkpoints,
+                      proportion_heads = sapply(checkpoints, function(n) mean(flips[1:n]))),
+           digits = 4)
 ```
 
-## 2. The two combining rules, eq. (0.2)-(0.3)
+**What you see.** Early on the proportion can be far from 0.5; later it
+settles. A picture shows this better.
 
-```{r rules}
-header("2. 'or' adds; 'and' multiplies (but only if independent)")
-die <- sample(1:6, 200000, replace = TRUE)
-cat("  OR rule, eq. (0.2) - for outcomes that cannot both happen:\n")
-cat(sprintf("    P(1) = %.4f,  P(2) = %.4f\n", mean(die == 1), mean(die == 2)))
-cat(sprintf("    P(1) + P(2)   = %.4f   <- the rule\n", mean(die == 1) + mean(die == 2)))
-cat(sprintf("    P(1 or 2)     = %.4f   <- simulated\n", mean(die %in% c(1, 2))))
-a <- rbinom(200000, 1, 0.5); b <- rbinom(200000, 1, 0.5)
-cat("\n  AND rule, eq. (0.3) - for INDEPENDENT events:\n")
-cat(sprintf("    P(A heads) = %.4f,  P(B heads) = %.4f\n", mean(a), mean(b)))
-cat(sprintf("    product       = %.4f   <- the rule\n", mean(a)*mean(b)))
-cat(sprintf("    P(both heads) = %.4f   <- simulated\n", mean(a == 1 & b == 1)))
+**What this cell does.** Computes the running proportion after every flip for
+four separate sequences (running total of heads / flips so far) and plots them
+on a log scale so early and late flips both get room. **Output:** one figure.
+
+```{r}
+show_plot("long_run_frequency", function() {
+  plot(NA, xlim = c(1, 20000), ylim = c(0, 1), log = "x", xlab = "number of flips (log scale)",
+       ylab = "proportion of heads so far",
+       main = "Four sequences of coin flips settle on P(heads) = 0.5")
+  for (k in 1:4) {
+    s <- rbinom(20000, 1, 0.5)
+    lines(1:20000, cumsum(s) / (1:20000), col = COL[k], lwd = 1)
+  }
+  abline(h = 0.5, col = COL["red"], lty = 2, lwd = 1.5)
+})
 ```
 
-## 3. Independence, and what happens when it fails
+**What you see.** All four lines wander over the first 100 flips and then
+pinch together around 0.5: that value is the probability. It says nothing about
+the *next* flip. A probability describes a repeated process, never a single
+outcome, which is exactly what makes confidence intervals and p-values easy to
+misread (F5).
 
-```{r independence}
-header("3. When independence fails, multiplying gives the wrong answer")
-## Two coins welded together: they always land the same way. Each is still a
-## perfectly fair coin - P(heads) = 0.5 for each, separately.
-welded <- rbinom(200000, 1, 0.5)
-cc <- welded; dd <- welded
-cat("  Two coins that are NOT independent (they always match):\n")
-cat(sprintf("    P(C heads) = %.4f   <- still a fair coin\n", mean(cc)))
-cat(sprintf("    P(D heads) = %.4f   <- still a fair coin\n", mean(dd)))
-cat(sprintf("    product (what eq. 0.3 would give) = %.4f\n", mean(cc)*mean(dd)))
-cat(sprintf("    P(both heads), actually           = %.4f\n", mean(cc == 1 & dd == 1)))
-cat(sprintf("    the rule is wrong by a factor of  %.1fx\n",
-            mean(cc == 1 & dd == 1)/(mean(cc)*mean(dd))))
-cat("
-  Each coin is individually fair. The rule still fails, because the rule was
-  never about the individual coins - it was about their INDEPENDENCE.
+## 2. "Or" adds
 
-  Now scale that up. This is the whole of pseudoreplication.\n")
+If two outcomes cannot happen together (a die cannot show 1 and 2 at once), the
+chance of one *or* the other is the sum (eq. (0.6)):
 
-## Two designs, both producing 120 numbers:
-##   (a) 120 genuinely independent measurements
-##   (b) 6 mice x 20 cells, where the 20 cells from one mouse share that
-##       mouse's own level - so they are NOT independent of each other.
-N_UNITS <- 6; N_SUB <- 20; SD_UNIT <- 1; SD_CELL <- 1; REPS <- 4000
-indep_means <- numeric(REPS); clust_means <- numeric(REPS)
-clust_naive <- numeric(REPS)
-for (i in seq_len(REPS)) {
-  indep_means[i] <- mean(rnorm(N_UNITS*N_SUB, 0, SD_CELL))
-  mouse_level <- rnorm(N_UNITS, 0, SD_UNIT)
-  cells <- rep(mouse_level, each = N_SUB) + rnorm(N_UNITS*N_SUB, 0, SD_CELL)
-  clust_means[i] <- mean(cells)
-  clust_naive[i] <- sd(cells)/sqrt(N_UNITS*N_SUB)
+$$P(A \text{ or } B) = P(A) + P(B) \qquad \text{(if } A, B \text{ cannot both happen)}$$
+
+where $A$ = "the die shows 1" and $B$ = "the die shows 2", each with
+probability $1/6 \approx 0.167$.
+
+**What this cell does.** Rolls a die 200,000 times and compares the rule with
+the simulated frequency. **Output:** three probabilities.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `die == 1` | `die == 1` | TRUE where the roll is 1, FALSE elsewhere |
+| `np.mean(die == 1)` | `mean(die == 1)` | TRUE counts as 1 and FALSE as 0, so this is the proportion |
+| `(die == 1) \| (die == 2)` | `(die == 1) \| (die == 2)` | TRUE if either is TRUE ("or") |
+
+```{r die}
+die <- sample(1:6, 200000, replace = TRUE)   # whole numbers 1 to 6
+p1 <- mean(die == 1); p2 <- mean(die == 2)
+cat(sprintf("P(1) = %.4f   P(2) = %.4f\n", p1, p2))
+cat(sprintf("P(1) + P(2)        = %.4f   <- the rule\n", p1 + p2))
+cat(sprintf("P(1 or 2) observed = %.4f\n", mean((die == 1) | (die == 2))))
+```
+
+**What you see.** Both are about $2/6 = 0.333$. In the picture "1 or 2" is the
+two red bars together.
+
+**What this cell does.** Plots the proportion of the simulated die rolls
+that show each face, with faces 1 and 2 in red; the dotted line is the
+theoretical 1/6. **Input:** the rolls simulated above. **Output:** a figure.
+
+```{r}
+show_plot("die", function() {
+  barplot(table(die) / length(die), col = c(COL["red"], COL["red"], rep("grey60", 4)),
+          xlab = "die shows", ylab = "proportion of rolls",
+          main = "P(1 or 2) = red + red = 1/6 + 1/6")
+  abline(h = 1 / 6, lty = 3)
+}, width = 6, height = 3.4)
+```
+
+## 3. "And" multiplies, but only for independent events
+
+Two [events](../../../glossary.md#event) are **independent** when knowing one happened tells you nothing
+about the other. Then the chance of both is the product (eq. (0.7)):
+
+$$P(A \text{ and } B) = P(A) \times P(B) \qquad \text{(if } A, B \text{ are independent)}$$
+
+where $A$ = "coin 1 lands heads" and $B$ = "coin 2 lands heads".
+
+**What this cell does.** Flips two separate coins 200,000 times, and then two
+coins *welded together* (they always land the same way). Each coin on its own
+is fair in both cases. It compares the product rule with the observed chance
+of two heads. **Output:** a table, one row per pair.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `(a == 1) & (b == 1)` | `(a == 1) & (b == 1)` | TRUE only if both are TRUE ("and") |
+| `c = a` | `cc <- a` | a second name for the same values (so it always equals `a`) |
+
+```{r coins}
+a <- rbinom(200000, 1, 0.5)                   # coin 1
+b <- rbinom(200000, 1, 0.5)                   # coin 2, flipped separately
+cc <- a                                       # "coin 3" welded to coin 1
+coins <- data.frame(pair = c("two separate coins", "two welded coins"),
+                    P_first_heads = c(mean(a), mean(a)),
+                    P_second_heads = c(mean(b), mean(cc)),
+                    product_rule = c(mean(a) * mean(b), mean(a) * mean(cc)),
+                    P_both_observed = c(mean(a == 1 & b == 1), mean(a == 1 & cc == 1)))
+show_table(coins)
+```
+
+**What you see.** For separate coins the product (0.25) matches. For welded
+coins each coin is still fair, but two heads happen half the time, not a
+quarter: the rule is wrong by a factor of 2. The rule was never about the
+individual coins; it was about their **independence**.
+
+**What this cell does.** For each pair of coins in the table above, compares
+the product-rule prediction $P(A)P(B)$ with the observed proportion of
+double heads. **Output:** a two-panel figure.
+
+```{r}
+show_plot("independence", function() {
+  par(mfrow = c(1, 2))
+  for (i in 1:2) {
+    barplot(c(product_rule = coins$product_rule[i], observed = coins$P_both_observed[i]),
+            col = c("grey60", if (i == 1) COL["blue"] else COL["red"]), ylim = c(0, 0.6),
+            main = coins$pair[i], ylab = "P(both heads)")
+  }
+}, width = 9, height = 3.4)
+```
+
+## 4. Independence at the scale of an experiment
+
+Scale the welded coins up to a real design. Two designs each produce 120
+numbers: **(a)** 120 independent measurements; **(b)** 6 mice x 20 cells, where
+the cells of one mouse share that mouse's level, so they are *not*
+independent. For (b), `stats.md` eq. (0.33) gives the variance of the mean:
+
+$$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n m}\big[1 + (m - 1)\rho\big]$$
+
+where $n = 6$ mice, $m = 20$ cells per mouse, $\sigma^2$ the total variance of
+one measurement, and $\rho$ the
+[intraclass correlation](../../../glossary.md#intraclass-correlation): the
+share of the variance that is between mice. The naive formula $s/\sqrt{nm}$
+drops the bracket, which is the product rule used where independence fails.
+
+**What this cell does.** Repeats each design 4,000 times, keeps each
+experiment's mean, and records what $s/\sqrt{120}$ claims for design (b).
+**Inputs:** SD 1 between mice and SD 1 between cells ($\rho = 0.5$).
+**Output:** the true spread of the mean in each design and the naive claim.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `np.repeat(x, 20)` | `rep(x, each = 20)` | repeat each value 20 times: one mouse level per cell |
+| `for _ in range(REPS):` | `for (r in 1:REPS) {...}` | repeat an experiment `REPS` times |
+
+```{r pseudo}
+N_MICE <- 6; N_CELLS <- 20; REPS <- 4000
+mean_a <- mean_b <- naive_b <- numeric(REPS)
+for (r in 1:REPS) {
+  mean_a[r] <- mean(rnorm(N_MICE * N_CELLS, 0, sqrt(2)))           # same total variance, 2
+  mouse <- rnorm(N_MICE, 0, 1)                                     # one level per mouse
+  cells <- rep(mouse, each = N_CELLS) + rnorm(N_MICE * N_CELLS, 0, 1)
+  mean_b[r] <- mean(cells)
+  naive_b[r] <- sd(cells) / sqrt(N_MICE * N_CELLS)
 }
-cat(sprintf("\n  %-40s%6s%22s\n", "design", "rows", "TRUE SD of the mean"))
-cat(sprintf("  %-40s%6d%22.4f\n", "(a) 120 independent measurements",
-            N_UNITS*N_SUB, sd(indep_means)))
-cat(sprintf("  %-40s%6d%22.4f\n", "(b) 6 mice x 20 cells",
-            N_UNITS*N_SUB, sd(clust_means)))
-cat(sprintf("\n  For design (b), what s/sqrt(120) CLAIMS : %8.4f\n", mean(clust_naive)))
-cat(sprintf("  What the uncertainty actually IS       : %8.4f\n", sd(clust_means)))
-cat(sprintf("  The naive formula is too small by      : %8.1fx\n",
-            sd(clust_means)/mean(clust_naive)))
-cat(sprintf("  Treating the MOUSE as the unit gives   : %8.4f\n",
-            sqrt(SD_UNIT^2 + SD_CELL^2/N_SUB)/sqrt(N_UNITS)))
-cat("
-  Both designs produce 120 numbers. Design (b) is far less informative,
-  because its 120 rows contain only 6 independent facts about the population.
-
-  The naive formula divides by sqrt(120) as if there were 120. The last line
-  treats the mouse as the unit and divides by sqrt(6) instead - and that
-  number matches the truth.
-
-  This is not a subtle effect. In exercise E1 it turns p = 0.06 into
-  p = 2e-12. Independence is not a technicality - it is the load-bearing
-  assumption of applied statistics, and eq. (0.3) is where it enters.\n")
+rho <- 1 / (1 + 1)
+formula <- sqrt(2 / (N_MICE * N_CELLS) * (1 + (N_CELLS - 1) * rho))
+show_table(data.frame(
+  quantity = c("(a) 120 independent: true SD of the mean",
+               "(b) 6 mice x 20 cells: true SD of the mean",
+               "(b) what s / sqrt(120) claims", "(b) eq. (0.33)"),
+  value = c(sd(mean_a), sd(mean_b), mean(naive_b), formula)), digits = 4)
 ```
 
-## 4. Conditional probability, eq. (0.4)
+**What you see.** Both designs have 120 rows, but the mean of (b) is about 3
+times more [variable](../../../glossary.md#variable), exactly as eq. (0.33) predicts, and the naive formula
+reports the precision of (a) for data from (b).
 
-```{r conditional}
-header("4. P(A given B) is not P(B given A)")
+**What this cell does.** Overlays the [histograms](../../../glossary.md#histogram) of experiment means from
+the two designs simulated above, (a) 120 independent values and (b) 6 mice x
+20 cells, and draws the 95% range that the naive formula (treating all 120
+values as independent) claims for (b). **Output:** a figure.
+
+```{r}
+show_plot("pseudoreplication", function() {
+  br <- seq(-1.6, 1.6, length.out = 60)
+  hist(mean_b[abs(mean_b) < 1.6], breaks = br, col = adjustcolor(COL["red"], 0.5), border = NA,
+       ylim = c(0, 400), main = "Same number of rows, very different uncertainty",
+       xlab = "mean of one experiment", ylab = "experiments (of 4000)")
+  hist(mean_a, breaks = br, col = adjustcolor(COL["blue"], 0.6), border = NA, add = TRUE)
+  nb <- mean(naive_b)
+  arrows(-1.96 * nb, 330, 1.96 * nb, 330, code = 3, length = 0.06)
+  text(0, 350, "what the naive 95% range claims for (b)", cex = 0.85)
+  legend("topleft", c("(a) 120 independent", "(b) 6 mice x 20 cells"),
+         fill = adjustcolor(COL[c("blue", "red")], 0.55), border = NA, bty = "n")
+})
+```
+
+**What you see.** The blue histogram (independent data) is narrow; the red one
+(clustered data) is about three times wider. The arrow is the range the naive
+formula would report for red: it fits blue, not red. This is
+[pseudoreplication](../../../glossary.md#pseudoreplication); in exercise E1 it
+turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
+
+## 5. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
+
+$P(A \mid B)$, "the probability of $A$ given $B$", is the probability of $A$
+among only the cases where $B$ happened (eq. (0.8)). Turning it around needs
+**Bayes' theorem** (eq. (0.9)):
+
+$$P(A \mid B) = \frac{P(A \text{ and } B)}{P(B)}, \qquad
+P(A \mid B) = \frac{P(B \mid A)\,P(A)}{P(B)}$$
+
+where $P(A \text{ and } B)$ is the chance both happen and $P(B)$ the overall
+chance of $B$. In a screening test $A$ = "has the disease", $B$ = "tests
+positive"; $P(B \mid A)$ is the **sensitivity**, $P(A)$ the **prevalence**, and
+$P(A \mid B)$ is what a patient with a positive result wants to know.
+
+**What this cell does.** Simulates one million people, 1% with the disease, and
+a test that is 99% sensitive and 95% specific (5% of healthy people test
+positive). It computes both conditional probabilities by selecting rows.
+**Output:** a 2 x 2 table of counts and two probabilities.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `rng.random(N) < 0.01` | `runif(N) < 0.01` | TRUE for about 1% of the N people |
+| `np.where(cond, x, y)` | `ifelse(cond, x, y)` | take `x` where `cond` is TRUE, else `y` |
+| `positive[diseased]` | `positive[diseased]` | only the rows where `diseased` is TRUE |
+| `pd.crosstab(a, b)` | `table(a, b)` | count every combination of two variables |
+
+```{r screening}
 N <- 1000000
 PREVALENCE <- 0.01; SENSITIVITY <- 0.99; SPECIFICITY <- 0.95
 diseased <- runif(N) < PREVALENCE
-positive <- ifelse(diseased, runif(N) < SENSITIVITY, runif(N) < (1 - SPECIFICITY))
-cat(sprintf("  A disease %.0f%% of people have.\n", 100*PREVALENCE))
-cat(sprintf("  A test that is %.0f%% sensitive and %.0f%% specific.\n\n",
-            100*SENSITIVITY, 100*SPECIFICITY))
-cat(sprintf("  %-46s%10s\n", "quantity", "value"))
-cat(sprintf("  %-46s%10.3f\n", "P(test positive | you have it)", mean(positive[diseased])))
-cat(sprintf("  %-46s%10.3f   <- !\n", "P(you have it | test positive)",
-            mean(diseased[positive])))
-cat(sprintf("\n  of %s positive tests, only %s are real cases\n",
-            format(sum(positive), big.mark = ","),
-            format(sum(positive & diseased), big.mark = ",")))
-cat("
-  The test is 99% accurate at detecting the disease, and yet a positive result
-  means you probably do NOT have it. Nothing is wrong with the test. Healthy
-  people vastly outnumber sick ones, so even a small false-positive RATE
-  produces a large NUMBER of false positives.
-
-  This asymmetry - P(A|B) is not P(B|A) - is the most misread idea in
-  statistics, and it is exactly the mistake people make with p-values:
-
-    a p-value is   P(data this extreme | no real effect)
-    people read it P(no real effect | data this extreme)
-
-  Those are as different as the two rows above. F5 returns to this.\n")
+positive <- ifelse(diseased, runif(N) < SENSITIVITY,           # sick: positive 99% of the time
+                             runif(N) < 1 - SPECIFICITY)       # healthy: positive 5% of the time
+print(table(diseased, test_positive = positive))
+p_pos_given_dis <- mean(positive[diseased])
+p_dis_given_pos <- mean(diseased[positive])
+cat(sprintf("\nP(test positive | diseased) = %.3f   (sensitivity)\n", p_pos_given_dis))
+cat(sprintf("P(diseased | test positive) = %.3f   <- what a patient wants to know\n", p_dis_given_pos))
 ```
 
-## 5. Expectation and variance, eq. (0.5)-(0.7)
+**What you see.** The test catches 99% of sick people, yet only about 17% of
+positives are real. Bayes gives the same number:
+$0.99 \times 0.01 / (0.99 \times 0.01 + 0.05 \times 0.99) = 0.167$. Healthy
+people outnumber sick ones 99 to 1, so a 5% false-positive *rate* produces
+many more false positives than true ones:
+
+**What this cell does.** Counts the true positives (ill and test positive)
+and false positives (healthy and test positive) in the simulated screen and
+draws them as bars; the title computes $P(\text{diseased} \mid
+\text{positive}) = \text{TP}/(\text{TP}+\text{FP})$. **Output:** a figure.
+
+```{r}
+show_plot("screening", function() {
+  tp <- sum(positive & diseased); fp <- sum(positive & !diseased)
+  b <- barplot(c(tp, fp), names.arg = c("true positives\n(ill)", "false positives\n(healthy)"),
+               col = c(COL["green"], COL["red"]), ylim = c(0, fp * 1.2),
+               ylab = "people with a positive test",
+               main = sprintf("P(diseased | positive) = %d / %d = %.2f", tp, tp + fp, tp / (tp + fp)))
+  text(b, c(tp, fp) + 2500, format(c(tp, fp), big.mark = ","))
+}, width = 6.5, height = 3.6)
+```
+
+This asymmetry is the p-value mistake (F5): a p-value is
+$P(\text{data this extreme} \mid \text{no effect})$, but people read it as
+$P(\text{no effect} \mid \text{data this extreme})$. Those are as different as
+0.99 and 0.17.
+
+## 6. Expected value and variance
+
+Two numbers summarise a random quantity $X$ (eqs. (0.10)-(0.13)):
+
+$$E[X] = \mu, \qquad \operatorname{Var}(X) = E\big[(X - \mu)^2\big] = \sigma^2, \qquad \sigma = \sqrt{\operatorname{Var}(X)}$$
+
+where $E[\cdot]$ is the [expected value](../../../glossary.md#expected-value)
+(the long-run average), $\mu$ the mean, $\operatorname{Var}(X)$ the variance
+(the long-run average *squared* distance from $\mu$) and $\sigma$ the
+[standard deviation](../../../glossary.md#standard-deviation) in the original
+units.
+
+**What this cell does.** Draws 500,000 values with $\mu = 10$, $\sigma = 3$ and
+computes three "average distances" from the mean, to show why variance
+squares them. **Output:** a table.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `x - MU` | `x - MU` | subtract from every value at once (no loop needed) |
+| `np.abs(x)` | `abs(x)` | absolute value |
+| `x ** 2` | `x^2` | square every value |
 
 ```{r moments}
-header("5. Expectation (where it sits) and variance (how spread out)")
 MU <- 10; SIGMA <- 3
 x <- rnorm(500000, MU, SIGMA)
-cat(sprintf("  %-40s%-24s%10s\n", "quantity", "formula", "value"))
-cat(sprintf("  %-40s%-24s%10.4f\n", "expected value E[X] = mu", "mean of X", mean(x)))
-cat(sprintf("  %-40s%-24s%10.4f\n", "variance = E[(X - mu)^2]",
-            "mean squared distance", mean((x - MU)^2)))
-cat(sprintf("  %-40s%-24s%10.4f\n", "standard deviation", "sqrt(variance)",
-            sqrt(mean((x - MU)^2))))
-cat(sprintf("
-  Why square the distances (eq. 0.6)? Because without squaring, the positives
-  and negatives cancel exactly:
-
-    mean of (X - mu)     = %9.5f   <- always ~0, useless
-    mean of |X - mu|     = %9.5f   <- works, but awkward algebra
-    mean of (X - mu)^2   = %9.5f   <- the variance
-
-  Squaring makes the units wrong (squared grams), so we take the square root
-  at the end and get the STANDARD DEVIATION - a spread in the original units.
-
-  Rule of thumb for a bell-shaped variable: about 68%% of values fall within
-  1 SD of the mean and 95%% within 2 SD. Check it:
-    within 1 SD: %.1f%%
-    within 2 SD: %.1f%%\n",
-  mean(x - MU), mean(abs(x - MU)), mean((x - MU)^2),
-  100*mean(abs(x - MU) < SIGMA), 100*mean(abs(x - MU) < 2*SIGMA)))
+show_table(data.frame(
+  average_of = c("(X - mu)", "|X - mu|", "(X - mu)^2  = variance", "sqrt of the variance = SD"),
+  value = c(mean(x - MU), mean(abs(x - MU)), mean((x - MU)^2), sqrt(mean((x - MU)^2)))),
+  digits = 4)
 ```
 
-## 6. The variance rule that explains everything, eq. (0.9)
+**What you see.** The plain average distance is 0 (positive and negative
+distances cancel). The squared distance gives the variance, 9; its square root,
+3, is the SD. For a bell-shaped variable about 68% of values lie within 1 SD
+and 95% within 2 SD:
 
-```{r varsum}
-header("6. Variances add - for independent things (0.9)")
-n <- 200000
-X <- rnorm(n); Y <- rnorm(n); Z <- X
-cat(sprintf("  %-34s%16s%18s\n", "", "Var(X)+Var(Y)", "Var(X+Y) actual"))
-cat(sprintf("  %-34s%16.4f%18.4f\n", "X, Y independent", var(X) + var(Y), var(X + Y)))
-cat(sprintf("  %-34s%16.4f%18.4f   <- rule fails\n", "X, Z identical (dependent)",
-            var(X) + var(Z), var(X + Z)))
-cat("\n  Now the consequence. Average n independent values and the variance\n")
-cat("  of the average is divided by n, so its SD is divided by sqrt(n):\n\n")
-cat(sprintf("  %-8s%18s%20s%16s\n", "n", "SD of one value", "SD of the average",
-            "sigma/sqrt(n)"))
-for (k in c(1, 4, 16, 64, 256)) {
-  avgs <- replicate(20000, mean(rnorm(k)))
-  cat(sprintf("  %-8d%18.4f%20.4f%16.4f\n", k, 1, sd(avgs), 1/sqrt(k)))
-}
-cat("
-  The last two columns match. That is eq. (0.11), the STANDARD ERROR, and it
-  falls straight out of eq. (0.9).
+**What this cell does.** Draws the histogram of the simulated values (mean
+10, SD 3) and colours those within 1 SD and within 2 SD of the mean; the
+legend gives the fraction inside each band. **Output:** a figure.
 
-  Two consequences worth carrying with you:
-
-    * To halve your uncertainty you must QUADRUPLE your sample. Precision is
-      expensive, and gets more expensive the more you have.
-
-    * The rule required INDEPENDENCE. If your n values are 20 cells from each
-      of 6 mice, the variance does not divide by 120, and dividing by 120
-      anyway is exactly the error in section 3.
-
-  Everything in F4 is this table.\n")
+```{r}
+show_plot("sd_bands", function() {
+  br <- seq(-5, 25, length.out = 90)
+  keep <- x > -5 & x < 25
+  hist(x[keep], breaks = br, col = "grey85", border = NA, main = "mu = 10, sigma = 3",
+       xlab = "x", ylab = "count")
+  hist(x[abs(x - MU) < 2 * SIGMA], breaks = br, col = adjustcolor(COL["orange"], 0.6),
+       border = NA, add = TRUE)
+  hist(x[abs(x - MU) < SIGMA], breaks = br, col = adjustcolor(COL["red"], 0.7), border = NA, add = TRUE)
+  legend("topright", c(sprintf("within 2 SD: %.1f%%", 100 * mean(abs(x - MU) < 2 * SIGMA)),
+                       sprintf("within 1 SD: %.1f%%", 100 * mean(abs(x - MU) < SIGMA))),
+         fill = adjustcolor(COL[c("orange", "red")], 0.65), border = NA, bty = "n")
+})
 ```
 
-## 7. Figure
+## 7. Variances add, for independent things; so averaging works
 
-```{r figure}
-png(file.path(OUT, "probability_basics.png"), width = 1250, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.4, 4.4, 2.6, 1))
-running <- cumsum(flips)/seq_along(flips)
-plot(running, type = "l", log = "x", col = "steelblue", ylim = c(0, 1),
-     xlab = "number of flips", ylab = "proportion heads",
-     main = "A probability is a long-run frequency")
-abline(h = 0.5, col = "firebrick", lty = 2, lwd = 1.5)
-barplot(c(sum(positive & diseased), sum(positive & !diseased)),
-        names.arg = c("true\npositives", "false\npositives"),
-        col = c("seagreen", "firebrick"), ylab = "people testing positive",
-        main = sprintf("P(disease | positive) = %.2f", mean(diseased[positive])))
-ks <- c(1, 2, 4, 8, 16, 32, 64, 128, 256)
-sds <- sapply(ks, function(k) sd(replicate(8000, mean(rnorm(k)))))
-plot(ks, sds, type = "b", pch = 16, log = "xy", col = "steelblue",
-     xlab = "n averaged", ylab = "SD of the average",
-     main = "Eq. (0.9) => eq. (0.11)")
-lines(ks, 1/sqrt(ks), col = "firebrick", lty = 2, lwd = 2)
-legend("bottomleft", c("simulated", "sigma/sqrt(n)"),
-       col = c("steelblue", "firebrick"), lty = c(1, 2), lwd = 2, bty = "n", cex = 0.75)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "probability_basics.png"), "\n")
+The variance of a sum has a covariance term (eq. (0.15)):
+
+$$\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)$$
+
+where $\operatorname{Cov}(X, Y)$, the [covariance](../../../glossary.md#covariance)
+(eq. (0.16)), is 0 when $X$ and $Y$ are independent. Averaging $n$ independent
+values then divides the variance by $n$ (eqs. (0.27)-(0.28)):
+
+$$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n}, \qquad \mathrm{SE}(\bar Y) = \frac{\sigma}{\sqrt n}$$
+
+where $\bar Y$ is the average of $n$ values each with SD $\sigma$, and SE the
+[standard error](../../../glossary.md#standard-error).
+
+**What this cell does.** Checks the sum rule for an independent pair and a
+perfectly dependent pair ($Z$ is a copy of $X$); then averages $k$ independent
+values 20,000 times for each $k$ and compares the SD of the averages with
+$1/\sqrt k$. **Output:** two tables.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `x.var()` | `var(x)` | the variance |
+| `rng.normal(0, 1, (20000, k)).mean(axis=1)` | `rowMeans(matrix(rnorm(20000 * k), ncol = k))` | 20,000 averages of `k` values each (one per row) |
+
+```{r sums}
+X <- rnorm(200000); Y <- rnorm(200000); Z <- X
+show_table(data.frame(pair = c("X, Y independent", "X, Z identical"),
+                      sum_of_variances = c(var(X) + var(Y), var(X) + var(Z)),
+                      variance_of_sum = c(var(X + Y), var(X + Z))))
+ks <- c(1, 4, 16, 64, 256)
+sd_avg <- sapply(ks, function(k) sd(rowMeans(matrix(rnorm(20000 * k), ncol = k))))
+show_table(data.frame(k_values_averaged = ks, SD_of_average = sd_avg,
+                      sigma_over_sqrt_k = 1 / sqrt(ks)), digits = 4)
 ```
 
-# PROBLEMS
+**What you see.** Independent: the variances add (1 + 1 = 2). Identical: the
+sum has variance 4, the extra 2 being the covariance term. In the second table
+the SD of an average matches $1/\sqrt k$; on log-log axes that is a straight
+line:
 
-### Problem 1: The base rate
+**What this cell does.** Plots the simulated SD of an average of $k$ values
+(red dots, computed above) against $k$, with the theoretical curve
+$\sigma/\sqrt{k}$ (blue). Both axes are logarithmic, so the curve becomes a
+straight line. **Output:** a figure.
+
+```{r}
+show_plot("se_vs_n", function() {
+  kk <- exp(seq(log(1), log(256), length.out = 50))
+  plot(kk, 1 / sqrt(kk), type = "l", log = "xy", col = COL["blue"], lwd = 2,
+       xlab = "k values averaged", ylab = "SD of the average",
+       main = "Quadruple the sample, halve the standard error")
+  points(ks, sd_avg, pch = 19, col = COL["red"], cex = 1.3)
+  legend("topright", c("simulated SD of the average", "sigma / sqrt(k)"),
+         col = c(COL["red"], COL["blue"]), pch = c(19, NA), lty = c(NA, 1), lwd = 2, bty = "n")
+}, width = 6.5, height = 3.8)
+```
+
+To halve your uncertainty you must **quadruple** your sample, and the rule
+needs **independence**: 20 cells from each of 6 mice do not divide the
+variance by 120 (section 4).
+
+# Problems
+
+Replace every `.___` and run the cell; the solution is commented out
+below each problem.
+
+## Problem 1: The same test in a different population
+
+The screening figure showed most positives are false at 1% prevalence. Tests
+are often moved from the general population to a high-risk clinic.
+
+**Your task.** Compute $P(\text{diseased} \mid \text{positive})$ for several
+prevalences with the same test (99% sensitive, 95% specific), and plot it.
+
+**Hints.** Reuse the two lines that made `diseased` and `positive` in section
+5, with `prev` in place of 0.01. $P(\text{diseased} \mid \text{positive})$ is
+the proportion of `dis` among rows where `pos` is TRUE.
+
+**What you should see.** The sensitivity column never moves; the last column
+climbs from near 0 to near 1.
 
 ```{r problem1}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# cat(sprintf("  %-14s%18s%18s\n", "prevalence", "P(pos | disease)", "P(disease | pos)"))
-# for (prev in c(0.001, 0.01, 0.10, 0.30, 0.60)) {
+exercise({
+  ppv <- data.frame()
+  for (prev in c(0.001, 0.01, 0.1, 0.3, 0.6)) {
+    dis <- runif(400000) < .___
+    pos <- ifelse(dis, runif(400000) < 0.99, runif(400000) < 0.05)
+    ppv <- rbind(ppv, data.frame(prevalence = prev, P_pos_given_dis = mean(pos[dis]),
+                                 P_dis_given_pos = .___))
+  }
+  show_table(ppv)
+  show_plot("problem1_prevalence", function() {
+    plot(ppv$prevalence, ppv$P_dis_given_pos, type = "b", pch = 19, col = COL["red"], log = "x",
+         xlab = "prevalence", ylab = "P(diseased | positive)", main = "Same test, different populations")
+  }, width = 6, height = 3.6)
+})
+## SOLUTION (uncomment to check)
+# ppv <- data.frame()
+# for (prev in c(0.001, 0.01, 0.1, 0.3, 0.6)) {
 #   dis <- runif(400000) < prev
 #   pos <- ifelse(dis, runif(400000) < 0.99, runif(400000) < 0.05)
-#   cat(sprintf("  %-13.1f%%%18.3f%18.3f\n", 100*prev, mean(pos[dis]), mean(dis[pos])))
+#   ppv <- rbind(ppv, data.frame(prevalence = prev, P_pos_given_dis = mean(pos[dis]),
+#                                P_dis_given_pos = mean(dis[pos])))
 # }
-#
-# ## The middle column never moves: the TEST has not changed. The right column
-# ## swings from almost 0 to almost 1, purely because of how common the disease
-# ## is in the population being tested.
-# ##
-# ## The same test is nearly useless for screening the general population and
-# ## very informative in a high-risk clinic. This is why screening programmes
-# ## target risk groups, and why "the test is 99% accurate" means nothing on
-# ## its own.
-# ##
-# ## The statistical version: your interpretation of a positive RESULT depends
-# ## on how plausible the thing was BEFORE you tested. That is Bayes' theorem,
-# ## and it is why p = 0.04 means something quite different for a
-# ## pre-registered hypothesis than for the 500th gene you looked at.
+# show_table(ppv)
+# show_plot("problem1_prevalence", function() {
+#   plot(ppv$prevalence, ppv$P_dis_given_pos, type = "b", pch = 19, col = COL["red"], log = "x",
+#        xlab = "prevalence", ylab = "P(diseased | positive)", main = "Same test, different populations")
+# }, width = 6, height = 3.6)
 ```
 
-### Problem 2: How much does dependence cost you?
+**Explanation.** The test has not changed, so $P(\text{positive} \mid
+\text{diseased})$ stays 0.99. What changes is how plausible the disease was
+*before* testing: at 0.1% prevalence a positive is almost always false, at 60%
+almost always real. That is Bayes' theorem, and it is why $p = 0.04$ means
+something different for a pre-registered hypothesis than for the 500th gene
+you looked at (Topic 8).
+
+## Problem 2: How much does dependence cost?
+
+Section 4 used one strength of mouse effect. Now vary it.
+
+**Your task.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
+cells and compare the true SD of the mean with the naive $s/\sqrt{120}$.
+
+**Hints.** Mouse levels: `rnorm(6, 0, sd_mouse)`.
+Naive SE of one experiment: sample SD divided by $\sqrt{120}$
+(`sd(y) / sqrt(120)`).
+
+**What you should see.** Ratio 1 with no mouse effect; about 4 with mouse SD
+1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
 
 ```{r problem2}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# n_groups <- 6; per_group <- 20
-# cat(sprintf("  %-12s%8s%18s%20s%14s\n", "group SD", "ICC",
-#             "true SD of mean", "naive s/sqrt(120)", "too small by"))
-# for (sd_group in c(0, 0.3, 0.7, 1.5)) {
-#   tr <- numeric(2000); nv <- numeric(2000)
-#   for (i in 1:2000) {
-#     g <- rnorm(n_groups, 0, sd_group)
-#     y <- rep(g, each = per_group) + rnorm(n_groups*per_group, 0, 1)
-#     tr[i] <- mean(y); nv[i] <- sd(y)/sqrt(length(y))
+exercise({
+  res <- data.frame()
+  for (sd_mouse in c(0, 0.3, 0.7, 1.5)) {
+    truth <- naive <- numeric(2000)
+    for (r in 1:2000) {
+      mouse <- rnorm(6, 0, .___)
+      y <- rep(mouse, each = 20) + rnorm(120, 0, 1)
+      truth[r] <- mean(y)
+      naive[r] <- .___
+    }
+    rho <- sd_mouse^2 / (sd_mouse^2 + 1)
+    res <- rbind(res, data.frame(mouse_SD = sd_mouse, ICC_rho = rho, true_SD = sd(truth),
+                                 naive_SE = mean(naive), too_small_by = sd(truth) / mean(naive),
+                                 design_effect_sqrt = sqrt(1 + 19 * rho)))
+  }
+  show_table(res)
+})
+## SOLUTION (uncomment to check)
+# res <- data.frame()
+# for (sd_mouse in c(0, 0.3, 0.7, 1.5)) {
+#   truth <- naive <- numeric(2000)
+#   for (r in 1:2000) {
+#     mouse <- rnorm(6, 0, sd_mouse)
+#     y <- rep(mouse, each = 20) + rnorm(120, 0, 1)
+#     truth[r] <- mean(y)
+#     naive[r] <- sd(y) / sqrt(120)
 #   }
-#   icc <- sd_group^2/(sd_group^2 + 1)
-#   cat(sprintf("  %-12.1f%8.2f%18.4f%20.4f%13.1fx\n", sd_group, icc,
-#               sd(tr), mean(nv), sd(tr)/mean(nv)))
+#   rho <- sd_mouse^2 / (sd_mouse^2 + 1)
+#   res <- rbind(res, data.frame(mouse_SD = sd_mouse, ICC_rho = rho, true_SD = sd(truth),
+#                                naive_SE = mean(naive), too_small_by = sd(truth) / mean(naive),
+#                                design_effect_sqrt = sqrt(1 + 19 * rho)))
 # }
-#
-# ## With no group effect the two columns agree - the 120 values really are
-# ## independent. As the group effect grows they diverge fast, and the naive
-# ## formula understates the uncertainty several-fold.
-# ##
-# ## The ICC column is the fraction of total variance that lives BETWEEN
-# ## groups. Even an ICC of 0.1 - which sounds negligible - does real damage,
-# ## because the penalty depends on the GROUP SIZE too: it is 1 + (m-1) x ICC,
-# ## the "design effect" of eq. (1.8). With m = 20 cells per mouse, an ICC of
-# ## 0.1 means each mouse contributes about a third of what you thought.
-# ##
-# ## The fix is never a better formula. It is to analyse at the level of the
-# ## unit you randomised (F1, Problem 3) or to model the grouping explicitly
-# ## with a mixed model (Topic 14).
+# show_table(res)
 ```
 
-### Problem 3: Does the rule of thumb survive a skewed variable?
+**Explanation.** With $\rho = 0$ the cells really are independent and the
+naive formula is right. As $\rho$ grows the "too small by" column follows
+$\sqrt{1 + (m - 1)\rho}$, the square root of the
+[design effect](../../../glossary.md#design-effect) (Topic 1, eq. (1.8)). Even
+$\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the level of the
+[unit](../../../glossary.md#unit) (F1, problem 3) or model the grouping with a
+[mixed model](../../../glossary.md#mixed-model) (Topic 14).
+
+## Problem 3: Does the 68-95 rule survive skew?
+
+Gene expression and concentrations are usually right-skewed. Here is such a
+variable:
+
+**What this cell does.** Draws 200,000 values from a [log-normal](../../../glossary.md#log-normal-distribution)
+distribution, a right-skewed shape typical of expression data, and marks the
+mean and the [median](../../../glossary.md#median). **Output:** a figure.
+
+```{r problem3_setup}
+skewed <- rlnorm(200000, log(100), 0.9)
+show_plot("skewed", function() {
+  hist(skewed[skewed < 800], breaks = 80, col = COL["purple"], border = NA,
+       main = "A right-skewed variable (log-normal)", xlab = "expression", ylab = "count")
+  abline(v = mean(skewed), col = COL["red"], lwd = 2)
+  abline(v = median(skewed), col = COL["orange"], lwd = 2, lty = 2)
+  legend("topright", c(sprintf("mean %.0f", mean(skewed)), sprintf("median %.0f", median(skewed))),
+         col = COL[c("red", "orange")], lty = c(1, 2), lwd = 2, bty = "n")
+})
+```
+
+**Your task.** For the [skewed](../../../glossary.md#skewness) variable and its logarithm, compute the fraction
+within 1 SD and 2 SD of the mean, and the fraction below the mean.
+
+**Hint.** "Within 1 SD" is `abs(v - m) < s`; its mean is
+the fraction. "Below the mean" is `v < m`.
+
+**What you should see.** Raw: more than 68% within 1 SD and about two thirds
+below the mean. Logged: 68%, 95% and 50%.
 
 ```{r problem3}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# normal_x <- rnorm(200000, 100, 20)
-# skewed_x <- rlnorm(200000, log(100), 0.9)
-# cat(sprintf("  %-22s%9s%9s%14s%14s%16s\n", "variable", "mean", "median",
-#             "within 1 SD", "within 2 SD", "below the mean"))
-# for (nm in c("normal", "skewed (lognormal)")) {
-#   v <- if (nm == "normal") normal_x else skewed_x
+exercise({
+  res <- data.frame()
+  for (name in c("skewed", "log(skewed)")) {
+    v <- if (name == "skewed") skewed else log(skewed)
+    m <- mean(v); s <- sd(v)
+    res <- rbind(res, data.frame(variable = name, within_1_SD = mean(abs(v - m) < .___),
+                                 within_2_SD = mean(abs(v - m) < 2 * s),
+                                 below_the_mean = mean(.___)))
+  }
+  show_table(res)
+})
+## SOLUTION (uncomment to check)
+# res <- data.frame()
+# for (name in c("skewed", "log(skewed)")) {
+#   v <- if (name == "skewed") skewed else log(skewed)
 #   m <- mean(v); s <- sd(v)
-#   cat(sprintf("  %-22s%9.1f%9.1f%13.1f%%%13.1f%%%15.1f%%\n", nm, m, median(v),
-#               100*mean(abs(v - m) < s), 100*mean(abs(v - m) < 2*s), 100*mean(v < m)))
+#   res <- rbind(res, data.frame(variable = name, within_1_SD = mean(abs(v - m) < s),
+#                                within_2_SD = mean(abs(v - m) < 2 * s),
+#                                below_the_mean = mean(v < m)))
 # }
-# lv <- log(skewed_x); m <- mean(lv); s <- sd(lv)
-# cat("\n  after taking logs of the skewed variable:\n")
-# cat(sprintf("  %-22s%9.1f%9.1f%13.1f%%%13.1f%%%15.1f%%\n", "log(skewed)", m,
-#             median(lv), 100*mean(abs(lv - m) < s), 100*mean(abs(lv - m) < 2*s),
-#             100*mean(lv < m)))
-#
-# ## For the skewed variable the rule of thumb breaks, and note the last
-# ## column: far MORE than half the values sit below the mean. A few large
-# ## values drag the mean above the typical value, so "the average expression"
-# ## is not a description of a typical gene.
-# ##
-# ## Taking logs restores the bell shape, and with it the rule of thumb and the
-# ## entire standard toolkit. This is why expression, concentrations and
-# ## survival times are analysed on a log scale - not tradition, but because
-# ## the log turns multiplicative, skewed variation into additive, symmetric
-# ## variation. Topic 2 covers when a transformation is appropriate and what it
-# ## does to the interpretation of your effect size.
+# show_table(res)
 ```
+
+**Explanation.** On the raw scale about two thirds of values sit *below* the
+mean: a few huge values drag the mean above the typical value. Taking logs
+turns multiplicative, skewed variation into additive, symmetric variation, and
+the rule works again. This is why expression and concentrations are analysed on
+a [log scale](../../../glossary.md#log-transform) (Topic 2).
 
 ## What to take away
 
-1. A probability is a **long-run frequency**, never a statement about one
-   outcome.
+1. A probability is a **long-run frequency** of a repeated process.
 2. "Or" adds; "and" multiplies **only under independence**.
-3. **Independence is the assumption biology breaks**, and eq. (0.3) is
-   where the damage begins.
-4. $P(A \mid B) \neq P(B \mid A)$ - the p-value misreading.
-5. Variance is the average **squared** distance from the mean.
-6. Variances **add for independent things**: which is why averaging works
-   and why $\mathrm{SE} = \sigma/\sqrt{n}$.
+3. **Independence is the assumption biology breaks**: clustered measurements
+   make the naive SE too small by $\sqrt{1 + (m - 1)\rho}$.
+4. $P(A \mid B) \neq P(B \mid A)$: the p-value misreading, and why a
+   99%-sensitive test can give mostly false positives.
+5. Variance is the average **squared** distance from the mean; SD is its root.
+6. Variances **add for independent things**, so $\mathrm{SE} = \sigma/\sqrt n$.
 
-**Next:** `F3_distributions.R`
+**Next:** [F3 Distributions](F3_distributions.nb.html).

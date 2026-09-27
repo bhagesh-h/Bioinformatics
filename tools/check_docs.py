@@ -18,7 +18,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = ["README.md", "stats.md", "CURRICULUM.md", "data/README.md"]
+DOCS = ["README.md", "stats.md", "CURRICULUM.md", "data/README.md", "cheatsheet.md",
+        "glossary.md"]
 fail = []
 
 
@@ -61,9 +62,26 @@ def check_markdown():
         for link in re.findall(r"\]\(([^)#][^)]*)\)", text):
             if link.startswith(("http", "mailto")):
                 continue
-            if not os.path.exists(os.path.join(base, link.split("#")[0])):
+            target = os.path.join(base, link.split("#")[0])
+            if not os.path.exists(target):
                 bad.append(f"{rel}: file link {link} does not exist")
+            elif "#" in link and target.endswith(".md"):
+                anchor = link.split("#", 1)[1]
+                other = open(target, encoding="utf-8").read()
+                if anchor not in {slug(m) for m in re.findall(r"^#{1,6}\s+(.*)$", other, re.M)}:
+                    bad.append(f"{rel}: link {link} points at a heading that does not exist")
     return bad
+
+
+def check_cheatsheet():
+    """cheatsheet.md is generated from stats.md; it must match."""
+    path = os.path.join(ROOT, "cheatsheet.md")
+    before = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_cheatsheet.py")],
+                   check=True, capture_output=True)
+    if open(path, encoding="utf-8").read() != before:
+        return ["cheatsheet.md is stale: run python3 tools/build_cheatsheet.py"]
+    return []
 
 
 def check_site():
@@ -91,6 +109,27 @@ def check_crossref():
         return [f"{n}: cross-reference tables are stale, run "
                 f"python3 tools/build_crossref.py" for n in stale]
     return []
+
+
+def check_glossary_links():
+    """Every glossary term is linked at its first use in each stats.md section
+    and in each module's notebook prose."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/link_glossary.py"),
+                        "--check"], capture_output=True, text=True)
+    out = [r.stdout.strip()] if r.returncode else []
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/link_glossary.py"),
+                        "--modules", "--check"], capture_output=True, text=True)
+    return out + ([r.stdout.strip()] if r.returncode else [])
+
+
+def check_equation_symbols():
+    """Each display equation in stats.md is followed by prose (a 'where' clause
+    or an explanation), never directly by another section heading."""
+    text = open(os.path.join(ROOT, "stats.md"), encoding="utf-8").read()
+    problems = []
+    for m in re.finditer(r"\\tag\{([\d.]+[a-z]?)\}\s*\$\$\n+(#+ )", text):
+        problems.append(f"stats.md: equation ({m.group(1)}) ends a section unexplained")
+    return problems
 
 
 def check_module_numbering():
@@ -127,6 +166,9 @@ for name, fn in [("python compiles", check_python),
                  ("markdown links", check_markdown),
                  ("module numbering", check_module_numbering),
                  ("cross-reference tables", check_crossref),
+                 ("glossary links", check_glossary_links),
+                 ("equations explained", check_equation_symbols),
+                 ("cheat sheet in sync", check_cheatsheet),
                  ("site in sync", check_site)]:
     problems = fn()
     print(f"{'ok  ' if not problems else 'FAIL'}  {name}"

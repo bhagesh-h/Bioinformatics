@@ -11,566 +11,320 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Applied 29: Functional enrichment and pathway statistics
 #
 # **Curriculum link:** `stats.md` -> Topic 29, equations (29.1)-(29.5)
-# **Core modules used:** 01 (design effect!), 08 (multiplicity), 20
+# ([Topic 29](../../../stats.md#topic-29-functional-enrichment-and-pathway-statistics))
+# **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 07 ([permutation](../../../glossary.md#permutation-test)), 08 (multiplicity), 20 (differential expression)
+#
+# **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.ipynb).
 #
 # ## Dataset card
 #
 # | | |
 # |---|---|
-# | **Real analogue** | MSigDB Hallmark / GO-BP sets applied to an RNA-seq result |
-# | **Input** | The full ranked statistic vector, plus gene->set membership |
-# | **Key threats** | Wrong universe, threshold loss, **inter-gene correlation**, detectability bias |
-# | **Here** | Simulated with correlated gene modules and a known enriched set |
+# | **Real analogue** | MSigDB Hallmark or GO sets applied to an RNA-seq comparison |
+# | **Here** | 2,000 genes, 10 vs 10 samples, 20 [gene sets](../../../glossary.md#gene-set-and-enrichment) of 50 genes; 2 sets truly changed; 6 sets co-regulated but unchanged |
 #
-# ## The single most important fact
+# **The single most important fact.** Genes in a pathway are correlated, so
+# they are not independent evidence. Tests that assume [independence](../../../glossary.md#independence-of-observations) find
+# "enriched" pathways in pure noise.
 #
-# Genes in a pathway are **co-regulated**, so they are not independent draws.
-# The variance of a set-level statistic is inflated by the *same* design effect
-# that clustered cells produce (eq. 1.8 = eq. 29.5). Ignoring it is the main
-# source of false pathway discoveries.
+# ## What you will learn
+#
+# | Statistics | Python |
+# |---|---|
+# | over-representation analysis, eq. (29.1), and the universe | `st.hypergeom` |
+# | self-contained versus competitive nulls, eq. (29.2)-(29.3) | permuting samples versus genes |
+# | the inter-gene [correlation](../../../glossary.md#correlation) [VIF](../../../glossary.md#variance-inflation-factor), eq. (29.5) | simulation of a test's error rate |
+# | the GSEA running-sum enrichment score, eq. (29.4) | cumulative sums |
+# | detectability [bias](../../../glossary.md#bias) | [power](../../../glossary.md#power) by gene length |
+#
+# **Where this fits.** Differential expression (Applied 20) produces a gene
+# list; enrichment asks which pathways it points to. The key statistical issue
+# is the design effect of Module 01 again, now among correlated genes.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import math
-import os
-import warnings
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-warnings.filterwarnings("ignore")
-
-MODULE_NAME = "29_gene_set_enrichment"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("29_gene_set_enrichment")
+rng = np.random.default_rng(29)
 
 # %% [markdown]
-# ## 1. Simulate expression with correlated modules and gene sets
-
-# %%
-header("1. A differential-expression result with CORRELATED gene sets")
-
-def simulate_for_enrichment(G=2000, n_per=8, n_sets=60, set_size=40,
-                            n_true_sets=2, effect=1.7, rho=0.45, seed=0):
-    """Genes live in correlated modules; gene sets are drawn over those modules.
-
-    `rho` is the within-module correlation - the parameter that drives the
-    variance inflation of eq. (29.5).
-    """
-    rng = np.random.default_rng(seed)
-    genes = [f"G{i:04d}" for i in range(G)]
-
-    # Modules of co-regulated genes.
-    module_size = set_size
-    n_modules = G // module_size
-    module_of = np.repeat(np.arange(n_modules), module_size)[:G]
-
-    # Gene sets: the first `n_true_sets` align exactly with modules 0,1.
-    sets = {}
-    for s in range(n_true_sets):
-        sets[f"SET_TRUE_{s}"] = [genes[i] for i in np.where(module_of == s)[0]]
-    for s in range(n_sets - n_true_sets):
-        if s < (n_sets - n_true_sets) // 2:
-            # HALF the null sets are also COHERENT (drawn from one module),
-            # which is what real pathways look like.
-            m = rng.integers(n_true_sets, n_modules)
-            members = np.where(module_of == m)[0]
-        else:
-            # The other half are random gene collections (incoherent).
-            members = rng.choice(G, module_size, replace=False)
-        sets[f"SET_null_{s}"] = [genes[i] for i in members]
-
-    # Expression: shared module factor induces within-module correlation rho.
-    n = 2 * n_per
-    group = np.r_[np.zeros(n_per), np.ones(n_per)]
-    X = np.empty((G, n))
-    for m in range(n_modules):
-        idx = np.where(module_of == m)[0]
-        f = rng.normal(0, 1, n)                        # module factor
-        X[idx] = (np.sqrt(rho) * f[None, :]
-                  + np.sqrt(1 - rho) * rng.normal(0, 1, (len(idx), n)))
-
-    # TRUE effect: only the genes of modules 0 and 1 respond.
-    true_de = np.zeros(G, bool)
-    for s in range(n_true_sets):
-        idx = np.where(module_of == s)[0]
-        true_de[idx] = True
-        X[idx] += effect * group[None, :]
-
-    # Detectability: expression level predicts power (long/high genes win).
-    expr_level = np.exp(rng.normal(0, 1.0, G))
-    noise_scale = 1.0 / np.sqrt(1 + expr_level / 2)
-    X = X * noise_scale[:, None]
-
-    res = st.ttest_ind(X[:, group == 0], X[:, group == 1], axis=1)
-    stats = pd.DataFrame({
-        "t": -res.statistic, "p": res.pvalue,
-        "padj": st.false_discovery_control(res.pvalue),
-        "expr_level": expr_level, "true_de": true_de,
-        "module": module_of}, index=genes)
-    true_sets = [f"SET_TRUE_{s}" for s in range(n_true_sets)]
-    return stats, sets, true_sets, X, group
-
-
-stats, gene_sets, TRUE_SETS, X, group = simulate_for_enrichment(seed=3901)
-print(f"  {len(stats)} genes, {len(gene_sets)} gene sets of "
-      f"{len(next(iter(gene_sets.values())))} genes each")
-print(f"  truly enriched sets: {TRUE_SETS}")
-print(f"  genes with a true effect: {int(stats['true_de'].sum())}")
-print(f"  genes significant at FDR 5%: {int((stats['padj'] < 0.05).sum())}")
-
-# Verify the induced inter-gene correlation.
-for label, sname in [("TRUE set", TRUE_SETS[0]),
-                     ("coherent null set", "SET_null_0"),
-                     ("random null set", f"SET_null_{len(gene_sets)-3}")]:
-    idx = [g for g in gene_sets[sname] if g in stats.index]
-    sub = X[[stats.index.get_loc(g) for g in idx]]
-    C = np.corrcoef(sub)
-    off = ~np.eye(len(C), dtype=bool)
-    print(f"  mean inter-gene correlation, {label:<20}: {C[off].mean():+.3f}")
-
-# %% [markdown]
-# ## 2. Over-representation analysis, eq. (29.1)
+# ## 1. Expression with co-regulated gene sets
 #
-# $$\Pr(X\ge k)=\sum_{x\ge k}\frac{\binom{K}{x}\binom{N-K}{n-x}}{\binom{N}{n}}$$
+# **What this cell does.** Simulates 2,000 genes x 20 samples (10 per group).
+# Gene sets are blocks of 50 genes. Sets 1-2: 20 of their genes shift by 0.8 SD
+# in group 2 (real enrichment). Sets 3-8: genes share a common factor
+# (correlation about 0.3) but do not change (co-regulated nulls). Other sets:
+# independent, unchanged. Computes a t statistic per gene and each set's mean
+# inter-gene correlation. **Output:** a figure.
 
 # %%
-header("2. ORA and the three ways it goes wrong (29.1)")
-
-def ora(sig_genes, gene_sets, universe):
-    """stats.md eq. (29.1): hypergeometric over-representation."""
-    universe = set(universe)
-    sig = set(sig_genes) & universe
-    N, n = len(universe), len(sig)
-    rows = []
-    for name, members in gene_sets.items():
-        S = set(members) & universe
-        K = len(S)
-        k = len(S & sig)
-        if K == 0:
-            continue
-        p = st.hypergeom.sf(k - 1, N, K, n)
-        rows.append({"set": name, "k": k, "K": K, "n": n, "N": N, "p": p})
-    r = pd.DataFrame(rows).set_index("set")
-    r["padj"] = st.false_discovery_control(r["p"].values)
-    return r
-
-
-sig = stats.index[stats["padj"] < 0.05]
-tested_universe = stats.index                      # genes actually TESTED
-genome_universe = list(stats.index) + [f"UNTESTED{i}" for i in range(6000)]
-
-r_correct = ora(sig, gene_sets, tested_universe)
-r_wrong_universe = ora(sig, gene_sets, genome_universe)
-
-def summarise(r, label):
-    rej = r["padj"] < 0.05
-    tp = int(rej.reindex(TRUE_SETS).fillna(False).sum())
-    print(f"  {label:<44}{rej.sum():>8}{tp:>6}{rej.sum()-tp:>6}")
-
-
-print(f"  {'analysis':<44}{'sig sets':>8}{'TP':>6}{'FP':>6}")
-summarise(r_correct, "universe = genes actually TESTED")
-summarise(r_wrong_universe, "universe = whole 'genome' (WRONG)")
-print("\n  Inflating the universe with genes that were never testable makes")
-print("  every overlap look surprising. The universe must be the set of genes")
-print("  that COULD have been detected and tested.")
-
-# Threshold sensitivity - ORA throws away the ranking.
-print(f"\n  ORA depends entirely on an arbitrary threshold:")
-print(f"  {'FDR cutoff':>12}{'genes in list':>15}{'sig sets':>11}{'TRUE found':>13}")
-for cut in [0.001, 0.01, 0.05, 0.10, 0.25]:
-    s2 = stats.index[stats["padj"] < cut]
-    r2 = ora(s2, gene_sets, tested_universe)
-    rej = r2["padj"] < 0.05
-    print(f"  {cut:>12.3f}{len(s2):>15}{rej.sum():>11}"
-          f"{int(rej.reindex(TRUE_SETS).fillna(False).sum()):>13}")
-print("  A gene at q = 0.051 contributes nothing; one at q = 0.049 contributes")
-print("  fully. That discontinuity is why RANKED methods are preferred.")
+G, n, m = 2000, 20, 50; grp = np.repeat([0, 1], 10); nsets = 20
+sets = [np.arange(k * m, (k + 1) * m) for k in range(nsets)]
+def simulate(shift=True, rho=0.3):
+    E = rng.normal(size=(n, G))
+    for k in range(2, 8):                                                 # co-regulated sets
+        E[:, sets[k]] = np.sqrt(rho) * rng.normal(size=(n, 1)) + np.sqrt(1 - rho) * E[:, sets[k]]
+    if shift:
+        for k in (0, 1):
+            E[np.ix_(grp == 1, sets[k][:20])] += 0.8
+    return E
+E = simulate()
+tstat = st.ttest_ind(E[grp == 1], E[grp == 0], axis=0).statistic
+def mean_corr(Eg):
+    C = np.corrcoef(Eg.T); return C[np.triu_indices(len(C), 1)].mean()
+rbar = np.array([mean_corr(E[np.ix_(grp == 0, s)]) for s in sets])      # within-group, so the shift does not count
+kind = np.array(["changed"] * 2 + ["co-regulated null"] * 6 + ["independent null"] * 12)
+colmap = {"changed": COLORS["red"], "co-regulated null": COLORS["orange"], "independent null": COLORS["grey"]}
+fig, ax = plt.subplots(figsize=(8, 3.4))
+ax.bar(range(1, nsets + 1), rbar, color=[colmap[k] for k in kind])
+for k, c in colmap.items():
+    ax.bar(0, 0, color=c, label=k)
+ax.set_xlabel("gene set"); ax.set_ylabel("mean inter-gene correlation"); ax.legend(fontsize=8); ax.set_xticks(range(1, nsets + 1))
+ax.set_title("Some sets are co-regulated")
+show(fig, "set_correlation")
 
 # %% [markdown]
-# ## 3. Competitive vs self-contained nulls, eq. (29.2)-(29.3)
-
-# %%
-header("3. Two different null hypotheses (29.2)-(29.3)")
-
-print("""  SELF-CONTAINED (29.2): 'no gene in this set is associated'
-      -> permute SAMPLE labels. Answers: is anything happening here at all?
-  COMPETITIVE   (29.3): 'genes in this set are no more associated than
-                         genes outside it'
-      -> permute GENE labels. Answers: is this set special relative to the
-         rest of the transcriptome?
-
-  They can disagree. If a treatment shifts the whole transcriptome, a
-  self-contained test is significant for nearly every set while a competitive
-  test is significant for almost none. State which you mean.""")
-
-def self_contained_test(stats_t, members, X, group, n_perm=199, seed=0):
-    """Permute SAMPLE labels; statistic = mean |t| in the set."""
-    rng = np.random.default_rng(seed)
-    idx = [stats_t.index.get_loc(g) for g in members if g in stats_t.index]
-    obs = np.mean(np.abs(stats_t["t"].values[idx]))
-    null = []
-    for _ in range(n_perm):
-        gp = rng.permutation(group)
-        r = st.ttest_ind(X[idx][:, gp == 0], X[idx][:, gp == 1], axis=1)
-        null.append(np.mean(np.abs(np.nan_to_num(r.statistic))))
-    return (1 + np.sum(np.array(null) >= obs)) / (n_perm + 1)
-
-
-def competitive_test_naive(stats_t, members):
-    """Permute GENE labels implicitly: a t-test of in-set vs out-of-set stats.
-
-    This is the NAIVE competitive test - it assumes genes are independent.
-    """
-    inset = stats_t.loc[[g for g in members if g in stats_t.index], "t"].values
-    outset = stats_t.loc[~stats_t.index.isin(members), "t"].values
-    return st.ttest_ind(inset, outset, equal_var=False).pvalue
-
-
-rows = []
-for name, members in list(gene_sets.items())[:14]:
-    rows.append({
-        "set": name,
-        "self_contained": self_contained_test(stats, members, X, group,
-                                              n_perm=99, seed=1),
-        "competitive_naive": competitive_test_naive(stats, members),
-        "is_true": name in TRUE_SETS})
-cmp_df = pd.DataFrame(rows).set_index("set")
-print(f"\n  {'set':<16}{'self-contained p':>18}{'competitive p':>16}{'truth':>8}")
-for name, r in cmp_df.iterrows():
-    print(f"  {name:<16}{r['self_contained']:>18.4f}"
-          f"{r['competitive_naive']:>16.2e}{'TRUE' if r['is_true'] else '-':>8}")
-
-# %% [markdown]
-# ## 4. Inter-gene correlation, eq. (29.5): THE key correction
+# **What you see.** Sets 3-8 have a mean within-set correlation around 0.3;
+# the others are near 0. Correlation is estimated within one group so that the
+# real shift in sets 1-2 does not inflate it.
 #
-# $$\mathrm{VIF}=1+(m-1)\bar\rho$$
+# ## 2. Over-representation analysis and the universe
 #
-# **This is the same formula as eq. (1.8).** Correlated units: cells in a
-# donor, or genes in a pathway: inflate variance identically.
+# With $N$ genes in the universe, $K$ in the set, $n$ in the significant list
+# and $k$ in the overlap (eq. (29.1)):
+#
+# $$\Pr(X=k) = \frac{\binom{K}{k}\binom{N-K}{n-k}}{\binom{N}{n}},\qquad p = \Pr(X\ge k)$$
+#
+# The universe must be the genes that **could have been detected and tested**.
+# A larger $N$ lowers the expected overlap $nK/N$ and makes every overlap look
+# more surprising.
+#
+# **What this cell does.** Takes genes with $|t| > 2.1$ ($p < 0.05$) as the
+# list, and computes ORA [p-values](../../../glossary.md#p-value) with the correct universe (2,000 tested
+# genes) and with a genome-sized one (20,000). **Output:** a figure.
 
 # %%
-header("4. CAMERA: dividing out the inter-gene correlation (29.5)")
-
-def mean_inter_gene_correlation(X, idx):
-    """Estimate rho-bar from the residual expression of the set's genes."""
-    sub = X[idx]
-    if len(sub) < 2:
-        return 0.0
-    C = np.corrcoef(sub)
-    off = ~np.eye(len(C), dtype=bool)
-    return float(np.nanmean(C[off]))
-
-
-def camera_test(stats_t, members, X):
-    """stats.md eq. (29.5): a competitive test with the VIF divided out.
-
-    This is the essential idea of limma::camera - estimate the mean pairwise
-    correlation among the set's genes and inflate the variance of the set-level
-    statistic by 1 + (m-1)*rho_bar before computing the p-value.
-    """
-    names = [g for g in members if g in stats_t.index]
-    idx = [stats_t.index.get_loc(g) for g in names]
-    m = len(idx)
-    inset = stats_t["t"].values[idx]
-    mask = np.ones(len(stats_t), bool); mask[idx] = False
-    outset = stats_t["t"].values[mask]
-
-    rho_bar = mean_inter_gene_correlation(X, idx)
-    vif = max(1.0 + (m - 1) * rho_bar, 1e-6)           # eq. (29.5)
-
-    n1, n2 = m, len(outset)
-    s2 = ((n1 - 1) * inset.var(ddof=1) + (n2 - 1) * outset.var(ddof=1)) / (n1 + n2 - 2)
-    # The in-set mean's variance is inflated by the VIF.
-    se = np.sqrt(s2 * (vif / n1 + 1.0 / n2))
-    tstat = (inset.mean() - outset.mean()) / se
-    p = 2 * st.t.sf(abs(tstat), n1 + n2 - 2)
-    return p, rho_bar, vif
-
-
-rows = []
-for name, members in gene_sets.items():
-    p_naive = competitive_test_naive(stats, members)
-    p_cam, rho_bar, vif = camera_test(stats, members, X)
-    rows.append({"set": name, "p_naive": p_naive, "p_camera": p_cam,
-                 "rho_bar": rho_bar, "vif": vif, "is_true": name in TRUE_SETS})
-cam = pd.DataFrame(rows).set_index("set")
-cam["padj_naive"] = st.false_discovery_control(cam["p_naive"].values)
-cam["padj_camera"] = st.false_discovery_control(cam["p_camera"].values)
-
-print(f"  {'method':<40}{'sig sets':>10}{'TP':>6}{'FP':>6}{'FDP':>8}")
-for col, lab in [("padj_naive", "naive competitive (independence)"),
-                 ("padj_camera", "CAMERA-style, VIF divided out (29.5)")]:
-    rej = cam[col] < 0.05
-    tp = int((rej & cam["is_true"]).sum()); fp = int((rej & ~cam["is_true"]).sum())
-    print(f"  {lab:<40}{rej.sum():>10}{tp:>6}{fp:>6}"
-          f"{fp/max(rej.sum(),1):>8.3f}")
-
-print(f"\n  {'set type':<26}{'mean rho-bar':>15}{'mean VIF':>11}"
-      f"{'sqrt(VIF)':>12}")
-coherent = cam.index.str.contains("TRUE") | \
-           cam.index.isin([f"SET_null_{s}" for s in range((len(gene_sets)-2)//2)])
-for lab, m in [("coherent (one module)", coherent), ("random gene collections", ~coherent)]:
-    print(f"  {lab:<26}{cam.loc[m,'rho_bar'].mean():>15.3f}"
-          f"{cam.loc[m,'vif'].mean():>11.2f}"
-          f"{np.sqrt(cam.loc[m,'vif'].mean()):>12.2f}")
-
-print("\n  If CAMERA finds fewer sets than the naive test, that is the point,")
-print("  not a defect - it is removing sets whose apparent significance came")
-print("  from within-set correlation rather than from signal. It IS more")
-print("  conservative, and with a strong VIF it can lose genuinely enriched")
-print("  sets too; report both the correlation estimate and the corrected p.")
-print("\n  Coherent sets - the ones that look like real pathways - carry a large")
-print("  VIF. The naive test treats their 40 genes as 40 independent pieces of")
-print("  evidence when they are closer to one. Dividing the VIF out is why")
-print("  CAMERA controls the error rate where the naive test does not.")
-print("\n  Note this is EXACTLY eq. (1.8) from Module 01. Correlated units")
-print("  inflate variance the same way whether they are cells in a donor or")
-print("  genes in a pathway.")
+sig = np.abs(tstat) > 2.1
+def ora_p(N_univ):
+    return np.array([st.hypergeom.sf(np.sum(sig[s]) - 1, N_univ, m, sig.sum()) for s in sets])   # P(X >= k)
+p_ok, p_big = ora_p(G), ora_p(20000)
+fig, ax = plt.subplots(figsize=(8, 3.6))
+ax.bar(np.arange(1, nsets + 1) - 0.2, -np.log10(p_ok), 0.4, color=[colmap[k] for k in kind], label="universe = 2,000 tested genes")
+ax.bar(np.arange(1, nsets + 1) + 0.2, -np.log10(p_big), 0.4, color="none", edgecolor="black", label="universe = 20,000 genes")
+ax.axhline(-np.log10(0.05 / nsets), ls="--", color=COLORS["blue"], label="Bonferroni over 20 sets")
+ax.set_xlabel("gene set"); ax.set_ylabel("-log10 ORA p"); ax.legend(fontsize=8); ax.set_xticks(range(1, nsets + 1))
+ax.set_title("A too-large universe makes everything look enriched")
+show(fig, "ora_universe")
 
 # %% [markdown]
-# ## 5. A ranked enrichment score, eq. (29.4)
+# **What you see.** With the correct universe the two changed sets stand out.
+# With a 20,000-gene universe every set with a few significant genes looks
+# enriched, just from the arithmetic of (29.1).
+#
+# ## 3. Correlation breaks the naive competitive test
+#
+# Two different nulls (eq. (29.2)-(29.3)):
+# $H_0^{\text{self}}$: no gene in the set is associated with the phenotype;
+# $H_0^{\text{comp}}$: genes in the set are no more associated than genes
+# outside it. A naive competitive test treats the set's $m$ statistics as
+# independent: $z = \sqrt m\,(\bar t_S - \bar t)/s_t$, with $\bar t_S$ the set's
+# mean $t$, $\bar t$ and $s_t$ the mean and SD over all genes. Correlation
+# inflates the [variance](../../../glossary.md#variance) of $\bar t_S$ by (eq. (29.5))
+#
+# $$\mathrm{VIF} = 1 + (m-1)\bar\rho$$
+#
+# where $\bar\rho$ is the mean inter-gene correlation; CAMERA divides by
+# $\sqrt{\mathrm{VIF}}$.
+#
+# **What this cell does.** 200 simulated studies with **no** real change. For
+# each, tests the 6 co-regulated sets and 12 independent sets with the naive
+# $z$ and the VIF-corrected $z$ (with $\bar\rho$ estimated within groups), and
+# records the false positive rate at 0.05. **Output:** a figure.
 
 # %%
-header("5. GSEA-style running enrichment score (29.4)")
-
-def enrichment_score(ranked_genes, members, weights=None, w=1.0):
-    """stats.md eq. (29.4). Returns the running sum and its extreme value."""
-    members = set(members)
-    N = len(ranked_genes)
-    in_set = np.array([g in members for g in ranked_genes])
-    N_S = in_set.sum()
-    if N_S == 0 or N_S == N:
-        return np.zeros(N), 0.0
-    r = np.abs(weights) ** w if weights is not None else np.ones(N)
-    N_R = r[in_set].sum()
-    step = np.where(in_set, r / N_R, -1.0 / (N - N_S))
-    running = np.cumsum(step)
-    es = running[np.argmax(np.abs(running))]
-    return running, float(es)
-
-
-def gsea_test(stats_t, members, n_perm=499, seed=0, w=1.0):
-    """Normalised ES with a GENE-label permutation null (competitive)."""
-    rng = np.random.default_rng(seed)
-    order = np.argsort(-stats_t["t"].values)
-    ranked = stats_t.index.values[order]
-    wts = stats_t["t"].values[order]
-    _, es = enrichment_score(ranked, members, wts, w)
-    m = len([g for g in members if g in stats_t.index])
-    null = []
-    for _ in range(n_perm):
-        fake = rng.choice(ranked, m, replace=False)
-        _, e = enrichment_score(ranked, fake, wts, w)
-        null.append(e)
-    null = np.array(null)
-    side = null[null >= 0] if es >= 0 else null[null < 0]
-    p = (1 + np.sum(np.abs(side) >= abs(es))) / (len(side) + 1) if len(side) else 1.0
-    nes = es / np.mean(np.abs(side)) if len(side) else np.nan
-    return es, nes, p
-
-
-print(f"  {'set':<16}{'ES':>9}{'NES':>9}{'p (gene perm)':>16}{'truth':>8}")
-gsea_rows = []
-for name in list(gene_sets)[:10]:
-    es, nes, p = gsea_test(stats, gene_sets[name], n_perm=299, seed=2)
-    gsea_rows.append({"set": name, "ES": es, "NES": nes, "p": p,
-                      "is_true": name in TRUE_SETS})
-    print(f"  {name:<16}{es:>9.3f}{nes:>9.3f}{p:>16.4f}"
-          f"{'TRUE' if name in TRUE_SETS else '-':>8}")
-
-print("\n  The ES walks the ranked list, so no threshold is needed and the")
-print("  magnitude of each statistic contributes (w=1). But note: this")
-print("  GENE-label permutation is a COMPETITIVE null that still assumes genes")
-print("  are exchangeable - i.e. it does NOT fix the correlation problem of")
-print("  section 4. GSEA's sample-permutation variant does, at the cost of")
-print("  needing enough samples to permute (with n=3 per group there are only")
-print(f"  {math.comb(6, 3)} distinct splits, so the minimum p-value is "
-      f"{1/math.comb(6, 3):.3f}).")
+def set_tests(E_):
+    t_ = st.ttest_ind(E_[grp == 1], E_[grp == 0], axis=0).statistic; mu_, sd_ = t_.mean(), t_.std()
+    out = []
+    for s in sets:
+        z = np.sqrt(m) * (t_[s].mean() - mu_) / sd_
+        r_ = np.mean([mean_corr(E_[np.ix_(grp == g_, s)]) for g_ in (0, 1)])
+        out.append((2 * st.norm.sf(abs(z)), 2 * st.norm.sf(abs(z) / np.sqrt(max(1.0, 1 + (m - 1) * r_)))))
+    return np.array(out)
+sims = np.array([set_tests(simulate(shift=False)) for _ in range(200)])   # 200 x 20 x 2
+fpr = {lab: [np.mean(sims[:, sl, j] < 0.05) for j in (0, 1)] for lab, sl in [("co-regulated sets", slice(2, 8)), ("independent sets", slice(8, 20))]}
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+xp = np.arange(2)
+ax.bar(xp - 0.2, [fpr[k][0] for k in fpr], 0.4, color=COLORS["red"], label="naive competitive z")
+ax.bar(xp + 0.2, [fpr[k][1] for k in fpr], 0.4, color=COLORS["blue"], label="VIF-corrected (29.5)")
+ax.axhline(0.05, ls="--", color="black"); ax.set_xticks(xp, list(fpr)); ax.set_ylabel("false positive rate (no real change)")
+ax.legend(fontsize=8); ax.set_title("Co-regulated sets fool the naive test")
+show(fig, "vif_correction")
 
 # %% [markdown]
-# ## 6. Detectability bias
+# **What you see.** For co-regulated sets the naive test rejects far more than
+# 5% of the time with nothing changed: their genes move together, so the set
+# mean varies much more than independence predicts. The VIF correction brings
+# the rate back towards 5%; for independent sets both are fine.
+#
+# ## 4. The GSEA running-sum enrichment score
+#
+# Rank all genes by $t$. Walk down the list; step up at each set member (by
+# $|r_j|^w/N_R$) and down at each non-member (by $1/(N - N_S)$). The
+# enrichment score is the largest excursion (eq. (29.4)):
+#
+# $$\mathrm{ES} = \max_i\Big|\sum_{g_j\in S, j\le i}\frac{|r_j|^w}{N_R} - \sum_{g_j\notin S, j\le i}\frac{1}{N - N_S}\Big|,\qquad N_R = \sum_{g_j\in S}|r_j|^w$$
+#
+# where $r_j$ is the statistic of the gene at rank $j$, $N$ the number of
+# genes, $N_S$ the set size and $w = 1$. Significance: permute sample labels.
+#
+# **What this cell does.** Draws the running sum for a changed set (1) and an
+# independent null set (15), with sample-permutation p-values (200
+# permutations). **Output:** a figure.
 
 # %%
-header("6. Detectability bias: highly expressed genes win by default")
-
-print(f"  Correlation between expression level and |t|: "
-      f"{st.spearmanr(stats['expr_level'], stats['t'].abs()).statistic:+.3f}")
-print(f"\n  {'expression quintile':<24}{'% significant':>16}")
-qs = pd.qcut(stats["expr_level"], 5, labels=[f"Q{i+1}" for i in range(5)])
-for lvl in qs.cat.categories:
-    m = qs == lvl
-    print(f"  {str(lvl):<24}{(stats.loc[m,'padj'] < 0.05).mean():>16.1%}")
-
-# A set enriched for highly expressed genes, with NO true effect.
-top_expr = stats.nlargest(40, "expr_level").index.tolist()
-p_biased = competitive_test_naive(stats, top_expr)
-p_biased_cam, _, _ = camera_test(stats, top_expr, X)
-print(f"\n  A synthetic set of the 40 MOST EXPRESSED genes (no true effect):")
-print(f"    naive competitive p = {p_biased:.4f}")
-print(f"    CAMERA-style p      = {p_biased_cam:.4f}")
-print("\n  Pathways enriched for long, highly expressed genes (neuronal, ECM)")
-print("  come out significant in almost any RNA-seq screen. Correct for the")
-print("  detectability covariate, as `goseq` does for gene length and")
-print("  `missMethyl::gometh` does for probe number (Module 23).")
+def running_sum(t_, s, w=1.0):
+    order = np.argsort(-t_); ins = np.isin(order, s)
+    up = np.where(ins, np.abs(t_[order]) ** w, 0.0); up /= up.sum()
+    down = np.where(ins, 0.0, 1.0 / (len(t_) - len(s)))
+    return np.cumsum(up - down)
+def es(t_, s):
+    rs = running_sum(t_, s); return rs[np.argmax(np.abs(rs))]
+def perm_p(s, B=200):
+    obs = es(tstat, s)
+    null = [es(st.ttest_ind(E[q == 1], E[q == 0], axis=0).statistic, s) for q in (rng.permutation(grp) for _ in range(B))]
+    return (1 + np.sum(np.abs(null) >= abs(obs))) / (B + 1)
+fig, axs = plt.subplots(1, 2, figsize=(11, 3.4), sharey=True)
+for ax, k in zip(axs, (0, 14)):
+    rs = running_sum(tstat, sets[k]); ax.plot(rs, color=COLORS["red"] if k == 0 else COLORS["grey"])
+    pos = np.flatnonzero(np.isin(np.argsort(-tstat), sets[k]))
+    ax.vlines(pos, -0.45, -0.38, color="black", lw=0.5); ax.axhline(0, color="black", lw=0.5)
+    ax.set_title(f"set {k + 1}: ES = {es(tstat, sets[k]):.2f}, permutation p = {perm_p(sets[k]):.3f}"); ax.set_xlabel("gene rank (by t)")
+axs[0].set_ylabel("running sum"); axs[0].set_ylim(-0.5, 0.8)
+show(fig, "gsea_running_sum")
 
 # %% [markdown]
-# ## 7. Figure
+# **What you see.** For the changed set, members cluster at the top of the
+# ranking (ticks at the bottom) and the running sum climbs to a high peak; for
+# the null set the members are spread out and the sum wanders near 0. Sample
+# permutation keeps gene-gene correlation, so it gives a self-contained test
+# (29.2) that is valid for co-regulated sets.
+#
+# ## 5. Detectability bias
+#
+# **What this cell does.** Gives each gene a length; long genes have more
+# reads and so less noise. Changes are placed at random, independent of
+# length. Plots the fraction of truly changed genes detected by length decile,
+# and the ORA p-value of a set made of the 50 longest genes. **Output:** a
+# figure.
 
 # %%
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
-
-ax = axes[0, 0]
-order = np.argsort(-stats["t"].values)
-ranked = stats.index.values[order]
-wts = stats["t"].values[order]
-for name, c in [(TRUE_SETS[0], "C3"), ("SET_null_0", "C0")]:
-    run, es = enrichment_score(ranked, gene_sets[name], wts)
-    ax.plot(run, color=c, label=f"{name} (ES={es:.2f})")
-ax.axhline(0, color="k", lw=1)
-ax.set_xlabel("rank in the ordered list"); ax.set_ylabel("running ES")
-ax.set_title("Eq. (29.4): GSEA running score", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[0, 1]
-ax.scatter(cam["rho_bar"], cam["vif"], s=25,
-           c=["C3" if t else "grey" for t in cam["is_true"]])
-mm = 40
-rr = np.linspace(0, cam["rho_bar"].max(), 50)
-ax.plot(rr, 1 + (mm - 1) * rr, "k--", lw=1, label="$1+(m-1)\\bar\\rho$")
-ax.set_xlabel("mean inter-gene correlation $\\bar\\rho$")
-ax.set_ylabel("VIF")
-ax.set_title("Eq. (29.5) = eq. (1.8)", fontsize=9)
-ax.legend(fontsize=7)
-
-ax = axes[1, 0]
-ax.scatter(-np.log10(cam["p_naive"]), -np.log10(cam["p_camera"]), s=25,
-           c=["C3" if t else "grey" for t in cam["is_true"]])
-lim = [0, max(-np.log10(cam["p_naive"]).max(), 1)]
-ax.plot(lim, lim, "k--", lw=1)
-ax.set_xlabel("naive competitive $-\\log_{10}p$")
-ax.set_ylabel("CAMERA-style $-\\log_{10}p$")
-ax.set_title("Correlation correction moves null sets down", fontsize=9)
-
-ax = axes[1, 1]
-ax.scatter(np.log(stats["expr_level"]), stats["t"].abs(), s=3, alpha=0.2)
-ax.set_xlabel("log expression level"); ax.set_ylabel("|t statistic|")
-ax.set_title("Detectability bias", fontsize=9)
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "enrichment.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/enrichment.png")
+length = rng.lognormal(8, 0.8, G); sd_g = 1 / np.sqrt(length / np.median(length))   # longer gene, less noise
+true_de = rng.uniform(size=G) < 0.1
+E5 = rng.normal(0, 1, (n, G)) * sd_g + np.outer(grp, np.where(true_de, 0.8, 0.0))
+t5 = st.ttest_ind(E5[grp == 1], E5[grp == 0], axis=0).statistic; sig5 = np.abs(t5) > 2.1
+dec = np.digitize(length, np.quantile(length, np.linspace(0.1, 0.9, 9)))
+det = [np.mean(sig5[true_de & (dec == d)]) for d in range(10)]
+longest = np.argsort(-length)[:50]
+p_long = st.hypergeom.sf(np.sum(sig5[longest]) - 1, G, 50, sig5.sum())
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+ax.plot(range(1, 11), det, "o-", color=COLORS["purple"])
+ax.set_xlabel("gene length decile (short to long)"); ax.set_ylabel("fraction of true changes detected")
+ax.set_title(f"Long genes are easier to detect; 'longest 50' set ORA p = {p_long:.1e}", fontsize=10)
+show(fig, "detectability")
+print(f"true change rate: longest-50 set {true_de[longest].mean():.2f}, all genes {true_de.mean():.2f}")
 
 # %% [markdown]
-# # PROBLEMS
-
-# %% [markdown]
-# ### Problem 1: How bad is the naive competitive test under a pure null?
+# **What you see.** Power rises steeply with gene length, so a set of long
+# genes collects more significant genes and can look "enriched" although its
+# true change rate is the same as everyone else's. Tools such as `goseq`
+# correct ORA for this.
 #
-# Simulate data with **no** differential expression at all, but with correlated
-# modules, and measure the false-positive rate of the naive competitive test
-# versus the CAMERA-style test.
+# # Problems
+#
+# ## Problem 1: A hypergeometric p-value
+#
+# **Your task.** $N = 100$ genes, a set of $K = 10$, a list of $n = 20$, and
+# an overlap of $k = 5$. Compute $p = \Pr(X \ge 5)$ (eq. (29.1)); what overlap
+# is expected by chance?
+#
+# **What you should see.** Expected 2; $p = 0.0255$.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# fp_naive, fp_cam, n_tests = 0, 0, 0
-# for rep in range(12):
-#     s0, sets0, _, X0, g0 = simulate_for_enrichment(
-#         n_true_sets=0, effect=0.0, seed=7000 + rep)
-#     for name, members in sets0.items():
-#         fp_naive += competitive_test_naive(s0, members) < 0.05
-#         fp_cam += camera_test(s0, members, X0)[0] < 0.05
-#         n_tests += 1
-# print(f"  {n_tests} set tests under a COMPLETE null (no DE at all):")
-# print(f"    naive competitive false-positive rate : {fp_naive/n_tests:.1%}")
-# print(f"    CAMERA-style false-positive rate      : {fp_cam/n_tests:.1%}")
-# print(f"    (nominal 5%)")
-#
-# # Under a complete null the naive test is anticonservative for COHERENT sets,
-# # because their genes' statistics move together and the set mean is far more
-# # variable than independence predicts. Dividing by the VIF restores
-# # calibration. Try raising `rho` to 0.7 and watch the gap widen.
+with exercise():
+    N1, K1, n1, k1 = 100, 10, 20, 5
+    print(f"expected overlap {n1 * K1 / N1:.0f};  p = {st.hypergeom.sf(k1 - 1, N1, K1, ___):.4f}")
+## SOLUTION (uncomment to check)
+# N1, K1, n1, k1 = 100, 10, 20, 5
+# print(f"expected overlap {n1 * K1 / N1:.0f};  p = {st.hypergeom.sf(k1 - 1, N1, K1, n1):.4f}")
 
 # %% [markdown]
-# ### Problem 2: The universe, quantified
+# **Explanation.** "sf(k - 1)" / "lower.tail = FALSE at k - 1" gives
+# $\Pr(X \ge k)$; forgetting the $-1$ gives $\Pr(X > k)$.
 #
-# Vary the number of untested genes added to the universe from 0 to 20,000 and
-# plot how many sets become "significant". Explain using eq. (29.1).
+# ## Problem 2: How much does correlation inflate the set statistic?
+#
+# **Your task.** A set of $m = 100$ genes has mean inter-gene correlation
+# 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../glossary.md#test-statistic).
+#
+# **What you should see.** VIF 5.95; statistic inflated 2.44-fold.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# print(f"  {'untested genes added':>22}{'universe N':>13}{'sig sets':>11}")
-# for extra in [0, 2000, 6000, 20000]:
-#     uni = list(stats.index) + [f"X{i}" for i in range(extra)]
-#     r = ora(sig, gene_sets, uni)
-#     print(f"  {extra:>22,}{len(uni):>13,}{int((r['padj'] < 0.05).sum()):>11}")
-#
-# # In eq. (29.1) the universe size N enters the denominator binomial C(N, n).
-# # Adding genes that were never tested makes any observed overlap look less
-# # probable under the null, so p-values fall and "significance" is manufactured.
-# # The universe must be the DETECTABLE, TESTED gene set - typically the rows
-# # surviving your expression filter (Module 20, section 2).
+with exercise():
+    m2, rho2 = 100, 0.05
+    vif = 1 + (m2 - 1) * ___
+    print(f"VIF = {vif:.2f};  z inflated {np.sqrt(vif):.2f}x")
+## SOLUTION (uncomment to check)
+# m2, rho2 = 100, 0.05
+# vif = 1 + (m2 - 1) * rho2
+# print(f"VIF = {vif:.2f};  z inflated {np.sqrt(vif):.2f}x")
 
 # %% [markdown]
-# ### Problem 3: Redundant, overlapping sets
+# **Explanation.** A tiny average correlation matters because it multiplies
+# $m - 1$: the same design effect as in Module 01.
 #
-# Build several heavily overlapping sets around one true module and show that
-# they all come out significant. How should a results table present them?
+# ## Problem 3: Redundant sets
+#
+# **Your task.** Two significant pathways have 50 and 40 genes and share 30.
+# Compute their Jaccard overlap $|A\cap B|/|A\cup B|$.
+#
+# **What you should see.** 0.50: largely the same finding, reported twice.
 
 # %%
-# ---- YOUR CODE HERE ----------------------------------------------------
-
-
-# ---- SOLUTION (uncomment to check) -------------------------------------
-# base = gene_sets[TRUE_SETS[0]]
-# rng_r = np.random.default_rng(17)
-# nested = {}
-# for frac in [1.0, 0.8, 0.6, 0.4]:
-#     k = int(len(base) * frac)
-#     pad = list(rng_r.choice(stats.index, len(base) - k, replace=False))
-#     nested[f"overlap_{int(frac*100)}pct"] = list(base[:k]) + pad
-# print(f"  {'set':<20}{'overlap with TRUE':>20}{'CAMERA p':>12}")
-# for name, members in nested.items():
-#     ov = len(set(members) & set(base)) / len(base)
-#     p, _, _ = camera_test(stats, members, X)
-#     print(f"  {name:<20}{ov:>19.0%}{p:>12.2e}")
-#
-# # All of them are significant, because they are mostly the SAME GENES. A
-# # results table listing them as separate discoveries triple-counts one finding.
-# # Report: (a) the leading-edge genes driving each set, (b) a redundancy measure
-# # (Jaccard overlap between significant sets), and (c) a collapsed
-# # representative per cluster of similar sets. Pathway names are not
-# # independent discoveries.
+with exercise():
+    a3, b3, both = 50, 40, 30
+    print(f"Jaccard = {both / (a3 + b3 - ___):.2f}")
+## SOLUTION (uncomment to check)
+# a3, b3, both = 50, 40, 30
+# print(f"Jaccard = {both / (a3 + b3 - both):.2f}")
 
 # %% [markdown]
+# **Explanation.** Report leading-edge genes and collapse overlapping sets;
+# pathway names are not independent discoveries.
+#
 # ## What to take away
 #
-# 1. Prefer ranked/competitive tests over threshold-based ORA.
-# 2. Define the universe as the **tested, detectable** genes.
-# 3. **Account for inter-gene correlation (29.5)**: it is the same design
-#    effect as eq. (1.8).
-# 4. Correct for detectability bias (length, expression, probe number).
-# 5. Report leading-edge genes and set overlap; record annotation versions.
+# 1. The universe for ORA is the tested, detectable genes.
+# 2. Know which null you test: self-contained (permute samples) or competitive
+#    (permute genes, with a correlation correction such as CAMERA).
+# 3. Inter-gene correlation inflates naive set statistics by the VIF (29.5).
+# 4. Prefer rank-based methods over thresholded lists; correct for
+#    detectability; collapse redundant sets.
 #
-# **Next:** `30_networks_and_multiomics.py`
+# **Next:** [Applied 30](30_networks_and_multiomics.ipynb).

@@ -11,409 +11,342 @@
 #     name: python3
 # ---
 
+
 # %% [markdown]
 # # Module 05: Estimation, effect sizes, and confidence intervals
 #
 # **Curriculum link:** `stats.md` -> Topic 5, equations (5.1)-(5.15)
+# ([Topic 5](../../../stats.md#topic-5-estimation-effect-sizes-and-confidence-intervals))
+# **Assumes:** `04`, `F4`, `F5`.
 #
-# Estimation, not dichotomised testing, is the primary scientific task.
+# **Next:** [Module 06 Hypothesis tests and p-values](06_hypothesis_tests_and_pvalues.ipynb).
 #
 # ## What you will learn
 #
-# 1. Bias-variance (5.1): why accepting bias can *reduce* total error.
-# 2. What a confidence interval actually guarantees, by simulation (5.3)-(5.4).
-# 3. Standardised effect sizes and the Hedges correction (5.5)-(5.6).
-# 4. Ratio measures on the log scale, and the delta method (5.7)-(5.11).
-# 5. Bootstrap intervals: percentile, basic, BCa (5.12)-(5.13) - and the
-#    **resample-the-right-unit** rule.
-# 6. Robust (sandwich) standard errors (5.14).
-# 7. Equivalence testing (TOST, 5.15): the only valid way to argue "no effect".
+# | Statistics | Python |
+# |---|---|
+# | bias-variance trade-off and [MSE](../../../glossary.md#mean-squared-error), eq. (5.1) | |
+# | CI coverage and the CI/test duality, eqs. (5.3)-(5.4) | |
+# | [effect sizes](../../../glossary.md#effect-size): Cohen's d, Hedges' g, eqs. (5.5)-(5.6) | `scipy.special.gamma` |
+# | [odds ratios](../../../glossary.md#logistic-regression-and-odds-ratio), risk ratios and the delta method, eqs. (5.7)-(5.10) | 2x2 tables |
+# | [bootstrap](../../../glossary.md#bootstrap) intervals; resample the unit, eqs. (5.12)-(5.13) | |
+# | robust (sandwich) SEs, eq. (5.14); equivalence (TOST), eq. (5.15) | `fit(cov_type="HC3")` |
+#
+# **Where this fits.** Module 04 described how data are generated; here we go
+# the other way, estimating unknown parameters from a sample, with standard
+# errors, [confidence intervals](../../../glossary.md#confidence-interval) and the bootstrap. Module 06 adds hypothesis
+# tests.
+#
+# ## 0. Setup
+#
+# **What this cell does.** Finds the repository folder, loads the shared
+# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
+# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
+# tools `___`, `exercise` and `check`), creates this module's results folder
+# for saved figures, and fixes the random seed so every number below is
+# reproducible. **Output:** nothing printed.
 
 # %%
-import os
-
-import numpy as np
-import pandas as pd
-import scipy.stats as st
-import statsmodels.api as sm
+import sys, pathlib
+ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
+            if (p / "stats.md").exists())
+sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
-import matplotlib
+from scipy.special import gamma as gamma_fn
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-
-MODULE_NAME = "05_estimation_and_intervals"
-OUT = os.path.join(os.environ.get("STATS_OUT", "results"), MODULE_NAME)
-os.makedirs(OUT, exist_ok=True)
-
-
-def header(t):
-    print("\n" + "=" * 72); print(t); print("=" * 72)
-
+OUT = setup("05_estimation_and_intervals")
+rng = np.random.default_rng(5)
 
 # %% [markdown]
-# ## 1. Bias-variance decomposition, eq. (5.1)
+# ## 1. Bias, variance and mean squared error
 #
-# $$\mathrm{MSE}(\hat\theta)=\underbrace{\big(\mathbb E[\hat\theta]-\theta\big)^2}_{\text{bias}^2}+\underbrace{\operatorname{Var}(\hat\theta)}_{\text{variance}}$$
+# (eq. (5.1)):
 #
-# This licenses every shrinkage method in omics. We demonstrate it with a
-# James-Stein-style shrinkage estimator: deliberately biased, yet lower MSE.
+# $$\mathrm{MSE}(\hat\theta) = \mathbb{E}\big[(\hat\theta - \theta)^2\big] = \big(\mathbb{E}[\hat\theta] - \theta\big)^2 + \operatorname{Var}(\hat\theta)$$
+#
+# where $\hat\theta$ is an [estimator](../../../glossary.md#estimator) of $\theta$; the first term is the squared
+# [bias](../../../glossary.md#bias), the second the [variance](../../../glossary.md#variance). A slightly biased
+# estimator with much smaller variance can have a smaller MSE: this is what
+# every [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) method
+# does.
+#
+# **What this cell does.** Estimates a true mean of 1 from 5 values with SD 3,
+# using the sample mean and "shrunk" versions $w \bar y$ for $w$ between 0 and 1.
+# It plots bias$^2$, variance and MSE against $w$. **Output:** a figure.
 
 # %%
-header("1. Bias-variance: why a biased estimator can win (5.1)")
-
-rng = np.random.default_rng(501)
-G, SIGMA = 60, 1.0                     # 60 "genes", each with one noisy estimate
-theta_true = rng.normal(0.0, 0.7, G)   # true effects, mostly small
-
-def shrink(y, lam):
-    """Shrink every estimate toward the grand mean by factor (1 - lam)."""
-    return y.mean() + (1 - lam) * (y - y.mean())
-
-
-rows = []
-for lam in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
-    ests = np.array([shrink(theta_true + rng.normal(0, SIGMA, G), lam)
-                     for _ in range(4000)])
-    bias2 = np.mean((ests.mean(axis=0) - theta_true) ** 2)
-    var = np.mean(ests.var(axis=0, ddof=1))
-    mse = np.mean((ests - theta_true) ** 2)
-    rows.append({"shrinkage": lam, "bias^2": bias2, "variance": var,
-                 "MSE": mse, "bias^2+var": bias2 + var})
-tab = pd.DataFrame(rows)
-print(tab.round(4).to_string(index=False))
-best = tab.loc[tab["MSE"].idxmin(), "shrinkage"]
-print(f"\nMinimum MSE at shrinkage = {best}, NOT at 0 (the unbiased estimator).")
-print("'bias^2+var' reproduces 'MSE' exactly - that is eq. (5.1).")
+theta, sd_, n = 1.0, 3.0, 5
+ybars = rng.normal(theta, sd_, (50_000, n)).mean(axis=1)
+ws = np.linspace(0, 1, 41)
+bias2 = [(w * ybars.mean() - theta) ** 2 for w in ws]; var = [np.var(w * ybars) for w in ws]
+fig, ax = plt.subplots()
+ax.plot(ws, bias2, color=COLORS["orange"], label="bias^2"); ax.plot(ws, var, color=COLORS["blue"], label="variance")
+ax.plot(ws, np.add(bias2, var), color=COLORS["red"], lw=2.5, label="MSE = bias^2 + variance")
+best = ws[np.argmin(np.add(bias2, var))]
+ax.axvline(best, color="black", ls=":"); ax.text(best + 0.02, max(var) * 0.8, f"best w = {best:.2f}")
+ax.set_xlabel("shrinkage weight w (1 = plain sample mean)"); ax.set_ylabel("value"); ax.legend()
+ax.set_title("Accepting a little bias can remove a lot of variance")
+show(fig, "bias_variance")
 
 # %% [markdown]
-# ## 2. What a confidence interval guarantees, eq. (5.2)-(5.4)
+# **What you see.** The unbiased sample mean ($w = 1$) is not the best: shrinking
+# toward 0 by about 40% gives a lower MSE here, because the data are so noisy.
+# With more data the best $w$ moves toward 1.
 #
-# A 95% CI is a **procedure** that covers the truth 95% of the time across
-# repetitions. It is *not* a 95% probability statement about $\theta$ given this
-# dataset. Eq. (5.4): the duality - says the CI is the set of null values that
-# would not be rejected.
-
-# %%
-header("2. Coverage, and the CI/test duality (5.3)-(5.4)")
-
-rng = np.random.default_rng(502)
-MU, SD, n = 5.0, 2.0, 12
-hits = 0
-widths = []
-for _ in range(20000):
-    x = rng.normal(MU, SD, n)
-    half = st.t.ppf(0.975, n - 1) * x.std(ddof=1) / np.sqrt(n)   # eq. (5.3)
-    widths.append(2 * half)
-    hits += abs(x.mean() - MU) <= half
-print(f"  nominal coverage 95%, empirical = {hits/20000:.2%}")
-print(f"  mean interval width = {np.mean(widths):.3f}")
-print("  Intervals vary in width from sample to sample; ~1 in 20 misses entirely.")
-
-# Duality: invert the test.
-rng = np.random.default_rng(503)
-x = rng.normal(MU, SD, n)
-grid = np.linspace(x.mean() - 4, x.mean() + 4, 4001)
-pvals = np.array([st.ttest_1samp(x, m).pvalue for m in grid])
-not_rejected = grid[pvals > 0.05]
-lo_t, hi_t = st.t.interval(0.95, n - 1, loc=x.mean(),
-                           scale=st.sem(x))
-print(f"\n  CI from the t formula        : [{lo_t:.4f}, {hi_t:.4f}]")
-print(f"  Set of mu with p > 0.05      : [{not_rejected.min():.4f}, "
-      f"{not_rejected.max():.4f}]   <- eq. (5.4), identical")
-
-# %% [markdown]
-# ## 3. Standardised effect sizes, eq. (5.5)-(5.6)
+# ## 2. The CI/test duality
 #
-# $$d=\frac{\bar y_1-\bar y_2}{s_p}, \qquad g=J(\nu)\,d, \qquad
-#   J(\nu)=\frac{\Gamma(\nu/2)}{\sqrt{\nu/2}\,\Gamma((\nu-1)/2)}\approx 1-\frac{3}{4\nu-1}$$
-
-# %%
-header("3. Cohen's d and the Hedges correction (5.5)-(5.6)")
-
-from scipy.special import gammaln
-
-def cohens_d(x, y):
-    """stats.md eq. (5.5)."""
-    n1, n2 = len(x), len(y)
-    sp = np.sqrt(((n1 - 1) * x.var(ddof=1) + (n2 - 1) * y.var(ddof=1))
-                 / (n1 + n2 - 2))
-    return (x.mean() - y.mean()) / sp
-
-
-def hedges_J(nu):
-    """Exact correction factor of stats.md eq. (5.6)."""
-    return np.exp(gammaln(nu / 2) - 0.5 * np.log(nu / 2) - gammaln((nu - 1) / 2))
-
-
-print(f"{'n per group':>12} {'nu':>5} {'exact J':>10} {'1-3/(4nu-1)':>13} "
-      f"{'d overstated by':>17}")
-for n in [3, 4, 6, 10, 20, 50]:
-    nu = 2 * n - 2
-    J = hedges_J(nu)
-    print(f"{n:>12} {nu:>5} {J:>10.4f} {1 - 3/(4*nu - 1):>13.4f} "
-          f"{100*(1/J - 1):>16.1f}%")
-
-# Verify the bias is real, by simulation.
-rng = np.random.default_rng(504)
-TRUE_D = 0.8
-n = 4
-ds, gs = [], []
-for _ in range(20000):
-    a = rng.normal(TRUE_D, 1.0, n)
-    b = rng.normal(0.0, 1.0, n)
-    d = cohens_d(a, b)
-    ds.append(d)
-    gs.append(hedges_J(2 * n - 2) * d)
-print(f"\n  true d = {TRUE_D},  n = {n} per group")
-print(f"  mean Cohen's d  = {np.mean(ds):.4f}   (biased upward)")
-print(f"  mean Hedges' g  = {np.mean(gs):.4f}   (corrected)")
-print("\n  CAUTION: d is a RATIO. A large d can mean a tiny denominator.")
-print("  Always report the raw difference and its units alongside.")
-
-# %% [markdown]
-# ## 4. Ratio measures and the delta method, eq. (5.7)-(5.11)
+# A confidence interval is the set of null values a test would not reject
+# (eqs. (5.3)-(5.4)):
 #
-# Odds ratios, risk ratios and fold changes must be built on the **log scale**,
-# where the sampling distribution is far closer to normal, then exponentiated.
-
-# %%
-header("4. Odds ratio, risk ratio, delta method (5.7)-(5.10)")
-
-# A 2x2 table: exposed/unexposed x event/no event
-a, b, c, d_ = 30, 70, 15, 85     # a,b = exposed(event, no); c,d = unexposed
-
-or_hat = (a * d_) / (b * c)                                   # eq. (5.7)
-se_log_or = np.sqrt(1/a + 1/b + 1/c + 1/d_)
-or_ci = np.exp(np.log(or_hat) + np.array([-1, 1]) * 1.96 * se_log_or)
-
-risk1, risk0 = a / (a + b), c / (c + d_)
-rr_hat = risk1 / risk0                                        # eq. (5.8)
-se_log_rr = np.sqrt(1/a - 1/(a + b) + 1/c - 1/(c + d_))
-rr_ci = np.exp(np.log(rr_hat) + np.array([-1, 1]) * 1.96 * se_log_rr)
-
-print(f"  baseline risk (unexposed) = {risk0:.3f}")
-print(f"  odds ratio  = {or_hat:.3f}   95% CI [{or_ci[0]:.3f}, {or_ci[1]:.3f}]")
-print(f"  risk ratio  = {rr_hat:.3f}   95% CI [{rr_ci[0]:.3f}, {rr_ci[1]:.3f}]")
-print(f"  risk difference = {risk1 - risk0:+.3f}")
-print("\n  OR > RR always (when risk > 0). They coincide only for RARE outcomes.")
-
-# Conversion formula: RR = OR / (1 - p0 + p0*OR)
-for p0 in [0.01, 0.10, 0.40]:
-    OR = 2.0
-    rr = OR / (1 - p0 + p0 * OR)
-    print(f"    baseline risk {p0:>5.2f}:  OR = 2.00  corresponds to RR = {rr:.3f}")
-
-# Delta method check (eq. 5.9) by simulation.
-rng = np.random.default_rng(505)
-sims = []
-for _ in range(20000):
-    ea = rng.binomial(100, 0.30)
-    ec = rng.binomial(100, 0.15)
-    if 0 < ea < 100 and 0 < ec < 100:
-        sims.append(np.log((ea * (100 - ec)) / ((100 - ea) * ec)))
-print(f"\n  delta-method SE(log OR) = {se_log_or:.4f}")
-print(f"  simulated  SD(log OR)   = {np.std(sims, ddof=1):.4f}   <- eq. (5.9) works")
-
-# %% [markdown]
-# ## 5. Bootstrap intervals, eq. (5.12)-(5.13), and the unit rule
-
-# %%
-header("5. Bootstrap: percentile, basic, BCa (5.12)-(5.13)")
-
-def bootstrap_ci(x, statistic, B=4000, alpha=0.05, seed=0):
-    """Percentile, basic (5.12) and BCa (5.13) intervals for a 1-D sample."""
-    rng = np.random.default_rng(seed)
-    n = len(x)
-    theta_hat = statistic(x)
-    boot = np.array([statistic(x[rng.integers(0, n, n)]) for _ in range(B)])
-
-    pct = np.percentile(boot, [100 * alpha / 2, 100 * (1 - alpha / 2)])
-    basic = np.array([2 * theta_hat - pct[1], 2 * theta_hat - pct[0]])
-
-    # --- BCa: bias correction z0 and acceleration a from the jackknife -------
-    z0 = st.norm.ppf(np.mean(boot < theta_hat))
-    jack = np.array([statistic(np.delete(x, i)) for i in range(n)])
-    jbar = jack.mean()
-    num = np.sum((jbar - jack) ** 3)
-    den = 6.0 * (np.sum((jbar - jack) ** 2) ** 1.5)
-    acc = num / den if den != 0 else 0.0
-    zl, zu = st.norm.ppf(alpha / 2), st.norm.ppf(1 - alpha / 2)
-    a1 = st.norm.cdf(z0 + (z0 + zl) / (1 - acc * (z0 + zl)))
-    a2 = st.norm.cdf(z0 + (z0 + zu) / (1 - acc * (z0 + zu)))
-    bca = np.percentile(boot, [100 * a1, 100 * a2])
-    return {"percentile": pct, "basic": basic, "BCa": bca,
-            "estimate": theta_hat}
-
-
-rng = np.random.default_rng(506)
-skewed = rng.lognormal(mean=1.0, sigma=0.8, size=25)   # e.g. cytokine conc.
-res = bootstrap_ci(skewed, np.mean, seed=1)
-print(f"  sample (n=25, log-normal), mean = {res['estimate']:.3f}")
-for k in ["percentile", "basic", "BCa"]:
-    print(f"    {k:<11}: [{res[k][0]:.3f}, {res[k][1]:.3f}]")
-lo, hi = st.t.interval(0.95, 24, loc=skewed.mean(), scale=st.sem(skewed))
-print(f"    {'t-interval':<11}: [{lo:.3f}, {hi:.3f}]")
-print("\n  BCa is asymmetric here, correctly reflecting the skew. Percentile and")
-print("  basic differ because the bootstrap distribution is not symmetric.")
-
-# %% [markdown]
-# ### The rule that matters most: resample the EXPERIMENTAL UNIT
-
-# %%
-print("\n--- Resampling the wrong level reproduces pseudoreplication ---")
-rng = np.random.default_rng(507)
-n_donors, m_cells = 6, 300
-b = rng.normal(0, 1.0, n_donors)
-cells = b[:, None] + rng.normal(0, 1.0, (n_donors, m_cells))
-
-# WRONG: resample cells, ignoring donor structure.
-flat = cells.ravel()
-wrong = np.array([flat[rng.integers(0, len(flat), len(flat))].mean()
-                  for _ in range(3000)])
-# RIGHT: resample DONORS (a cluster bootstrap), carrying all their cells.
-right = np.array([cells[rng.integers(0, n_donors, n_donors)].mean()
-                  for _ in range(3000)])
-
-print(f"  bootstrap SE resampling cells  : {wrong.std(ddof=1):.4f}")
-print(f"  bootstrap SE resampling donors : {right.std(ddof=1):.4f}")
-print(f"  truth sqrt(sigma_b^2/n + ...)  : "
-      f"{np.sqrt(1.0/n_donors + 1.0/(n_donors*m_cells)):.4f}   (eq. 1.5)")
-print("  The cell bootstrap is ~{:.0f}x too optimistic.".format(
-    right.std(ddof=1) / wrong.std(ddof=1)))
-
-# %% [markdown]
-# ## 6. Robust (sandwich) standard errors, eq. (5.14)
+# $$\bar{Y} \pm t_{1-\alpha/2,\,n-1}\cdot \frac{s}{\sqrt{n}}, \qquad \mathrm{CI}_{1-\alpha} = \{\theta_0 : p(\theta_0) > \alpha\}$$
 #
-# When the mean model is right but the variance model is wrong, HC standard
-# errors stay valid. **Use HC3 when $n<250$**: HC0 is badly anticonservative in
-# the small samples typical of bioinformatics.
+# where $p(\theta_0)$ is the [p-value](../../../glossary.md#p-value) of the test of $H_0: \theta = \theta_0$ and
+# $\alpha$ the [significance level](../../../glossary.md#significance-level).
+#
+# **What this cell does.** For one sample of 12 it computes the one-sample
+# [t-test](../../../glossary.md#t-test) p-value for every candidate $\theta_0$ on a grid, and marks where it
+# crosses 0.05: those points are the 95% CI. **Output:** the CI both ways and a
+# figure (the "p-value function").
 
 # %%
-header("6. Heteroscedasticity-consistent SEs (5.14)")
-
-rng = np.random.default_rng(508)
-n = 40
-x = rng.uniform(0, 3, n)
-# Variance grows strongly with x: classic heteroscedasticity.
-y = 1.0 + 0.0 * x + rng.normal(0, 0.3 + 1.2 * x, n)   # TRUE slope is 0
-df = pd.DataFrame({"x": x, "y": y})
-fit = smf.ols("y ~ x", data=df).fit()
-print(f"  {'method':<16}{'SE(slope)':>12}{'p-value':>10}")
-print(f"  {'classical OLS':<16}{fit.bse['x']:>12.4f}{fit.pvalues['x']:>10.4f}")
-for cov in ["HC0", "HC1", "HC2", "HC3"]:
-    r = fit.get_robustcov_results(cov_type=cov)
-    print(f"  {cov:<16}{r.bse[1]:>12.4f}{r.pvalues[1]:>10.4f}")
-
-# Calibration: which one actually holds its 5% error rate here?
-counts = {k: 0 for k in ["classical", "HC0", "HC3"]}
-for _ in range(1500):
-    xx = rng.uniform(0, 3, n)
-    yy = 1.0 + rng.normal(0, 0.3 + 1.2 * xx, n)      # null: slope = 0
-    f = smf.ols("y ~ x", data=pd.DataFrame({"x": xx, "y": yy})).fit()
-    counts["classical"] += f.pvalues["x"] < 0.05
-    counts["HC0"] += f.get_robustcov_results("HC0").pvalues[1] < 0.05
-    counts["HC3"] += f.get_robustcov_results("HC3").pvalues[1] < 0.05
-print("\n  False-positive rate under a TRUE null (nominal 5%), n = 40:")
-for k, v in counts.items():
-    print(f"    {k:<11}: {v/1500:.1%}")
-print("  HC3 is the right default at bioinformatics sample sizes.")
+y = rng.normal(10, 2, 12)
+grid = np.linspace(7, 13, 400)
+pvals = [st.ttest_1samp(y, t0).pvalue for t0 in grid]
+se = y.std(ddof=1) / np.sqrt(12); c = st.t.ppf(0.975, 11)
+inside = grid[np.array(pvals) > 0.05]
+print(f"t-interval:              ({y.mean() - c * se:.3f}, {y.mean() + c * se:.3f})")
+print(f"values with p > 0.05:    ({inside.min():.3f}, {inside.max():.3f})")
+fig, ax = plt.subplots(figsize=(7, 3.4))
+ax.plot(grid, pvals, color=COLORS["blue"], lw=2)
+ax.axhline(0.05, color=COLORS["red"], ls="--"); ax.axvspan(inside.min(), inside.max(), color=COLORS["red"], alpha=0.1)
+ax.set_xlabel("null value theta_0"); ax.set_ylabel("p-value"); ax.set_title("The 95% CI is where p > 0.05")
+show(fig, "p_value_function")
 
 # %% [markdown]
-# ## 7. Equivalence testing (TOST), eq. (5.15)
+# **What you see.** The two intervals agree (up to the grid). A CI carries
+# strictly more information than one p-value: it is the p-value for every null
+# at once.
 #
-# $p>0.05$ is **not** evidence of no effect. To claim equivalence you must
-# pre-specify a margin $\Delta$ and reject both one-sided nulls. Equivalently:
-# the $100(1-2\alpha)\%$ CI must lie entirely inside $(-\Delta,\Delta)$.
+# ## 3. Standardised effect sizes
+#
+# (eqs. (5.5)-(5.6)):
+#
+# $$d = \frac{\bar{y}_1 - \bar{y}_2}{s_p}, \quad s_p^2 = \frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}, \qquad g = J(\nu)\,d, \quad J(\nu) = \frac{\Gamma(\nu/2)}{\sqrt{\nu/2}\;\Gamma\big((\nu-1)/2\big)}$$
+#
+# where $s_p$ is the pooled SD, $\nu = n_1 + n_2 - 2$, $\Gamma$ the gamma
+# function and $g$ Hedges' bias-corrected effect size.
+#
+# **What this cell does.** Simulates 20,000 experiments with a true $d = 0.8$
+# and $n = 4$ per group, and compares the average $d$ and $g$. **Output:** a
+# table and [histograms](../../../glossary.md#histogram).
 
 # %%
-header("7. TOST: the only valid way to claim 'no meaningful difference' (5.15)")
-
-def tost(x, y, delta, alpha=0.05):
-    """Two one-sided tests for equivalence within +/- delta."""
-    diff = x.mean() - y.mean()
-    se = np.sqrt(x.var(ddof=1)/len(x) + y.var(ddof=1)/len(y))
-    dfree = (se**4) / ((x.var(ddof=1)/len(x))**2/(len(x)-1)
-                       + (y.var(ddof=1)/len(y))**2/(len(y)-1))
-    p_lower = st.t.sf((diff + delta) / se, dfree)     # H01: theta <= -delta
-    p_upper = st.t.cdf((diff - delta) / se, dfree)    # H02: theta >= +delta
-    p_tost = max(p_lower, p_upper)
-    ci = diff + np.array([-1, 1]) * st.t.ppf(1 - alpha, dfree) * se  # 90% CI
-    return {"diff": diff, "p_tost": p_tost, "ci_90": ci,
-            "equivalent": p_tost < alpha}
-
-
-rng = np.random.default_rng(509)
-delta = 0.5    # pre-specified smallest biologically meaningful difference
-
-print("Case A - small n, truly no effect (the ambiguous case):")
-a, b_ = rng.normal(0, 1, 10), rng.normal(0, 1, 10)
-r = tost(a, b_, delta)
-print(f"  difference = {r['diff']:+.3f}, NHST p = "
-      f"{st.ttest_ind(a, b_, equal_var=False).pvalue:.3f} (not significant)")
-print(f"  TOST p = {r['p_tost']:.3f}, 90% CI [{r['ci_90'][0]:+.3f}, "
-      f"{r['ci_90'][1]:+.3f}] -> equivalent? {r['equivalent']}")
-print("  Not significant AND not equivalent = the study was simply inconclusive.")
-
-print("\nCase B - large n, truly no effect:")
-a, b_ = rng.normal(0, 1, 400), rng.normal(0, 1, 400)
-r = tost(a, b_, delta)
-print(f"  difference = {r['diff']:+.3f}, NHST p = "
-      f"{st.ttest_ind(a, b_, equal_var=False).pvalue:.3f}")
-print(f"  TOST p = {r['p_tost']:.4f}, 90% CI [{r['ci_90'][0]:+.3f}, "
-      f"{r['ci_90'][1]:+.3f}] -> equivalent? {r['equivalent']}")
-print("  Now we can positively claim the difference is smaller than delta.")
+n1 = n2 = 4; nu = n1 + n2 - 2
+J = gamma_fn(nu / 2) / (np.sqrt(nu / 2) * gamma_fn((nu - 1) / 2))
+a = rng.normal(0.8, 1, (20_000, n1)); b = rng.normal(0, 1, (20_000, n2))
+sp = np.sqrt(((n1 - 1) * a.var(1, ddof=1) + (n2 - 1) * b.var(1, ddof=1)) / nu)
+d = (a.mean(1) - b.mean(1)) / sp
+show_table(pd.DataFrame({"estimator": ["Cohen's d", "Hedges' g = J d"], "average over 20,000 experiments": [d.mean(), (J * d).mean()],
+                         "truth": [0.8, 0.8]}))
+print(f"J(6) = {J:.4f}")
+fig, ax = plt.subplots()
+ax.hist(np.clip(d, -3, 6), bins=80, color=COLORS["grey"], alpha=0.6, label="d")
+ax.axvline(0.8, color="black", lw=2, label="truth 0.8"); ax.axvline(d.mean(), color=COLORS["red"], ls="--", label=f"mean d {d.mean():.2f}")
+ax.axvline((J * d).mean(), color=COLORS["blue"], ls="--", label=f"mean g {(J * d).mean():.2f}")
+ax.set_xlabel("estimated effect size (n = 4 per group)"); ax.legend()
+ax.set_title("Small samples overstate d; Hedges' J corrects it")
+show(fig, "hedges")
 
 # %% [markdown]
-# ## 8. Figure
+# **What you see.** With 4 per group $d$ averages about 0.95, overstating the
+# truth by about 15%; $g$ averages 0.8. Also note the enormous spread: with $n =
+# 4$, any single $d$ is very uncertain. Always report the raw difference too.
+#
+# ## 4. Ratio measures and the delta method
+#
+# For a $2 \times 2$ table with cells $a, b$ (exposed with/without the event) and
+# $c, d$ (unexposed with/without), eqs. (5.7) and (5.9):
+#
+# $$\widehat{\mathrm{OR}} = \frac{ad}{bc}, \quad \widehat{\operatorname{Var}}\big(\log \widehat{\mathrm{OR}}\big) = \frac{1}{a}+\frac{1}{b}+\frac{1}{c}+\frac{1}{d}; \qquad \operatorname{Var}\big(g(\hat\theta)\big) \approx \big[g'(\theta)\big]^2 \operatorname{Var}(\hat\theta)$$
+#
+# where OR is the odds ratio and the second formula is the **delta method**: the
+# variance of a transformed estimate is the slope squared times the variance.
+# Intervals are built on the log scale, then exponentiated.
+#
+# **What this cell does.** Simulates 20,000 studies (100 exposed with risk 0.3,
+# 100 unexposed with risk 0.15), and compares the SD of $\log \widehat{\mathrm{OR}}$
+# with the formula. **Output:** a table and a histogram on both scales.
 
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(14, 4))
-
-axes[0].plot(tab["shrinkage"], tab["bias^2"], "o-", label="bias$^2$")
-axes[0].plot(tab["shrinkage"], tab["variance"], "s-", label="variance")
-axes[0].plot(tab["shrinkage"], tab["MSE"], "^-", lw=2, label="MSE")
-axes[0].set_xlabel("shrinkage toward the mean")
-axes[0].set_title("Eq. (5.1): bias-variance trade-off")
-axes[0].legend(fontsize=7)
-
-rng = np.random.default_rng(510)
-for i in range(40):
-    xx = rng.normal(MU, SD, n)
-    h = st.t.ppf(0.975, n-1) * xx.std(ddof=1)/np.sqrt(n)
-    covered = abs(xx.mean() - MU) <= h
-    axes[1].plot([xx.mean()-h, xx.mean()+h], [i, i],
-                 color="C0" if covered else "red", lw=1.5)
-axes[1].axvline(MU, color="k", ls="--")
-axes[1].set_title("Eq. (5.3): 95% CIs across repetitions")
-axes[1].set_xlabel("estimate")
-axes[1].set_yticks([])
-
-boot = np.array([np.mean(skewed[np.random.default_rng(i).integers(0, 25, 25)])
-                 for i in range(4000)])
-axes[2].hist(boot, bins=60, color="lightsteelblue")
-for k, c in [("percentile", "C1"), ("BCa", "C2")]:
-    for v in res[k]:
-        axes[2].axvline(v, color=c, ls="--", lw=1.5)
-axes[2].axvline(res["estimate"], color="k", lw=2)
-axes[2].set_title("Eq. (5.12)-(5.13): bootstrap distribution")
-axes[2].set_xlabel("bootstrap mean")
-
-fig.tight_layout()
-fig.savefig(os.path.join(OUT, "estimation.png"), dpi=110, bbox_inches="tight")
-plt.close(fig)
-print(f"\nFigure written to {OUT}/estimation.png")
+ev1 = rng.binomial(100, 0.3, 20_000); ev0 = rng.binomial(100, 0.15, 20_000)
+a_, b_, c_, d_ = ev1, 100 - ev1, ev0, 100 - ev0
+logor = np.log((a_ * d_) / (b_ * c_))
+formula = np.sqrt(1 / 30 + 1 / 70 + 1 / 15 + 1 / 85)
+show_table(pd.DataFrame({"quantity": ["true OR", "median estimated OR", "SD of log OR (simulated)", "delta-method SE"],
+                         "value": [(0.3 / 0.7) / (0.15 / 0.85), np.median(np.exp(logor)), logor.std(), formula]}))
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.2))
+ax[0].hist(np.exp(logor), bins=80, color=COLORS["purple"]); ax[0].set_title("OR: skewed"); ax[0].set_xlabel("estimated odds ratio")
+ax[1].hist(logor, bins=80, color=COLORS["green"]); ax[1].set_title("log OR: symmetric, near normal"); ax[1].set_xlabel("log odds ratio")
+show(fig, "odds_ratio")
 
 # %% [markdown]
-# ## Decision rules (from `stats.md` Topic 5)
+# **What you see.** The formula matches the simulation. The OR itself is [skewed](../../../glossary.md#skewness);
+# its log is symmetric, which is why intervals are computed on the log scale.
 #
-# 1. Report direction, magnitude, interval and units. "Upregulated, p = 0.003"
-#    is not a result.
-# 2. Build intervals on the scale where the sampling distribution is symmetric
-#    (log for ratios, Fisher z for correlations, logit for proportions), then
-#    back-transform.
-# 3. To claim equivalence, pre-specify $\Delta$ and use TOST (5.15).
-# 4. Bootstrap the experimental unit, and keep learned preprocessing inside the
-#    resample.
+# ## 5. Bootstrap intervals, and resampling the unit
 #
-# **Next:** `06_hypothesis_tests_and_pvalues.py`
+# The percentile interval takes [quantiles](../../../glossary.md#quantile) of the bootstrap estimates
+# $\hat\theta^*$; the basic interval reflects them around $\hat\theta$
+# (eq. (5.12)):
+#
+# $$\big(\hat\theta^*_{(\alpha/2)},\ \hat\theta^*_{(1-\alpha/2)}\big) \ \text{(percentile)}, \qquad \big(2\hat\theta - \hat\theta^*_{(1-\alpha/2)},\ 2\hat\theta - \hat\theta^*_{(\alpha/2)}\big) \ \text{(basic)}$$
+#
+# where $\hat\theta^*_{(q)}$ is the $q$ quantile of the bootstrap estimates.
+#
+# **What this cell does.** Five donors with 100 cells each; it builds a 95%
+# bootstrap CI for the overall mean by resampling cells and by resampling
+# donors, repeats that for 300 datasets, and records how often each interval
+# contains the true mean. **Output:** a table.
+
+# %%
+def boot_ci(values, B=500):
+    m = np.array([rng.choice(values, len(values)).mean() for _ in range(B)])
+    return np.percentile(m, [2.5, 97.5])
+cover_cell = cover_donor = 0
+for _ in range(300):
+    cells = rng.normal(0, 1, 5)[:, None] + rng.normal(0, 1, (5, 100))
+    lo, hi = boot_ci(cells.ravel()); cover_cell += lo <= 0 <= hi
+    boots = [cells[rng.integers(0, 5, 5)].mean() for _ in range(500)]
+    lo, hi = np.percentile(boots, [2.5, 97.5]); cover_donor += lo <= 0 <= hi
+show_table(pd.DataFrame({"resample": ["cells", "donors"], "coverage of 95% CI": [cover_cell / 300, cover_donor / 300]}))
+
+# %% [markdown]
+# **What you see.** Resampling cells covers the truth in only about a quarter of
+# datasets: the bootstrap reproduces [pseudoreplication](../../../glossary.md#pseudoreplication). Resampling donors comes
+# much closer to 95% (with only 5 donors the percentile interval is still a bit
+# narrow). Always resample the **[experimental unit](../../../glossary.md#unit-of-replication)**.
+#
+# ## 6. Robust (sandwich) standard errors
+#
+# If the noise variance differs across observations, the usual OLS SE is wrong.
+# The sandwich estimator (eq. (5.14)) uses each observation's own squared
+# [residual](../../../glossary.md#residual):
+#
+# $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf{X}^\top\mathbf{X})^{-1}\Big(\sum_i \hat e_i^2\, \mathbf{x}_i\mathbf{x}_i^\top\Big)(\mathbf{X}^\top\mathbf{X})^{-1}$$
+#
+# where $\mathbf X$ is the [design matrix](../../../glossary.md#design-matrix), $\mathbf x_i$ its row $i$ and $\hat e_i$
+# the residual of observation $i$.
+#
+# **What this cell does.** 2,000 datasets where the noise SD grows with $x$;
+# compares the coverage of 95% intervals for the slope using the usual SE and the
+# sandwich SE. **Output:** a table.
+
+# %%
+cov_ols = cov_hc = 0
+for _ in range(2000):
+    x = rng.uniform(0, 3, 40); y = 1 + 0.5 * x + rng.normal(0, 0.2 + x ** 2, 40)
+    dfh = pd.DataFrame({"x": x, "y": y})
+    f1 = smf.ols("y ~ x", dfh).fit(); f2 = smf.ols("y ~ x", dfh).fit(cov_type="HC3")
+    cov_ols += abs(f1.params["x"] - 0.5) < st.t.ppf(0.975, 38) * f1.bse["x"]
+    cov_hc += abs(f2.params["x"] - 0.5) < 1.96 * f2.bse["x"]
+show_table(pd.DataFrame({"SE": ["usual OLS", "sandwich (HC3)"], "coverage of 95% CI": [cov_ols / 2000, cov_hc / 2000]}))
+
+# %% [markdown]
+# **What you see.** The usual SE under-covers (the high-$x$ points are noisier
+# and carry more [leverage](../../../glossary.md#leverage-and-cooks-distance)); the sandwich SE is close to 95%.
+#
+# ## 7. Equivalence: the only valid way to claim "no meaningful difference"
+#
+# Test two [one-sided](../../../glossary.md#one-sided-and-two-sided-tests) nulls against a margin $\Delta$ (eq. (5.15)):
+#
+# $$H_{01}: \theta \le -\Delta \quad\text{and}\quad H_{02}: \theta \ge +\Delta$$
+#
+# Reject both at level $\alpha$ exactly when the $100(1-2\alpha)\%$ CI lies within
+# $(-\Delta, +\Delta)$.
+#
+# **What this cell does.** Draws the 90% CIs of three studies against a margin of
+# $\pm 0.5$. **Output:** a figure.
+
+# %%
+studies = [("equivalent", 0.05, 0.12), ("inconclusive", 0.1, 0.35), ("different", 0.9, 0.15)]
+fig, ax = plt.subplots(figsize=(7, 2.8))
+for i, (name, est, se_) in enumerate(studies):
+    lo, hi = est - 1.645 * se_, est + 1.645 * se_
+    ok = -0.5 < lo and hi < 0.5
+    ax.plot([lo, hi], [i, i], lw=6, color=COLORS["green"] if ok else COLORS["grey"]); ax.plot(est, i, "ko")
+ax.axvspan(-0.5, 0.5, color=COLORS["green"], alpha=0.08); ax.axvline(0, color="black", lw=0.8)
+ax.set_yticks(range(3), [s[0] for s in studies]); ax.set_xlabel("effect (90% CI); shaded = equivalence margin")
+ax.set_title("Equivalence is shown only when the whole CI sits inside the margin")
+show(fig, "tost")
+
+# %% [markdown]
+# **What you see.** Only the first study demonstrates equivalence. The second is
+# "not significant" but proves nothing; $p > 0.05$ is never evidence of no
+# effect.
+#
+# # Problems
+#
+# ## Problem 1: Hedges' J for different sample sizes
+#
+# **Your task.** Compute $J(\nu)$ exactly and with the approximation
+# $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
+#
+# **What you should see.** $J$ climbs from about 0.80 to 0.99; the approximation
+# is accurate throughout.
+
+# %%
+with exercise():
+    rows = []
+    for n in [3, 5, 10, 30]:
+        nu = 2 * n - ___
+        exact = gamma_fn(nu / 2) / (np.sqrt(nu / 2) * gamma_fn((nu - 1) / 2))
+        rows.append({"n per group": n, "nu": nu, "J exact": exact, "1 - 3/(4 nu - 1)": 1 - 3 / (4 * nu - ___)})
+    show_table(pd.DataFrame(rows), digits=4)
+## SOLUTION (uncomment to check)
+# rows = []
+# for n in [3, 5, 10, 30]:
+#     nu = 2 * n - 2
+#     exact = gamma_fn(nu / 2) / (np.sqrt(nu / 2) * gamma_fn((nu - 1) / 2))
+#     rows.append({"n per group": n, "nu": nu, "J exact": exact, "1 - 3/(4 nu - 1)": 1 - 3 / (4 * nu - 1)})
+# show_table(pd.DataFrame(rows), digits=4)
+
+# %% [markdown]
+# **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes common
+# in biology.
+#
+# ## Problem 2: A delta-method SE for a log fold change
+#
+# If the mean count in a group is estimated with SE 0.8 at mean 10, the delta
+# method gives the SE of $\log_2 \hat\mu$ as $\frac{1}{\mu \ln 2} \times 0.8$
+# (the derivative of $\log_2 \mu$ is $1/(\mu \ln 2)$).
+#
+# **Your task.** Compute it, and check by simulating $\hat\mu \sim \mathcal N(10, 0.8^2)$.
+#
+# **What you should see.** Both about 0.115.
+
+# %%
+with exercise():
+    mu, se_mu = 10.0, 0.8
+    delta_se = se_mu / (mu * np.log(___))
+    sim_se = np.std(np.log2(rng.normal(mu, ___, 200_000)))
+    print(f"delta method {delta_se:.4f};  simulation {sim_se:.4f}")
+## SOLUTION (uncomment to check)
+# mu, se_mu = 10.0, 0.8
+# delta_se = se_mu / (mu * np.log(2))
+# sim_se = np.std(np.log2(rng.normal(mu, se_mu, 200_000)))
+# print(f"delta method {delta_se:.4f};  simulation {sim_se:.4f}")
+
+# %% [markdown]
+# **Explanation.** The delta method works when the SE is small relative to the
+# mean; for low counts it breaks down (Module 02, section 3).
+#
+# ## What to take away
+#
+# 1. MSE = bias$^2$ + variance: shrinkage trades a little bias for less variance.
+# 2. A CI is the set of nulls not rejected.
+# 3. $d$ is biased upward in small samples; report $g$ and the raw difference.
+# 4. Ratios: compute on the log scale; delta method for SEs.
+# 5. Bootstrap the **unit**.
+# 6. Sandwich SEs for unequal variances; TOST to claim equivalence.
+#
+# **Next:** [Module 06](06_hypothesis_tests_and_pvalues.ipynb).

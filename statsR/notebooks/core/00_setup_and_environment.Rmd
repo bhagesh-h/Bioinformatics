@@ -1,256 +1,222 @@
 ---
 title: "Module 00 - Setup, environment check, and house rules"
-output:
-  html_document:
-    toc: true
-    toc_depth: 2
+output: html_notebook
 ---
 
+# Module 00: Setup, environment check, and house rules
+
 **Curriculum link:** `stats.md` -> Topic 35 (Reproducible statistical workflows)
+**Assumes:** the foundations `F1`-`F6`.
 
-**Run this first.** It verifies that every package the course uses is present
-and that the random-number machinery behaves deterministically. If this module
-prints `ALL CHECKS PASSED`, every other module in `statsR/` will run.
+**Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.nb.html).
 
-```bash
-docker run --rm -v "$PWD":/work -w /work learn-stats-r:1.0 \
-    Rscript statsR/core/00_setup_and_environment.R
-```
+**Run this first.** It checks that every package the course uses is present and
+that random numbers are reproducible. If it ends with `ALL CHECKS PASSED`, every
+other module will run.
 
 ## What you will learn
 
-1. How to capture an environment so a result can be regenerated (Topic 35).
-2. Why `set.seed()` placement matters and how to make parallel work reproducible.
-3. The output convention used by every later module.
-
-## 1. Environment capture
-
-`stats.md` Topic 35 notes that statistical results genuinely change across
-package versions. So the first thing any analysis should emit is *what
-produced it*.
-
-````{r environment-report}
-## Packages the course relies on. Everything in `base_recommended` ships with
-## any standard R installation, which is why ~90% of this course runs without a
-## single CRAN download.
-base_recommended <- c("stats", "MASS", "nlme", "mgcv", "survival",
-                      "cluster", "boot", "Matrix", "splines")
-extra_packages <- c("knitr", "rmarkdown", "lme4", "emmeans", "pwr", "ggplot2")
-
-environment_report <- function() {
-  cat(strrep("=", 70), "\n")
-  cat("ENVIRONMENT RECORD\n")
-  cat(strrep("=", 70), "\n")
-  cat(sprintf("R version   : %s\n", getRversion()))
-  cat(sprintf("Platform    : %s\n", R.version$platform))
-  cat(strrep("-", 70), "\n")
-
-  missing <- character(0)
-  for (pkg in c(base_recommended, extra_packages)) {
-    if (requireNamespace(pkg, quietly = TRUE)) {
-      cat(sprintf("%-14s: %s\n", pkg, as.character(packageVersion(pkg))))
-    } else {
-      cat(sprintf("%-14s: *** MISSING ***\n", pkg))
-      missing <- c(missing, pkg)
-    }
-  }
-  cat(strrep("=", 70), "\n")
-  invisible(missing)
-}
-
-missing_packages <- environment_report()
-````
-
-## 2. Random number generation, done properly
-
-Two rules from `stats.md` Topic 35:
-
-* **Seed at the point of use.** Seeding once at the top of a script is
-  fragile: inserting a new line above shifts every downstream draw. Anything
-  whose value you will *report* should be immediately preceded by its seed.
-* **Record the RNG kind.** R's default RNG algorithm has changed between
-  versions (notably the `sample()` algorithm in R 3.6.0). `RNGkind()` tells
-  you which one produced a result.
-
-````{r rng-basics}
-cat("\nRNG kind in use:", paste(RNGkind(), collapse = " / "), "\n")
-
-set.seed(20260919)
-sample_a <- rnorm(5)
-cat("draw after set.seed(20260919):", paste(round(sample_a, 4), collapse = " "), "\n")
-
-set.seed(20260919)
-sample_b <- rnorm(5)
-cat("same seed again             :", paste(round(sample_b, 4), collapse = " "), "\n")
-cat("identical?                  :", identical(sample_a, sample_b), "\n")
-````
-
-### Parallel-safe streams
-
-If you parallelise a simulation (Topic 9 power analysis, Topic 34 calibration
-checks), workers must **not** share a stream. `"L'Ecuyer-CMRG"` is R's
-parallel-safe generator; `parallel::mclapply` and `clusterSetRNGStream` use it
-to create provably independent substreams.
-
-````{r rng-parallel}
-old_kind <- RNGkind("L'Ecuyer-CMRG")
-set.seed(12345)
-## .Random.seed now holds a 7-element L'Ecuyer state that can be advanced into
-## independent substreams with parallel::nextRNGStream().
-worker_first_draws <- numeric(4)
-state <- .Random.seed
-for (i in seq_len(4)) {
-  assign(".Random.seed", state, envir = globalenv())
-  worker_first_draws[i] <- rnorm(1)
-  state <- parallel::nextRNGStream(state)
-}
-cat("four independent worker streams:",
-    paste(round(worker_first_draws, 4), collapse = " "), "\n")
-cat("all distinct?                  :",
-    length(unique(worker_first_draws)) == 4, "\n")
-do.call(RNGkind, as.list(old_kind))  # restore the default generator
-````
-
-## 3. Output convention
-
-Every module writes figures to `results/<module_name>/` **relative to the
-directory you launch from**, which is why the documented way to run these
-scripts is from the repository root.
-
-````{r output-dir}
-MODULE_NAME <- "00_setup_and_environment"
-
-results_dir <- function(module_name = MODULE_NAME) {
-  base <- Sys.getenv("STATS_OUT", unset = "results")
-  path <- file.path(base, module_name)
-  dir.create(path, recursive = TRUE, showWarnings = FALSE)
-  path
-}
-
-OUT <- results_dir()
-cat("figures for this module would be written to:", OUT, "\n")
-````
-
-## 4. A smoke test of every library the course uses
-
-Each check exercises the *specific* function that later modules depend on, so
-a failure points at a real incompatibility rather than a missing import.
-
-````{r smoke-tests}
-checks <- list()
-
-check <- function(name, condition, detail = "") {
-  ok <- isTRUE(condition)
-  checks[[length(checks) + 1L]] <<- list(name = name, ok = ok)
-  cat(sprintf("[%s] %s%s\n", if (ok) "PASS" else "FAIL", name,
-              if (nzchar(detail)) paste0(" - ", detail) else ""))
-  invisible(ok)
-}
-
-set.seed(7)
-x <- rnorm(30, 0, 1)
-y <- rnorm(30, 0.5, 1.5)
-
-## --- stats: Welch t-test (stats.md eq. 7.3-7.4) -----------------------------
-welch <- t.test(x, y)                      # var.equal = FALSE is the default
-check("stats Welch t-test", is.finite(welch$p.value),
-      sprintf("p = %.4f", welch$p.value))
-
-## --- stats: a t-test IS a linear model (stats.md eq. 7.5) -------------------
-d <- data.frame(y = c(x, y), g = factor(rep(c("a", "b"), each = 30)))
-lm_fit <- lm(y ~ g, data = d)
-pooled <- t.test(x, y, var.equal = TRUE)
-check("lm t-statistic == pooled t-test",
-      isTRUE(all.equal(unname(abs(coef(summary(lm_fit))["gb", "t value"])),
-                       unname(abs(pooled$statistic)))),
-      sprintf("%.6f vs %.6f",
-              coef(summary(lm_fit))["gb", "t value"], pooled$statistic))
-
-## --- stats: Benjamini-Hochberg (stats.md eq. 8.5) ---------------------------
-set.seed(11)
-pvals <- runif(100)
-padj <- p.adjust(pvals, method = "BH")
-check("BH adjustment monotone", all(diff(sort(padj)) >= -1e-12))
-
-## --- stats: Poisson GLM with an offset (stats.md eq. 13.8) ------------------
-set.seed(3)
-counts <- rpois(40, 20)
-exposure <- runif(40, 0.8, 1.2)
-glm_fit <- glm(counts ~ 1, family = poisson(), offset = log(exposure))
-check("glm Poisson with offset", glm_fit$converged)
-
-## --- MASS: negative binomial GLM (stats.md eq. 4.9) -------------------------
-set.seed(4)
-nb_counts <- MASS::rnegbin(60, mu = 30, theta = 5)
-nb_fit <- MASS::glm.nb(nb_counts ~ 1)
-check("MASS::glm.nb fits", is.finite(nb_fit$theta),
-      sprintf("theta = %.2f", nb_fit$theta))
-
-## --- nlme: linear mixed model (stats.md eq. 14.1) ---------------------------
-set.seed(5)
-donor <- factor(rep(1:8, each = 5))
-b <- rnorm(8, 0, 1.5)[donor]
-yy <- 2 + b + rnorm(40, 0, 1)
-lmm <- nlme::lme(yy ~ 1, random = ~ 1 | donor, data = data.frame(yy, donor))
-check("nlme::lme fits random intercept", inherits(lmm, "lme"))
-
-## --- lme4: crossed random effects -------------------------------------------
-lmer_fit <- lme4::lmer(yy ~ 1 + (1 | donor), data = data.frame(yy, donor))
-check("lme4::lmer fits", inherits(lmer_fit, "lmerMod"))
-
-## --- survival: Kaplan-Meier and Cox (stats.md eq. 28.6, 28.10) --------------
-set.seed(6)
-tt <- rexp(60, 0.1)
-ev <- rbinom(60, 1, 0.7)
-grp <- rep(0:1, each = 30)
-km <- survival::survfit(survival::Surv(tt, ev) ~ grp)
-cox <- survival::coxph(survival::Surv(tt, ev) ~ grp)
-check("survival::survfit + coxph",
-      length(km$time) > 1 && is.finite(coef(cox)[1]))
-
-## --- emmeans: estimated marginal means and contrasts (eq. 12.3) -------------
-em <- emmeans::emmeans(lm_fit, ~ g)
-check("emmeans contrasts", nrow(as.data.frame(emmeans::contrast(em, "pairwise"))) == 1)
-
-## --- pwr: closed-form power (stats.md eq. 9.2-9.4) --------------------------
-pw <- pwr::pwr.t.test(d = 0.8, sig.level = 0.05, power = 0.8)
-check("pwr::pwr.t.test", is.finite(pw$n), sprintf("n = %.1f per group", pw$n))
-
-## --- graphics: a figure can be written head-less ----------------------------
-png(file.path(OUT, "smoke_test.png"), width = 400, height = 300)
-plot(0:1, 0:1, type = "l", main = "smoke test")
-invisible(dev.off())
-check("head-less PNG device", file.exists(file.path(OUT, "smoke_test.png")))
-````
-
-## 5. Verdict
-
-````{r verdict}
-n_failed <- sum(!vapply(checks, `[[`, logical(1), "ok"))
-cat("\n", strrep("=", 70), "\n", sep = "")
-if (length(missing_packages)) {
-  cat("MISSING PACKAGES:", paste(missing_packages, collapse = ", "), "\n")
-}
-if (n_failed == 0 && length(missing_packages) == 0) {
-  cat("ALL CHECKS PASSED - the environment is ready for the whole course.\n")
-} else {
-  cat(sprintf("%d check(s) failed. Rebuild the image:\n", n_failed))
-  cat("  docker build -f docker/Dockerfile.r -t learn-stats-r:1.0 .\n")
-}
-cat(strrep("=", 70), "\n", sep = "")
-````
-
-## Where to go next
-
-| Next | Topic |
+| Idea | R |
 |---|---|
-| `01_study_design_and_estimands.R` | What is `n`? The pseudoreplication equation |
-| `02_data_structures_and_scales.R` | Counts vs intensities vs proportions |
+| recording the environment that produced a result | `packageVersion` |
+| reproducible random numbers: seeds and independent streams | `set.seed`, `RNGkind` |
+| where figures and results go | `results/r/<module>/` |
+| a smoke test of every library later modules use | |
 
-**House rules used throughout the course**
+**Where this fits.** The foundations track (F1-F6) introduced the ideas; the
+core track makes them rigorous, one topic per module. This module checks the
+software and sets the house rules (seeds, saved figures, notebooks) that
+every later module relies on.
 
-1. `set.seed()` immediately precedes anything stochastic you will report.
-2. Every claim in a comment cites the equation number in `stats.md`.
-3. Nothing is installed at runtime; the container *is* the environment.
+## 0. Setup
 
-**Next:** `01_study_design_and_estimands.R`
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("00_setup_and_environment")
+```
+
+## 1. Record the environment
+
+Results can change across package versions (default multiple-testing methods,
+optimiser settings and random-number algorithms have all changed historically),
+so an analysis should first record **what produced it**.
+
+**What this cell does.** Prints the language version, the platform, and the
+version of every package the course uses; it lists any that are missing.
+**Output:** a table of versions.
+
+```{r environment}
+required <- c("MASS", "survival", "mgcv", "nnet", "rpart", "knitr", "rmarkdown")
+installed <- rownames(installed.packages())
+missing <- setdiff(required, installed)
+cat(R.version.string, "on", R.version$platform, "\n")
+show_table(data.frame(package = required,
+                      version = sapply(required, function(p) if (p %in% installed) as.character(packageVersion(p)) else "MISSING")))
+```
+
+**What you see.** One row per package with its version. Keep this table with
+any result you report; `requirements.txt` / `environment.yml` (Python) and
+`requirements_R.txt` (R) at the top of the repository rebuild the environment.
+
+## 2. Reproducible random numbers
+
+Simulations use pseudo-random numbers: a deterministic sequence that looks
+random, started from a **seed**. The same seed gives the same sequence.
+
+R has one random-number stream per session; `set.seed(seed)` fixes where it starts. Anything that draws random numbers moves the stream along, so seed again right before any result you will report.
+
+**What this cell does.** Draws 5 numbers, re-creates the same seed and draws
+again, and checks they are identical. **Output:** two rows of numbers and
+TRUE/FALSE.
+
+```{r seeds}
+set.seed(20260919); a <- rnorm(5)
+set.seed(20260919); b <- rnorm(5)
+cat("first draw :", round(a, 4), "\n")
+cat("second draw:", round(b, 4), "\n")
+cat("identical  :", identical(a, b), "\n")
+```
+
+### Independent streams for parallel work
+
+If a simulation runs on several workers, they must not share a stream or their
+"independent" replicates overlap. **What this cell does.** Creates four
+independent streams and draws 2,000 numbers from each; the plot shows the
+[correlation](../../../glossary.md#correlation) between every pair of streams (it should be near 0).
+
+```{r streams}
+RNGkind("L'Ecuyer-CMRG"); set.seed(12345)
+seeds <- list(.Random.seed)
+for (k in 2:4) seeds[[k]] <- parallel::nextRNGStream(seeds[[k - 1]])
+streams <- sapply(seeds, function(s) { assign(".Random.seed", s, envir = .GlobalEnv); rnorm(2000) })
+RNGkind("default")
+corr <- cor(streams)
+print(round(corr, 2))
+show_plot("streams", function() {
+  image(1:4, 1:4, corr, zlim = c(-1, 1), col = colorRampPalette(c(COL["blue"], "white", COL["red"]))(50),
+        xlab = "stream", ylab = "stream", main = "Correlation between 4 worker streams")
+  text(rep(1:4, 4), rep(1:4, each = 4), sprintf("%.2f", corr))
+}, width = 4.8, height = 4)
+```
+
+**What you see.** 1 on the diagonal (each stream with itself) and about 0
+elsewhere: the streams are independent.
+
+## 3. Where output goes
+
+Every module saves its figures to `results/r/<module name>/` at the
+top of the repository (or under `$STATS_OUT` if that variable is set) and, in a
+notebook, also shows them under the cell that drew them.
+
+**What this cell does.** Prints the folder where this module's figures are
+saved, which the setup step created. **Output:** one path.
+
+```{r}
+cat("this module's results folder:", OUT, "\n")
+```
+
+## 4. Smoke test of every library
+
+Each check exercises the specific function later modules rely on.
+**What this cell does.** Runs eight small checks and records PASS/FAIL.
+**Output:** a table of checks.
+
+```{r smoke}
+set.seed(7)
+results <- data.frame()
+record <- function(name, ok) results <<- rbind(results, data.frame(check = name, status = ifelse(ok, "PASS", "FAIL")))
+x <- rnorm(30); y <- rnorm(30, 0.5, 1.5)
+record("Welch t-test", is.finite(t.test(x, y)$p.value))
+df <- data.frame(y = c(x, y), g = rep(c("a", "b"), each = 30))
+fit <- lm(y ~ g, df)
+record("lm t equals pooled t-test (eq. 7.5)",
+       isTRUE(all.equal(abs(summary(fit)$coef["gb", "t value"]), abs(unname(t.test(x, y, var.equal = TRUE)$statistic)))))
+record("Benjamini-Hochberg adjustment", all(p.adjust(runif(100), "BH") <= 1))
+glm_fit <- glm(rpois(40, 20) ~ 1, family = poisson, offset = log(runif(40, 0.8, 1.2)))
+record("Poisson GLM with offset", glm_fit$converged)
+record("MASS negative binomial GLM", inherits(MASS::glm.nb(rnbinom(60, mu = 20, size = 5) ~ 1), "negbin"))
+record("survival Kaplan-Meier", length(survival::survfit(survival::Surv(rexp(50, 0.1), rbinom(50, 1, 0.7)) ~ 1)$time) > 1)
+record("mgcv smooth fits", inherits(mgcv::gam(y ~ s(x), data = data.frame(x = runif(100), y = rnorm(100))), "gam"))
+show_plot("smoke_test", function() plot(0:1, 0:1, type = "l", main = "plotting works"), width = 4, height = 2.6)
+record("figure saved", file.exists(file.path(OUT, "smoke_test.png")))
+checks <- results
+show_table(checks)
+```
+
+**What you see.** Every row should read PASS.
+
+**What this cell does.** Summarises the check table above: if any package is
+missing or failed it prints how to rebuild the image, otherwise it confirms
+the environment is ready. **Input:** the check table. **Output:** one line.
+
+```{r}
+if (length(missing) || any(checks$status == "FAIL")) {
+  cat("SOME CHECKS FAILED. Rebuild the image: docker build -f docker/Dockerfile.R -t learn-stats-r:1.0 .\n")
+} else cat("ALL CHECKS PASSED - the environment is ready for the whole course.\n")
+```
+
+# Problems
+
+## Problem 1: Does the seed really fix the answer?
+
+A simulation result depends on the seed only through noise. Here is the mean
+of 1,000 standard-normal draws for one seed:
+
+**What this cell does.** Creates a random number generator with seed 1,
+draws 1,000 values from a [standard normal](../../../glossary.md#standard-normal-and-z-score) distribution and prints their
+mean. Run it twice: the same seed gives exactly the same numbers.
+**Output:** one line.
+
+```{r}
+set.seed(1); cat(sprintf("seed 1: mean = %+.4f\n", mean(rnorm(1000))))
+```
+
+**Your task.** Compute the same mean for seeds 1 to 20, confirm that seed 1
+gives the value above, and plot the 20 means.
+
+**Hint.** Re-create the generator (`set.seed(s)`)
+inside the loop.
+
+**What you should see.** Seed 1 reproduces the value exactly; the 20 means
+scatter around 0 with SD about $1/\sqrt{1000} = 0.03$: the *conclusion* ("the
+mean is about 0") does not depend on the seed.
+
+```{r problem1}
+exercise({
+  means <- sapply(1:20, function(s) { set.seed(.___); mean(rnorm(1000)) })
+  cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], sd(means)))
+  show_plot("problem1_seeds", function() {
+    plot(1:20, means, pch = 19, col = COL["blue"], xlab = "seed", ylab = "mean of 1000 draws",
+         main = "Different seeds, same conclusion"); abline(h = 0)
+  }, width = 6, height = 3.2)
+})
+## SOLUTION (uncomment to check)
+# means <- sapply(1:20, function(s) { set.seed(s); mean(rnorm(1000)) })
+# cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], sd(means)))
+# show_plot("problem1_seeds", function() {
+#   plot(1:20, means, pch = 19, col = COL["blue"], xlab = "seed", ylab = "mean of 1000 draws",
+#        main = "Different seeds, same conclusion"); abline(h = 0)
+# }, width = 6, height = 3.2)
+```
+
+**Explanation.** A seed fixes the numbers, not the truth. If a conclusion
+changes when you change the seed, the simulation was too small, which is the
+[Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic 40.
+
+## What to take away
+
+1. Record package versions with every result (Topic 35).
+2. Seed right before results you report; use independent streams in parallel.
+3. Figures are shown inline and saved under `results/r/<module>/`.
+
+**Next:** [Module 01](01_study_design_and_estimands.nb.html).

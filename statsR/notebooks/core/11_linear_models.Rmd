@@ -1,245 +1,269 @@
 ---
-title: "Module 11 - Linear regression as the core framework"
-output: html_document
+title: "Module 11 - [Linear regression](../../../glossary.md#linear-regression) as the core framework"
+output: html_notebook
 ---
 
+# Module 11: Linear regression as the core framework
+
 **Curriculum link:** `stats.md` -> Topic 11, equations (11.1)-(11.13)
+([Topic 11](../../../stats.md#topic-11-linear-regression-as-the-core-framework))
+**Assumes:** `F6`, `07`, `10`.
+
+**Next:** [Module 12 ANOVA and contrasts](12_anova_and_contrasts.nb.html).
 
 ## What you will learn
 
-1. OLS from the normal equations (11.2), the hat matrix (11.3), and why R
-   uses QR rather than inverting `X'X`.
-2. Coefficient SEs and t-tests (11.4)-(11.5).
-3. Nested-model F tests (11.6); why R^2 cannot select models (11.7).
-4. **Confidence vs prediction intervals** (11.8)-(11.9).
-5. Leverage, Cook's distance (11.10)-(11.11), VIF (11.12).
-6. Splines (11.13), and the assumption hierarchy.
+| Statistics | R |
+|---|---|
+| [least squares](../../../glossary.md#least-squares) with matrices, the hat matrix and SEs, eqs. (11.1)-(11.5) | matrix algebra (`crossprod`, `solve`) |
+| nested F tests and $R^2$, eqs. (11.6)-(11.7) | `anova` |
+| confidence vs [prediction intervals](../../../glossary.md#prediction-interval), eqs. (11.8)-(11.9) | `predict(..., interval = )` |
+| [leverage](../../../glossary.md#leverage-and-cooks-distance), Cook's distance, [VIF](../../../glossary.md#variance-inflation-factor), eqs. (11.10)-(11.12) | |
+| [splines](../../../glossary.md#spline), eq. (11.13) | `splines::ns` |
 
-```{r setup, message = FALSE}
-suppressPackageStartupMessages(library(splines))
-MODULE_NAME <- "11_linear_models"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+**Where this fits.** [Correlation](../../../glossary.md#correlation) (Module 10) measures association; a linear
+model describes it with an equation, adjusts for other variables, and
+underlies almost every later method: [ANOVA](../../../glossary.md#anova) (12), [GLMs](../../../glossary.md#generalised-linear-model) (13), [mixed models](../../../glossary.md#mixed-model)
+(14) and the omics pipelines.
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("11_linear_models")
+set.seed(11)
 ```
 
-## 1. OLS from scratch, eq. (11.2)-(11.5)
+## 1. Least squares with matrices
+
+(eqs. (11.1)-(11.5)):
+
+$$\mathbf{y} = \mathbf{X}\boldsymbol\beta + \boldsymbol\varepsilon, \quad \hat{\boldsymbol\beta} = (\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{y}, \quad \mathbf{H} = \mathbf{X}(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top, \quad \operatorname{Var}(\hat{\boldsymbol\beta}) = \sigma^2(\mathbf{X}^\top\mathbf{X})^{-1}, \quad \hat\sigma^2 = \frac{\mathrm{RSS}}{n-p}$$
+
+where $\mathbf y$ is the outcome vector, $\mathbf X$ the $n \times p$ design
+matrix (a column of 1s and one column per predictor), $\boldsymbol\beta$ the
+coefficients, $\mathbf H$ the hat matrix ($\hat{\mathbf y} = \mathbf{H}\mathbf{y}$),
+RSS the [residual](../../../glossary.md#residual) sum of squares and $t_j = \hat\beta_j / \mathrm{SE}(\hat\beta_j)$
+the t statistic.
+
+**What this cell does.** Simulates expression depending on age and sex, builds
+$\mathbf X$, computes $\hat{\boldsymbol\beta}$, SEs and t by the formulas, and
+compares with the library. **Output:** a table.
+
+**New code.**
+
+| Python | R | Meaning |
+|---|---|---|
+| `X.T @ X` | `t(X) %*% X` or `crossprod(X)` | matrix product $\mathbf X^\top \mathbf X$ |
+| `np.linalg.solve(A, b)` | `solve(A, b)` | solve $\mathbf A \mathbf x = \mathbf b$ (never invert when you can solve) |
+| `np.column_stack([...])` | `cbind(...)` | put columns side by side |
 
 ```{r ols}
-header("1. Normal equations, hat matrix, standard errors (11.2)-(11.5)")
-set.seed(1101)
 n <- 60
-dat <- data.frame(age = runif(n, 25, 75), treated = rbinom(n, 1, 0.5),
-                  batch = factor(sample(0:2, n, TRUE)))
-dat$y <- with(dat, 2 + 0.05*age + 1.4*treated + 0.6*(batch=="1") -
-                0.4*(batch=="2") + rnorm(n))
-
-ols_from_scratch <- function(X, y) {
-  ## QR, never solve(t(X) %*% X): forming the normal equations SQUARES the
-  ## condition number (eq. 16.10) and loses half your significant digits.
-  qrX <- qr(X); beta <- qr.coef(qrX, y)                      # eq. (11.2)
-  fitted <- X %*% beta; resid <- y - fitted
-  p <- ncol(X); sigma2 <- sum(resid^2) / (n - p)             # eq. (11.4)
-  XtX_inv <- chol2inv(qr.R(qrX))
-  se <- sqrt(sigma2 * diag(XtX_inv))
-  t <- beta / se                                             # eq. (11.5)
-  H <- qr.Q(qrX) %*% t(qr.Q(qrX))                            # eq. (11.3)
-  list(beta = beta, se = se, t = t, p = 2*pt(abs(t), n-p, lower.tail = FALSE),
-       H = H, leverage = diag(H), sigma2 = sigma2)
-}
-X <- model.matrix(~ age + treated + batch, data = dat)
-mine <- ols_from_scratch(X, dat$y)
-fit <- lm(y ~ age + treated + batch, data = dat)
-cat(sprintf("  %-14s%13s%11s%9s%19s\n", "term", "beta (mine)", "SE (mine)", "t",
-            "lm() beta"))
-for (i in seq_along(mine$beta))
-  cat(sprintf("  %-14s%13.5f%11.5f%9.3f%19.5f\n", names(mine$beta)[i],
-              mine$beta[i], mine$se[i], mine$t[i], coef(fit)[i]))
-cat(sprintf("\n  max |mine - lm()| = %.2e\n", max(abs(mine$beta - coef(fit)))))
-cat(sprintf("\n  Hat matrix (11.3): symmetric? %s  idempotent? %s  trace = %.6f (= p = %d)\n",
-            isTRUE(all.equal(mine$H, t(mine$H))),
-            isTRUE(all.equal(mine$H %*% mine$H, mine$H)),
-            sum(diag(mine$H)), ncol(X)))
-
-cat("\n--- Numerical stability on a nearly-collinear design ---\n")
-tt <- seq(0, 1, length.out = 40)
-Xbad <- cbind(1, tt, tt^2, tt^3, tt^4, tt^5)
-ybad <- 1 + 2*tt + rnorm(40, 0, 0.01)
-cat(sprintf("  condition number of X   : %.3e\n", kappa(Xbad, exact = TRUE)))
-cat(sprintf("  condition number of X'X : %.3e\n", kappa(crossprod(Xbad), exact = TRUE)))
-b_normal <- solve(crossprod(Xbad), crossprod(Xbad, ybad))
-b_qr <- qr.coef(qr(Xbad), ybad)
-cat(sprintf("  max |normal-equations - QR|: %.3e\n", max(abs(b_normal - b_qr))))
-cat("  lm() uses QR for exactly this reason.\n")
+d <- data.frame(age = runif(n, 20, 70), sex = rbinom(n, 1, 0.5))
+d$expr <- 5 + 0.04 * d$age + 0.8 * d$sex + rnorm(n, 0, 0.7)
+X <- cbind(1, d$age, d$sex); y <- d$expr
+beta <- solve(crossprod(X), crossprod(X, y))
+res <- y - X %*% beta; p <- ncol(X); sigma2 <- sum(res^2) / (n - p)
+se <- sqrt(diag(sigma2 * solve(crossprod(X))))
+fit <- lm(expr ~ age + sex, d)
+show_table(data.frame(term = c("intercept", "age", "sex"), by_hand_beta = as.vector(beta), SE = se, t = as.vector(beta) / se,
+                      library_beta = coef(fit), library_SE = summary(fit)$coef[, 2]), digits = 4)
 ```
 
-## 2. Nested-model F test and R^2, eq. (11.6)-(11.7)
+**What you see.** The formulas reproduce the library exactly. The sex
+coefficient is the difference between sexes *at the same age*.
 
-```{r nested-f}
-header("2. Partial F test (11.6); why R^2 cannot select models (11.7)")
-fit_red <- lm(y ~ age + treated, data = dat)
-av <- anova(fit_red, fit)
-p1 <- length(coef(fit)); p0 <- length(coef(fit_red))
-F_manual <- ((sum(residuals(fit_red)^2) - sum(residuals(fit)^2)) / (p1 - p0)) /
-  (sum(residuals(fit)^2) / (n - p1))
-cat(sprintf("  manual F (11.6) = %.4f, df=(%d, %d), p = %.4f\n",
-            F_manual, p1 - p0, n - p1, pf(F_manual, p1-p0, n-p1, lower.tail = FALSE)))
-cat(sprintf("  anova() F       = %.4f, p = %.4f\n", av[["F"]][2], av[["Pr(>F)"]][2]))
+## 2. Nested F test and $R^2$
 
-cat("\n  R^2 always increases when you add ANY predictor - even pure noise:\n")
-d2 <- dat
-cat(sprintf("    %-34s%9s%10s\n", "model", "R^2", "adj R^2"))
-f0 <- lm(y ~ age, data = d2)
-cat(sprintf("    %-34s%9.4f%10.4f\n", "y ~ age", summary(f0)$r.squared,
-            summary(f0)$adj.r.squared))
-set.seed(1102)
-for (k in 1:5) {
-  d2[[paste0("noise", k)]] <- rnorm(n)
-  form <- as.formula(paste("y ~ age +", paste0("noise", 1:k, collapse = " + ")))
-  f_ <- lm(form, data = d2)
-  cat(sprintf("    %-34s%9.4f%10.4f\n", sprintf("+ %d pure-noise predictors", k),
-              summary(f_)$r.squared, summary(f_)$adj.r.squared))
+(eqs. (11.6)-(11.7)):
+
+$$F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS}_1)/(p_1 - p_0)}{\mathrm{RSS}_1/(n-p_1)}, \qquad R^2 = 1 - \frac{\mathrm{RSS}}{\mathrm{TSS}}, \quad R^2_{\text{adj}} = 1 - \frac{\mathrm{RSS}/(n-p)}{\mathrm{TSS}/(n-1)}$$
+
+where model 0 is nested in model 1, $p$ counts coefficients and TSS is the
+total sum of squares around $\bar y$.
+
+**What this cell does.** Adds 1 to 20 pure-noise predictors and tracks $R^2$ and
+adjusted $R^2$; then F-tests whether 10 noise predictors add anything.
+**Output:** a figure and an F test.
+
+```{r ftest}
+dn <- d; r2 <- r2a <- numeric(21)
+for (k in 0:20) {
+  if (k > 0) dn[[paste0("noise", k)]] <- rnorm(n)
+  f_ <- lm(as.formula(paste("expr ~", paste(c("age", "sex", if (k > 0) paste0("noise", 1:k)), collapse = " + "))), dn)
+  r2[k + 1] <- summary(f_)$r.squared; r2a[k + 1] <- summary(f_)$adj.r.squared
 }
-cat("  Adjusted R^2 penalises p, but neither is a validation metric (Module 31).\n")
+show_plot("r2_noise", function() {
+  plot(0:20, r2, type = "b", pch = 19, col = COL["red"], ylim = range(c(r2, r2a)), xlab = "pure-noise predictors added",
+       ylab = "value", main = "R^2 always rises; it cannot select models")
+  lines(0:20, r2a, type = "b", pch = 19, col = COL["blue"]); legend("right", c("R^2", "adjusted R^2"), col = COL[c("red", "blue")], lwd = 2, bty = "n")
+}, width = 6.5, height = 3.6)
+small <- lm(expr ~ age + sex, dn); big <- lm(as.formula(paste("expr ~ age + sex +", paste0("noise", 1:10, collapse = " + "))), dn)
+print(anova(small, big))
 ```
 
-## 3. Confidence vs prediction intervals, eq. (11.8)-(11.9)
+**What you see.** $R^2$ climbs with every useless predictor; adjusted $R^2$
+does not. The F test correctly finds no evidence for the 10 noise predictors.
+Neither is a validation metric (Topic 31).
 
-```{r intervals}
-header("3. CI for the mean vs PI for an observation (11.8)-(11.9)")
-fit_s <- lm(y ~ age, data = dat)
-nd <- data.frame(age = 50)
-ci <- predict(fit_s, nd, interval = "confidence")
-pi_ <- predict(fit_s, nd, interval = "prediction")
-cat(sprintf("  at age = 50: fitted = %.4f\n", ci[1]))
-cat(sprintf("    95%% CI for the MEAN  [%.4f, %.4f]  width %.4f\n",
-            ci[2], ci[3], ci[3] - ci[2]))
-cat(sprintf("    95%% PI for an OBS    [%.4f, %.4f]  width %.4f\n",
-            pi_[2], pi_[3], pi_[3] - pi_[2]))
-cat("\n  As n grows the CI shrinks to zero but the PI converges to ~ +/-1.96 sigma:\n")
-set.seed(1103)
-for (nn in c(30, 300, 3000, 30000)) {
-  a <- runif(nn, 25, 75); yy <- 2 + 0.05*a + rnorm(nn)
-  f_ <- lm(yy ~ a)
-  c_ <- predict(f_, data.frame(a = 50), interval = "confidence")
-  p_ <- predict(f_, data.frame(a = 50), interval = "prediction")
-  cat(sprintf("    n=%6d: CI width %.4f   PI width %.4f\n", nn,
-              c_[3]-c_[2], p_[3]-p_[2]))
-}
-cat("  The extra 1 in eq. (11.9) is irreducible noise. The PI does NOT shrink.\n")
+## 3. Confidence versus prediction intervals
+
+(eqs. (11.8)-(11.9)):
+
+$$\hat{y}_0 \pm t_{1-\alpha/2,n-p}\,\hat\sigma\sqrt{\mathbf{x}_0^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_0} \ \text{(mean)}, \qquad \hat{y}_0 \pm t_{1-\alpha/2,n-p}\,\hat\sigma\sqrt{1 + \mathbf{x}_0^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_0} \ \text{(new observation)}$$
+
+where $\mathbf x_0$ is a new [covariate](../../../glossary.md#covariate) vector and $\hat y_0$ its prediction.
+
+**What this cell does.** Fits expression on age and draws both bands.
+
+```{r cipi}
+f1 <- lm(expr ~ age, d)
+grid <- data.frame(age = seq(15, 75, length.out = 100))
+ci <- predict(f1, grid, interval = "confidence"); pi <- predict(f1, grid, interval = "prediction")
+show_plot("ci_vs_pi", function() {
+  plot(d$age, d$expr, pch = 19, cex = 0.7, xlab = "age", ylab = "expression", ylim = range(pi),
+       main = "The PI never shrinks to zero; the CI does as n grows")
+  polygon(c(grid$age, rev(grid$age)), c(pi[, 2], rev(pi[, 3])), col = adjustcolor(COL["orange"], 0.2), border = NA)
+  polygon(c(grid$age, rev(grid$age)), c(ci[, 2], rev(ci[, 3])), col = adjustcolor(COL["blue"], 0.35), border = NA)
+  lines(grid$age, ci[, 1], col = COL["blue"], lwd = 2)
+  legend("topleft", c("95% prediction interval", "95% CI for the mean"), fill = c(adjustcolor(COL["orange"], 0.2), adjustcolor(COL["blue"], 0.35)), border = NA, bty = "n")
+})
 ```
 
-## 4. Leverage, influence, collinearity, eq. (11.10)-(11.12)
+**What you see.** The CI (where the mean line is) is narrow; the PI (where a
+new person will land) is wide, because of the "+1": individual noise that no
+amount of data removes.
 
-```{r diagnostics}
-header("4. Diagnostics: leverage, Cook's D, VIF (11.10)-(11.12)")
-lev <- hatvalues(fit); ck <- cooks.distance(fit); p_ <- length(coef(fit))
-cat(sprintf("  leverage rule of thumb 2p/n = %.4f: %d points flagged\n",
-            2*p_/n, sum(lev > 2*p_/n)))
-cat(sprintf("  Cook's D rule of thumb 4/n  = %.4f: %d points flagged\n",
-            4/n, sum(ck > 4/n)))
-cat(sprintf("  from-scratch leverage matches hatvalues(): %s\n",
-            isTRUE(all.equal(unname(sort(lev)), sort(mine$leverage)))))
-sr <- rstandard(fit)
-cat("\n  High leverage != influential. Both are needed:\n")
-cat(sprintf("    %-8s%10s%13s%10s\n", "point", "leverage", "|std resid|", "Cook D"))
-for (i in order(-ck)[1:4])
-  cat(sprintf("    %-8d%10.4f%13.4f%10.4f\n", i, lev[i], abs(sr[i]), ck[i]))
+## 4. Leverage, influence and collinearity
 
-vif_manual <- function(X, j) {
-  others <- X[, -j, drop = FALSE]
-  1 / (1 - summary(lm(X[, j] ~ others - 1))$r.squared)          # eq. (11.12)
-}
-set.seed(1104)
-z1 <- rnorm(n); z2 <- 0.97*z1 + rnorm(n, 0, 0.24)
-Xv <- cbind(1, age = dat$age, z1 = z1, z2 = z2)
-cat("\n  VIF (11.12) for a design with an induced collinearity:\n")
-for (j in 2:4) {
-  v <- vif_manual(Xv, j)
-  cat(sprintf("    %-6s VIF = %7.2f  -> SE inflated %.2fx%s\n",
-              colnames(Xv)[j], v, sqrt(v), if (v > 10) "   <-- serious" else ""))
-}
+(eqs. (11.10)-(11.12)):
+
+$$h_{ii} = \mathbf{x}_i^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_i, \qquad D_i = \frac{r_i^2}{p}\cdot\frac{h_{ii}}{1-h_{ii}}, \qquad \mathrm{VIF}_j = \frac{1}{1 - R_j^2}$$
+
+where $h_{ii}$ is the leverage of point $i$ (how unusual its predictors are),
+$r_i$ its standardised residual, $D_i$ Cook's distance (its influence), and
+$R_j^2$ the $R^2$ of predictor $j$ regressed on the others.
+
+**What this cell does.** Adds one point far out in age with a low value,
+computes leverage and Cook's D, and compares slopes with and without it; then
+computes the VIF for two nearly collinear predictors. **Output:** a figure and
+numbers.
+
+```{r influence}
+d2 <- rbind(d, data.frame(age = 120, sex = 0, expr = 5))
+f2 <- lm(expr ~ age, d2); h <- hatvalues(f2); D <- cooks.distance(f2)
+cat(sprintf("new point: leverage %.2f (flag > %.2f), Cook's D %.2f (flag > %.2f)\n", h[nrow(d2)], 4 / nrow(d2), D[nrow(d2)], 4 / nrow(d2)))
+cat(sprintf("slope without the point %.4f, with it %.4f\n", coef(f1)[2], coef(f2)[2]))
+show_plot("influence", function() {
+  plot(d2$age, d2$expr, pch = 19, cex = 0.6 + 3 * D / max(D), col = hcl.colors(100, "viridis")[ceiling(99 * D / max(D)) + 1],
+       xlab = "age", ylab = "expression", main = "High leverage + large residual = influence")
+  abline(f1, lty = 2, col = "grey40"); abline(f2, col = COL["red"], lwd = 2)
+  legend("topleft", c("without", "with the point"), lty = c(2, 1), col = c("grey40", COL["red"]), bty = "n")
+})
+x1 <- rnorm(100); x2 <- x1 + rnorm(100, 0, 0.1)
+r2_12 <- cor(x1, x2)^2
+cat(sprintf("VIF of x1 given x2: %.1f  (SE inflated %.1fx)\n", 1 / (1 - r2_12), sqrt(1 / (1 - r2_12))))
 ```
 
-## 5. Nonlinearity via splines, eq. (11.13)
+**What you see.** One point with extreme age drags the slope; it has both high
+leverage and a large residual, hence a large Cook's D. Two nearly identical
+predictors have a VIF near 100: each coefficient's SE is 10 times larger than
+with either alone.
 
-```{r splines}
-header("5. Splines: linear in the PARAMETERS (11.13)")
-set.seed(1105)
-tt <- sort(runif(120, 0, 24))
-grp <- rep(0:1, 60)
-expr <- 3 + 2*sin(tt/24*2*pi) + 0.06*tt + 0.8*grp*sin(tt/24*2*pi) + rnorm(120, 0, 0.35)
-dt <- data.frame(expr = expr, t = tt, grp = factor(grp))
-m_lin <- lm(expr ~ t, data = dt)
-m_spl <- lm(expr ~ ns(t, df = 5), data = dt)
-m_int <- lm(expr ~ ns(t, df = 5) * grp, data = dt)
-cat(sprintf("  %-34s%5s%10s%10s\n", "model", "df", "RSS", "adj R^2"))
-for (z in list(list("expr ~ t (linear)", m_lin), list("expr ~ ns(t, df=5)", m_spl),
-               list("expr ~ ns(t, df=5) * group", m_int)))
-  cat(sprintf("  %-34s%5d%10.3f%10.4f\n", z[[1]], z[[2]]$rank - 1,
-              sum(residuals(z[[2]])^2), summary(z[[2]])$adj.r.squared))
-av2 <- anova(m_spl, m_int)
-cat(sprintf("\n  Treatment x time interaction test (11.6): F = %.3f, p = %.3e\n",
-            av2[["F"]][2], av2[["Pr(>F)"]][2]))
-cat("  This is how to ask 'do the groups follow different smooth trajectories?'\n")
-cat("  NOTE ns() (natural splines) constrains the fit to be LINEAR beyond the\n")
-cat("  boundary knots, which tames the wild tails of unrestricted polynomials.\n")
+## 5. Nonlinearity with splines
+
+A linear model is linear in the *coefficients*, so curves are fitted with basis
+functions (eq. (11.13)):
+
+$$\mathbb{E}[y \mid x] = \beta_0 + \sum_{k=1}^{K}\beta_k B_k(x)$$
+
+where $B_1, \dots, B_K$ are fixed curves (a spline basis) and $K$ sets how
+flexible the fit is.
+
+**What this cell does.** Fits a straight line and a natural spline with 5
+[degrees of freedom](../../../glossary.md#degrees-of-freedom) to a dose-response curve. **Output:** a figure.
+
+```{r spline}
+dr <- data.frame(dose = runif(120, 0, 10)); dr$resp <- 10 / (1 + exp(-(dr$dose - 5))) + rnorm(120, 0, 0.8)
+lin <- lm(resp ~ dose, dr); spl <- lm(resp ~ splines::ns(dose, df = 5), dr)
+gd <- data.frame(dose = seq(0, 10, length.out = 200))
+show_plot("spline", function() {
+  plot(dr$dose, dr$resp, pch = 16, cex = 0.6, col = "grey50", xlab = "dose", ylab = "response", main = "Linear in the coefficients, curved in dose")
+  lines(gd$dose, predict(lin, gd), col = COL["red"], lwd = 2); lines(gd$dose, predict(spl, gd), col = COL["blue"], lwd = 2)
+  legend("topleft", c(sprintf("straight line (R^2 %.2f)", summary(lin)$r.squared), sprintf("natural spline, 5 df (R^2 %.2f)", summary(spl)$r.squared)),
+         col = COL[c("red", "blue")], lwd = 2, bty = "n")
+})
 ```
 
-## 6. Which assumptions actually matter
+**What you see.** The straight line misses the S-shape; the spline follows it
+with 5 coefficients, and it is still an ordinary linear model.
 
-```{r assumptions}
-header("6. Ranking the assumption violations by damage done")
-fpr_under <- function(violation, n_sim = 2000, n = 30) {
-  mean(replicate(n_sim, {
-    if (violation == "none") { x <- rnorm(n); y <- rnorm(n) }
-    else if (violation == "non-normal residuals") { x <- rnorm(n); y <- rt(n, 3)*0.7 }
-    else if (violation == "heteroscedasticity") {
-      x <- rnorm(n); y <- rnorm(n, 0, 0.2 + 1.5*abs(x)) }
-    else {   # dependence: 6 clusters of 5
-      cl <- rep(rnorm(6, 0, 1.2), each = 5)
-      x <- rep(rnorm(6), each = 5) + rnorm(n, 0, 0.3)
-      y <- cl + rnorm(n, 0, 0.5) }
-    coef(summary(lm(y ~ x)))["x", "Pr(>|t|)"] < 0.05
-  }))
-}
-set.seed(1106)
-cat(sprintf("  %-28s%21s  (nominal 5%%)\n", "violation", "false-positive rate"))
-for (v in c("none", "non-normal residuals", "heteroscedasticity", "dependence (clusters)"))
-  cat(sprintf("  %-28s%20.1f%%\n", v, 100 * fpr_under(v)))
-cat("\n  Non-normal residuals: barely matters at n=30 (the CLT, eq. 4.5).\n")
-cat("  Heteroscedasticity : distorts SEs - fix with HC3 (Module 05).\n")
-cat("  DEPENDENCE         : catastrophic, and INVISIBLE in residual plots.\n")
-cat("  Fix dependence by design or with a mixed model (Module 14).\n")
+# Problems
+
+## Problem 1: The hat matrix
+
+**Your task.** Compute $\mathbf H$ for the section 1 data and check that
+$\mathbf{H}\mathbf{y}$ equals the fitted values and that the leverages
+$h_{ii}$ sum to $p = 3$.
+
+**What you should see.** `TRUE`, and a sum of leverages of 3.000.
+
+```{r problem1}
+exercise({
+  H <- X %*% solve(crossprod(X)) %*% t(.___)
+  cat("Hy equals fitted values:", isTRUE(all.equal(as.vector(H %*% y), unname(fitted(fit)))), "\n")
+  cat(sprintf("sum of leverages: %.3f\n", sum(diag(.___))))
+})
+## SOLUTION (uncomment to check)
+# H <- X %*% solve(crossprod(X)) %*% t(X)
+# cat("Hy equals fitted values:", isTRUE(all.equal(as.vector(H %*% y), unname(fitted(fit)))), "\n")
+# cat(sprintf("sum of leverages: %.3f\n", sum(diag(H))))
 ```
 
-## 7. Figure
+**Explanation.** $\mathbf H$ projects $\mathbf y$ onto the columns of
+$\mathbf X$ (Topic 16); its trace is the number of coefficients.
 
-```{r figure}
-png(file.path(OUT, "linear_models.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-plot(fit, which = 1, caption = "", main = "Residuals vs fitted (linearity)")
-plot(fit, which = 2, caption = "", main = "Normal Q-Q (least important)")
-plot(fit, which = 5, caption = "", main = "Eq. (11.10)-(11.11): leverage")
-grid_t <- data.frame(t = seq(min(dt$t), max(dt$t), length.out = 200))
-plot(dt$t, dt$expr, col = c("steelblue", "darkorange")[dt$grp], pch = 16, cex = 0.6,
-     xlab = "time (h)", ylab = "expression",
-     main = "Eq. (11.13): spline x group interaction")
-for (g in 0:1) {
-  gg <- grid_t; gg$grp <- factor(g, levels = c("0", "1"))
-  lines(gg$t, predict(m_int, gg), col = c("steelblue", "darkorange")[g+1], lwd = 2)
-}
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "linear_models.png"), "\n")
+## Problem 2: Prediction interval coverage
+
+**Your task.** Simulate a new person at age 50 from the true model 1,000 times
+and count how often they fall inside the 95% PI of section 3's fit.
+
+**What you should see.** About 95% (the CI would cover far fewer).
+
+```{r problem2}
+exercise({
+  pr <- predict(f1, data.frame(age = 50), interval = "prediction"); cr <- predict(f1, data.frame(age = 50), interval = "confidence")
+  new <- 5 + 0.04 * 50 + 0.8 * rbinom(1000, 1, 0.5) + rnorm(1000, 0, 0.7)
+  cat(sprintf("inside PI: %.3f;  inside CI: %.3f\n", mean(new > pr[2] & new < pr[3]), mean(new > cr[2] & new < .___)))
+})
+## SOLUTION (uncomment to check)
+# pr <- predict(f1, data.frame(age = 50), interval = "prediction"); cr <- predict(f1, data.frame(age = 50), interval = "confidence")
+# new <- 5 + 0.04 * 50 + 0.8 * rbinom(1000, 1, 0.5) + rnorm(1000, 0, 0.7)
+# cat(sprintf("inside PI: %.3f;  inside CI: %.3f\n", mean(new > pr[2] & new < pr[3]), mean(new > cr[2] & new < cr[3])))
 ```
 
-## Decision rules (from `stats.md` Topic 11)
+**Explanation.** The CI is about the mean line and covers individuals poorly;
+use the PI for statements about a new patient or sample. (The model here omits
+sex, so its residual SD absorbs the sex effect.)
 
-1. Write the design matrix and check its rank first.
-2. Choose covariates from a causal diagram (Module 32), NOT stepwise
-   selection, which invalidates all subsequent p-values.
-3. Centre continuous predictors involved in interactions.
-4. Prefer robust SEs over dropping data when variance is non-constant.
+## What to take away
 
-**Next:** `12_anova_and_contrasts.R`
+1. $\hat{\boldsymbol\beta} = (\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top\mathbf y$;
+   SEs from $\hat\sigma^2(\mathbf X^\top \mathbf X)^{-1}$.
+2. $R^2$ always rises; compare nested models with F.
+3. CI for the mean line, PI for a new observation.
+4. Check leverage, Cook's D and VIF.
+5. Splines make curves with a linear model.
+
+**Next:** [Module 12](12_anova_and_contrasts.nb.html).

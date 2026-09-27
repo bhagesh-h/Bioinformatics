@@ -1,433 +1,339 @@
 ---
-title: "Applied 22 - Flow / mass cytometry: differential abundance and state"
-output: html_document
+title: "Applied 22 - Flow and mass cytometry: differential abundance and state"
+output: html_notebook
 ---
 
+# Applied 22: Flow and mass cytometry: differential abundance and state
+
 **Curriculum link:** `stats.md` -> Topic 22, equations (22.1)-(22.4)
+([Topic 22](../../../stats.md#topic-22-flow-mass-and-imaging-cytometry))
+**Core modules used:** 01 (units), 02 (arcsinh), 13 (offsets), 18 (clustering), 19 (batch), 33 (moderation)
+
+**Next:** [Applied 23 Methylation](23_methylation_epigenomics.nb.html).
 
 ## Dataset card
 
 | | |
 |---|---|
-| **Real analogue** | Bodenmiller / `diffcyt` BCR-XL: 8 paired samples, CyTOF |
-| **Unit of inference** | **Specimen/donor** (8), not event (~150,000) |
+| **Real analogue** | Bodenmiller et al. 2012, the `diffcyt` BCR-XL CyTOF data: 8 donors, reference vs stimulated |
+| **Design** | Paired; samples acquired on two days |
+| **Unit of inference** | the **sample/donor** (8), not the event (tens of thousands) |
+| **Here** | Simulated events: 5 cell populations, 5 lineage markers, 2 signalling ("state") markers |
 
-`diffcyt` separates two questions: differential ABUNDANCE (did a cluster
-change size? -> count model with a total-events offset) and differential
-STATE (did a marker change within a cluster? -> moderated linear model).
+**The two questions.** Does stimulation change how *many* cells of each
+population there are (differential abundance, DA), and does it change marker
+levels *within* a population (differential state, DS)?
 
-```{r setup, message = FALSE}
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "22_cytometry_differential_abundance"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
+## What you will learn
 
-TYPE_MARKERS <- c("CD3","CD4","CD8","CD19","CD14","CD56")
-STATE_MARKERS <- c("pS6","pERK","pSTAT1","pNFkB")
-POPULATIONS <- list(`CD4 T` = c(5,4.5,0.2,0.2,0.2,0.2),
-                    `CD8 T` = c(5,0.2,4.5,0.2,0.2,0.2),
-                    `B cells` = c(0.2,0.2,0.2,5,0.2,0.2),
-                    Monocytes = c(0.2,1,0.2,0.2,5,0.2),
-                    `NK cells` = c(0.2,0.2,1,0.2,0.2,4.5))
-BASE_FREQ <- c(0.33, 0.18, 0.12, 0.28, 0.09)
-DA_TRUTH <- c(`B cells` = 0.55)                # B cells expand under stimulation
-DS_TRUTH <- list(c("B cells", "pS6", 1.1))     # pS6 rises in B cells
+| Statistics | R |
+|---|---|
+| the arcsinh transformation, eq. (2.5) | `asinh` |
+| [clustering](../../../glossary.md#clustering) on lineage markers | `kmeans` |
+| event level to sample level, eq. (22.1) | counts and medians by group |
+| DA with a total-events [offset](../../../glossary.md#offset), eq. (22.2) | quasi-Poisson [GLM](../../../glossary.md#generalised-linear-model) |
+| DS on per-sample medians with moderation, eq. (22.3), (20.6) | paired differences |
+| rare populations, eq. (22.4); acquisition day as a [batch effect](../../../glossary.md#batch-effect) | adding a [covariate](../../../glossary.md#covariate) |
+
+**Where this fits.** Cytometry shares the structure of Applied 21 (many
+cells, few donors) with continuous marker intensities instead of counts, and
+adds the [compositional](../../../glossary.md#compositional-data) view of abundance that Applied 26 develops.
+
+## 0. Setup
+
+**What this cell does.** Finds the repository folder, loads the shared
+helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`check`), creates this module's results folder for saved figures, and fixes
+the random seed so every number below is reproducible. **Output:** nothing
+printed.
+
+```{r setup}
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("22_cytometry_differential_abundance")
+set.seed(22)
 ```
 
-## 1. Simulate event-level CyTOF data
+## 1. Simulating a paired CyTOF experiment
+
+**What this cell does.** Creates 16 samples (8 donors x reference/stimulated)
+of about 3,000 events each. Each event belongs to one of 5 populations
+defined by 5 lineage markers; 2 state markers (pS6, pERK) are measured too.
+Stimulation raises the B cell share 1.6-fold and pS6 in B cells by 1 unit
+(on the arcsinh scale). Samples were acquired on two days, and day 2 reads
+0.5 units higher on pERK in every population. Raw intensities are
+$5\sinh(z)$ plus instrument noise, so they span decades and can be negative.
+**Output:** a table of events per sample.
 
 ```{r simulate}
-header("1. Simulating a paired CyTOF experiment")
-simulate_cytometry <- function(n_donors = 8, events_per_sample = 5000, cofactor = 5) {
-  pops <- names(POPULATIONS)
-  frames <- list()
-  for (d in seq_len(n_donors)) {
-    donor_freq_eff <- rnorm(length(pops), 0, 0.18)
-    donor_state_eff <- setNames(rnorm(length(STATE_MARKERS), 0, 0.25), STATE_MARKERS)
-    acq_day <- sprintf("day%d", (d - 1) %% 3)
-    day_shift <- c(day0 = 0, day1 = 0.22, day2 = -0.15)[acq_day]
-    for (cond in c("Ref", "BCRXL")) {
-      shift <- sapply(pops, function(p)
-        if (cond == "BCRXL" && p %in% names(DA_TRUTH)) DA_TRUTH[[p]] else 0)
-      logits <- log(BASE_FREQ) + donor_freq_eff + shift
-      probs <- exp(logits)/sum(exp(logits))
-      n_ev <- sample(round(0.7*events_per_sample):round(1.3*events_per_sample), 1)
-      assign_ <- sample(seq_along(pops), n_ev, TRUE, prob = probs)
-      mat <- matrix(0, n_ev, length(TYPE_MARKERS) + length(STATE_MARKERS))
-      for (k in seq_along(pops)) {
-        sel <- assign_ == k
-        if (!any(sel)) next
-        mat[sel, seq_along(TYPE_MARKERS)] <-
-          matrix(rnorm(sum(sel)*length(TYPE_MARKERS),
-                       rep(POPULATIONS[[k]], each = sum(sel)), 0.55), nrow = sum(sel))
-        for (jm in seq_along(STATE_MARKERS)) {
-          sm <- STATE_MARKERS[jm]
-          eff <- 0
-          for (ds in DS_TRUTH)
-            if (pops[k] == ds[1] && sm == ds[2] && cond == "BCRXL") eff <- as.numeric(ds[3])
-          mat[sel, length(TYPE_MARKERS) + jm] <-
-            rnorm(sum(sel), 1 + donor_state_eff[sm] + day_shift + eff, 0.6)
-        }
-      }
-      ## Convert the arcsinh-scale values back to RAW intensities, so the
-      ## script has to transform them like real FCS data (eq. 2.5).
-      raw <- sinh(pmax(pmin(mat, 12), -5)) * cofactor
-      df <- as.data.frame(raw)
-      names(df) <- c(TYPE_MARKERS, STATE_MARKERS)
-      df$sample_id <- sprintf("D%02d_%s", d - 1, cond)
-      df$donor <- sprintf("D%02d", d - 1); df$condition <- cond
-      df$acq_day <- acq_day; df$true_pop <- pops[assign_]
-      frames[[length(frames) + 1]] <- df
-    }
-  }
-  do.call(rbind, frames)
-}
-set.seed(3201)
-ev <- simulate_cytometry()
-cat(sprintf("  %s events, %d samples, %d donors\n", format(nrow(ev), big.mark = ","),
-            length(unique(ev$sample_id)), length(unique(ev$donor))))
-cat(sprintf("  events per sample: %s - %s\n",
-            format(min(table(ev$sample_id)), big.mark = ","),
-            format(max(table(ev$sample_id)), big.mark = ",")))
-cat(sprintf("\n  n for CONDITION-level inference = %d donors, NOT %s events\n",
-            length(unique(ev$donor)), format(nrow(ev), big.mark = ",")))
-cat(sprintf("  raw intensity range: %.1f to %s (and some are negative)\n",
-            min(ev[, TYPE_MARKERS]), format(round(max(ev[, TYPE_MARKERS])), big.mark=",")))
+pops <- c("CD4 T", "CD8 T", "B", "NK", "Mono"); lineage <- c("CD3", "CD4", "CD8", "CD19", "CD14"); state <- c("pS6", "pERK")
+centre <- rbind(c(4, 4, .5, .5, .5), c(4, .5, 4, .5, .5), c(.5, .5, .5, 4, .5), c(.5, .5, 2, .5, .5), c(.5, 2, .5, .5, 4))
+nd <- 8; s_donor <- rep(1:nd, each = 2); s_cond <- rep(0:1, nd)
+s_day <- ifelse(s_donor <= 6, s_cond, 1 - s_cond)            # most stimulated samples on day 2 (day = 1)
+prop0 <- c(0.3, 0.2, 0.15, 0.1, 0.25); dprop <- matrix(exp(rnorm(nd * 5, 0, 0.2)), nd)
+dstate <- array(rnorm(nd * 5 * 2, 0, 0.2), c(nd, 5, 2))
+ev <- lapply(1:16, function(i) {
+  p_ <- prop0 * dprop[s_donor[i], ] * ifelse(1:5 == 3 & s_cond[i] == 1, 1.6, 1); p_ <- p_ / sum(p_)
+  n_ev <- rpois(1, 3000); pop <- sample(1:5, n_ev, replace = TRUE, prob = p_)
+  z_lin <- centre[pop, ] + matrix(rnorm(n_ev * 5, 0, 0.5), n_ev)
+  z_st <- 1.5 + cbind(dstate[s_donor[i], pop, 1], dstate[s_donor[i], pop, 2]) + matrix(rnorm(n_ev * 2, 0, 0.6), n_ev)
+  z_st[, 1] <- z_st[, 1] + 1.0 * (pop == 3 & s_cond[i] == 1)   # pS6 up in stimulated B cells
+  z_st[, 2] <- z_st[, 2] + 0.5 * s_day[i]                       # acquisition-day shift on pERK
+  z <- cbind(z_lin, z_st)
+  list(raw = 5 * sinh(z) + matrix(rnorm(length(z), 0, 2), n_ev), sample = rep(i, n_ev), pop = pop)
+})
+raw <- do.call(rbind, lapply(ev, `[[`, "raw")); ev_sample <- unlist(lapply(ev, `[[`, "sample")); ev_pop <- unlist(lapply(ev, `[[`, "pop"))
+show_table(rbind(donor = s_donor, stimulated = s_cond, day = s_day + 1, events = tabulate(ev_sample, 16)))
 ```
 
-## 2. Transformation, eq. (2.5)
+**What you see.** 16 samples of about 3,000 events: nearly 50,000 events but
+only 8 donors. Note how day and stimulation overlap: that will matter in
+section 7.
 
-```{r arcsinh}
-header("2. arcsinh transformation with a modality-appropriate cofactor (2.5)")
-cat(sprintf("  %10s%13s%27s\n", "cofactor", "SD of CD19", "bimodality (CD19)"))
-for (cf in c(1, 5, 150)) {
-  t_ <- asinh(ev$CD19/cf)
-  km <- kmeans(matrix(t_), 2, nstart = 10)
-  within <- mean(sapply(1:2, function(k) var(t_[km$cluster == k])))
-  cat(sprintf("  %10.0f%13.3f%27.3f\n", cf, sd(t_), 1 - within/var(t_)))
-}
-cat("\n  c=5 gives the cleanest separation for these mass-cytometry-scale\n")
-cat("  intensities. c=150 is typical for fluorescence flow. Report the\n")
-cat("  cofactor: it changes every downstream clustering result. Note asinh()\n")
-cat("  handles the NEGATIVE values compensation produces, where log() cannot.\n")
-MARKERS <- c(TYPE_MARKERS, STATE_MARKERS)
-Xt <- as.data.frame(asinh(as.matrix(ev[, MARKERS])/5))
-Xt[c("sample_id","donor","condition","acq_day","true_pop")] <-
-  ev[c("sample_id","donor","condition","acq_day","true_pop")]
+## 2. The arcsinh transformation
+
+Intensities span several decades and can be negative after compensation or
+background subtraction, so logs fail. The arcsinh transform (eq. (2.5)),
+$\operatorname{arcsinh}(x/c)$ with cofactor $c = 5$ for CyTOF ($\approx 150$
+for flow), is linear near 0 and logarithmic for large $x$.
+
+**What this cell does.** Plots CD19 on the raw and transformed scales.
+**Output:** a two-panel figure.
+
+```{r transform}
+Z <- asinh(raw / 5)                                            # (2.5), cofactor 5
+show_plot("arcsinh", function() {
+  par(mfrow = c(1, 2))
+  hist(raw[, 4], breaks = 100, col = COL["grey"], border = NA, xlab = "raw CD19 intensity", ylab = "events", main = "Raw: everything squashed near 0")
+  hist(Z[, 4], breaks = 100, col = COL["blue"], border = NA, xlab = "arcsinh(CD19 / 5)", ylab = "events", main = "Transformed: populations separate")
+}, width = 10, height = 3.6)
 ```
 
-## 3. Clustering on TYPE markers only
+**What you see.** On the raw scale the B cells' high CD19 forms a long tail
+and everything else is a spike at 0. After arcsinh there are two clear
+peaks: CD19-negative and CD19-positive events.
 
-```{r clustering}
-header("3. High-resolution clustering on lineage markers")
-set.seed(3202)
-km <- kmeans(Xt[, TYPE_MARKERS], centers = 12, nstart = 25)
-Xt$cluster <- km$cluster
-ann <- sapply(sort(unique(Xt$cluster)), function(c_)
-  names(which.max(table(Xt$true_pop[Xt$cluster == c_]))))
-names(ann) <- sort(unique(Xt$cluster))
-cat(sprintf("  %8s%11s%13s%9s\n", "cluster", "n events", "annotation", "purity"))
-for (c_ in sort(unique(Xt$cluster))) {
-  sel <- Xt$cluster == c_
-  cat(sprintf("  %8d%11s%13s%9.3f\n", c_, format(sum(sel), big.mark = ","),
-              ann[as.character(c_)], mean(Xt$true_pop[sel] == ann[as.character(c_)])))
-}
-Xt$population <- ann[as.character(Xt$cluster)]
-cat("\n  Over-clustering (12 clusters for 5 populations) is deliberate - the\n")
-cat("  `diffcyt` strategy. Rare subsets get their own cluster, and merging is\n")
-cat("  a reversible annotation decision made afterwards.\n")
+## 3. Clustering on lineage markers only
+
+Clusters should be defined by **type** (lineage) markers. If the state
+markers being tested were used for clustering, the test would be circular
+(Module 18).
+
+**What this cell does.** Runs [k-means](../../../glossary.md#k-means-and-silhouette) with $k = 5$ on the 5 transformed
+lineage markers of all events, names each cluster after the nearest known
+population centre, and plots CD4 against CD8 coloured by cluster.
+**Output:** a figure and the agreement with the true populations.
+
+```{r cluster}
+km <- kmeans(Z[, 1:5], centers = 5, nstart = 5, iter.max = 50)
+name_of <- apply(km$centers, 1, function(c) which.min(rowSums(sweep(centre, 2, c)^2)))   # cluster -> population
+cl <- name_of[km$cluster]
+cat(sprintf("events assigned to their true population: %.1f%%\n", 100 * mean(cl == ev_pop)))
+sub <- sample(length(cl), 4000)
+show_plot("clusters", function() {
+  cols <- COL[c("blue", "purple", "green", "orange", "red")]
+  plot(Z[sub, 2], Z[sub, 3], pch = 19, cex = 0.3, col = cols[cl[sub]], xlab = "arcsinh CD4", ylab = "arcsinh CD8", main = "k-means clusters (4,000 events shown)")
+  legend("topright", pops, col = cols, pch = 19, bty = "n", cex = 0.8)
+}, width = 5.5, height = 4.6)
 ```
 
-## 4. Event level -> sample level, eq. (22.1)
+**What you see.** CD4 T, CD8 T and the double-negative populations
+separate; nearly every event lands in its true population.
 
-```{r sample-level}
-header("4. Reducing to sample-level tables (22.1)")
-counts <- table(Xt$sample_id, Xt$cluster)
-sample_meta <- data.frame(
-  donor = sapply(rownames(counts), function(s) Xt$donor[Xt$sample_id == s][1]),
-  condition = sapply(rownames(counts), function(s) Xt$condition[Xt$sample_id == s][1]),
-  acq_day = sapply(rownames(counts), function(s) Xt$acq_day[Xt$sample_id == s][1]),
-  n_events = as.integer(rowSums(counts)), row.names = rownames(counts))
-sample_meta$condition <- factor(sample_meta$condition, levels = c("Ref", "BCRXL"))
-cat(sprintf("  counts table: %d samples x %d clusters\n", nrow(counts), ncol(counts)))
-print(counts[1:4, 1:6])
-medians <- aggregate(Xt[, STATE_MARKERS],
-                     by = list(sample_id = Xt$sample_id, cluster = Xt$cluster), median)
-cat(sprintf("\n  medians table: %d (sample x cluster) rows x %d state markers\n",
-            nrow(medians), length(STATE_MARKERS)))
-cat("\n  Eq. (22.4): RSE ~ 1/sqrt(Y). Minimum-event guidance:\n")
-for (y in c(10, 25, 100, 400, 2500))
-  cat(sprintf("    %6d events -> RSE %5.1f%%\n", y, 100/sqrt(y)))
-cat(sprintf("  %d of %d sample x cluster cells have < 25 events\n",
-            sum(counts < 25), length(counts)))
+## 4. From events to sample-level tables
+
+Eq. (22.1) reduces the events to two tables: counts $Y_{ci}$ (events of
+cluster $c$ in sample $i$) and state medians
+$\bar m_{cji} = \operatorname{median}_{k\in(c,i)} m_{jk}$ (median of marker
+$j$ over those events). All inference uses these; $n$ is the number of
+samples.
+
+**What this cell does.** Builds both tables and shows the pS6 medians as a
+heatmap (cluster x sample). **Output:** a figure.
+
+```{r tables}
+Y <- t(sapply(1:5, function(c_) tabulate(ev_sample[cl == c_], 16)))                                   # 5 x 16
+M <- array(NA, c(5, 2, 16))
+for (c_ in 1:5) for (j in 1:2) for (i in 1:16) M[c_, j, i] <- median(Z[cl == c_ & ev_sample == i, 5 + j])
+show_plot("ps6_heatmap", function() {
+  par(mar = c(4, 6, 3, 5))
+  image(1:16, 1:5, t(M[, 1, ]), col = hcl.colors(50, "viridis"), xaxt = "n", yaxt = "n", xlab = "", ylab = "",
+        main = "pS6 per cluster and sample (R reference, S stimulated)")
+  axis(1, at = 1:16, labels = paste0("D", s_donor, ifelse(s_cond == 1, "S", "R")), cex.axis = 0.6, las = 2)
+  axis(2, at = 1:5, labels = pops, las = 1)
+}, width = 8, height = 3.4)
 ```
 
-## 5. Differential abundance, eq. (22.2)
+**What you see.** The B cell row is brighter in every stimulated (S)
+sample than in its paired reference (R): a DS signal visible by eye.
 
-```{r da}
-header("5. Differential abundance: counts with a total-events offset (22.2)")
-da_test <- function(counts, meta, extra = "") {
-  ## Poisson GLM with a log(total events) offset, then QUASI-LIKELIHOOD
-  ## inference: the dispersion is estimated per cluster (eq. 13.9) and every
-  ## SE multiplied by sqrt(phi_hat). Estimating (not fixing) the dispersion is
-  ## what lets a blocking term pay off.
-  res <- t(vapply(colnames(counts), function(c_) {
-    d <- meta; d$y <- as.numeric(counts[, c_])
-    d$stim <- as.numeric(d$condition == "BCRXL")
-    f <- try(glm(as.formula(paste("y ~ stim", extra)), data = d,
-                 family = poisson(), offset = log(d$n_events)), silent = TRUE)
-    if (inherits(f, "try-error")) return(c(NA, NA, 1))
-    phi <- max(sum(residuals(f, "pearson")^2)/df.residual(f), 1)
-    se <- coef(summary(f))["stim", 2]*sqrt(phi)
-    tstat <- coef(f)["stim"]/se
-    c(coef(f)["stim"], phi, 2*pt(abs(tstat), df.residual(f), lower.tail = FALSE))
-  }, numeric(3)))
-  out <- data.frame(logFC = res[, 1], phi = res[, 2], pvalue = res[, 3],
-                    row.names = colnames(counts))
-  out$padj <- p.adjust(out$pvalue, "BH")
-  out$population <- ann[rownames(out)]
-  out
-}
-res_da <- da_test(counts, sample_meta)
-res_da_p <- da_test(counts, sample_meta, "+ factor(donor)")
-prop <- prop.table(counts, 1)
-cat(sprintf("  %8s%12s%12s%13s%9s%10s%15s\n", "cluster", "population", "mean % Ref",
-            "mean % Stim", "logFC", "padj", "padj (paired)"))
-for (c_ in rownames(res_da)) {
-  pr <- mean(prop[sample_meta$condition == "Ref", c_])
-  ps <- mean(prop[sample_meta$condition == "BCRXL", c_])
-  star <- if (res_da$population[rownames(res_da) == c_] %in% names(DA_TRUTH)) "  *TRUE*" else ""
-  cat(sprintf("  %8s%12s%11.3f%%%12.3f%%%9.3f%10.4f%15.4f%s\n", c_,
-              res_da[c_, "population"], 100*pr, 100*ps, res_da[c_, "logFC"],
-              res_da[c_, "padj"], res_da_p[c_, "padj"], star))
-}
-cat(sprintf("\n  median estimated dispersion, unpaired : %.2f\n", median(res_da$phi)))
-cat(sprintf("  median estimated dispersion, paired   : %.2f\n", median(res_da_p$phi)))
-cat("  The paired model pulls the donor-to-donor composition variance out of\n")
-cat("  the residual, the quasi-dispersion falls, and every SE shrinks (eq. 4.3).\n")
-extra_hits <- rownames(res_da_p)[res_da_p$padj < 0.05 &
-                                   !(res_da_p$population %in% names(DA_TRUTH))]
-cat(sprintf("\n  NOW LOOK CAREFULLY at what the more powerful model found. Besides\n"))
-cat(sprintf("  the true B-cell clusters it also flagged %d others, all with a\n",
-            length(extra_hits)))
-cat("  NEGATIVE logFC. Those are not shrinking populations - they are being\n")
-cat("  DILUTED, because when B cells expand every other cluster's share of a\n")
-cat("  fixed event total must fall (eq. 2.7). Extra power does not rescue you\n")
-cat("  from the constraint; it just lets you detect the artefact confidently.\n")
-cat("\n  A claim about ABSOLUTE cell numbers needs an absolute measurement\n")
-cat("  (counting beads, or cells per mL), not a frequency table.\n")
+## 5. Differential abundance
+
+Eq. (22.2) models the counts with the total as an offset:
+$Y_{ci} \sim \mathrm{NB}(\mu_{ci},\phi_c)$,
+$\log\mu_{ci} = \log(\text{total}_i) + \mathbf x_i^\top\boldsymbol\beta_c$,
+where $\text{total}_i$ is the number of events in sample $i$ and
+$\boldsymbol\beta_c$ the [log fold changes](../../../glossary.md#fold-change-and-log-fold-change) in proportion. We fit a
+quasi-Poisson GLM with condition and donor (pairing).
+
+**What this cell does.** Fits the model per cluster and plots the log2
+fold changes with 95% CIs. **Output:** a figure.
+
+```{r abundance}
+tot <- colSums(Y); cond_f <- s_cond; donor_f <- factor(s_donor)
+da <- t(sapply(1:5, function(c_) {
+  f <- glm(Y[c_, ] ~ cond_f + donor_f + offset(log(tot)), family = quasipoisson)   # (22.2), quasi-Poisson
+  cs <- coef(summary(f))["cond_f", ]; c(log2FC = cs[[1]] / log(2), CI_half_width = 1.96 * cs[[2]] / log(2), p = cs[[4]])
+}))
+rownames(da) <- pops
+show_plot("abundance", function() {
+  plot(1:5, da[, 1], pch = 19, col = COL["purple"], ylim = range(c(da[, 1] - da[, 2], da[, 1] + da[, 2], 0)), xaxt = "n",
+       xlab = "", ylab = "log2 fold change in proportion", main = "DA: B cells expand; others shrink slightly as proportions")
+  arrows(1:5, da[, 1] - da[, 2], 1:5, da[, 1] + da[, 2], angle = 90, code = 3, length = 0.05, col = COL["purple"])
+  axis(1, at = 1:5, labels = pops); abline(h = 0)
+}, width = 6.5, height = 3.6)
+show_table(da)
 ```
 
-## 6. Differential state, eq. (22.3)
+**What you see.** B cells rise by about $\log_2 1.6 \approx 0.68$ minus the
+dilution of the total; the other populations dip a little as proportions,
+the compositional effect of Applied 21.
 
-```{r ds}
-header("6. Differential state: linear models on per-sample medians (22.3)")
-ds_test <- function(medians, meta, markers, paired = TRUE) {
-  rows <- list()
-  for (c_ in sort(unique(medians$cluster))) {
-    sub <- medians[medians$cluster == c_, ]
-    d <- merge(sub, cbind(sample_id = rownames(meta), meta), by = "sample_id")
-    if (length(unique(d$condition)) < 2 || nrow(d) < 6) next
-    d$stim <- as.numeric(d$condition == "BCRXL")
-    for (m in markers) {
-      f <- try(lm(as.formula(paste(m, "~ stim", if (paired) "+ factor(donor)" else "")),
-                  data = d), silent = TRUE)
-      if (inherits(f, "try-error")) next
-      cs <- coef(summary(f))
-      rows[[length(rows)+1]] <- data.frame(cluster = c_, marker = m,
-                                           diff = cs["stim",1], pvalue = cs["stim",4])
-    }
-  }
-  out <- do.call(rbind, rows)
-  out$padj <- p.adjust(out$pvalue, "BH")
-  out$population <- ann[as.character(out$cluster)]
-  out
-}
-res_ds <- ds_test(medians, sample_meta, STATE_MARKERS, TRUE)
-hits <- res_ds[res_ds$padj < 0.05, ]
-hits <- hits[order(hits$padj), ]
-cat(sprintf("  multiplicity family = %d clusters x %d markers = %d hypotheses\n",
-            length(unique(res_ds$cluster)), length(STATE_MARKERS), nrow(res_ds)))
-cat(sprintf("\n  Significant (cluster, marker) pairs at FDR 5%%:\n"))
-cat(sprintf("  %8s%12s%9s%12s%11s\n", "cluster", "population", "marker",
-            "difference", "padj"))
-is_true_ds <- function(pop, mk) any(sapply(DS_TRUTH, function(z) z[1]==pop && z[2]==mk))
-tp <- 0
-for (i in seq_len(min(nrow(hits), 12))) {
-  r <- hits[i, ]
-  st <- if (is_true_ds(r$population, r$marker)) { tp <- tp + 1; "  *TRUE*" } else ""
-  cat(sprintf("  %8s%12s%9s%12.3f%11.2e%s\n", r$cluster, r$population, r$marker,
-              r$diff, r$padj, st))
-}
-tp_all <- sum(mapply(is_true_ds, hits$population, hits$marker))
-cat(sprintf("\n  %d of %d hits are the injected pS6-in-B-cells effect (%d false).\n",
-            tp_all, nrow(hits), nrow(hits) - tp_all))
-cat("  Note the contrast with differential ABUNDANCE above: DS is a\n")
-cat("  WITHIN-cluster question, so it is NOT subject to the compositional\n")
-cat("  constraint. A marker can rise in B cells without forcing anything to\n")
-cat("  fall elsewhere. State which of the two questions you are answering.\n")
+## 6. Differential state
+
+Eq. (22.3) fits a [linear model](../../../glossary.md#linear-regression) to the medians,
+$\bar m_{cji} = \mathbf x_i^\top\boldsymbol\beta_{cj} + \varepsilon$, for each
+cluster $c$ and marker $j$. With the paired design this is a test on the 8
+within-donor differences. We moderate the [variances](../../../glossary.md#variance) across the 10
+cluster x marker tests (eq. (20.6), $d_0 = 4$, $s_0^2$ = median variance).
+
+**What this cell does.** Computes the mean paired difference, moderated $t$
+and BH-adjusted [p-values](../../../glossary.md#p-value) for all 10 tests. **Output:** a figure.
+
+```{r state}
+D <- M[, , s_cond == 1] - M[, , s_cond == 0]                     # 5 x 2 x 8 paired differences
+est <- apply(D, c(1, 2), mean); s2 <- apply(D, c(1, 2), var); d0 <- 4; dg <- 7
+s2_mod <- (d0 * median(s2) + dg * s2) / (d0 + dg)                # (20.6)
+t_mod <- est / sqrt(s2_mod / 8); p_ds <- 2 * pt(-abs(t_mod), dg + d0)
+padj <- matrix(p.adjust(p_ds, "BH"), 5)
+show_plot("state", function() {
+  plot(NA, xlim = c(0.5, 5.5), ylim = range(c(est, 0)), xaxt = "n", xlab = "", ylab = "mean change in median (arcsinh)",
+       main = "DS (large dots: BH-adjusted p < 0.05)")
+  axis(1, at = 1:5, labels = pops); abline(h = 0)
+  for (j in 1:2) points(1:5 + (j - 1.5) * 0.25, est[, j], pch = 19, col = COL[c("blue", "orange")][j], cex = ifelse(padj[, j] < 0.05, 2, 0.9))
+  legend("topright", state, col = COL[c("blue", "orange")], pch = 19, bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
+show_table(data.frame(pS6_change = est[, 1], pS6_padj = padj[, 1], pERK_change = est[, 2], pERK_padj = padj[, 2], row.names = pops))
 ```
+
+**What you see.** pS6 rises in B cells, as simulated. But pERK appears to
+rise in **every** population, which no biology in this simulation did.
+Something shared by all populations differs between the paired samples...
 
 ## 7. Acquisition day is a batch effect
 
-```{r batch}
-header("7. Modelling acquisition day (Topic 19)")
-summarise_ds <- function(res, label) {
-  h <- res[res$padj < 0.05, ]
-  t_ <- sum(mapply(is_true_ds, h$population, h$marker))
-  cat(sprintf("  %-44s%7d%7d%7d\n", label, nrow(h), t_, nrow(h) - t_))
+Six of the eight stimulated samples were run on day 2, and day 2 reads
+higher on pERK. Within most donors, "stimulated" and "day 2" are the same
+[contrast](../../../glossary.md#contrast). Put day in the design (eq. (19.4)); donors 7 and 8, run the other
+way round, make the two separable.
+
+**What this cell does.** Refits the pERK medians per cluster with a linear
+model: condition + donor, and condition + day + donor. **Output:** a figure.
+
+```{r day}
+cond_effect <- function(y, with_day) {
+  f <- if (with_day) lm(y ~ cond_f + donor_f + s_day) else lm(y ~ cond_f + donor_f)
+  cs <- coef(summary(f))["cond_f", ]; c(cs[1], 1.96 * cs[2])
 }
-cat(sprintf("  %-44s%7s%7s%7s\n", "model", "hits", "TP", "FP"))
-summarise_ds(ds_test(medians, sample_meta, STATE_MARKERS, FALSE), "~ stim (no blocking)")
-summarise_ds(res_ds, "~ stim + donor (paired)")
-cat("\n  Because each donor was acquired on ONE day, the donor term already\n")
-cat("  absorbs the acquisition-day effect. When donors span days, include BOTH\n")
-cat("  terms and check the design rank (Module 01, section 6) before fitting.\n")
+rows <- t(sapply(1:5, function(c_) c(cond_effect(M[c_, 2, ], FALSE), cond_effect(M[c_, 2, ], TRUE))))
+show_plot("acquisition_day", function() {
+  plot(NA, xlim = c(0.5, 5.5), ylim = range(c(rows[, 1] - rows[, 2], rows[, 1] + rows[, 2], rows[, 3] - rows[, 4], rows[, 3] + rows[, 4])),
+       xaxt = "n", xlab = "", ylab = "pERK stimulation effect (95% CI)", main = "Adjusting for day removes the false pERK signal")
+  axis(1, at = 1:5, labels = pops); abline(h = 0)
+  x1 <- 1:5 - 0.12; x2 <- 1:5 + 0.12
+  points(x1, rows[, 1], pch = 19, col = COL["red"]); arrows(x1, rows[, 1] - rows[, 2], x1, rows[, 1] + rows[, 2], angle = 90, code = 3, length = 0.03, col = COL["red"])
+  points(x2, rows[, 3], pch = 15, col = COL["blue"]); arrows(x2, rows[, 3] - rows[, 4], x2, rows[, 3] + rows[, 4], angle = 90, code = 3, length = 0.03, col = COL["blue"])
+  legend("topright", c("condition + donor", "condition + day + donor"), col = COL[c("red", "blue")], pch = c(19, 15), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.8)
 ```
 
-## 8. Figure
+**What you see.** Without day the pERK "effect" is about 0.25 everywhere
+(half the day shift, because 6 of 8 pairs are confounded and 2 are reversed);
+with day in the model the intervals sit on 0. The intervals are wide because
+only 2 donors separate day from condition: balance acquisition days across
+conditions at the design stage, and run a bridging reference sample every day.
 
-```{r figure}
-png(file.path(OUT, "cytometry.png"), width = 1100, height = 800, res = 110)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1))
-plot(density(asinh(ev$CD19[1:20000]/5)), col = "steelblue", lwd = 2,
-     main = "Eq. (2.5): the cofactor sets the linear region", xlab = "arcsinh(CD19/c)")
-lines(density(asinh(ev$CD19[1:20000]/1)), col = "darkorange", lwd = 2)
-lines(density(asinh(ev$CD19[1:20000]/150)), col = "forestgreen", lwd = 2)
-legend("topright", c("c=5","c=1","c=150"),
-       col = c("steelblue","darkorange","forestgreen"), lwd = 2, bty = "n", cex = 0.65)
-sm <- Xt[sample(nrow(Xt), 8000), ]
-plot(sm$CD19, sm$CD3, pch = ".", col = factor(sm$population),
-     xlab = "arcsinh CD19", ylab = "arcsinh CD3",
-     main = "Clusters annotated by lineage markers")
-matplot(t(prop), type = "p", pch = ifelse(sample_meta$condition == "Ref", 1, 16),
-        col = ifelse(ann[colnames(prop)] %in% names(DA_TRUTH), "firebrick", "grey50"),
-        xlab = "cluster", ylab = "proportion of events",
-        main = "Eq. (22.2): DA (red = truly expanded)")
-piv <- reshape(res_ds[, c("cluster","marker","diff")], idvar = "cluster",
-               timevar = "marker", direction = "wide")
-mat <- as.matrix(piv[, -1]); rownames(mat) <- piv$cluster
-image(seq_len(ncol(mat)), seq_len(nrow(mat)), t(mat), col = hcl.colors(30, "RdBu", rev = TRUE),
-      xaxt = "n", yaxt = "n", xlab = "", ylab = "",
-      main = "Eq. (22.3): DS effect per cluster x marker")
-axis(1, seq_len(ncol(mat)), sub("diff\\.", "", colnames(mat)), cex.axis = 0.6)
-axis(2, seq_len(nrow(mat)), rownames(mat), las = 1, cex.axis = 0.5)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "cytometry.png"), "\n")
-```
+# Problems
 
-# PROBLEMS
+## Problem 1: How many events does a rare population need?
 
-### Problem 1: Event-level testing
+**Your task.** Using eq. (22.4), $\mathrm{RSE} \approx 1/\sqrt{Y}$, compute
+the relative SE for 25 and 100 events, and the events needed for 5%.
 
-Test pS6 in the B-cell clusters using EVERY EVENT as an observation, and
-compare to the sample-level median analysis. Do it for a marker with a TRUE
-effect and one WITHOUT. Predict the direction before running.
+**What you should see.** 20%, 10%, and 400 events.
 
 ```{r problem1}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# bcl <- names(ann)[ann == "B cells"]
-# sub <- Xt[Xt$cluster %in% as.integer(bcl), ]
-# for (marker in c("pS6", "pERK", "pSTAT1")) {
-#   aa <- sub[[marker]][sub$condition == "Ref"]
-#   bb <- sub[[marker]][sub$condition == "BCRXL"]
-#   pe <- t.test(aa, bb)$p.value
-#   ss <- aggregate(sub[[marker]], by = list(sid = sub$sample_id), median)
-#   ss$cond <- sample_meta[ss$sid, "condition"]
-#   ps <- t.test(x ~ cond, data = ss)$p.value
-#   truth_ <- if (any(sapply(DS_TRUTH, function(z) z[1]=="B cells" && z[2]==marker)))
-#     "TRUE effect" else "no effect"
-#   cat(sprintf("  %-8s (%-11s): event p=%.2e  sample p=%.4f\n",
-#               marker, truth_, pe, ps))
-# }
-#
-# ## The event-level p-values are astronomically small for EVERY marker,
-# ## including those with no true effect, because ~50,000 events are treated as
-# ## independent when there are only 8 donors (eq. 1.8). The sample-level
-# ## analysis separates the real effect from the rest.
+exercise({
+  for (y_ in c(25, 100)) cat(sprintf("%d events: RSE %.0f%%\n", y_, 100 / sqrt(y_)))
+  cat(sprintf("events for 5%% RSE: %.0f\n", 1 / .___^2))
+})
+## SOLUTION (uncomment to check)
+# for (y_ in c(25, 100)) cat(sprintf("%d events: RSE %.0f%%\n", y_, 100 / sqrt(y_)))
+# cat(sprintf("events for 5%% RSE: %.0f\n", 1 / 0.05^2))
 ```
 
-### Problem 2: Minimum-event threshold
+**Explanation.** Halving the RSE needs four times the events; fix the
+minimum-event threshold before looking at results.
 
-Re-run the DS analysis keeping only (sample x cluster) combinations with at
-least 5, 25 and 200 events. Use eq. (22.4) to justify a threshold.
+## Problem 2: The arcsinh transform
+
+**Your task.** Transform raw intensities $-10, 0, 5, 50, 500$ with cofactor 5.
+
+**What you should see.** $-1.444, 0, 0.881, 2.998, 5.298$: linear near 0,
+logarithmic for large values.
 
 ```{r problem2}
-```
-```{r YOUR CODE HERE}
-
-```
-```{r SOLUTION (uncomment to check)}
-# ev_counts <- as.data.frame(table(sample_id = Xt$sample_id, cluster = Xt$cluster))
-# names(ev_counts)[3] <- "n_ev"
-# ev_counts$cluster <- as.integer(as.character(ev_counts$cluster))
-# med2 <- merge(medians, ev_counts, by = c("sample_id", "cluster"))
-# cat(sprintf("  %12s%12s%7s%6s%6s\n", "min events", "rows kept", "hits", "TP", "FP"))
-# for (thr in c(1, 5, 25, 200)) {
-#   keep <- med2[med2$n_ev >= thr, setdiff(names(med2), "n_ev")]
-#   r <- ds_test(keep, sample_meta, STATE_MARKERS, TRUE)
-#   h <- r[r$padj < 0.05, ]
-#   t_ <- sum(mapply(is_true_ds, h$population, h$marker))
-#   cat(sprintf("  %12d%12d%7d%6d%6d\n", thr, nrow(keep), nrow(h), t_, nrow(h)-t_))
-# }
-#
-# ## A median from 3 events is almost pure noise - eq. (22.4) gives an RSE of
-# ## ~58%. Raising the threshold removes those unstable rows. Set it BEFORE
-# ## looking at the outcome, and report how many rows it dropped.
+exercise({
+  x2 <- c(-10, 0, 5, 50, 500)
+  print(round(asinh(x2 / .___), 3))
+})
+## SOLUTION (uncomment to check)
+# x2 <- c(-10, 0, 5, 50, 500)
+# print(round(asinh(x2 / 5), 3))
 ```
 
-### Problem 3: Cluster-resolution sensitivity
+**Explanation.** From 50 to 500 (10-fold) adds $\ln 10 \approx 2.3$, as a log
+would; negative values stay defined.
 
-Repeat the DA analysis at k = 6, 12 and 25 clusters. Does the B-cell
-expansion survive? What happens to the multiplicity burden?
+## Problem 3: The size of the multiplicity family
+
+**Your task.** A panel with 20 clusters, 15 state markers and 3 contrasts:
+how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
+
+**What you should see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
 
 ```{r problem3}
+exercise({
+  m3 <- 20 * 15 * .___
+  cat(sprintf("%d hypotheses;  Bonferroni threshold %.1e\n", m3, 0.05 / m3))
+})
+## SOLUTION (uncomment to check)
+# m3 <- 20 * 15 * 3
+# cat(sprintf("%d hypotheses;  Bonferroni threshold %.1e\n", m3, 0.05 / m3))
 ```
-```{r YOUR CODE HERE}
 
-```
-```{r SOLUTION (uncomment to check)}
-# for (k in c(6, 12, 25)) {
-#   set.seed(1)
-#   kmk <- kmeans(Xt[, TYPE_MARKERS], k, nstart = 25)
-#   annk <- sapply(sort(unique(kmk$cluster)), function(c_)
-#     names(which.max(table(Xt$true_pop[kmk$cluster == c_]))))
-#   names(annk) <- sort(unique(kmk$cluster))
-#   ck <- table(Xt$sample_id, kmk$cluster)[rownames(sample_meta), ]
-#   pk <- sapply(colnames(ck), function(c_) {
-#     d <- sample_meta; d$y <- as.numeric(ck[, c_])
-#     d$stim <- as.numeric(d$condition == "BCRXL")
-#     f <- glm(y ~ stim + factor(donor), data = d, family = poisson(),
-#              offset = log(d$n_events))
-#     phi <- max(sum(residuals(f, "pearson")^2)/df.residual(f), 1)
-#     2*pt(abs(coef(f)["stim"]/(coef(summary(f))["stim",2]*sqrt(phi))),
-#          df.residual(f), lower.tail = FALSE)
-#   })
-#   sig <- names(pk)[p.adjust(pk, "BH") < 0.05]
-#   cat(sprintf("  k=%3d: %d significant clusters, %d of them B cells, %d hypotheses\n",
-#               k, length(sig), sum(annk[sig] == "B cells"), k))
-# }
-#
-# ## The B-cell expansion is robust to resolution - that is the point of a
-# ## sensitivity analysis (Module 34). Higher k splits populations, raising the
-# ## multiplicity burden and potentially diluting an effect across siblings.
-# ## Report the range, not one k.
-```
+**Explanation.** State the family you adjusted over (clusters x markers x
+contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
 
 ## What to take away
 
-1. **Specimen/donor is n**; events are not replicates.
-2. arcsinh with a stated cofactor; cluster on lineage markers only.
-3. Counts + total-events offset for abundance; linear models on per-sample
-   medians for state.
-4. Pre-specify the minimum-event rule and cluster resolution; report
-   sensitivity to both.
-5. Multiplicity family = clusters x markers x contrasts.
+1. The specimen is $n$; events are measurements.
+2. Transform with arcsinh; cluster on lineage markers only.
+3. Reduce to sample-level counts and medians (22.1).
+4. DA: counts with a total offset; DS: moderated models on medians.
+5. Acquisition day is a batch effect: balance it and model it.
 
-**Next:** `23_methylation_epigenomics.R`
+**Next:** [Applied 23](23_methylation_epigenomics.nb.html).

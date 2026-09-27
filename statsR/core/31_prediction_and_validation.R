@@ -1,432 +1,484 @@
 #' ---
 #' title: "Module 31 - Statistical learning and biomarker prediction"
-#' output: html_document
+#' output: html_notebook
 #' ---
 #'
-#' **Curriculum link:** `stats.md` -> Topic 31, equations (31.1)-(31.12)
+
+#' # Module 31: Statistical learning and biomarker prediction
 #'
-#' Prediction is a DIFFERENT objective from association, with different
-#' validation standards.
+#' **Curriculum link:** `stats.md` -> Topic 31, equations (31.1)-(31.12a)
+#' ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
+#' **Assumes:** `11`, `13`.
+#'
+#' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).
 #'
 #' ## What you will learn
 #'
-#' 1. The leaks that destroy biomarker studies -- each on data with NO signal.
-#' 2. Group-aware splitting: donors, not cells.
-#' 3. Nested cross-validation (31.4).
-#' 4. Discrimination (31.8) vs **calibration** (31.9)-(31.11) vs utility (31.12).
-#' 5. Why lasso-selected features are unstable (31.6).
-
-#+ setup, message = FALSE
-suppressPackageStartupMessages(library(MASS))
-MODULE_NAME <- "31_prediction_and_validation"
-OUT <- file.path(Sys.getenv("STATS_OUT", unset = "results"), MODULE_NAME)
-dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-header <- function(txt) cat("\n", strrep("=", 72), "\n", txt, "\n",
-                            strrep("=", 72), "\n", sep = "")
-
-## --- Small helpers: base R has no caret/glmnet, so we build what we need. ---
-auc <- function(labels, scores) {
-  ## AUC = P(score_case > score_control), eq. (31.8) = eq. (7.7).
-  r <- rank(scores); n1 <- sum(labels == 1); n0 <- sum(labels == 0)
-  (sum(r[labels == 1]) - n1*(n1+1)/2) / (n1*n0)
-}
-make_folds <- function(n, k, groups = NULL, seed = 1) {
-  set.seed(seed)
-  if (is.null(groups)) return(sample(rep_len(1:k, n)))
-  ## GROUP-AWARE: whole groups go to one fold, never split across folds.
-  g <- unique(groups); gf <- sample(rep_len(1:k, length(g)))
-  gf[match(groups, g)]
-}
-
-#' ## 1. Leak #1 -- feature selection outside the fold
-
-#+ leak-selection
-header("1. Feature selection outside the fold (the classic leak)")
-
-fast_tstat <- function(X, y) {
-  ## Vectorised two-sample t statistic for every column. Looping t.test() over
-  ## 5,000 features x 5 folds x 20 replicates would take minutes.
-  a <- X[y == 0,, drop = FALSE]; b <- X[y == 1,, drop = FALSE]
-  n1 <- nrow(a); n2 <- nrow(b)
-  m1 <- colMeans(a); m2 <- colMeans(b)
-  v1 <- matrixStats_colVar(a); v2 <- matrixStats_colVar(b)
-  (m1 - m2) / sqrt(v1/n1 + v2/n2)
-}
-matrixStats_colVar <- function(M) {
-  ## Base-R column variances without a dependency.
-  mu <- colMeans(M)
-  colSums((M - rep(mu, each = nrow(M)))^2) / (nrow(M) - 1)
-}
-
-leak_experiment <- function(n = 100, p = 2000, k_sel = 20, n_rep = 20) {
-  leaky <- honest <- numeric(n_rep)
-  for (r in seq_len(n_rep)) {
-    set.seed(5000 + r)
-    X <- matrix(rnorm(n*p), n)
-    y <- rbinom(n, 1, 0.5)                 # PURE NOISE - no signal whatsoever
-    fold <- make_folds(n, 5, seed = r)
-    ## WRONG: rank features using ALL the data, then cross-validate.
-    top <- order(-abs(fast_tstat(X, y)))[1:k_sel]
-    leaky[r] <- mean(sapply(1:5, function(kk) {
-      tr <- fold != kk; te <- !tr
-      if (length(unique(y[te])) < 2) return(NA)
-      fit <- suppressWarnings(glm(y[tr] ~ X[tr, top], family = binomial()))
-      auc(y[te], as.vector(cbind(1, X[te, top]) %*% coef(fit)))
-    }), na.rm = TRUE)
-    ## RIGHT: re-rank features INSIDE each fold.
-    honest[r] <- mean(sapply(1:5, function(kk) {
-      tr <- fold != kk; te <- !tr
-      if (length(unique(y[te])) < 2) return(NA)
-      sel <- order(-abs(fast_tstat(X[tr, ], y[tr])))[1:k_sel]
-      fit <- suppressWarnings(glm(y[tr] ~ X[tr, sel], family = binomial()))
-      auc(y[te], as.vector(cbind(1, X[te, sel]) %*% coef(fit)))
-    }), na.rm = TRUE)
-  }
-  c(leaky = mean(leaky), honest = mean(honest),
-    se = sd(honest)/sqrt(n_rep))
-}
-r1 <- leak_experiment()
-cat("  Outcome is a COIN FLIP, so the honest AUC must be 0.5.\n")
-cat("  A single 5-fold CV at n=100 has an SE near 0.06, so we average over 20\n")
-cat("  independent null datasets - the same discipline as a power study.\n\n")
-cat(sprintf("    select on ALL data, then CV  : AUC = %.3f   <- FANTASY\n", r1["leaky"]))
-cat(sprintf("    selection INSIDE each fold   : AUC = %.3f   <- honest (+/-%.3f)\n",
-            r1["honest"], 1.96*r1["se"]))
-cat("\n  The leaky number is what gets published as a '90% accurate biomarker\n")
-cat("  signature'. Nothing in the data supports it. The honest number sits at\n")
-cat("  chance, exactly as it must.\n")
-
-#' ## 1b. Does OUTCOME-BLIND preprocessing leak too?
+#' | Statistics | R |
+#' |---|---|
+#' | prediction risk and [overfitting](../../../glossary.md#overfitting), eq. (31.1)-(31.2) | polynomial fits, train vs test error |
+#' | K-fold [cross-validation](../../../glossary.md#cross-validation), eq. (31.3) | writing a fold loop by hand |
+#' | three kinds of [data leakage](../../../glossary.md#data-leakage) and nested CV, eq. (31.4) | keeping every fitted step inside the fold |
+#' | ridge, [lasso](../../../glossary.md#lasso-and-ridge-regression) and elastic net, eq. (31.5)-(31.7) | closed-form ridge; coordinate descent with soft-thresholding |
+#' | [AUC](../../../glossary.md#auc), Brier score, [calibration](../../../glossary.md#calibration) and net benefit, eq. (31.8)-(31.12) | ranks, [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) on logit(p) |
+#' | events per variable, eq. (31.12a) | |
 #'
-#' Section 1 selected features using the outcome, which is catastrophic. A
-#' widely repeated claim is that fitting any preprocessing on all the rows
-#' leaks as well. That is worth measuring rather than assuming.
+#' The story: a biomarker model is judged only by how it performs on samples it
+#' has never seen. Every section below is a different way to fool yourself about
+#' that number, followed by the honest version.
+#'
+#' ## 0. Setup
+#'
+#' **What this cell does.** Finds the repository folder, loads the shared
+#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
+#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `check`), creates this module's results folder for saved figures, and fixes
+#' the random seed so every number below is reproducible. **Output:** nothing
+#' printed.
 
-#+ preprocessing-leak
-header("1b. Unsupervised preprocessing fitted on all rows")
-#' A single 5-fold CV at n = 60 has a standard error of roughly 0.06 on the
-#' AUC, larger than the effect we are chasing, so replicate over many
-#' independent NULL datasets (the discipline of Module 40).
-auc_simple <- function(lab, score) {
-  r <- rank(score); n1 <- sum(lab == 1); n0 <- sum(lab == 0)
-  if (n1 == 0 || n0 == 0) return(NA_real_)
-  (sum(r[lab == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+#+ setup
+root <- getwd()
+while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+source(file.path(root, "statsR", "course.R"), local = TRUE)
+
+course_setup("31_prediction_and_validation")
+set.seed(31)
+
+#' ## 1. Risk, and why training error lies
+#'
+#' The quantity we care about is the **risk** (eq. (31.1)):
+#'
+#' $$R(\hat f) = \mathbb{E}_{(X,Y)\sim P}\big[L\big(Y,\hat f(X)\big)\big]$$
+#'
+#' where $\hat f$ is the fitted model, $(X, Y)$ a *new* sample from the same
+#' population $P$, and $L$ a loss (here squared error). Its [expected value](../../../glossary.md#expected-value) at a
+#' point splits into [bias](../../../glossary.md#bias)$^2$ + [variance](../../../glossary.md#variance) + irreducible noise (eq. (31.2)):
+#' flexible models have low bias but high variance.
+#'
+#' **What this cell does.** Fits polynomials of degree 1 to 12 to 30 noisy points
+#' from a sine curve, and computes the [mean squared error](../../../glossary.md#mean-squared-error) on the same 30 points
+#' (training error) and on 2,000 fresh points (an estimate of the risk).
+#' **Inputs:** degree. **Output:** a figure with both error curves.
+
+#+ risk
+f_true <- function(x) sin(2 * x)
+x_tr <- runif(30, 0, 3); y_tr <- f_true(x_tr) + rnorm(30, 0, 0.4)
+x_te <- runif(2000, 0, 3); y_te <- f_true(x_te) + rnorm(2000, 0, 0.4)
+degrees <- 1:12
+errs <- sapply(degrees, function(d) {
+  fit <- lm(y_tr ~ poly(x_tr, d, raw = FALSE))                 # least squares polynomial
+  pred_te <- predict(fit, newdata = data.frame(x_tr = x_te))
+  c(train = mean(residuals(fit)^2), test = mean((y_te - pred_te)^2))
+})
+show_plot("train_vs_test", function() {
+  matplot(degrees, t(errs), type = "o", pch = 19, lty = 1, log = "y", col = COL[c("blue", "red")],
+          xlab = "polynomial degree (flexibility)", ylab = "mean squared error",
+          main = "Training error always falls; test error does not")
+  abline(h = 0.4^2, lty = 2, col = COL["grey"])
+  legend("topright", c("training error (same 30 points)", "test error (new points) ~ risk (31.1)", "irreducible noise 0.16"),
+         col = COL[c("blue", "red", "grey")], lty = c(1, 1, 2), bty = "n", cex = 0.8)
+})
+
+#' **What you see.** The blue curve keeps dropping as the model bends to fit the
+#' noise; the red curve (the risk we care about) is lowest at a moderate degree
+#' and rises again. Reporting training error is the first and simplest way to
+#' overstate performance.
+#'
+#' ## 2. Cross-validation, and leak number 1: selecting features on all the data
+#'
+#' K-fold cross-validation (eq. (31.3)) estimates the risk without new data:
+#'
+#' $$\widehat{\mathrm{CV}} = \frac{1}{K}\sum_{k=1}^{K}\frac{1}{|F_k|}\sum_{i\in F_k} L\big(y_i, \hat f^{-k}(x_i)\big)$$
+#'
+#' where $F_k$ is fold $k$, $|F_k|$ its size and $\hat f^{-k}$ the model fitted
+#' **without** fold $k$. The rule: *every* step that looks at the outcome
+#' (feature selection, tuning, scaling fitted to data) must be inside
+#' $\hat f^{-k}$.
+#'
+#' Our model is deliberately simple so the code stays readable: rank features by
+#' Welch $t$, keep the top $k$, and score a sample by its projection on the
+#' difference of the two class centroids (a "nearest-centroid" classifier). We
+#' measure performance by the AUC (eq. (31.8)): the probability that a random
+#' case scores higher than a random control; 0.5 is a coin flip.
+#'
+#' **What this cell does.** Defines `auc`, `fit_centroid`, `predict_k`, stratified
+#' folds and `cv_auc`. **Inputs:** a samples x features matrix `X`, labels `y`
+#' (0/1), a list of $k$ values, a fold label per sample, and optionally a
+#' **fixed** feature order `sel` (used to simulate the leak). **Output:**
+#' functions only.
+
+#+ cvtools
+auc <- function(s, y) {             # AUC (31.8) via ranks
+  r <- rank(s); n1 <- sum(y == 1); n0 <- length(y) - n1
+  (sum(r[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
 }
-null_auc <- function(p_feat, n = 60, n_rep = 60, k = 20) {
-  leaky <- honest <- numeric(n_rep)
-  for (rep_ in seq_len(n_rep)) {
-    set.seed(10000 + rep_)
-    X <- matrix(rnorm(n * p_feat), n)
-    y <- rbinom(n, 1, 0.5)
-    fold <- sample(rep_len(1:5, n))
-    ## LEAKY: PCA sees every row, including the held-out ones.
-    pc_all <- prcomp(X, center = TRUE, scale. = TRUE)$x[, 1:k, drop = FALSE]
-    pr <- rep(NA_real_, n)
-    for (kk in 1:5) {
-      tr <- fold != kk
-      if (length(unique(y[tr])) < 2) next
-      m <- suppressWarnings(glm(y ~ ., binomial(),
-                                data.frame(y = y[tr], pc_all[tr, ])))
-      pr[!tr] <- predict(m, data.frame(pc_all[!tr, , drop = FALSE]),
-                         type = "response")
-    }
-    leaky[rep_] <- auc_simple(y[!is.na(pr)], pr[!is.na(pr)])
-    ## HONEST: PCA refitted inside each fold, test rows projected onto it.
-    pr <- rep(NA_real_, n)
-    for (kk in 1:5) {
-      tr <- fold != kk
-      if (length(unique(y[tr])) < 2) next
-      p_ <- prcomp(X[tr, , drop = FALSE], center = TRUE, scale. = TRUE)
-      Ztr <- p_$x[, 1:k, drop = FALSE]
-      Zte <- predict(p_, X[!tr, , drop = FALSE])[, 1:k, drop = FALSE]
-      m <- suppressWarnings(glm(y ~ ., binomial(),
-                                data.frame(y = y[tr], Ztr)))
-      colnames(Zte) <- colnames(Ztr)
-      pr[!tr] <- predict(m, data.frame(Zte), type = "response")
-    }
-    honest[rep_] <- auc_simple(y[!is.na(pr)], pr[!is.na(pr)])
+col_vars <- function(M) colSums(sweep(M, 2, colMeans(M))^2) / (nrow(M) - 1)
+fit_centroid <- function(X, y, sel = NULL) {   # class means + feature order by |Welch t|
+  a <- X[y == 1, , drop = FALSE]; b <- X[y == 0, , drop = FALSE]
+  m1 <- colMeans(a); m0 <- colMeans(b)
+  t <- (m1 - m0) / sqrt(col_vars(a) / nrow(a) + col_vars(b) / nrow(b))
+  list(order = if (is.null(sel)) order(-abs(t)) else sel, m1 = m1, m0 = m0)
+}
+predict_k <- function(m, X, k) {    # (x - midpoint) . (m1 - m0) over the top k features
+  j <- m$order[1:k]
+  drop(sweep(X[, j, drop = FALSE], 2, (m$m1[j] + m$m0[j]) / 2) %*% (m$m1[j] - m$m0[j]))
+}
+strat_folds <- function(y, K) {     # fold label 1..K, balanced within each class
+  f <- integer(length(y))
+  for (c in unique(y)) { i <- which(y == c); f[i] <- sample(seq_along(i) %% K + 1) }
+  f
+}
+cv_auc <- function(X, y, ks, fold, sel = NULL) {
+  S <- matrix(NA, length(ks), length(y))
+  for (f in unique(fold)) {
+    te <- fold == f
+    m <- fit_centroid(X[!te, , drop = FALSE], y[!te], sel)   # fitted WITHOUT fold f
+    for (i in seq_along(ks)) S[i, te] <- predict_k(m, X[te, , drop = FALSE], ks[i])
   }
-  c(mean(leaky, na.rm = TRUE), mean(honest, na.rm = TRUE),
-    sd(leaky, na.rm = TRUE) / sqrt(n_rep))
+  apply(S, 1, auc, y = y)
 }
-cat("  Pure-noise data (outcome is a coin flip), so the honest AUC is 0.5.\n")
-cat("  Averaged over 60 independent datasets to beat the CV noise:\n\n")
-cat(sprintf("  %14s%18s%18s%11s%8s\n", "p (features)", "PCA on all rows",
-            "PCA in the fold", "optimism", "MC SE"))
-for (pf in c(200, 800)) {
-  r_ <- null_auc(pf)
-  cat(sprintf("  %14s%18.4f%18.4f%+11.4f%8.4f\n",
-              format(pf, big.mark = ","), r_[1], r_[2], r_[1] - r_[2], r_[3]))
-}
-cat("
-  (An overfit model can score BELOW 0.5 out of fold, which is why some entries
-  are near 0.45: with 20 PCs fitted to 60 noise samples the model has learned
-  structure that does not generalise, so it is actively anti-predictive on the
-  held-out rows. That is expected, not a bug.)
 
-  READ THE RESULT HONESTLY: the optimism is within Monte-Carlo error of ZERO.
-  Fitting an UNSUPERVISED PCA on all rows did not measurably inflate
-  performance here. That is the correct conclusion from this experiment, and
-  it is worth stating plainly rather than asserting a leak the data do not
-  show.
+#' **What this cell does.** Twenty times: generates **pure noise** (60 samples x
+#' 2,000 features, labels unrelated to the data), then runs 5-fold CV of a
+#' 20-feature model in two ways: (a) the 20 features chosen once on all 60
+#' samples, before splitting (the leak); (b) the 20 features re-chosen inside
+#' each training fold. **Output:** a figure with 20 AUCs per method.
 
-  So distinguish two classes of preprocessing:
-
-  (a) OUTCOME-BLIND steps - scaling, PCA, quantile normalisation,
-      unsupervised batch correction. They never see y, so the only thing they
-      can leak is the test FEATURE distribution, and as measured above that is
-      a small effect. Still put them inside the fold: it costs nothing, and
-      steps that borrow across ROWS (kNN or iterative imputation,
-      sample-to-sample quantile normalisation) leak considerably more than
-      PCA does.
-
-  (b) OUTCOME-AWARE steps - feature selection by association with y,
-      normalising cases and controls separately, choosing a cut-point to
-      maximise separation. These are CATASTROPHIC, as section 1 showed.
-
-  The distinction matters because treating every preprocessing step as equally
-  dangerous leads people to distrust the wrong things and miss the real leak.\n")
-
-#' ## 2. Leak #2 -- splitting a donor's cells across folds
-
-#+ leak-donor
-header("2. Donor leakage: the most common bioinformatics leak")
-cv_auc <- function(X, y, fold) {
-  vals <- sapply(sort(unique(fold)), function(k) {
-    tr <- fold != k; te <- !tr
-    if (length(unique(y[te])) < 2 || length(unique(y[tr])) < 2) return(NA)
-    fit <- suppressWarnings(glm(y[tr] ~ X[tr, ], family = binomial()))
-    auc(y[te], as.vector(cbind(1, X[te, ]) %*% coef(fit)))
-  })
-  mean(vals, na.rm = TRUE)
-}
-donor_experiment <- function(n_donors = 40, cells_per = 25, n_rep = 15) {
-  rand <- grp <- numeric(n_rep)
-  for (r in seq_len(n_rep)) {
-    set.seed(6000 + r)
-    donor <- rep(seq_len(n_donors), each = cells_per)
-    sig <- matrix(rnorm(n_donors*30, 0, 2), n_donors)   # donor signature
-    Xc <- sig[donor, ] + matrix(rnorm(n_donors*cells_per*30), ncol = 30)
-    y_don <- sample(rep(0:1, each = n_donors/2))        # outcome per donor, RANDOM
-    yc <- y_don[donor]
-    rand[r] <- cv_auc(Xc, yc, make_folds(nrow(Xc), 5, seed = r))
-    grp[r]  <- cv_auc(Xc, yc, make_folds(nrow(Xc), 5, groups = donor, seed = r))
-  }
-  c(random = mean(rand), grouped = mean(grp), se = sd(grp)/sqrt(n_rep))
-}
-r2 <- donor_experiment()
-cat("  40 donors x 25 cells; the outcome is assigned PER DONOR at random, so\n")
-cat("  the honest AUC is again 0.5. Averaged over 15 datasets:\n\n")
-cat(sprintf("    random 5-fold CV over CELLS  : AUC = %.3f   <- memorises donors\n",
-            r2["random"]))
-cat(sprintf("    group-aware CV by DONOR      : AUC = %.3f   <- honest (+/-%.3f)\n",
-            r2["grouped"], 1.96*r2["se"]))
-## Verify no donor straddles a fold boundary.
-set.seed(1); dtest <- rep(1:40, each = 25)
-ftest <- make_folds(length(dtest), 5, groups = dtest, seed = 1)
-cat(sprintf("    any donor in both train and test? %s\n",
-            any(sapply(1:5, function(k)
-              length(intersect(dtest[ftest == k], dtest[ftest != k])) > 0))))
-cat("\n  Random splitting puts near-duplicate cells from the same donor on both\n")
-cat("  sides of the fold boundary. The model learns 'which donor is this?',\n")
-cat("  which perfectly predicts the label - and generalises to nobody.\n")
-cat("  The same applies to technical replicates and repeated visits.\n")
-
-#' ## 3. Leak #3 -- tuning and reporting on the same CV, eq. (31.4)
-
-#+ nested-cv
-header("3. Nested cross-validation (31.4)")
-set.seed(2103)
-n <- 120; p <- 200
-X <- matrix(rnorm(n*p), n)
-beta <- numeric(p); beta[1:5] <- 0.35                    # a small REAL signal
-y <- as.integer(X %*% beta + rnorm(n) > 0)
-
-ridge_fit <- function(X, y, lambda) {
-  ## Ridge-penalised logistic via IRLS with an L2 penalty, eq. (31.5).
-  Xd <- cbind(1, X); b <- rep(0, ncol(Xd))
-  P <- diag(c(0, rep(lambda, ncol(X))))                  # do not penalise intercept
-  for (i in 1:40) {
-    eta <- as.vector(Xd %*% b); mu <- plogis(eta); W <- pmax(mu*(1-mu), 1e-6)
-    z <- eta + (y - mu)/W
-    b_new <- solve(crossprod(Xd*sqrt(W)) + P, crossprod(Xd*W, z))
-    if (max(abs(b_new - b)) < 1e-8) { b <- b_new; break }
-    b <- b_new
-  }
-  as.vector(b)
-}
-lambdas <- c(0.1, 1, 10, 100, 1000)
-inner_cv <- function(X, y, lambda, seed = 7) {
-  f <- make_folds(nrow(X), 5, seed = seed)
-  mean(sapply(1:5, function(k) {
-    tr <- f != k; te <- !tr
-    if (length(unique(y[te])) < 2) return(NA)
-    auc(y[te], as.vector(cbind(1, X[te, ]) %*% ridge_fit(X[tr, ], y[tr], lambda)))
-  }), na.rm = TRUE)
-}
-inner_scores <- sapply(lambdas, function(l) inner_cv(X, y, l))
-auc_flat <- max(inner_scores)                            # the score we TUNED on
-outer <- make_folds(n, 5, seed = 11)
-auc_nested <- mean(sapply(1:5, function(k) {
-  tr <- outer != k; te <- !tr
-  best <- lambdas[which.max(sapply(lambdas, function(l)
-    inner_cv(X[tr, ], y[tr], l, seed = 100 + k)))]
-  auc(y[te], as.vector(cbind(1, X[te, ]) %*% ridge_fit(X[tr, ], y[tr], best)))
+#+ leak1
+n <- 60; p <- 2000
+y <- rep(0:1, each = n / 2)
+res <- t(replicate(20, {
+  X <- matrix(rnorm(n * p), n)                          # no signal at all
+  fold <- strat_folds(y, 5)
+  sel_all <- fit_centroid(X, y)$order                  # selection sees every label
+  c(leak = cv_auc(X, y, 20, fold, sel_all), honest = cv_auc(X, y, 20, fold))
 }))
-cat(sprintf("  best inner-CV score (used for tuning) : AUC = %.3f   <- optimistic\n",
-            auc_flat))
-cat(sprintf("  nested CV (outer loop)                : AUC = %.3f   <- honest\n",
-            auc_nested))
-cat(sprintf("  optimism = %+.3f\n", auc_flat - auc_nested))
-cat("\n  Reporting the CV score you SELECTED ON is selection bias. The outer\n")
-cat("  loop estimates performance; the inner loop tunes.\n")
-
-#' ## 4. Discrimination vs calibration vs utility, eq. (31.8)-(31.12)
-
-#+ calibration
-header("4. AUC is not enough (31.8)-(31.12)")
-set.seed(2105)
-n_cal <- 4000
-zc <- rnorm(n_cal)
-p_true <- plogis(-3 + 1.5*zc)                       # ~6% prevalence
-y_cal <- rbinom(n_cal, 1, p_true)
-models <- list(
-  "well calibrated"              = p_true,
-  "over-confident (2x log-odds)" = plogis(2*qlogis(p_true)),
-  "shifted (+1 on log-odds)"     = plogis(qlogis(p_true) + 1))
-calibration_slope <- function(y, p) {                            # eq. (31.11)
-  lo <- qlogis(pmin(pmax(p, 1e-9), 1 - 1e-9))
-  coef(glm(y ~ lo, family = binomial()))[2]
+strip <- function(groups, labels, cols, main) {
+  plot(NA, xlim = c(0.5, length(groups) + 0.5), ylim = c(0.2, 1.05), xaxt = "n",
+       xlab = "", ylab = "cross-validated AUC", main = main)
+  axis(1, at = seq_along(groups), labels = labels, padj = 0.5)
+  for (i in seq_along(groups)) {
+    points(i + runif(length(groups[[i]]), -0.12, 0.12), groups[[i]], pch = 19, col = adjustcolor(COL[cols[i]], 0.7))
+    segments(i - 0.25, mean(groups[[i]]), i + 0.25, lwd = 2)
+  }
+  abline(h = 0.5, lty = 2, col = COL["grey"])
 }
-net_benefit <- function(y, p, pt) {                              # eq. (31.12)
-  pred <- p >= pt
-  sum(pred & y == 1)/length(y) - (sum(pred & y == 0)/length(y)) * (pt/(1-pt))
-}
-brier <- function(y, p) mean((p - y)^2)                          # eq. (31.9)
-cat(sprintf("  simulated cohort: n = %d, prevalence = %.3f\n\n", n_cal, mean(y_cal)))
-cat(sprintf("  %-30s%8s%9s%13s%10s\n", "model", "AUC", "Brier", "calib slope", "NB@0.10"))
-for (nm in names(models)) {
-  pm <- models[[nm]]
-  cat(sprintf("  %-30s%8.3f%9.4f%13.3f%10.4f\n", nm, auc(y_cal, pm), brier(y_cal, pm),
-              calibration_slope(y_cal, pm), net_benefit(y_cal, pm, 0.10)))
-}
-cat("\n  All three have IDENTICAL AUC - ranking is unchanged by a monotone\n")
-cat("  transformation of the probabilities. Only Brier and the calibration\n")
-cat("  slope reveal that two of them produce WRONG PROBABILITIES.\n")
-cat("  Calibration slope: 1 = perfect, <1 = predictions too extreme (the usual\n")
-cat("  overfitting signature, and the shrinkage factor to apply).\n")
-cat(sprintf("\n  Prevalence-dependence of AUC vs PPV at a fixed threshold:\n"))
-cat(sprintf("  %12s%8s%17s\n", "prevalence", "AUC", "PPV at p>=0.10"))
-for (shift in c(-3, -1.5, 0)) {
-  pt_ <- plogis(shift + 1.5*zc); yy <- rbinom(n_cal, 1, pt_)
-  sel <- pt_ >= 0.10
-  cat(sprintf("  %12.3f%8.3f%17.3f\n", mean(yy), auc(yy, pt_),
-              if (any(sel)) mean(yy[sel]) else NA))
-}
-cat("  AUC is PREVALENCE-INDEPENDENT - a virtue for comparing models and a\n")
-cat("  trap for judging usefulness.\n")
+show_plot("leak_selection", function() strip(list(res[, "leak"], res[, "honest"]),
+  c("select on all data,\nthen CV (leak)", "select inside\neach fold"), c("red", "blue"),
+  "Pure noise: the leak manufactures an AUC near 1"), width = 6, height = 4)
+cat(sprintf("mean AUC with leak %.2f, honest %.2f\n", mean(res[, "leak"]), mean(res[, "honest"])))
 
-#' ## 5. Penalised regression and selection stability, eq. (31.5)-(31.7)
+#' **What you see.** With no signal at all, choosing features on all samples
+#' gives cross-validated AUCs near 1; doing the selection inside each fold gives
+#' AUCs scattered around 0.5, the truth. Among 2,000 noise features, some
+#' separate these particular 60 labels by chance; the leak lets the test fold's
+#' labels choose them.
+#'
+#' ## 3. Leak number 2: the same donor in training and test
+#'
+#' In single-cell or repeated-measure data the unit of prediction is the
+#' **donor** (see [unit of replication](../../../glossary.md#unit-of-replication)).
+#' If cells from one donor are in both training and test folds, the model can
+#' recognise the donor instead of the disease.
+#'
+#' **What this cell does.** Simulates 12 donors (6 per class) x 40 cells x 200
+#' features, where each donor has its own random [offset](../../../glossary.md#offset) on every feature and the
+#' class has **no effect**. Compares 3-fold CV with cells split at random against
+#' folds that keep each donor's cells together. Repeats 10 times. **Output:** a
+#' figure.
 
-#+ stability
-header("5. Correlated features make lasso selection unstable (31.6)-(31.7)")
-soft <- function(a, k) sign(a) * pmax(abs(a) - k, 0)
-lasso_cd <- function(X, y, lambda, n_iter = 200) {
-  ## Coordinate descent for the lasso, eq. (31.6). Standardise first.
-  Xs <- scale(X); ys <- y - mean(y)
-  n <- nrow(Xs); b <- rep(0, ncol(Xs))
-  for (it in 1:n_iter) {
-    for (j in seq_along(b)) {
-      r <- ys - Xs[, -j, drop = FALSE] %*% b[-j]
-      b[j] <- soft(sum(Xs[, j]*r)/n, lambda)
-    }
+#+ leak2
+nd <- 6; cells <- 40; p3 <- 200
+donor <- rep(1:(2 * nd), each = cells); y3 <- as.integer(donor > nd)
+res3 <- t(replicate(10, {
+  U <- matrix(rnorm(2 * nd * p3, 0, 0.5), 2 * nd)      # donor offsets; class does nothing
+  X3 <- U[donor, ] + matrix(rnorm(length(donor) * p3), length(donor))
+  dfold <- strat_folds(rep(0:1, each = nd), 3)         # a fold per donor, both classes per fold
+  c(cell = cv_auc(X3, y3, p3, strat_folds(y3, 3)), donor = cv_auc(X3, y3, p3, dfold[donor]))
+}))
+show_plot("leak_donor", function() strip(list(res3[, "cell"], res3[, "donor"]),
+  c("cells split at random", "donors kept together"), c("red", "blue"),
+  "No disease effect: splitting donors across folds leaks"), width = 6, height = 4)
+
+#' **What you see.** Random cell splits report a high AUC because each test cell
+#' sits near its own donor's training cells; grouped folds return the truth
+#' (about 0.5, with only 12 donors so it varies a lot). Split by the unit you will
+#' predict for: donor, patient, batch or study.
+#'
+#' ## 4. Leak number 3: tuning and reporting on the same folds
+#'
+#' Choosing a setting (here $k$, the number of features) by CV and reporting the
+#' best CV score is optimistic: the maximum of several noisy estimates is biased
+#' upwards. **Nested CV** (eq. (31.4)) tunes inside each outer training set:
+#'
+#' $$\widehat{\mathrm{CV}}_{\text{nested}} = \frac{1}{K}\sum_{k=1}^{K} L\Big(y_{F_k},\ \hat f^{-k}_{\hat\lambda^{-k}}(x_{F_k})\Big)$$
+#'
+#' where $\hat\lambda^{-k}$ is the tuning value chosen by an **inner** CV that
+#' uses only the data outside outer fold $F_k$.
+#'
+#' **What this cell does.** On 20 pure-noise data sets, compares "best of six $k$
+#' values on the same folds" with nested CV (5 outer x 5 inner folds).
+#' **Output:** a figure.
+
+#+ nested
+ks <- c(2, 5, 10, 20, 50, 100)
+res4 <- t(replicate(20, {
+  X <- matrix(rnorm(n * p), n); fold <- strat_folds(y, 5)
+  naive <- max(cv_auc(X, y, ks, fold))                  # tune and report on the same folds
+  s <- numeric(n)
+  for (f in 1:5) {
+    te <- fold == f; Xtr <- X[!te, ]; ytr <- y[!te]
+    inner <- cv_auc(Xtr, ytr, ks, strat_folds(ytr, 5))  # inner CV sees training data only
+    s[te] <- predict_k(fit_centroid(Xtr, ytr), X[te, , drop = FALSE], ks[which.max(inner)])
+  }
+  c(naive = naive, nested = auc(s, y))
+}))
+show_plot("nested_cv", function() strip(list(res4[, "naive"], res4[, "nested"]),
+  c("best k, same folds", "nested CV"), c("orange", "blue"),
+  "Reporting the best tuned score is optimistic"), width = 6, height = 4)
+
+#' **What you see.** The best-of-six score sits above 0.5 on pure noise; nested
+#' CV centres on 0.5. The bias grows with the number of settings you try.
+#'
+#' ## 5. Ridge, lasso and elastic net
+#'
+#' With many correlated features, [least squares](../../../glossary.md#least-squares) is unstable. Penalised regression
+#' adds a cost for large coefficients. Ridge (eq. (31.5)) has a closed form:
+#'
+#' $$\hat{\boldsymbol\beta}_{\text{ridge}} = (\mathbf X^\top\mathbf X+\lambda\mathbf I)^{-1}\mathbf X^\top\mathbf y$$
+#'
+#' where $\mathbf X$ is the standardised $n\times p$ feature matrix, $\mathbf y$
+#' the centred outcome, $\mathbf I$ the identity and $\lambda \ge 0$ the penalty.
+#' The lasso (eq. (31.6)) minimises
+#' $\|\mathbf y-\mathbf X\boldsymbol\beta\|^2 + \lambda\|\boldsymbol\beta\|_1$,
+#' where $\|\boldsymbol\beta\|_1 = \sum_j|\beta_j|$; it sets some coefficients
+#' exactly to zero. The elastic net (eq. (31.7)) mixes the two with weight
+#' $\alpha$: $\lambda\big(\alpha\|\boldsymbol\beta\|_1 + \tfrac{1-\alpha}{2}\|\boldsymbol\beta\|_2^2\big)$.
+#'
+#' **What this cell does.** Builds 10 standardised features where $x_1$ carries
+#' the signal and $x_2$ is a near copy of it ($r = 0.95$); draws the ridge
+#' coefficient path over $\lambda$. **Output:** a figure.
+
+#+ ridge
+n5 <- 50
+x1 <- rnorm(n5); x2 <- 0.95 * x1 + sqrt(1 - 0.95^2) * rnorm(n5)
+X5 <- cbind(x1, x2, matrix(rnorm(n5 * 8), n5))
+y5 <- 1.0 * x1 + rnorm(n5, 0, 1.5)
+standardise <- function(M) scale(M) * sqrt(nrow(M) / (nrow(M) - 1))   # divide by the n (not n-1) SD
+Xs <- standardise(X5); yc <- y5 - mean(y5)
+lams <- 10^seq(-2, 3.5, length.out = 60)
+B <- t(sapply(lams, function(lam) solve(crossprod(Xs) + lam * diag(10), crossprod(Xs, yc))))   # (31.5)
+show_plot("ridge_path", function() {
+  matplot(lams, B[, 3:10], type = "l", lty = 1, col = COL["grey"], log = "x", ylim = range(B),
+          xlab = "ridge penalty lambda", ylab = "coefficient", main = "Ridge shrinks all coefficients smoothly towards 0")
+  lines(lams, B[, 1], col = COL["red"], lwd = 2); lines(lams, B[, 2], col = COL["orange"], lwd = 2)
+  abline(h = 0, lwd = 0.5)
+  legend("topright", c("x1 (true signal)", "x2 (copy of x1, r = 0.95)"), col = COL[c("red", "orange")], lwd = 2, bty = "n", cex = 0.8)
+})
+
+#' **What you see.** As $\lambda$ grows every coefficient moves smoothly to 0;
+#' none becomes exactly 0. Ridge keeps both $x_1$ and its copy.
+#'
+#' The lasso has no closed form. **Coordinate descent** updates one coefficient
+#' at a time with the **soft-threshold** operator
+#' $S(z, \gamma) = \operatorname{sign}(z)\max(|z|-\gamma, 0)$:
+#' $\beta_j \leftarrow S\big(\tfrac1n\mathbf x_j^\top\mathbf r_j,\ \lambda\alpha\big)/\big(1+\lambda(1-\alpha)\big)$,
+#' where $\mathbf r_j$ is the [residual](../../../glossary.md#residual) computed without feature $j$ (and features
+#' have variance 1). This is what `glmnet` and scikit-learn do, with the loss
+#' scaled by $1/(2n)$.
+#'
+#' **What this cell does.** Implements that update, then refits the lasso
+#' ($\alpha = 1$) and an elastic net ($\alpha = 0.3$) on 200 [bootstrap](../../../glossary.md#bootstrap) resamples
+#' and records how often each feature is selected (coefficient not 0).
+#' **Output:** a bar chart of selection frequencies.
+
+#+ lasso
+soft <- function(z, g) sign(z) * pmax(abs(z) - g, 0)
+enet_cd <- function(X, y, lam, alpha = 1, sweeps = 100) {
+  n <- nrow(X); b <- numeric(ncol(X)); r <- y
+  for (s in 1:sweeps) for (j in seq_along(b)) {
+    r <- r + X[, j] * b[j]                               # residual without feature j
+    b[j] <- soft(sum(X[, j] * r) / n, lam * alpha) / (1 + lam * (1 - alpha))
+    r <- r - X[, j] * b[j]
   }
   b
 }
-enet_cd <- function(X, y, lambda, alpha = 0.3, n_iter = 200) {
-  Xs <- scale(X); ys <- y - mean(y); n <- nrow(Xs); b <- rep(0, ncol(Xs))
-  for (it in 1:n_iter) for (j in seq_along(b)) {
-    r <- ys - Xs[, -j, drop = FALSE] %*% b[-j]
-    b[j] <- soft(sum(Xs[, j]*r)/n, lambda*alpha) / (1 + lambda*(1-alpha))
-  }
-  b
+freq <- matrix(0, 2, 10, dimnames = list(c("lasso", "elastic net"), paste0("x", 1:10)))
+for (bt in 1:200) {
+  i <- sample(n5, n5, replace = TRUE)                    # bootstrap resample
+  Xb <- standardise(X5[i, ]); yb <- y5[i] - mean(y5[i])
+  freq[1, ] <- freq[1, ] + (enet_cd(Xb, yb, 0.3, 1) != 0)
+  freq[2, ] <- freq[2, ] + (enet_cd(Xb, yb, 0.3, 0.3) != 0)
 }
-set.seed(2106)
-n <- 120; p <- 60
-latent <- matrix(rnorm(n*10), n)
-Xg <- cbind(sapply(1:30, function(k) latent[, ((k-1) %/% 6) + 1] + rnorm(n, 0, 0.35)),
-            matrix(rnorm(n*30), n))
-bt <- numeric(p); bt[c(1, 7, 13)] <- 1.5              # one per correlated group
-yv <- as.vector(Xg %*% bt + rnorm(n))
-sel_freq <- function(fn, n_boot = 40, ...) {
-  counts <- numeric(p)
-  for (b in 1:n_boot) {
-    set.seed(b); idx <- sample(n, n, TRUE)
-    counts <- counts + (abs(fn(Xg[idx, ], yv[idx], ...)) > 1e-8)
-  }
-  counts / n_boot
-}
-f_lasso <- sel_freq(lasso_cd, lambda = 0.15)
-f_enet <- sel_freq(enet_cd, lambda = 0.15, alpha = 0.3)
-cat("  Features 1-6 are one correlated group; only feature 1 is truly causal.\n")
-cat(sprintf("  %9s%18s%24s\n", "feature", "lasso sel. freq", "elastic-net sel. freq"))
-for (j in 1:6)
-  cat(sprintf("  %9d%18.2f%24.2f%s\n", j, f_lasso[j], f_enet[j],
-              if (j == 1) " *causal*" else ""))
-cat(sprintf("\n  mean selection frequency of the TRUE features (1, 7, 13):\n"))
-cat(sprintf("    lasso %.2f, elastic net %.2f\n",
-            mean(f_lasso[c(1,7,13)]), mean(f_enet[c(1,7,13)])))
-cat("\n  Lasso picks ONE arbitrary member of each correlated group, and which\n")
-cat("  one changes across resamples. Elastic net's ridge component spreads\n")
-cat("  weight across the group (the 'grouping effect'). NEVER present\n")
-cat("  lasso-selected features as 'the important genes' without a stability\n")
-cat("  analysis.\n")
+freq <- freq / 200
+show_plot("selection_stability", function() {
+  barplot(freq, beside = TRUE, col = COL[c("blue", "green")], ylim = c(0, 1.15),
+          ylab = "fraction of bootstraps selected", main = "Which of two near-identical features is kept is unstable")
+  legend("topright", c("lasso (alpha = 1)", "elastic net (alpha = 0.3)"), fill = COL[c("blue", "green")], bty = "n", cex = 0.8, ncol = 2)
+})
+show_table(freq[, 1:2])
 
-#' ## 6. Figure
-
-#+ figure
-png(file.path(OUT, "prediction.png"), width = 1300, height = 420, res = 110)
-par(mfrow = c(1, 3), mar = c(4.2, 4.2, 2.5, 1))
-plot(NA, xlim = c(0, 1), ylim = c(0, 1), xlab = "FPR", ylab = "TPR",
-     main = "Eq. (31.8): identical AUCs")
-cols <- c("steelblue", "darkorange", "forestgreen")
-for (i in seq_along(models)) {
-  pm <- models[[i]]; o <- order(-pm)
-  lines(cumsum(1 - y_cal[o])/sum(1 - y_cal), cumsum(y_cal[o])/sum(y_cal),
-        col = cols[i], lwd = 2)
-}
-abline(0, 1, lty = 2)
-legend("bottomright", sapply(strsplit(names(models), " \\("), `[`, 1),
-       col = cols, lwd = 2, bty = "n", cex = 0.6)
-plot(NA, xlim = c(0, 0.6), ylim = c(0, 0.6), xlab = "mean predicted probability",
-     ylab = "observed", main = "Eq. (31.11): calibration plot")
-for (i in seq_along(models)) {
-  pm <- models[[i]]
-  bins <- cut(pm, quantile(pm, 0:10/10), include.lowest = TRUE)
-  lines(tapply(pm, bins, mean), tapply(y_cal, bins, mean), type = "b",
-        pch = 16, cex = 0.6, col = cols[i])
-}
-abline(0, 1, lty = 2)
-pts <- seq(0.01, 0.4, length.out = 60)
-plot(NA, xlim = range(pts), ylim = c(-0.02, 0.06), xlab = "threshold probability",
-     ylab = "net benefit", main = "Eq. (31.12): decision curve")
-for (i in seq_along(models))
-  lines(pts, sapply(pts, function(t) net_benefit(y_cal, models[[i]], t)),
-        col = cols[i], lwd = 2)
-lines(pts, sapply(pts, function(t) net_benefit(y_cal, rep(1, n_cal), t)), lty = 3)
-abline(h = 0)
-legend("topright", c("models", "treat all", "treat none"),
-       col = c("steelblue", "black", "black"), lty = c(1, 3, 1), bty = "n", cex = 0.6)
-invisible(dev.off())
-cat("\nFigure written to", file.path(OUT, "prediction.png"), "\n")
-
-#' ## Decision rules (from `stats.md` Topic 31)
+#' **What you see.** The lasso keeps $x_1$ in most resamples but often drops it
+#' for (or keeps it alongside) its copy $x_2$, and occasionally picks noise
+#' features; a "signature" of selected genes is therefore not a stable biological
+#' finding. The elastic net keeps the correlated pair together more often. Report
+#' selection frequencies, not a single selected list.
 #'
-#' 1. **Split by donor/patient, always.** Group-aware CV is not optional.
-#' 2. Put every learned step inside the fold.
-#' 3. Use nested CV whenever you tune.
-#' 4. Report discrimination AND calibration AND net benefit.
-#' 5. Distinguish apparent, internally validated, and externally validated
-#'    performance. Only the third predicts the next cohort.
+#' ## 6. Discrimination is not calibration, and neither is usefulness
 #'
-#' **Next:** `32_causal_inference.R`
+#' Three different questions about a risk model $\hat p$:
+#'
+#' - **Discrimination**: does it rank cases above controls? AUC (eq. (31.8)),
+#'   $\mathrm{AUC} = \Pr\big(\hat s(X_{\text{case}}) > \hat s(X_{\text{control}})\big)$.
+#' - **Accuracy of the probabilities**: the Brier score (eq. (31.9)),
+#'   $\frac1n\sum_i(\hat p_i - y_i)^2$, where $y_i \in \{0,1\}$; it decomposes
+#'   into reliability - resolution + uncertainty (eq. (31.10)), the last being
+#'   $\bar p(1-\bar p)$ with $\bar p$ the prevalence.
+#' - **Calibration**: regress the outcome on the model's logit (eq. (31.11)),
+#'   $\operatorname{logit}\Pr(Y=1) = a + b\cdot\operatorname{logit}(\hat p)$;
+#'   a calibrated model has intercept $a = 0$ and slope $b = 1$; $b < 1$ means
+#'   predictions are too extreme (overfitted).
+#' - **Clinical usefulness**: net benefit at a treatment threshold $p_t$
+#'   (eq. (31.12)), $\mathrm{NB}(p_t) = \frac{\mathrm{TP}}{n} - \frac{\mathrm{FP}}{n}\cdot\frac{p_t}{1-p_t}$,
+#'   where TP and FP count true and false positives among the $n$ samples when
+#'   everyone with $\hat p \ge p_t$ is treated.
+#'
+#' **What this cell does.** Simulates 3,000 patients with a true risk; model A
+#' reports the true risk, model B reports an over-confident, shifted version of
+#' the *same* ranking. Computes AUC, Brier, calibration $a$ and $b$ for both.
+#' **Output:** a table.
+
+#+ calib
+n6 <- 3000
+x6 <- rnorm(n6); lp <- -1.5 + 1.2 * x6
+p_true <- plogis(lp); y6 <- rbinom(n6, 1, p_true)
+models <- list("A (calibrated)" = p_true, "B (over-confident)" = plogis(2.5 * lp + 1.0))
+tab <- do.call(rbind, lapply(names(models), function(nm) {
+  ph <- models[[nm]]
+  ab <- coef(glm(y6 ~ qlogis(ph), family = binomial))   # (31.11)
+  data.frame(model = nm, AUC = auc(ph, y6), Brier = mean((ph - y6)^2), calib_a = ab[1], calib_b = ab[2], row.names = NULL)
+}))
+show_table(tab)
+cat(sprintf("uncertainty term pbar(1 - pbar) = %.3f\n", mean(y6) * (1 - mean(y6))))
+
+#' **What you see.** Both models have *identical* AUC (B is a monotone
+#' transformation of A, so the ranking is the same), yet B has a worse Brier
+#' score and a calibration slope near $1/2.5 = 0.4$: its probabilities are far
+#' too extreme.
+#'
+#' **What this cell does.** Draws the calibration plot (observed event rate
+#' against mean predicted risk, in 10 bins of predicted risk) and the decision
+#' curve (net benefit against threshold) for both models, with "treat all"
+#' ($\mathrm{NB} = \bar p - (1-\bar p)\frac{p_t}{1-p_t}$) and "treat none" (0).
+#' **Output:** a two-panel figure.
+
+#+ decision
+net_benefit <- function(ph, y, pt) { treat <- ph >= pt; mean(treat & y == 1) - mean(treat & y == 0) * pt / (1 - pt) }   # (31.12)
+pts <- seq(0.02, 0.6, length.out = 59); cols <- COL[c("blue", "red")]; pbar <- mean(y6)
+show_plot("calibration_decision", function() {
+  par(mfrow = c(1, 2))
+  plot(NA, xlim = c(0, 1), ylim = c(0, 1), xlab = "mean predicted risk (bin)", ylab = "observed event rate", main = "Calibration plot")
+  abline(0, 1, lty = 2, col = COL["grey"])
+  for (i in 1:2) {
+    ph <- models[[i]]; g <- cut(ph, unique(quantile(ph, seq(0, 1, 0.1))), include.lowest = TRUE)
+    lines(tapply(ph, g, mean), tapply(y6, g, mean), type = "o", pch = 19, col = cols[i])
+  }
+  legend("topleft", names(models), col = cols, lwd = 1, pch = 19, bty = "n", cex = 0.8)
+  plot(NA, xlim = range(pts), ylim = c(-0.05, pbar + 0.02), xlab = "threshold probability p_t", ylab = "net benefit (31.12)", main = "Decision curve")
+  for (i in 1:2) lines(pts, sapply(pts, net_benefit, ph = models[[i]], y = y6), col = cols[i], lwd = 2)
+  lines(pts, pbar - (1 - pbar) * pts / (1 - pts), lty = 2, col = COL["grey"]); abline(h = 0)
+  legend("topright", c(names(models), "treat all", "treat none"), col = c(cols, COL["grey"], "black"), lty = c(1, 1, 2, 1), bty = "n", cex = 0.8)
+}, width = 10, height = 4.2)
+
+#' **What you see.** Left: A follows the diagonal; B's points form an S around
+#' it (too low at low risk, too high at high risk). Right: at most thresholds A
+#' has the higher net benefit even though the AUCs are equal. Report all three:
+#' discrimination, calibration and net benefit.
+#'
+#' # Problems
+#'
+#' ## Problem 1: AUC by counting pairs
+#'
+#' **Your task.** Eq. (31.8) says the AUC is the fraction of (case, control)
+#' pairs in which the case scores higher. Compute it by comparing every case
+#' score with every control score, and check it against the rank formula in
+#' `auc`.
+#'
+#' **What you should see.** 17 of 20 pairs, AUC = 0.85 both ways.
+#'
+#' **Hint.** R: `outer(s_case, s_ctrl, ">")` builds the 4 x 5 table of comparisons.
+
+#+ problem1
+s_case <- c(0.9, 0.8, 0.6, 0.4); s_ctrl <- c(0.7, 0.5, 0.3, 0.2, 0.1)
+exercise({
+  wins <- outer(s_case, .___, ">")
+  cat(sprintf("%d of %d pairs;  AUC = %.2f\n", sum(wins), length(wins), mean(wins)))
+  check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-formula AUC")
+})
+## SOLUTION (uncomment to check)
+# wins <- outer(s_case, s_ctrl, ">")
+# cat(sprintf("%d of %d pairs;  AUC = %.2f\n", sum(wins), length(wins), mean(wins)))
+# check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-formula AUC")
+
+#' **Explanation.** The rank formula is the same count done efficiently (it is
+#' the [Mann-Whitney](../../../glossary.md#mann-whitney-test) $U$ divided by $n_1 n_0$). Ties would count one half.
+#'
+#' ## Problem 2: Net benefit at one threshold
+#'
+#' **Your task.** Of $n = 1000$ patients, a model flags those with
+#' $\hat p \ge 0.2$; among them 150 are true positives and 250 false positives.
+#' The prevalence is 0.2. Compute the model's net benefit (eq. (31.12)) and that
+#' of "treat all".
+#'
+#' **What you should see.** Model 0.0875; treat all 0.000.
+
+#+ problem2
+exercise({
+  n_pat <- 1000; TP <- 150; FP <- 250; pt <- 0.2; prev <- 0.2
+  odds <- pt / (1 - .___)
+  nb_model <- TP / n_pat - FP / n_pat * odds
+  nb_all <- prev - (1 - prev) * odds
+  cat(sprintf("net benefit: model %.4f, treat all %.3f\n", nb_model, nb_all))
+})
+## SOLUTION (uncomment to check)
+# n_pat <- 1000; TP <- 150; FP <- 250; pt <- 0.2; prev <- 0.2
+# odds <- pt / (1 - pt)
+# nb_model <- TP / n_pat - FP / n_pat * odds
+# nb_all <- prev - (1 - prev) * odds
+# cat(sprintf("net benefit: model %.4f, treat all %.3f\n", nb_model, nb_all))
+
+#' **Explanation.** The factor $p_t/(1-p_t)$ is the exchange rate: choosing
+#' $p_t = 0.2$ says one true positive is worth four false positives. The model
+#' gives the benefit of 87.5 true positives per 1,000 with no false positives.
+#'
+#' ## Problem 3: Events per variable
+#'
+#' **Your task.** A study has 40 cases, 60 controls and 8 candidate predictors.
+#' Compute EPV (eq. (31.12a)); then do the same for a transcriptome study with 30
+#' cases, 30 controls and 20,000 genes.
+#'
+#' **What you should see.** 5.0 and 0.0015.
+
+#+ problem3
+exercise({
+  epv <- function(cases, controls, predictors) min(cases, controls) / .___
+  cat(sprintf("clinical model EPV = %.1f;  transcriptome EPV = %.4f\n", epv(40, 60, 8), epv(30, 30, 20000)))
+})
+## SOLUTION (uncomment to check)
+# epv <- function(cases, controls, predictors) min(cases, controls) / predictors
+# cat(sprintf("clinical model EPV = %.1f;  transcriptome EPV = %.4f\n", epv(40, 60, 8), epv(30, 30, 20000)))
+
+#' **Explanation.** Even the clinical model is below the crude EPV $\ge 10$
+#' heuristic; the transcriptome study is four orders of magnitude short, which
+#' is why sections 2 to 4 found so much apparent signal in noise.
+#'
+#' ## What to take away
+#'
+#' 1. Training error is not performance; estimate risk on unseen samples.
+#' 2. Every step that uses the data (selection, scaling, tuning) goes inside the
+#'    CV loop; tune with nested CV.
+#' 3. Split by the unit you will predict for (donor, patient, study).
+#' 4. Lasso-selected feature lists are unstable; report selection frequencies.
+#' 5. Report discrimination, calibration and net benefit, not AUC alone.
+#'
+#' **Next:** [Module 32](32_causal_inference.nb.html).
