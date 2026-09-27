@@ -162,6 +162,26 @@ show_table(res[, c("rho", "cells_m", "design_effect", "SE_too_small_by", "n_eff_
 #' SE is 5 times too small, and 1,500 rows are worth about 58 independent values.
 #' With $\rho = 0.2$ they are worth 15: essentially the 3 donors.
 #'
+
+#' **What this cell does.** Plots the effective sample size $n_{\text{eff}} =
+#' nm/\mathrm{DE}$ (3 donors) against the number of cells per donor $m$ for
+#' three intraclass correlations, next to the raw number of rows $nm$.
+#' **Output:** a figure.
+
+#+ fig_effective_n
+m_grid <- 10^seq(0, 3.5, length.out = 60)
+show_plot("effective_n", function() {
+  plot(m_grid, 3 * m_grid, type = "l", lty = 3, col = COL["grey"], log = "xy", xlab = "cells per donor m", ylab = "sample size",
+       main = "With 3 donors, n_eff can never exceed 3 / rho")
+  rhos <- c(0.01, 0.05, 0.2); cols <- COL[c("green", "orange", "red")]
+  for (i in 1:3) { lines(m_grid, 3 * m_grid / (1 + (m_grid - 1) * rhos[i]), col = cols[i], lwd = 2); abline(h = 3 / rhos[i], lty = 2, col = cols[i]) }
+  legend("topleft", c("rows n x m (what the naive test counts)", paste("n_eff, rho =", rhos)), col = c(COL["grey"], cols), lty = c(3, 1, 1, 1), lwd = c(1, 2, 2, 2), bty = "n", cex = 0.7)
+}, width = 6.5, height = 4)
+
+#' **What you see.** The dotted line is what a per-cell analysis believes it
+#' has. The coloured curves flatten at $n/\rho$ (dashed): past a few dozen
+#' cells per donor, more cells add almost nothing.
+#'
 #' ## 4. The consequence: false positives from per-cell tests
 #'
 #' **What this cell does.** Simulates studies with **no real effect** (4 donors
@@ -193,7 +213,7 @@ show_plot("false_positives", function() {
           col = COL[c("red", "green")], ylab = "false positive rate", main = "No real effect in any study")
   abline(h = 0.05, lty = 2)
   legend("topleft", c("per-cell test", "donor-level test"), fill = COL[c("red", "green")], bty = "n")
-}, width = 7, height = 3.6)
+}, width = 10, height = 3.6)
 
 #' **What you see.** The donor-level test keeps its 5%. The per-cell test rejects
 #' in most null studies: it is not "slightly liberal", it is broken. This is the
@@ -264,6 +284,26 @@ for (name in c("confounded", "balanced")) {
 
 #' **What you see.** The confounded design has rank 2 of 3: the batch column
 #' equals the condition column. Check this *before* collecting data (Topic 19).
+#'
+
+#' **What this cell does.** Draws the two design matrices (columns: intercept,
+#' condition, batch) as coloured grids. **Output:** a two-panel figure.
+
+#+ fig_design_matrices
+show_plot("design_matrices", function() {
+  par(mfrow = c(1, 2), mar = c(4, 5, 3, 1))
+  for (nm in c("confounded", "balanced")) {
+    batch <- if (nm == "confounded") c(0, 0, 0, 1, 1, 1) else c(0, 1, 0, 1, 0, 1)
+    Xd <- cbind(1, c(0, 0, 0, 1, 1, 1), batch)
+    image(1:3, 1:6, t(Xd[6:1, ]), col = hcl.colors(10, "Blues", rev = TRUE), zlim = c(0, 1.3), axes = FALSE, xlab = "", ylab = "",
+          main = sprintf("%s: rank %d of 3", nm, qr(Xd)$rank))
+    text(rep(1:3, each = 6), rep(6:1, 3), as.vector(Xd), col = ifelse(as.vector(Xd) == 1, "white", "black")); axis(1, 1:3, c("intercept", "condition", "batch"), cex.axis = 0.8)
+    axis(2, 6:1, paste("sample", 1:6), las = 1, cex.axis = 0.7) }
+}, width = 7, height = 3.6)
+
+#' **What you see.** In the confounded design the condition and batch columns
+#' are identical, so the matrix has only two independent columns and no method
+#' can separate the two effects. Crossing them restores full rank.
 #'
 #' # Problems
 #'

@@ -135,6 +135,23 @@ show_table(pd.DataFrame({"method": ["regression slope", "pooled t-test"],
 # **What you see.** Identical to machine precision. Everything that follows
 # ([ANOVA](../../../glossary.md#anova), [covariates](../../../glossary.md#covariate), limma) extends this model.
 #
+# %% [markdown]
+# **What this cell does.** Plots the 24 values against the group code (0 or
+# 1), the two group means, and the regression line through them. **Output:** a
+# figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(5.5, 3.6))
+ax.scatter(g.x + rng.uniform(-0.05, 0.05, 24), g.y, color=COLORS["blue"], s=18)
+ax.plot([0, 1], [f.params["Intercept"], f.params["Intercept"] + f.params["x"]], color=COLORS["red"], lw=2, label=f"slope = {f.params['x']:.2f} = difference in means")
+ax.set_xticks([0, 1], ["group 0", "group 1"]); ax.set_ylabel("y"); ax.legend(fontsize=8); ax.set_title("A two-group comparison is a straight line")
+show(fig, "ttest_as_lm")
+
+# %% [markdown]
+# **What you see.** With $x$ coded 0 and 1 the regression line joins the two
+# group means, so its slope is the difference in means and its t-test is the
+# pooled t-test.
+#
 # ## 3. What Mann-Whitney actually tests
 #
 # Rank all $N = n_1 + n_2$ values; $R_1$ is the rank sum of group 1

@@ -121,6 +121,31 @@ natural model:
 A transformation moves data to a scale where a simpler model works; it also
 changes what the numbers mean.
 
+**What this cell does.** Simulates one example of each kind of measurement
+in the table and draws its distribution: counts, methylated reads out of a
+total, log intensities, cell-type proportions, and times to an event with
+censoring. **Output:** a five-panel figure.
+
+```{r fig_supports}
+show_plot("supports", function() {
+  par(mfrow = c(1, 5), mar = c(3, 4.5, 3, 1))
+  cnt <- rnbinom(2000, size = 2, mu = 8); hist(cnt, breaks = 0:max(cnt), col = COL["blue"], border = NA, main = "counts: 0, 1, 2, ...", xlab = "")
+  tot <- sample(5:39, 2000, replace = TRUE); meth <- rbinom(2000, tot, rbeta(2000, 6, 4))
+  hist(meth / tot, 30, col = COL["green"], border = NA, main = "methylated / total: 0 to 1", xlab = "")
+  hist(rnorm(2000, 8, 1.5), 40, col = COL["orange"], border = NA, main = "log intensity: any real", xlab = "")
+  g <- matrix(rgamma(36, c(4, 3, 2)), 3); barplot(sweep(g, 2, colSums(g), "/"), col = COL[c("blue", "red", "green")], border = NA, main = "proportions: sum to 1")
+  tt_ <- rexp(400, 1 / 5); cc_ <- runif(400, 0, 8); ob <- pmin(tt_, cc_)
+  br <- seq(0, 8, length.out = 26)
+  hist(ob, br, col = COL["grey"], border = NA, main = "time to event, censored", xlab = ""); hist(ob[tt_ <= cc_], br, col = COL["purple"], border = NA, add = TRUE)
+  legend("topright", c("event", "censored"), fill = COL[c("purple", "grey")], bty = "n", cex = 0.7)
+}, width = 14, height = 3)
+```
+
+**What you see.** Each shape is fixed by its support: counts pile up at
+small whole numbers with a long right tail; proportions live between 0 and
+1; log intensities are roughly bell-shaped; compositions always sum to 1;
+and censored times stop early. Each needs the model in the table.
+
 ## 3. Log with a pseudocount
 
 Counts are multiplicative and can be 0, so we use (eqs. (2.2)-(2.3))

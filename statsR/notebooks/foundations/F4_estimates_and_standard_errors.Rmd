@@ -69,6 +69,22 @@ cat(sprintf("estimate : %.3f   (this sample)\n", mean(sample1)))
 cat(sprintf("truth mu : %.3f   (unknown in real life)\n", TRUE_MU))
 ```
 
+**What this cell does.** Draws the one sample as dots with its mean (the
+estimate) and the true $\mu$. **Output:** a figure.
+
+```{r fig_one_estimate}
+show_plot("one_estimate", function() {
+  plot(sample1, rep(0, length(sample1)), pch = 19, col = adjustcolor(COL["blue"], 0.6), yaxt = "n", ylab = "", xlab = "value",
+       main = "The estimator is the rule; the estimate is its result")
+  abline(v = mean(sample1), col = COL["red"], lwd = 2); abline(v = TRUE_MU, lty = 2)
+  legend("topleft", c(sprintf("estimate (sample mean) %.2f", mean(sample1)), sprintf("truth mu %.2f", TRUE_MU)), col = c(COL["red"], "black"), lty = c(1, 2), bty = "n", cex = 0.8)
+}, width = 7, height = 2.2)
+```
+
+**What you see.** The red line (this sample's estimate) sits near, but not
+on, the dashed truth. A different sample would put it somewhere else;
+section 2 shows where it can land.
+
 ## 2. The sampling distribution; its spread is the standard error
 
 Repeat the experiment many times and the estimates form a distribution, the
@@ -128,7 +144,7 @@ $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mat
 
 where $y_i$ are the $n$ observations and $\bar y$ their mean (F4 problem 1
 explains the $n - 1$). A 95% confidence interval (F5) is about
-$\bar y \pm 2.2\,\widehat{\mathrm{SE}}$ for $n = 10$.
+$\bar y \pm 2.26\,\widehat{\mathrm{SE}}$ for $n = 10$.
 
 **What this cell does.** Simulates one small experiment (10 control and 10
 treated mice) and draws the same data four ways: the raw points, then bars with
@@ -217,6 +233,21 @@ estimate would vary *between* samples. This works because variances of
 independent values add (F2). If the values are not independent, $s/\sqrt n$
 estimates the wrong thing (problem 2).
 
+**What this cell does.** Plots the SE estimated from each of the six
+experiments against the true SE. **Output:** a figure.
+
+```{r fig_se_estimates}
+show_plot("se_estimates", function() {
+  plot(res$experiment, res$estimated_SE, pch = 19, cex = 1.4, col = COL["blue"], ylim = c(0, true_se * 1.8), xlab = "experiment", ylab = "SE",
+       main = "One sample is enough to estimate the SE"); abline(h = true_se, lty = 2, col = COL["red"])
+  legend("bottomright", c("s / sqrt(n) from one experiment", "true SE"), col = COL[c("blue", "red")], pch = c(19, NA), lty = c(NA, 2), bty = "n", cex = 0.8)
+}, width = 6, height = 3.4)
+```
+
+**What you see.** Each experiment's $s/\sqrt n$ lands close to the true SE
+(dashed): you do not need to repeat an experiment to know roughly how
+precise its mean is.
+
 ## 5. The central limit theorem
 
 Whatever the shape of the data, the mean of $n$ independent values becomes
@@ -286,6 +317,19 @@ show_table(data.frame(n = c(10, 40, 160, 640), SE = TRUE_SIGMA / sqrt(c(10, 40, 
 **Better design beats more data**: pairing, blocking or a better assay reduce
 $\sigma$ itself instead of fighting the square root (Topic 9).
 
+**What this cell does.** Plots the standard error $\sigma/\sqrt n$ against
+$n$, marking the four sample sizes in the table. **Output:** a figure.
+
+```{r fig_se_cost}
+show_plot("se_cost", function() {
+  curve(TRUE_SIGMA / sqrt(x), 5, 700, col = COL["blue"], lwd = 2, xlab = "sample size n", ylab = "SE of the mean", main = "Each halving of the SE costs 4 times the samples")
+  nn_ <- c(10, 40, 160, 640); points(nn_, TRUE_SIGMA / sqrt(nn_), pch = 19, col = COL["red"]); text(nn_ + 15, TRUE_SIGMA / sqrt(nn_) + 0.05, paste("n =", nn_), adj = 0, cex = 0.7)
+}, width = 6.5, height = 3.6)
+```
+
+**What you see.** The curve falls steeply at first and then flattens: going
+from 10 to 40 samples halves the SE, but so does going from 160 to 640.
+
 # Problems
 
 ## Problem 1: Why divide by $n - 1$?
@@ -339,7 +383,7 @@ bias matters most in exactly the small samples biology uses.
 
 ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
 
-50 measurements as 5 units x 10 sub-samples. Vary the intraclass correlation
+**Your task.** 50 measurements come as 5 units x 10 sub-samples. Vary the intraclass correlation
 $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with the
 formula (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 

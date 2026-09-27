@@ -107,6 +107,26 @@ question, has the opposite sign.
 
 # Part B: survival
 
+**What this cell does.** Plots 8 of the 40 people, each in its own colour
+with its own within-person line, plus the line through the person means
+(between-person). **Output:** a figure.
+
+```{r fig_between_within}
+show_plot("between_within", function() {
+  pm <- aggregate(cbind(x, y) ~ id, bw, mean); cols <- hcl.colors(8, "Dark 3")
+  plot(bw$x[bw$id <= 8], bw$y[bw$id <= 8], type = "n", xlab = "x", ylab = "y", main = "Within each person y falls; across people it rises")
+  for (i in 1:8) { dd_ <- bw[bw$id == i, ]; points(dd_$x, dd_$y, pch = 19, cex = 0.6, col = cols[i])
+    cf <- coef(lm(y ~ x, dd_)); xr <- range(dd_$x); segments(xr[1], cf[1] + cf[2] * xr[1], xr[2], cf[1] + cf[2] * xr[2], col = cols[i], lwd = 1.5) }
+  abline(lm(y ~ x, pm), lty = 2, lwd = 2)
+  legend("topleft", "between people", lty = 2, lwd = 2, bty = "n", cex = 0.8)
+}, width = 6.5, height = 4.2)
+```
+
+**What you see.** The short coloured lines slope down (a within-person
+effect of $-1$) while the dashed line across people slopes up (+2). A pooled
+regression mixes the two; separating person means from deviations recovers
+both.
+
 ## 3. Survival, hazard, censoring
 
 (eqs. (28.4)-(28.5)):
@@ -132,6 +152,25 @@ show_table(data.frame(method = c("truth exp(-ln2)", "drop censored", "treat cens
 
 **What you see.** Each shortcut is [biased](../../../glossary.md#bias); Kaplan-Meier is close to the true
 0.5.
+
+**What this cell does.** Draws the Kaplan-Meier curve and the true survival
+curve $S(t) = e^{-\ln 2\, t/5}$, and marks each method's estimate of $S(5)$.
+**Output:** a figure.
+
+```{r fig_censor_methods}
+show_plot("censor_methods", function() {
+  plot(km, col = COL["blue"], xlab = "years", ylab = "survival probability", main = "Only Kaplan-Meier tracks the truth")
+  curve(exp(-log(2) * x / 5), 0, 10, add = TRUE, lty = 2)
+  vals <- c(mean(obs_t[event == 1] > 5), mean(obs_t > 5), 1 - mean(obs_t <= 5 & event == 1)); cols <- COL[c("red", "orange", "purple")]
+  points(rep(5, 3), vals, pch = 19, cex = 1.5, col = cols)
+  legend("topright", c("Kaplan-Meier", "truth", sprintf("%s: %.2f", c("drop censored", "censoring = event", "ignore censoring"), vals)),
+         col = c(COL["blue"], "black", cols), lty = c(1, 2, NA, NA, NA), pch = c(NA, NA, 19, 19, 19), bty = "n", cex = 0.7)
+}, width = 6.5, height = 4.2)
+```
+
+**What you see.** The Kaplan-Meier curve follows the true curve; the three
+naive estimates of survival at 5 years land far from 0.5 in both directions,
+because each mishandles the people whose follow-up ended early.
 
 ## 4. Kaplan-Meier and Greenwood by hand
 

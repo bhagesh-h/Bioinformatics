@@ -198,6 +198,23 @@ show_table(pd.DataFrame({"clusters": [6, 40], "GEE false positive rate": [gee_fp
 # **What you see.** With 6 clusters the sandwich-based test rejects far more than
 # 5%; with 40 it is close. With few donors prefer a mixed model (or donor means).
 #
+# %% [markdown]
+# **What this cell does.** Draws the false positive rate of the cluster-robust
+# (sandwich) test with 6 and with 40 clusters. **Output:** a figure.
+
+# %%
+gee_rates = [gee_fpr(6, 150), gee_fpr(40, 150)]
+fig, ax = plt.subplots(figsize=(5.5, 3.2))
+ax.bar(["6 clusters", "40 clusters"], gee_rates, color=[COLORS["red"], COLORS["blue"]]); ax.axhline(0.05, ls="--", color="black")
+ax.set_ylabel("false positive rate"); ax.set_title("Sandwich SEs need many clusters (150 runs each)")
+show(fig, "gee_clusters")
+
+# %% [markdown]
+# **What you see.** With 6 clusters the robust [standard error](../../../glossary.md#standard-error) is itself too
+# uncertain and the test rejects well above 5%; with 40 clusters it is close
+# to 5%. (A fresh, smaller simulation than the table above, so the numbers
+# differ slightly.)
+#
 # # Problems
 #
 # ## Problem 1: The ICC from variance components

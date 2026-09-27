@@ -123,6 +123,27 @@ print(f"between-person beta_B: {f2.params['xbar']:+.2f};  within-person beta_W: 
 #
 # # Part B: survival
 #
+# %% [markdown]
+# **What this cell does.** Plots 8 of the 40 people, each in its own colour
+# with its own within-person line, plus the line through the person means
+# (between-person). **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 4))
+pm = bw.groupby("id")[["x", "y"]].mean()
+for i, col in zip(range(8), plt.get_cmap("tab10").colors):
+    dd_ = bw[bw.id == i]; ax.scatter(dd_.x, dd_.y, s=12, color=col)
+    b_ = np.polyfit(dd_.x, dd_.y, 1); xs = np.array([dd_.x.min(), dd_.x.max()]); ax.plot(xs, np.polyval(b_, xs), color=col)
+bb = np.polyfit(pm.x, pm.y, 1); xs = np.array([pm.x.min(), pm.x.max()]); ax.plot(xs, np.polyval(bb, xs), "k--", lw=2, label="between people")
+ax.set_xlabel("x"); ax.set_ylabel("y"); ax.legend(fontsize=8); ax.set_title("Within each person y falls; across people it rises")
+show(fig, "between_within")
+
+# %% [markdown]
+# **What you see.** The short coloured lines slope down (a within-person
+# effect of $-1$) while the dashed line across people slopes up (+2). A pooled
+# regression mixes the two; separating person means from deviations recovers
+# both.
+#
 # ## 3. Survival, hazard, censoring
 #
 # (eqs. (28.4)-(28.5)):
@@ -149,6 +170,26 @@ show_table(pd.DataFrame({"method": ["truth exp(-ln2)", "drop censored", "treat c
 # %% [markdown]
 # **What you see.** Each shortcut is [biased](../../../glossary.md#bias); Kaplan-Meier is close to the true
 # 0.5.
+#
+# %% [markdown]
+# **What this cell does.** Draws the Kaplan-Meier curve and the true survival
+# curve $S(t) = e^{-\ln 2\, t/5}$, and marks each method's estimate of $S(5)$.
+# **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 4))
+km.plot_survival_function(ax=ax, color=COLORS["blue"], ci_show=True)
+tt_ = np.linspace(0, 10, 200); ax.plot(tt_, np.exp(-np.log(2) * tt_ / 5), "k--", label="truth")
+for val, lab, col in [(np.mean(obs_t[event == 1] > 5), "drop censored", "red"), (np.mean(obs_t > 5), "censoring = event", "orange"),
+                      (1 - np.mean((obs_t <= 5) & (event == 1)), "ignore censoring", "purple")]:
+    ax.plot(5, val, "o", color=COLORS[col], ms=9, label=f"{lab}: {val:.2f}")
+ax.set_xlabel("years"); ax.set_ylabel("survival probability"); ax.legend(fontsize=7); ax.set_title("Only Kaplan-Meier tracks the truth")
+show(fig, "censor_methods")
+
+# %% [markdown]
+# **What you see.** The Kaplan-Meier curve follows the true curve; the three
+# naive estimates of survival at 5 years land far from 0.5 in both directions,
+# because each mishandles the people whose follow-up ended early.
 #
 # ## 4. Kaplan-Meier and Greenwood by hand
 #

@@ -160,6 +160,24 @@ print(f"BH rejections: {np.sum(bh_adjust(p) <= 0.05)};  q-value rejections: {np.
 # while the false share stays near 5%. The gain is largest when many genes are
 # truly changed.
 #
+# %% [markdown]
+# **What this cell does.** Draws the p-value histogram with the flat level
+# expected from the true nulls, $\hat\pi_0 G/20$ per bin, estimated from the
+# p-values above 0.5. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.hist(p, bins=20, range=(0, 1), color=COLORS["blue"])
+ax.axhline(pi0 * len(p) / 20, color=COLORS["red"], lw=2, label=f"pi0-hat x G / 20 (pi0-hat = {pi0:.2f})")
+ax.axvspan(0.5, 1, color=COLORS["grey"], alpha=0.15, label="region used to estimate pi0")
+ax.set_xlabel("p-value"); ax.set_ylabel("genes"); ax.legend(fontsize=8); ax.set_title("The flat floor is the true nulls")
+show(fig, "pi0")
+
+# %% [markdown]
+# **What you see.** True nulls spread evenly from 0 to 1; real effects pile up
+# near 0. The height of the floor (red) estimates how many genes are null, and
+# q-values use it to be less conservative than BH.
+#
 # ## 4. Local fdr: the gene at the threshold
 #
 # (eq. (8.11)):
@@ -222,6 +240,25 @@ show_table(pd.DataFrame(rows))
 # 0.05) and adds discoveries. Filtering on the observed [fold change](../../../glossary.md#fold-change-and-log-fold-change) keeps the null
 # genes with small p-values (far more than 5% below 0.05), breaking the FDR
 # guarantee.
+#
+# %% [markdown]
+# **What this cell does.** Draws, for each strategy, the number of discoveries
+# and the share of them that are false. **Output:** a two-panel figure.
+
+# %%
+ftab = pd.DataFrame(rows)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.4))
+cols_ = [COLORS["grey"], COLORS["blue"], COLORS["red"]]
+ax1.barh(ftab.strategy, ftab.discoveries, color=cols_); ax1.invert_yaxis(); ax1.set_xlabel("discoveries")
+ax2.barh(ftab.strategy, ftab["false share"], color=cols_); ax2.invert_yaxis(); ax2.axvline(0.05, ls="--", color="black")
+ax2.set_xlabel("share of discoveries that are false"); ax2.set_yticks([])
+show(fig, "filtering")
+
+# %% [markdown]
+# **What you see.** Filtering on expression (decided without looking at the
+# groups) adds discoveries and keeps the false share near 5%. Filtering on the
+# fold change uses the outcome, keeps many null genes with small p-values, and
+# breaks the error control.
 #
 # # Problems
 #

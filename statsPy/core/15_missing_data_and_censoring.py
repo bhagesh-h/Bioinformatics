@@ -132,6 +132,27 @@ print(f"fraction of missing information: {(1 + 1 / 20) * B / T:.2f}")
 # the bias but its SE is too small (it treats guesses as data). Multiple
 # imputation fixes the bias *and* widens the SE honestly through $B$.
 #
+# %% [markdown]
+# **What this cell does.** Plots the mean of $y$ from each of the 20
+# imputations (dots), their average, the complete-case mean and the truth.
+# **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.scatter(Q, np.zeros(20) + rng.uniform(-0.1, 0.1, 20), color=COLORS["blue"], label="20 imputed data sets")
+ax.axvline(np.mean(Q), color=COLORS["blue"], lw=2, label="multiple imputation")
+ax.axvline(y[~m_].mean(), color=COLORS["red"], ls="--", label="complete cases")
+ax.axvline(y.mean(), color="black", label="truth (full data)")
+ax.set_yticks([]); ax.set_ylim(-0.5, 0.5); ax.set_xlabel("estimated mean of y"); ax.legend(fontsize=7, loc="upper left")
+ax.set_title("The spread of the imputations is the extra uncertainty (B)")
+show(fig, "imputations")
+
+# %% [markdown]
+# **What you see.** The complete-case mean is biased because older people
+# skipped the measurement. The imputations centre near the truth, and their
+# spread is the between-imputation variance $B$ that Rubin's rules add to the
+# [standard error](../../../glossary.md#standard-error).
+#
 # ## 3. Detection limits are censoring, not missingness
 #
 # A value below the limit of detection $L$ is *known to be below $L$*. The
@@ -190,6 +211,23 @@ print(f"complete-case mean {y[~m_].mean():.3f};  IPW mean {np.sum(w * y) / np.su
 # %% [markdown]
 # **What you see.** Weighting the under-represented (older) observed patients up
 # removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
+#
+# %% [markdown]
+# **What this cell does.** Plots $y$ against age, with observed people drawn
+# in proportion to their weight $1/\hat\pi$ and missing people as open
+# circles. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+ax.scatter(age[~m_], y[~m_], s=6 * w[~m_], color=COLORS["blue"], alpha=0.5, label="observed (size = weight)")
+ax.scatter(age[m_], y[m_], s=8, facecolors="none", edgecolors=COLORS["grey"], label="missing (unknown in practice)")
+ax.set_xlabel("age"); ax.set_ylabel("y"); ax.legend(fontsize=8); ax.set_title("Observed older people stand in for the missing ones")
+show(fig, "ipw")
+
+# %% [markdown]
+# **What you see.** Missingness rises with age, so the observed older people
+# get large weights (big dots) and represent the older people who are missing;
+# the weighted mean then recovers the population mean.
 #
 # # Problems
 #

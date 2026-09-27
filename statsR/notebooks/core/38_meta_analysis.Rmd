@@ -224,6 +224,23 @@ second scenario point in opposite directions. The meta-analysis shows the
 direction and size, and $I^2$ flags the conflict. Use Fisher only when the
 question really is "did anything happen anywhere".
 
+**What this cell does.** Draws the five study estimates with 95% intervals
+for each scenario. **Output:** a two-panel figure.
+
+```{r fig_fisher_scenarios}
+show_plot("fisher_scenarios", function() {
+  par(mfrow = c(1, 2), mar = c(4.5, 5, 3, 1))
+  for (nm in names(cases)) { e <- cases[[nm]]
+    plot(e, 5:1, pch = 19, col = COL["blue"], xlim = c(-1, 1.2), yaxt = "n", ylab = "", xlab = "estimate (95% CI)", main = nm, cex.main = 0.85)
+    arrows(e - 1.96 * 0.15, 5:1, e + 1.96 * 0.15, 5:1, angle = 90, code = 3, length = 0.04, col = COL["blue"])
+    axis(2, 5:1, paste("study", 1:5), las = 1, cex.axis = 0.8); abline(v = 0) }
+}, width = 10, height = 3.4)
+```
+
+**What you see.** Left: one study far from 0 and four at 0. Right: studies
+that disagree in sign. Fisher's method calls both significant; only the
+picture (and the meta-analysis with $I^2$) shows how different they are.
+
 # Problems
 
 ## Problem 1: Pool three studies by hand

@@ -363,6 +363,20 @@ show_table(by_size)
 #' change). One run cannot tell a lucky method from a reliable one. For that we
 #' must repeat the experiment many times, which is the next section.
 #'
+
+#' **What this cell does.** Plots the error of the sample mean (sample mean
+#' minus $\mu$) against the sample size, on a log scale. **Output:** a figure.
+
+#+ fig_error_by_n
+show_plot("error_by_n", function() {
+  plot(by_size$n, by_size$error, type = "o", pch = 19, col = COL["blue"], log = "x", xlab = "sample size n", ylab = "sample mean - mu (g)",
+       main = "Bigger samples land closer to the truth"); abline(h = 0)
+}, width = 6.5, height = 3.6)
+
+#' **What you see.** Small samples can miss the population mean by a lot, in
+#' either direction; by $n = 1{,}000$ the error is tiny. Section 6 turns this
+#' single run into a rule by repeating it many times.
+#'
 #' ## 6. The same experiment, run 1,000 times
 #'
 #' In real life you do an experiment once. In a simulation you can repeat it as
@@ -481,6 +495,25 @@ show_table(fraction, digits = 5)
 #' for a huge one, and why "we sequenced 90% of the cells in the sample" is not the
 #' reassurance it sounds like. What buys precision is $n$, the number of
 #' **independent** units, and almost nothing else.
+#'
+
+#' **What this cell does.** Draws the 600 sample means from the small (N =
+#' 2,000) and the big (N = 2,000,000) population as overlaid histograms.
+#' **Output:** a figure.
+
+#+ fig_fraction_sampled
+m_small <- replicate(600, mean(sample(small_pop, 100))); m_big <- replicate(600, mean(sample(big_pop, 100)))
+show_plot("fraction_sampled", function() {
+  b_ <- seq(TRUE_MEAN - 1.6, TRUE_MEAN + 1.6, length.out = 41)
+  hist(pmin(pmax(m_small, b_[1]), b_[41]), b_, col = adjustcolor(COL["orange"], 0.6), border = NA, xlab = "mean of a sample of 100", ylab = "repeats",
+       main = "Same n, same spread, whatever the population size")
+  hist(pmin(pmax(m_big, b_[1]), b_[41]), b_, col = adjustcolor(COL["blue"], 0.6), border = NA, add = TRUE)
+  legend("topright", c("sampling 5% of 2,000", "sampling 0.005% of 2,000,000"), fill = adjustcolor(COL[c("orange", "blue")], 0.6), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.6)
+
+#' **What you see.** The two histograms overlap almost perfectly: precision
+#' depends on how many units you measure, not on what fraction of the
+#' population they are.
 #'
 #' # Problems
 #'

@@ -80,6 +80,24 @@ print(f"estimate : {sample.mean():.3f}   (this sample)")
 print(f"truth mu : {TRUE_MU:.3f}   (unknown in real life)")
 
 # %% [markdown]
+# **What this cell does.** Draws the one sample as dots with its mean (the
+# estimate) and the true $\mu$. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(7, 2))
+ax.plot(sample, np.zeros(len(sample)), "o", color=COLORS["blue"], alpha=0.6)
+ax.axvline(sample.mean(), color=COLORS["red"], lw=2, label=f"estimate (sample mean) {sample.mean():.2f}")
+ax.axvline(TRUE_MU, color="black", ls="--", label=f"truth mu {TRUE_MU:.2f}")
+ax.set_yticks([]); ax.set_xlabel("value"); ax.legend(fontsize=8, loc="upper left"); ax.set_title("The estimator is the rule; the estimate is its result")
+show(fig, "one_estimate")
+
+# %% [markdown]
+# **What you see.** The red line (this sample's estimate) sits near, but not
+# on, the dashed truth. A different sample would put it somewhere else;
+# section 2 shows where it can land.
+#
+
+# %% [markdown]
 # ## 2. The sampling distribution; its spread is the standard error
 #
 # Repeat the experiment many times and the estimates form a distribution, the
@@ -140,7 +158,7 @@ show(fig, "sampling_distribution")
 #
 # where $y_i$ are the $n$ observations and $\bar y$ their mean (F4 problem 1
 # explains the $n - 1$). A 95% confidence interval (F5) is about
-# $\bar y \pm 2.2\,\widehat{\mathrm{SE}}$ for $n = 10$.
+# $\bar y \pm 2.26\,\widehat{\mathrm{SE}}$ for $n = 10$.
 #
 # **What this cell does.** Simulates one small experiment (10 control and 10
 # treated mice) and draws the same data four ways: the raw points, then bars with
@@ -230,6 +248,23 @@ show_table(pd.DataFrame(rows))
 # independent values add (F2). If the values are not independent, $s/\sqrt n$
 # estimates the wrong thing (problem 2).
 #
+# %% [markdown]
+# **What this cell does.** Plots the SE estimated from each of the six
+# experiments against the true SE. **Output:** a figure.
+
+# %%
+se_tab = pd.DataFrame(rows)
+fig, ax = plt.subplots(figsize=(6, 3.2))
+ax.plot(se_tab.experiment, se_tab["estimated SE s/sqrt(n)"], "o", color=COLORS["blue"], ms=9, label="s / sqrt(n) from one experiment")
+ax.axhline(true_se, color=COLORS["red"], ls="--", label="true SE"); ax.set_xlabel("experiment"); ax.set_ylabel("SE")
+ax.set_ylim(0, true_se * 1.8); ax.legend(fontsize=8); ax.set_title("One sample is enough to estimate the SE")
+show(fig, "se_estimates")
+
+# %% [markdown]
+# **What you see.** Each experiment's $s/\sqrt n$ lands close to the true SE
+# (dashed): you do not need to repeat an experiment to know roughly how
+# precise its mean is.
+#
 # ## 5. The central limit theorem
 #
 # Whatever the shape of the data, the mean of $n$ independent values becomes
@@ -294,6 +329,23 @@ show_table(pd.DataFrame({"n": [10, 40, 160, 640], "SE = 4/sqrt(n)": [TRUE_SIGMA 
 # **Better design beats more data**: pairing, blocking or a better assay reduce
 # $\sigma$ itself instead of fighting the square root (Topic 9).
 #
+# %% [markdown]
+# **What this cell does.** Plots the standard error $\sigma/\sqrt n$ against
+# $n$, marking the four sample sizes in the table. **Output:** a figure.
+
+# %%
+nn = np.linspace(5, 700, 200)
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.plot(nn, TRUE_SIGMA / np.sqrt(nn), color=COLORS["blue"])
+for n_ in [10, 40, 160, 640]:
+    ax.plot(n_, TRUE_SIGMA / np.sqrt(n_), "o", color=COLORS["red"]); ax.annotate(f"n = {n_}", (n_, TRUE_SIGMA / np.sqrt(n_)), (n_ + 15, TRUE_SIGMA / np.sqrt(n_) + 0.05), fontsize=8)
+ax.set_xlabel("sample size n"); ax.set_ylabel("SE of the mean"); ax.set_title("Each halving of the SE costs 4 times the samples")
+show(fig, "se_cost")
+
+# %% [markdown]
+# **What you see.** The curve falls steeply at first and then flattens: going
+# from 10 to 40 samples halves the SE, but so does going from 160 to 640.
+#
 # # Problems
 #
 # ## Problem 1: Why divide by $n - 1$?
@@ -342,7 +394,7 @@ with exercise():
 #
 # ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
 #
-# 50 measurements as 5 units x 10 sub-samples. Vary the intraclass correlation
+# **Your task.** 50 measurements come as 5 units x 10 sub-samples. Vary the intraclass correlation
 # $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with the
 # formula (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 #

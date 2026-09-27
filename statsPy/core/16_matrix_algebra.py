@@ -81,6 +81,25 @@ show_table(pd.DataFrame({"quantity": ["cos(angle) of centred vectors", "correlat
 # **What you see.** Pairs of identical numbers: correlation is a cosine, and
 # regression is a projection.
 #
+# %% [markdown]
+# **What this cell does.** Plots the centred $y$ against the centred $x$ with
+# the projection line through the origin, whose slope is $\mathbf
+# x^\top\mathbf y/\mathbf x^\top\mathbf x$. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(5.5, 4))
+ax.scatter(xc, yc, color=COLORS["blue"], s=15)
+bproj = xc @ yc / (xc @ xc); xs = np.array([xc.min(), xc.max()]); ax.plot(xs, bproj * xs, color=COLORS["red"], lw=2)
+ax.axhline(0, color="black", lw=0.5); ax.axvline(0, color="black", lw=0.5)
+ax.set_xlabel("x - mean(x)"); ax.set_ylabel("y - mean(y)"); ax.set_title(f"projection slope {bproj:.3f}; r = cos(angle) = {cos:.3f}")
+show(fig, "projection")
+
+# %% [markdown]
+# **What you see.** After centring, the regression line passes through the
+# origin and its slope is the projection coefficient; the correlation is the
+# cosine of the angle between the two centred vectors. One operation, three
+# names.
+#
 # ## 2. The centring matrix; covariance and Gram matrices
 #
 # (eqs. (16.3)-(16.4)):
@@ -108,6 +127,27 @@ print("eigenvalues equal:", np.allclose(ev_S, ev_K), f";  1000 x 1000 took {t_S:
 # **What you see.** Same eigenvalues, very different cost. This is why PCA on
 # genes x samples is fast.
 #
+# %% [markdown]
+# **What this cell does.** Draws the $8\times8$ centring matrix $\mathbf C =
+# \mathbf I - \frac1n\mathbf 1\mathbf 1^\top$ as a heatmap with its entries.
+# **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(4.8, 4.2))
+ax.imshow(C, cmap="RdBu_r", vmin=-1, vmax=1)
+for i in range(n):
+    for j in range(n):
+        ax.text(j, i, f"{C[i, j]:.2f}", ha="center", va="center", fontsize=7)
+ax.set_xticks([]); ax.set_yticks([]); ax.set_title("C: 1 - 1/8 on the diagonal, -1/8 elsewhere"); ax.grid(False)
+show(fig, "centring_matrix")
+
+# %% [markdown]
+# **What you see.** Multiplying by $\mathbf C$ subtracts the average from
+# every entry. With 8 samples and 1,000 genes, the $8\times8$ Gram matrix
+# $\mathbf{\tilde X\tilde X}^\top$ carries the same non-zero eigenvalues as
+# the $1000\times1000$ covariance matrix, which is why PCA of wide omics data
+# is cheap.
+#
 # ## 3. Rank and identifiability
 #
 # (eq. (16.5)): $\operatorname{rank}(\mathbf X) \le \min(n, p)$, and if
@@ -127,6 +167,27 @@ for name, batch in [("confounded", cond), ("crossed", np.tile([0, 1], 4))]:
 # %% [markdown]
 # **What you see.** The confounded design has rank 2 and a zero eigenvalue: no
 # method can separate batch from condition (Module 19).
+#
+# %% [markdown]
+# **What this cell does.** Draws the two $8\times3$ design matrices as grids.
+# **Output:** a two-panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.8))
+for ax, (name, batch_) in zip(axs, [("confounded", cond), ("crossed", np.tile([0, 1], 4))]):
+    Xd = np.column_stack([np.ones(8), cond, batch_])
+    ax.imshow(Xd, cmap="Blues", vmin=0, vmax=1.3, aspect="auto")
+    for i in range(8):
+        for j in range(3):
+            ax.text(j, i, int(Xd[i, j]), ha="center", va="center", color="white" if Xd[i, j] else "black")
+    ax.set_xticks(range(3), ["intercept", "condition", "batch"]); ax.set_yticks([]); ax.grid(False)
+    ax.set_title(f"{name}: rank {np.linalg.matrix_rank(Xd)}")
+show(fig, "rank_designs")
+
+# %% [markdown]
+# **What you see.** When batch copies condition, two columns are identical and
+# $\mathbf X^\top\mathbf X$ has a zero eigenvalue: it cannot be inverted and
+# the two effects are not identifiable.
 #
 # ## 4. SVD and the best low-rank approximation
 #
@@ -187,6 +248,24 @@ print(f"coefficients: {np.round(b1, 2)}  ->  after a 1% nudge to y: {np.round(b2
 # **What you see.** $\kappa$ in the thousands; the two collinear coefficients
 # swing wildly after a tiny change in $y$ while their sum stays stable. Only the
 # sum is identifiable.
+#
+# %% [markdown]
+# **What this cell does.** Plots the two nearly identical predictors against
+# each other, and the fitted coefficients before and after a 1% nudge to $y$.
+# **Output:** a two-panel figure.
+
+# %%
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+ax1.scatter(x1, x2, s=8, color=COLORS["blue"]); ax1.set_xlabel("x1"); ax1.set_ylabel("x2"); ax1.set_title("x2 is almost a copy of x1")
+xp = np.arange(3)
+ax2.bar(xp - 0.2, b1, 0.4, color=COLORS["blue"], label="original y"); ax2.bar(xp + 0.2, b2, 0.4, color=COLORS["red"], label="y nudged by 1%")
+ax2.set_xticks(xp, ["intercept", "x1", "x2"]); ax2.axhline(0, color="black", lw=0.6); ax2.legend(fontsize=8); ax2.set_title("Coefficients jump; their sum does not")
+show(fig, "conditioning")
+
+# %% [markdown]
+# **What you see.** With nearly collinear columns the individual coefficients
+# of $x_1$ and $x_2$ swing wildly after a tiny change in $y$, while their sum
+# (about 1) stays put: the data only determine the combination.
 #
 # ## 6. Quadratic forms: why ANOVA sums of squares are $\chi^2$
 #

@@ -114,6 +114,24 @@ cat(sprintf("expected I under no pattern: %.5f\n", -1 / (nsp - 1)))
 #' **What you see.** The domain gene has a clearly positive $I$ and $C$ below 1;
 #' the random gene sits near the null values ($I \approx -0.001$, $C \approx 1$).
 #'
+
+#' **What this cell does.** Draws a Moran [scatter plot](../../../glossary.md#scatter-plot) for each gene: each
+#' spot's standardised value against the average of its neighbours. The slope
+#' of this cloud is essentially Moran's I. **Output:** a two-panel figure.
+
+#+ fig_moran_scatter
+show_plot("moran_scatter", function() {
+  par(mfrow = c(1, 2))
+  for (k in names(expr)) { v <- expr[[k]]; z <- (v - mean(v)) / sd(v); lag <- drop(Wm %*% z) / rowSums(Wm)
+    b <- coef(lm(lag ~ z))[2]
+    plot(z, lag, pch = 19, cex = 0.3, col = adjustcolor(COL["blue"], 0.5), xlab = "spot value (standardised)", ylab = "mean of neighbours",
+         main = sprintf("%s: slope %.2f", k, b)); abline(0, b, col = COL["red"], lwd = 2) }
+}, width = 10, height = 4)
+
+#' **What you see.** For the domain gene, high spots sit next to high spots (a
+#' clear upward slope); for the random gene the neighbours' average does not
+#' depend on the spot's own value (slope near 0).
+#'
 #' ## 3. Is the pattern real? A permutation test
 #'
 #' The normal approximation for $I$ is poor on irregular tissue, so shuffle the
@@ -191,6 +209,24 @@ show_table(rows)
 #' **What you see.** Without the offset both genes show a spurious $x$ trend
 #' (about 0.6, the thickness gradient in total UMI). With the offset the trend
 #' disappears and the tumour effect is close to 1.39.
+#'
+
+#' **What this cell does.** Plots the random gene's raw count against each
+#' spot's total UMI, and its count divided by the total against the total.
+#' **Output:** a two-panel figure.
+
+#+ fig_counts_vs_total
+yr <- s0$genes[["random gene"]]
+show_plot("counts_vs_total", function() {
+  par(mfrow = c(1, 2))
+  plot(s0$total, yr, pch = 19, cex = 0.3, col = COL["grey"], xlab = "total UMI per spot", ylab = "raw count", main = "Raw counts follow depth")
+  plot(s0$total, yr / s0$total * 1e3, pch = 19, cex = 0.3, col = COL["blue"], xlab = "total UMI per spot", ylab = "count per 1,000 UMI",
+       main = "Scaled by depth: flat")
+}, width = 10, height = 3.8)
+
+#' **What you see.** A gene with no biology still rises with depth in raw
+#' counts, so anything correlated with depth (here the x gradient) looks like
+#' an effect. With the total as an offset the model compares like with like.
 #'
 #' ## 6. The neighbourhood graph is a choice
 #'

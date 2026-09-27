@@ -117,6 +117,24 @@ show_table(data.frame(design = c(paste0("paired, r = ", c(0, 0.5, 0.8)), paste0(
 #' clusters of 50 with $\rho = 0.05$ need 3.45 times as many measurements as
 #' independent sampling.
 #'
+
+#' **What this cell does.** Draws the number of units needed for 80% power
+#' under each design in the table. **Output:** a figure.
+
+#+ fig_design_units
+show_plot("design_units", function() {
+  labs <- c(paste0("paired, r = ", c(0, 0.5, 0.8)), paste0("clustered, m = ", c(1, 10, 50)))
+  need <- c(base * (1 - c(0, 0.5, 0.8)), base * (1 + (c(1, 10, 50) - 1) * 0.05))
+  par(mar = c(4.5, 10, 3, 1))
+  barplot(rev(need), names.arg = rev(labs), horiz = TRUE, las = 1, col = rev(c(rep(COL["green"], 3), rep(COL["orange"], 3))),
+          xlab = "units needed for 80% power", main = "Pairing saves units; clustering costs them", cex.names = 0.8)
+  abline(v = base, lty = 2)
+}, width = 7, height = 3.6)
+
+#' **What you see.** A pairing correlation of 0.8 cuts the required units to a
+#' fifth; 50 correlated measurements per unit with $\rho = 0.05$ multiply them
+#' by 3.45.
+#'
 #' ## 4. More donors or more cells?
 #'
 #' With cost $n(c_{\text{donor}} + m\,c_{\text{cell}})$, the [variance](../../../glossary.md#variance)
@@ -191,6 +209,21 @@ show_table(data.frame(donors_per_group = c(3, 4, 6, 10), power = sapply(c(3, 4, 
 
 #' **What you see.** With a shift of 0.5 (about 1 SD of donor means) you need
 #' about 10 donors per group for 80% power, however many cells.
+#'
+
+#' **What this cell does.** Plots the simulated power against the number of
+#' donors per group (50 cells each). **Output:** a figure.
+
+#+ fig_sim_power
+ns_ <- c(3, 4, 6, 10); pw_ <- sapply(ns_, function(n) sim_power(n, 50, 0.5))
+show_plot("sim_power", function() {
+  plot(ns_, pw_, type = "o", pch = 19, col = COL["blue"], ylim = c(0, 1), xlab = "donors per group", ylab = "power", main = "Power grows with donors, not cells")
+  abline(h = 0.8, lty = 2); legend("topleft", "80% target", lty = 2, bty = "n", cex = 0.8)
+}, width = 6, height = 3.6)
+
+#' **What you see.** Each point is 1,000 simulated experiments analysed exactly
+#' as planned (a t-test on donor means). Simulation handles designs that no
+#' formula covers.
 #'
 #' # Problems
 #'

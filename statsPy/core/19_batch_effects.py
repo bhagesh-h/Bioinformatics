@@ -114,6 +114,28 @@ for name, cnd in [("balanced", cond), ("confounded", (batch >= 1).astype(int))]:
 # and 3 all treated the condition equals their sum): nothing can recover the
 # condition effect. Design balanced experiments.
 #
+# %% [markdown]
+# **What this cell does.** Draws which batch each condition's samples fall
+# into, for the balanced and the fully confounded design. **Output:** a two-
+# panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 2, figsize=(9, 3))
+for ax, (name, cnd) in zip(axs, [("balanced", cond), ("confounded", (batch >= 1).astype(int))]):
+    tab_ = np.array([[np.sum((batch == b_) & (cnd == c_)) for b_ in range(nb)] for c_ in (0, 1)])
+    ax.imshow(tab_, cmap="Blues", vmin=0); ax.grid(False)
+    for i in range(2):
+        for j in range(nb):
+            ax.text(j, i, tab_[i, j], ha="center", va="center", fontsize=12)
+    ax.set_xticks(range(nb), [f"batch {j + 1}" for j in range(nb)]); ax.set_yticks([0, 1], ["condition 0", "condition 1"]); ax.set_title(f"{name}: samples per cell")
+show(fig, "ident_designs")
+
+# %% [markdown]
+# **What you see.** In the balanced design every batch contains both
+# conditions, so batch and condition can be separated. In the confounded
+# design each batch holds only one condition: the empty cells are exactly why
+# the rank drops.
+#
 # ## 3. A ComBat-style correction, and why the design must go in
 #
 # The correction (eq. (19.2)) standardises each batch, *after* removing the

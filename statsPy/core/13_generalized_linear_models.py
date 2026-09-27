@@ -119,6 +119,28 @@ show_table(pd.DataFrame({"IRLS beta": beta, "IRLS SE": se, "library beta": lib.p
 # $(\mathbf X^\top \mathbf W \mathbf X)^{-1}$ gives the same SEs. A GLM is a
 # weighted linear model.
 #
+# %% [markdown]
+# **What this cell does.** Re-runs the IRLS iterations, keeping every step,
+# and plots how the two coefficients converge. **Output:** a figure.
+
+# %%
+path = [np.zeros(2)]
+for it in range(8):
+    b_ = path[-1]; eta = X @ b_; mu_i = np.exp(eta)
+    path.append(np.linalg.solve(X.T @ (mu_i[:, None] * X), X.T @ (mu_i * (eta + (y - mu_i) / mu_i))))
+path = np.array(path)
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.plot(path[:, 0], "o-", color=COLORS["blue"], label="intercept"); ax.plot(path[:, 1], "s-", color=COLORS["red"], label="slope")
+ax.axhline(0.5, ls=":", color=COLORS["blue"]); ax.axhline(0.8, ls=":", color=COLORS["red"])
+ax.set_xlabel("iteration"); ax.set_ylabel("coefficient"); ax.legend(fontsize=8); ax.set_title("IRLS converges in a few steps (dotted: truth)")
+show(fig, "irls_path")
+
+# %% [markdown]
+# **What you see.** Starting from zero, each weighted least-squares step moves
+# the coefficients most of the way; after four or five iterations they stop
+# changing (they settle near, not exactly on, the true values because of
+# sampling noise).
+#
 # ## 3. Logistic regression and odds ratios
 #
 # (eq. (13.6)):
@@ -176,6 +198,24 @@ show_table(pd.DataFrame({"model": ["no offset", "offset log(depth)"],
 # **What you see.** Without the offset, B looks twice as high with a tiny
 # [p-value](../../../glossary.md#p-value), purely from sequencing depth; with it, the ratio is about 1.
 #
+# %% [markdown]
+# **What this cell does.** Plots each sample's count against its sequencing
+# depth, coloured by group, with the line of a common rate of 20 per unit
+# depth. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6, 3.8))
+for grp_, col in [("A", "blue"), ("B", "red")]:
+    m_ = off.group == grp_; ax.scatter(off.depth[m_], off.y[m_], color=COLORS[col], s=15, label=f"group {grp_}")
+ds = np.array([0.7, 2.5]); ax.plot(ds, 20 * ds, color="black", ls="--", label="same rate for both groups")
+ax.set_xlabel("sequencing depth"); ax.set_ylabel("count"); ax.legend(fontsize=8); ax.set_title("B has more reads, not a higher rate")
+show(fig, "offset")
+
+# %% [markdown]
+# **What you see.** Both groups lie on the same line: counts per unit depth
+# are equal. Without the offset the model sees B's higher counts as a real
+# difference; with $\log(\text{depth})$ as an offset it compares rates.
+#
 # ## 5. Overdispersion
 #
 # Estimate the dispersion from the Pearson statistic (eq. (13.9)):
@@ -203,6 +243,23 @@ print(f"median Pearson dispersion under Poisson: {np.median(phis):.1f} (should b
 # variance fiftyfold and "finds" differences in most null datasets. The NB model
 # holds its error rate near 5% (a little above with only 10 per group, because
 # the dispersion is estimated).
+#
+# %% [markdown]
+# **What this cell does.** Draws the [histogram](../../../glossary.md#histogram) of the Pearson dispersion
+# statistic from the 500 Poisson fits; a correct Poisson model gives values
+# near 1. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.hist(phis, bins=40, color=COLORS["orange"]); ax.axvline(1, color="black", ls="--", label="expected under Poisson")
+ax.set_xlabel("Pearson chi-square / residual df"); ax.set_ylabel("simulations"); ax.legend(fontsize=8)
+ax.set_title("Counts vary far more than Poisson allows")
+show(fig, "overdispersion")
+
+# %% [markdown]
+# **What you see.** The statistic is typically in the tens, not 1: the Poisson
+# model underestimates the variance by that factor, so its [standard errors](../../../glossary.md#standard-error) are
+# too small and its false positive rate is far above 5%.
 #
 # ## 6. Three tests and the deviance
 #

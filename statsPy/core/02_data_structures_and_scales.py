@@ -129,6 +129,33 @@ show(fig, "assay_triple")
 # A transformation moves data to a scale where a simpler model works; it also
 # changes what the numbers mean.
 #
+# %% [markdown]
+# **What this cell does.** Simulates one example of each kind of measurement
+# in the table and draws its distribution: counts, methylated reads out of a
+# total, log intensities, cell-type proportions, and times to an event with
+# censoring. **Output:** a five-panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 5, figsize=(14, 2.8))
+cnt = rng.negative_binomial(2, 2 / (2 + 8), 2000); axs[0].hist(cnt, bins=range(0, 45), color=COLORS["blue"]); axs[0].set_title("counts: 0, 1, 2, ...")
+tot = rng.integers(5, 40, 2000); meth = rng.binomial(tot, rng.beta(6, 4, 2000))
+axs[1].hist(meth / tot, bins=30, color=COLORS["green"]); axs[1].set_title("methylated / total: 0 to 1")
+axs[2].hist(rng.normal(8, 1.5, 2000), bins=40, color=COLORS["orange"]); axs[2].set_title("log intensity: any real")
+props = rng.dirichlet([4, 3, 2], 12); b0 = np.zeros(12)
+for k, col in enumerate(["blue", "red", "green"]):
+    axs[3].bar(range(12), props[:, k], bottom=b0, color=COLORS[col]); b0 += props[:, k]
+axs[3].set_title("proportions: sum to 1")
+tt_ = rng.exponential(5, 400); cc_ = rng.uniform(0, 8, 400)
+axs[4].hist([np.minimum(tt_, cc_)[tt_ <= cc_], np.minimum(tt_, cc_)[tt_ > cc_]], bins=25, stacked=True, color=[COLORS["purple"], COLORS["grey"]], label=["event", "censored"])
+axs[4].set_title("time to event, censored"); axs[4].legend(fontsize=7)
+show(fig, "supports")
+
+# %% [markdown]
+# **What you see.** Each shape is fixed by its support: counts pile up at
+# small whole numbers with a long right tail; proportions live between 0 and
+# 1; log intensities are roughly bell-shaped; compositions always sum to 1;
+# and censored times stop early. Each needs the model in the table.
+#
 # ## 3. Log with a pseudocount
 #
 # Counts are multiplicative and can be 0, so we use (eqs. (2.2)-(2.3))

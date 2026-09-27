@@ -140,6 +140,29 @@ print(f"{mono.sum()} monocytes; false positive rate among unchanged genes: {np.m
 # "significant": sample-to-sample variation is mistaken for a stimulation
 # effect because each sample contributes hundreds of correlated cells.
 #
+# %% [markdown]
+# **What this cell does.** Plots one unchanged gene in every monocyte, grouped
+# by sample (control samples blue, stimulated red), with each sample's mean as
+# a black bar. **Output:** a figure.
+
+# %%
+g_null = 40                                                   # a gene with no stimulation effect
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for i in range(16):
+    v = Y[samp[mono] == i, g_null]
+    ax.scatter(np.full(len(v), i) + rng.uniform(-0.3, 0.3, len(v)), v, s=2, alpha=0.3,
+               color=COLORS["red"] if samp_cond[i] else COLORS["blue"])
+    ax.hlines(v.mean(), i - 0.35, i + 0.35, color="black", lw=2)
+ax.set_xlabel("sample (blue control, red stimulated)"); ax.set_ylabel("log-normalised expression")
+ax.set_title("Cells of one sample share that sample's level")
+show(fig, "cells_within_samples")
+
+# %% [markdown]
+# **What you see.** The sample means (bars) differ from sample to sample even
+# within one condition. A per-cell test treats hundreds of cells per sample as
+# independent evidence, so these sample-level shifts look like a stimulation
+# effect.
+#
 # ## 3. Pseudobulk: sum the counts per sample and cell type
 #
 # Eq. (21.1): $K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}$,

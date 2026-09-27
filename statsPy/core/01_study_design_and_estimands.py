@@ -179,6 +179,28 @@ show_table(pd.DataFrame(rows), digits=2)
 # SE is 5 times too small, and 1,500 rows are worth about 58 independent values.
 # With $\rho = 0.2$ they are worth 15: essentially the 3 donors.
 #
+# %% [markdown]
+# **What this cell does.** Plots the effective sample size $n_{\text{eff}} =
+# nm/\mathrm{DE}$ (3 donors) against the number of cells per donor $m$ for
+# three intraclass correlations, next to the raw number of rows $nm$.
+# **Output:** a figure.
+
+# %%
+m_grid = np.logspace(0, 3.5, 60)
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+ax.plot(m_grid, 3 * m_grid, ls=":", color=COLORS["grey"], label="rows n x m (what the naive test counts)")
+for rho, col in [(0.01, "green"), (0.05, "orange"), (0.2, "red")]:
+    ax.plot(m_grid, 3 * m_grid / (1 + (m_grid - 1) * rho), color=COLORS[col], lw=2, label=f"n_eff, rho = {rho}")
+    ax.axhline(3 / rho, color=COLORS[col], lw=0.6, ls="--")
+ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlabel("cells per donor m"); ax.set_ylabel("sample size")
+ax.legend(fontsize=7); ax.set_title("With 3 donors, n_eff can never exceed 3 / rho")
+show(fig, "effective_n")
+
+# %% [markdown]
+# **What you see.** The dotted line is what a per-cell analysis believes it
+# has. The coloured curves flatten at $n/\rho$ (dashed): past a few dozen
+# cells per donor, more cells add almost nothing.
+#
 # ## 4. The consequence: false positives from per-cell tests
 #
 # **What this cell does.** Simulates studies with **no real effect** (4 donors
@@ -281,6 +303,27 @@ for name, cond, batch in [("confounded", [0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1])
 # %% [markdown]
 # **What you see.** The confounded design has rank 2 of 3: the batch column
 # equals the condition column. Check this *before* collecting data (Topic 19).
+#
+# %% [markdown]
+# **What this cell does.** Draws the two design matrices (columns: intercept,
+# condition, batch) as coloured grids. **Output:** a two-panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.6))
+for ax, (name, batch_) in zip(axs, [("confounded", [0, 0, 0, 1, 1, 1]), ("balanced", [0, 1, 0, 1, 0, 1])]):
+    Xd = np.column_stack([np.ones(6), [0, 0, 0, 1, 1, 1], batch_])
+    ax.imshow(Xd, cmap="Blues", vmin=0, vmax=1.3, aspect="auto")
+    for i in range(6):
+        for j in range(3):
+            ax.text(j, i, int(Xd[i, j]), ha="center", va="center", color="white" if Xd[i, j] else "black")
+    ax.set_xticks(range(3), ["intercept", "condition", "batch"]); ax.set_yticks(range(6), [f"sample {i + 1}" for i in range(6)])
+    ax.set_title(f"{name}: rank {np.linalg.matrix_rank(Xd)} of 3"); ax.grid(False)
+show(fig, "design_matrices")
+
+# %% [markdown]
+# **What you see.** In the confounded design the condition and batch columns
+# are identical, so the matrix has only two independent columns and no method
+# can separate the two effects. Crossing them restores full rank.
 #
 # # Problems
 #

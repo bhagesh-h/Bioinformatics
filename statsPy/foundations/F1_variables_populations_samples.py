@@ -386,6 +386,21 @@ show_table(by_size)
 # change). One run cannot tell a lucky method from a reliable one. For that we
 # must repeat the experiment many times, which is the next section.
 #
+# %% [markdown]
+# **What this cell does.** Plots the error of the sample mean (sample mean
+# minus $\mu$) against the sample size, on a log scale. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.plot(by_size.n, by_size.error, "o-", color=COLORS["blue"]); ax.axhline(0, color="black", lw=0.8)
+ax.set_xscale("log"); ax.set_xlabel("sample size n"); ax.set_ylabel("sample mean - mu (g)"); ax.set_title("Bigger samples land closer to the truth")
+show(fig, "error_by_n")
+
+# %% [markdown]
+# **What you see.** Small samples can miss the population mean by a lot, in
+# either direction; by $n = 1{,}000$ the error is tiny. Section 6 turns this
+# single run into a rule by repeating it many times.
+#
 # ## 6. The same experiment, run 1,000 times
 #
 # In real life you do an experiment once. In a simulation you can repeat it as
@@ -503,6 +518,25 @@ show_table(fraction, digits=5)
 # for a huge one, and why "we sequenced 90% of the cells in the sample" is not the
 # reassurance it sounds like. What buys precision is $n$, the number of
 # **independent** units, and almost nothing else.
+#
+# %% [markdown]
+# **What this cell does.** Draws the 600 sample means from the small (N =
+# 2,000) and the big (N = 2,000,000) population as overlaid histograms.
+# **Output:** a figure.
+
+# %%
+m_small = np.array([rng.choice(small_pop, 100, replace=False).mean() for _ in range(600)])
+m_big = np.array([rng.choice(big_pop, 100, replace=False).mean() for _ in range(600)])
+fig, ax = plt.subplots(figsize=(6.5, 3.4)); b_ = np.linspace(TRUE_MEAN - 1.5, TRUE_MEAN + 1.5, 40)
+ax.hist(m_small, b_, alpha=0.6, color=COLORS["orange"], label="sampling 5% of 2,000")
+ax.hist(m_big, b_, alpha=0.6, color=COLORS["blue"], label="sampling 0.005% of 2,000,000")
+ax.set_xlabel("mean of a sample of 100"); ax.set_ylabel("repeats"); ax.legend(fontsize=8); ax.set_title("Same n, same spread, whatever the population size")
+show(fig, "fraction_sampled")
+
+# %% [markdown]
+# **What you see.** The two histograms overlap almost perfectly: precision
+# depends on how many units you measure, not on what fraction of the
+# population they are.
 #
 # # Problems
 #

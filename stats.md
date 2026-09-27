@@ -964,12 +964,14 @@ $\widehat{\mathrm{SE}} = 4/4 = 1$ g.
 
 Here is the difference on one dataset. The same ten control and ten treated
 values are drawn four ways: as raw points, and as bars with three different
-error bars. The SD bars (panel 2) are $\sqrt{10} \approx 3.2$ times longer than
-the SE bars (panel 3), and the 95% confidence interval (panel 4, §0.7) is
-different again. **An unlabelled error bar could be any of the three**, which
-is why a figure caption must always say which it is:
+error bars.
 
 ![SD, SE and CI error bars on the same data](docs/figures/glossary/sd_vs_se.png)
+
+In the figure, the SD bars (panel 2) are $\sqrt{10} \approx 3.2$ times longer
+than the SE bars (panel 3), and the 95% confidence interval (panel 4, §0.7) is
+different again. **An unlabelled error bar could be any of the three**, which
+is why a figure caption must always say which it is.
 
 **The $\sqrt{n}$ is the tyranny of statistics.** To halve your uncertainty you
 must *quadruple* your sample. To improve tenfold you need a hundred times the

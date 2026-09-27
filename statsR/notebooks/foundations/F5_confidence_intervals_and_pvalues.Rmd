@@ -81,6 +81,27 @@ cat(sprintf("critical value t(0.975, %d) = %.3f   (normal would be 1.960)\n", n 
 cat(sprintf("95%% CI = %.2f +/- %.3f x %.3f = (%.2f, %.2f);  truth %.0f\n", ybar, crit, se, lo, hi, TRUE_MU))
 ```
 
+**What this cell does.** Draws the 16 values, their mean, the 95% interval
+built from them, and the truth; below, the $t$ [distribution](../../../glossary.md#distribution) with 15 degrees
+of freedom against the normal, with the two critical values. **Output:** a
+two-panel figure.
+
+```{r fig_build_ci}
+show_plot("build_ci", function() {
+  par(mfrow = c(2, 1), mar = c(4, 2, 2.5, 1))
+  plot(s_, rep(0, n), pch = 19, col = adjustcolor(COL["blue"], 0.6), ylim = c(-0.5, 1), yaxt = "n", ylab = "", xlab = "value", main = "One sample, one interval")
+  arrows(lo, 0.5, hi, 0.5, angle = 90, code = 3, length = 0.05, col = COL["red"], lwd = 2); points(ybar, 0.5, pch = 15, col = COL["red"]); abline(v = TRUE_MU, lty = 2)
+  curve(dnorm(x), -4, 4, col = COL["grey"], xlab = "standardised distance", ylab = ""); curve(dt(x, n - 1), -4, 4, add = TRUE, col = COL["purple"])
+  abline(v = c(1.96, crit), lty = 3, col = COL[c("grey", "purple")])
+  legend("topright", c("normal", "t, 15 df"), col = COL[c("grey", "purple")], lty = 1, bty = "n", cex = 0.8)
+}, width = 7, height = 4.6)
+```
+
+**What you see.** The interval is the sample mean plus or minus a critical
+value times the SE. Because $s$ is estimated from only 16 values, the $t$
+distribution has heavier tails than the normal, so its critical value (2.13)
+is a little larger than 1.96.
+
 ## 2. What "95% confident" means
 
 **What this cell does.** Defines a function `ci()` that returns an interval,
@@ -220,6 +241,23 @@ show_table(data.frame(
 assumptions diverge (skew, [outliers](../../../glossary.md#outlier), structure). A permutation must shuffle
 **within** the design's structure (within batches, within pairs), or it builds
 the wrong null (exercise E2).
+
+**What this cell does.** Plots the five p-values for the same comparison on
+a log scale, with the 0.05 line. **Output:** a figure.
+
+```{r fig_p_kinds}
+p_list <- c(t.test(a, b, var.equal = TRUE)$p.value, t.test(a, b)$p.value, mean(abs(nd) >= abs(ob)), wilcox.test(a, b)$p.value, 2 * min(mean(boot <= 0), mean(boot >= 0)))
+show_plot("p_kinds", function() {
+  par(mar = c(4.5, 8, 3, 1))
+  barplot(rev(pmax(p_list, 1e-5)), names.arg = rev(c("Student t", "Welch t", "permutation", "Mann-Whitney", "bootstrap")), horiz = TRUE, las = 1, log = "x",
+          col = COL["blue"], xlab = "p-value (log scale)", main = "Different assumptions, similar answers")
+  abline(v = 0.05, lty = 2, col = COL["red"])
+}, width = 7, height = 3.4)
+```
+
+**What you see.** All five methods agree roughly here because the data are
+well behaved; they differ in what they assume, which matters when data are
+skewed, small or unequal in spread.
 
 ## 6. One-sided tests and p-hacking
 

@@ -173,6 +173,27 @@ show_table(pd.DataFrame({"comparison": ["x - y (predicted direction)", "y - x (o
 # two-sided one; in the opposite direction it is close to 1: a one-sided test
 # cannot detect the unexpected. Choose the side before seeing the data.
 #
+# %% [markdown]
+# **What this cell does.** Draws the null $t$ distribution (22 degrees of
+# freedom) with the observed $t$, shading the tail area that each p-value adds
+# up. **Output:** a two-panel figure.
+
+# %%
+t_obs = st.ttest_ind(x, y).statistic; tt_ = np.linspace(-5, 5, 400); dens = st.t.pdf(tt_, 22)
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.2), sharey=True)
+for ax, two, title in [(axs[0], False, f"one-sided: p = {st.t.sf(t_obs, 22):.4f}"), (axs[1], True, f"two-sided: p = {2 * st.t.sf(abs(t_obs), 22):.4f}")]:
+    ax.plot(tt_, dens, color="black"); ax.fill_between(tt_, dens, where=tt_ >= abs(t_obs), color=COLORS["red"])
+    if two:
+        ax.fill_between(tt_, dens, where=tt_ <= -abs(t_obs), color=COLORS["red"])
+    ax.axvline(t_obs, color=COLORS["blue"], ls="--"); ax.set_title(title); ax.set_xlabel("t")
+axs[0].set_ylabel("density under H0")
+show(fig, "one_two_sided")
+
+# %% [markdown]
+# **What you see.** The one-sided p-value is one red tail; the two-sided
+# p-value adds the mirror-image tail, so it is twice as large. A one-sided
+# test is only honest if the direction was fixed before seeing the data.
+#
 # ## 5. Combining independent p-values
 #
 # (eqs. (6.6)-(6.7)):
@@ -195,6 +216,24 @@ print(f"Stouffer: Z = {Z:.2f}, p = {p_stouffer:.4f}")
 # **What you see.** None of the five is significant alone; together they are.
 # Combined p-values test "no study has an effect"; they give no [effect size](../../../glossary.md#effect-size), and
 # a [meta-analysis](../../../glossary.md#meta-analysis) (Module 38) is usually the better tool.
+#
+# %% [markdown]
+# **What this cell does.** Plots each study's p-value and the two combined
+# p-values on a $-\log_{10}$ scale, with the 0.05 line. **Output:** a figure.
+
+# %%
+labs = [f"study {i + 1}" for i in range(5)] + ["Fisher", "Stouffer"]
+vals = np.r_[pk, p_fisher, p_stouffer]
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.bar(labs, -np.log10(vals), color=[COLORS["grey"]] * 5 + [COLORS["blue"], COLORS["purple"]])
+ax.axhline(-np.log10(0.05), ls="--", color=COLORS["red"], label="p = 0.05"); ax.set_ylabel("-log10 p"); ax.legend(fontsize=8)
+ax.set_title("Weak evidence from five studies adds up")
+show(fig, "combine_p")
+
+# %% [markdown]
+# **What you see.** Only one study is below 0.05 on its own, but together they
+# are clearly significant. The combined tests say something is non-null
+# somewhere; they do not give an effect size.
 #
 # # Problems
 #

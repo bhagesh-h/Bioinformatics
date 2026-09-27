@@ -150,6 +150,24 @@ cat(sprintf("BH rejections: %d;  q-value rejections: %d;  false share %.3f\n", s
 while the false share stays near 5%. The gain is largest when many genes are
 truly changed.
 
+**What this cell does.** Draws the p-value histogram with the flat level
+expected from the true nulls, $\hat\pi_0 G/20$ per bin, estimated from the
+p-values above 0.5. **Output:** a figure.
+
+```{r fig_pi0}
+show_plot("pi0", function() {
+  hist(p, breaks = seq(0, 1, 0.05), col = COL["blue"], border = "white", xlab = "p-value", ylab = "genes", main = "The flat floor is the true nulls")
+  rect(0.5, 0, 1, par("usr")[4], col = adjustcolor(COL["grey"], 0.15), border = NA)
+  abline(h = pi0 * length(p) / 20, col = COL["red"], lwd = 2)
+  legend("topright", c(sprintf("pi0-hat x G / 20 (pi0-hat = %.2f)", pi0), "region used to estimate pi0"), col = c(COL["red"], NA),
+         lwd = c(2, NA), fill = c(NA, adjustcolor(COL["grey"], 0.3)), border = NA, bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.6)
+```
+
+**What you see.** True nulls spread evenly from 0 to 1; real effects pile up
+near 0. The height of the floor (red) estimates how many genes are null, and
+q-values use it to be less conservative than BH.
+
 ## 4. Local fdr: the gene at the threshold
 
 (eq. (8.11)):
@@ -213,6 +231,23 @@ show_table(res)
 0.05) and adds discoveries. Filtering on the observed [fold change](../../../glossary.md#fold-change-and-log-fold-change) keeps the null
 genes with small p-values (far more than 5% below 0.05), breaking the FDR
 guarantee.
+
+**What this cell does.** Draws, for each strategy, the number of discoveries
+and the share of them that are false. **Output:** a two-panel figure.
+
+```{r fig_filtering}
+show_plot("filtering", function() {
+  par(mfrow = c(1, 2), mar = c(4.5, 13, 2, 1)); cols_ <- COL[c("grey", "blue", "red")]
+  barplot(rev(res$discoveries), names.arg = rev(res$strategy), horiz = TRUE, las = 1, col = rev(cols_), xlab = "discoveries", cex.names = 0.8)
+  par(mar = c(4.5, 2, 2, 1))
+  barplot(rev(res$false_share), horiz = TRUE, col = rev(cols_), xlab = "share of discoveries that are false"); abline(v = 0.05, lty = 2)
+}, width = 10, height = 3.6)
+```
+
+**What you see.** Filtering on expression (decided without looking at the
+groups) adds discoveries and keeps the false share near 5%. Filtering on the
+fold change uses the outcome, keeps many null genes with small p-values, and
+breaks the error control.
 
 # Problems
 

@@ -98,6 +98,22 @@ show_table(fits)
 #' $L_1$, leaving only its direct 0.2. Both answers are wrong, in different
 #' directions.
 #'
+
+#' **What this cell does.** Draws the two regression estimates of each
+#' treatment effect next to the truth (1.0). **Output:** a figure.
+
+#+ fig_two_regressions
+show_plot("two_regressions", function() {
+  barplot(fits, beside = TRUE, col = COL[c("orange", "purple")], names.arg = c("effect of A0", "effect of A1"), ylab = "estimate",
+          main = "Each regression gets one effect wrong", ylim = c(0, max(fits, 1.2) * 1.1))
+  abline(h = 1, lty = 2)
+  legend("topright", c(rownames(fits), "truth"), fill = c(COL[c("orange", "purple")], NA), border = c("black", "black", NA), lty = c(NA, NA, 2), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.4)
+
+#' **What you see.** Ignoring $L_1$ biases the effect of $A_1$ upwards;
+#' adjusting for $L_1$ cuts the effect of $A_0$ down to its direct part (0.2).
+#' No single regression gets both right.
+#'
 #' ## 3. A marginal structural model fitted by weighting
 #'
 #' The MSM (eq. (45.2)) models the counterfactual mean under a treatment
@@ -181,6 +197,30 @@ show_plot("weights", function() {
 #' the Aalen-Johansen [estimator](../../../glossary.md#estimator) generalises [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve). A [covariate](../../../glossary.md#covariate) that
 #' changes state after baseline must enter as time-dependent (Applied 28b):
 #' the same immortal-time logic applies.
+#'
+
+#' **What this cell does.** Draws a three-state model (healthy, relapse, death)
+#' with the transition intensities $\lambda_{gh}$ on the arrows. **Output:** a
+#' diagram.
+
+#+ fig_multistate
+show_plot("multistate", function() {
+  par(mar = c(0, 0, 2, 0))
+  plot(NA, xlim = c(-0.6, 2.6), ylim = c(-0.4, 1.4), axes = FALSE, xlab = "", ylab = "", main = "Multi-state model: a hazard for each arrow")
+  bx <- list(healthy = c(0, 1), relapse = c(2, 1), death = c(1, 0))
+  lab_xy <- list(c(1, 1.12), c(0.2, 0.45), c(1.8, 0.45))
+  edges <- list(c("healthy", "relapse", "lambda_HR"), c("healthy", "death", "lambda_HD"), c("relapse", "death", "lambda_RD"))
+  for (k in 1:3) { e <- edges[[k]]
+    p0 <- bx[[e[1]]]; p1 <- bx[[e[2]]]; u <- (p1 - p0) / sqrt(sum((p1 - p0)^2)) * 0.35
+    arrows(p0[1] + u[1], p0[2] + u[2], p1[1] - u[1], p1[2] - u[2], length = 0.1, lwd = 1.5)
+    text(lab_xy[[k]][1], lab_xy[[k]][2], e[3], col = COL["red"], cex = 0.8) }
+  for (k in names(bx)) { rect(bx[[k]][1] - 0.3, bx[[k]][2] - 0.12, bx[[k]][1] + 0.3, bx[[k]][2] + 0.12, col = "white", border = COL["blue"]); text(bx[[k]][1], bx[[k]][2], k) }
+}, width = 6.5, height = 3.2)
+
+#' **What you see.** Each arrow has its own hazard. Competing risks is the
+#' special case with no way back and death blocking relapse; the Aalen-Johansen
+#' estimator turns the hazards into probabilities of being in each state over
+#' time.
 #'
 #' # Problems
 #'

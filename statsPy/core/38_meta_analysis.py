@@ -236,6 +236,23 @@ show_table(pd.DataFrame(rows, columns=["scenario", "Fisher p (38.7)", "FE estima
 # direction and size, and $I^2$ flags the conflict. Use Fisher only when the
 # question really is "did anything happen anywhere".
 #
+# %% [markdown]
+# **What this cell does.** Draws the five study estimates with 95% intervals
+# for each scenario. **Output:** a two-panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.2), sharex=True)
+for ax, (name, (e, s)) in zip(axs, cases.items()):
+    ax.errorbar(e, range(5), xerr=1.96 * s, fmt="o", color=COLORS["blue"], capsize=3)
+    ax.axvline(0, color="black", lw=0.8); ax.set_yticks(range(5), [f"study {k + 1}" for k in range(5)]); ax.set_title(name, fontsize=10)
+    ax.invert_yaxis(); ax.set_xlabel("estimate (95% CI)")
+show(fig, "fisher_scenarios")
+
+# %% [markdown]
+# **What you see.** Left: one study far from 0 and four at 0. Right: studies
+# that disagree in sign. Fisher's method calls both significant; only the
+# picture (and the meta-analysis with $I^2$) shows how different they are.
+#
 # # Problems
 #
 # ## Problem 1: Pool three studies by hand

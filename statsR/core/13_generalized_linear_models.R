@@ -104,6 +104,25 @@ show_table(data.frame(term = c("intercept", "x"), IRLS_beta = as.vector(beta), I
 #' $(\mathbf X^\top \mathbf W \mathbf X)^{-1}$ gives the same SEs. A GLM is a
 #' weighted linear model.
 #'
+
+#' **What this cell does.** Re-runs the IRLS iterations, keeping every step,
+#' and plots how the two coefficients converge. **Output:** a figure.
+
+#+ fig_irls_path
+path <- matrix(0, 9, 2); bb <- c(0, 0)
+for (it in 1:8) { eta <- drop(X %*% bb); mu_i <- exp(eta); bb <- drop(solve(crossprod(X, mu_i * X), crossprod(X, mu_i * (eta + (y - mu_i) / mu_i)))); path[it + 1, ] <- bb }
+show_plot("irls_path", function() {
+  matplot(0:8, path, type = "o", pch = c(19, 15), lty = 1, col = COL[c("blue", "red")], xlab = "iteration", ylab = "coefficient",
+          main = "IRLS converges in a few steps (dotted: truth)")
+  abline(h = c(0.5, 0.8), lty = 3, col = COL[c("blue", "red")])
+  legend("bottomright", c("intercept", "slope"), col = COL[c("blue", "red")], pch = c(19, 15), lty = 1, bty = "n", cex = 0.8)
+}, width = 6, height = 3.6)
+
+#' **What you see.** Starting from zero, each weighted least-squares step moves
+#' the coefficients most of the way; after four or five iterations they stop
+#' changing (they settle near, not exactly on, the true values because of
+#' sampling noise).
+#'
 #' ## 3. Logistic regression and odds ratios
 #'
 #' (eq. (13.6)):
@@ -157,6 +176,23 @@ show_table(data.frame(model = c("no offset", "offset log(depth)"),
 #' **What you see.** Without the offset, B looks twice as high with a tiny
 #' [p-value](../../../glossary.md#p-value), purely from sequencing depth; with it, the ratio is about 1.
 #'
+
+#' **What this cell does.** Plots each sample's count against its sequencing
+#' depth, coloured by group, with the line of a common rate of 20 per unit
+#' depth. **Output:** a figure.
+
+#+ fig_offset
+show_plot("offset", function() {
+  plot(off$depth, off$y, pch = 19, col = ifelse(off$group == "B", COL["red"], COL["blue"]), xlab = "sequencing depth", ylab = "count",
+       main = "B has more reads, not a higher rate")
+  abline(0, 20, lty = 2)
+  legend("topleft", c("group A", "group B", "same rate for both groups"), col = c(COL[c("blue", "red")], "black"), pch = c(19, 19, NA), lty = c(NA, NA, 2), bty = "n", cex = 0.8)
+}, width = 6, height = 4)
+
+#' **What you see.** Both groups lie on the same line: counts per unit depth
+#' are equal. Without the offset the model sees B's higher counts as a real
+#' difference; with $\log(\text{depth})$ as an offset it compares rates.
+#'
 #' ## 5. Overdispersion
 #'
 #' Estimate the dispersion from the Pearson statistic (eq. (13.9)):
@@ -184,6 +220,21 @@ cat(sprintf("median Pearson dispersion under Poisson: %.1f (should be about 1)\n
 #' variance fiftyfold and "finds" differences in most null datasets. The NB model
 #' holds its error rate near 5% (a little above with only 10 per group, because
 #' the dispersion is estimated).
+#'
+
+#' **What this cell does.** Draws the [histogram](../../../glossary.md#histogram) of the Pearson dispersion
+#' statistic from the 500 Poisson fits; a correct Poisson model gives values
+#' near 1. **Output:** a figure.
+
+#+ fig_overdispersion
+show_plot("overdispersion", function() {
+  hist(phis, 40, col = COL["orange"], border = "white", xlim = c(0, max(phis)), xlab = "Pearson chi-square / residual df", ylab = "simulations",
+       main = "Counts vary far more than Poisson allows"); abline(v = 1, lty = 2)
+}, width = 6, height = 3.6)
+
+#' **What you see.** The statistic is typically in the tens, not 1: the Poisson
+#' model underestimates the variance by that factor, so its [standard errors](../../../glossary.md#standard-error) are
+#' too small and its false positive rate is far above 5%.
 #'
 #' ## 6. Three tests and the deviance
 #'

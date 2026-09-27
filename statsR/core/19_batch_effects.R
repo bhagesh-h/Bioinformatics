@@ -95,6 +95,26 @@ for (nm in c("balanced", "confounded")) {
 #' and 3 all treated the condition equals their sum): nothing can recover the
 #' condition effect. Design balanced experiments.
 #'
+
+#' **What this cell does.** Draws which batch each condition's samples fall
+#' into, for the balanced and the fully confounded design. **Output:** a two-
+#' panel figure.
+
+#+ fig_ident_designs
+show_plot("ident_designs", function() {
+  par(mfrow = c(1, 2), mar = c(4, 7, 3, 1))
+  for (nm in c("balanced", "confounded")) {
+    cnd <- if (nm == "balanced") cond else as.integer(batch >= 2); tab_ <- table(factor(cnd, 0:1), factor(batch, 1:nb))
+    image(1:nb, 1:2, t(tab_), col = hcl.colors(20, "Blues", rev = TRUE), axes = FALSE, xlab = "", ylab = "", main = paste0(nm, ": samples per cell"))
+    text(rep(1:nb, each = 2), rep(1:2, nb), as.vector(tab_), cex = 1.2)
+    axis(1, 1:nb, paste("batch", 1:nb)); axis(2, 1:2, c("condition 0", "condition 1"), las = 1) }
+}, width = 9, height = 3.2)
+
+#' **What you see.** In the balanced design every batch contains both
+#' conditions, so batch and condition can be separated. In the confounded
+#' design each batch holds only one condition: the empty cells are exactly why
+#' the rank drops.
+#'
 #' ## 3. A ComBat-style correction, and why the design must go in
 #'
 #' The correction (eq. (19.2)) standardises each batch, *after* removing the

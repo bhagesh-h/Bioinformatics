@@ -123,6 +123,22 @@ show_table(data.frame(method = c("t-test", "linear model"),
 #' **What you see.** Identical difference, t and p. [ANOVA](../../../glossary.md#anova), [covariate](../../../glossary.md#covariate) adjustment
 #' and limma are all this same model with more columns (Topic 11).
 #'
+
+#' **What this cell does.** Plots the 20 values against treatment (0 or 1) with
+#' the fitted regression line through the two group means. **Output:** a
+#' figure.
+
+#+ fig_ttest_lm_f6
+show_plot("ttest_lm_f6", function() {
+  plot(g2$treated + runif(20, -0.05, 0.05), g2$y, pch = 19, col = COL["blue"], xaxt = "n", xlab = "", ylab = "y", main = "The t-test is a regression on a 0/1 variable")
+  axis(1, 0:1, c("control (0)", "treated (1)")); cf <- coef(lm_fit); segments(0, cf[1], 1, cf[1] + cf[2], col = COL["red"], lwd = 2)
+  legend("topleft", sprintf("intercept %.2f (control mean), slope %.2f", cf[1], cf[2]), col = COL["red"], lwd = 2, bty = "n", cex = 0.8)
+}, width = 5.5, height = 3.8)
+
+#' **What you see.** The intercept is the control mean and the slope is the
+#' difference between the groups, so testing the slope is the same as the
+#' t-test.
+#'
 #' ## 3. What "adjusting for" does: confounding
 #'
 #' A **confounder** $C$ causes both the exposure $X$ and the outcome $Y$. If you

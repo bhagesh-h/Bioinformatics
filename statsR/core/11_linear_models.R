@@ -83,6 +83,23 @@ show_table(data.frame(term = c("intercept", "age", "sex"), by_hand_beta = as.vec
 #' **What you see.** The formulas reproduce the library exactly. The sex
 #' coefficient is the difference between sexes *at the same age*.
 #'
+
+#' **What this cell does.** Plots expression against age coloured by sex, with
+#' the fitted model drawn as two parallel lines (one per sex) from the
+#' coefficients computed by hand. **Output:** a figure.
+
+#+ fig_two_lines
+show_plot("two_lines", function() {
+  plot(d$age, d$expr, pch = 19, col = ifelse(d$sex == 1, COL["red"], COL["blue"]), xlab = "age", ylab = "expression",
+       main = sprintf("slope per year %.3f; gap between sexes %.2f", beta[2], beta[3]))
+  abline(beta[1], beta[2], col = COL["blue"]); abline(beta[1] + beta[3], beta[2], col = COL["red"])
+  legend("topleft", c("sex = 0", "sex = 1"), col = COL[c("blue", "red")], pch = 19, bty = "n", cex = 0.8)
+}, width = 6.5, height = 4)
+
+#' **What you see.** Each coefficient is a piece of the picture: the intercept
+#' places the blue line, the age coefficient is the common slope, and the sex
+#' coefficient is the vertical gap between the lines.
+#'
 #' ## 2. Nested F test and $R^2$
 #'
 #' (eqs. (11.6)-(11.7)):

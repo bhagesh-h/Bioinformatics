@@ -122,6 +122,26 @@ cat(sprintf("%d monocytes; false positive rate among unchanged genes: %.2f\n", s
 #' "significant": sample-to-sample variation is mistaken for a stimulation
 #' effect because each sample contributes hundreds of correlated cells.
 #'
+
+#' **What this cell does.** Plots one unchanged gene in every monocyte, grouped
+#' by sample (control samples blue, stimulated red), with each sample's mean as
+#' a black bar. **Output:** a figure.
+
+#+ fig_cells_within_samples
+g_null <- 41                                                  # a gene with no stimulation effect
+show_plot("cells_within_samples", function() {
+  plot(NA, xlim = c(0.5, 16.5), ylim = range(Y[, g_null]), xlab = "sample (blue control, red stimulated)",
+       ylab = "log-normalised expression", main = "Cells of one sample share that sample's level")
+  for (i in 1:16) { v <- Y[samp[mono] == i, g_null]
+    points(i + runif(length(v), -0.3, 0.3), v, pch = 19, cex = 0.2, col = adjustcolor(if (samp_cond[i] == 1) COL["red"] else COL["blue"], 0.3))
+    segments(i - 0.35, mean(v), i + 0.35, mean(v), lwd = 2) }
+}, width = 8, height = 3.8)
+
+#' **What you see.** The sample means (bars) differ from sample to sample even
+#' within one condition. A per-cell test treats hundreds of cells per sample as
+#' independent evidence, so these sample-level shifts look like a stimulation
+#' effect.
+#'
 #' ## 3. Pseudobulk: sum the counts per sample and cell type
 #'
 #' Eq. (21.1): $K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}$,

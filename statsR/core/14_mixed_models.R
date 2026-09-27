@@ -179,6 +179,22 @@ show_table(data.frame(clusters = c(6, 40), sandwich_false_positive_rate = c(gee_
 #' **What you see.** With 6 clusters the sandwich-based test rejects far more than
 #' 5%; with 40 it is close. With few donors prefer a mixed model (or donor means).
 #'
+
+#' **What this cell does.** Draws the false positive rate of the cluster-robust
+#' (sandwich) test with 6 and with 40 clusters. **Output:** a figure.
+
+#+ fig_gee_clusters
+gee_rates <- c(gee_fpr(6, 150), gee_fpr(40, 150))
+show_plot("gee_clusters", function() {
+  barplot(c("6 clusters" = gee_rates[1], "40 clusters" = gee_rates[2]), col = COL[c("red", "blue")], ylab = "false positive rate",
+          main = "Sandwich SEs need many clusters (150 runs each)", ylim = c(0, max(gee_rates, 0.06) * 1.3)); abline(h = 0.05, lty = 2)
+}, width = 5.5, height = 3.4)
+
+#' **What you see.** With 6 clusters the robust [standard error](../../../glossary.md#standard-error) is itself too
+#' uncertain and the test rejects well above 5%; with 40 clusters it is close
+#' to 5%. (A fresh, smaller simulation than the table above, so the numbers
+#' differ slightly.)
+#'
 #' # Problems
 #'
 #' ## Problem 1: The ICC from variance components

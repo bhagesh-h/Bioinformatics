@@ -114,6 +114,25 @@ cat(sprintf("fraction of missing information: %.2f\n", (1 + 1 / 20) * B / T))
 the bias but its SE is too small (it treats guesses as data). Multiple
 imputation fixes the bias *and* widens the SE honestly through $B$.
 
+**What this cell does.** Plots the mean of $y$ from each of the 20
+imputations (dots), their average, the complete-case mean and the truth.
+**Output:** a figure.
+
+```{r fig_imputations}
+show_plot("imputations", function() {
+  plot(Q, runif(20, -0.1, 0.1), pch = 19, col = COL["blue"], ylim = c(-0.5, 0.5), yaxt = "n", ylab = "",
+       xlim = range(c(Q, mean(y[!m_]), mean(y))), xlab = "estimated mean of y", main = "The spread of the imputations is the extra uncertainty (B)")
+  abline(v = mean(Q), col = COL["blue"], lwd = 2); abline(v = mean(y[!m_]), col = COL["red"], lty = 2); abline(v = mean(y))
+  legend("topleft", c("20 imputed data sets", "multiple imputation", "complete cases", "truth (full data)"), col = c(COL[c("blue", "blue", "red")], "black"),
+         pch = c(19, NA, NA, NA), lty = c(NA, 1, 2, 1), bty = "n", cex = 0.7)
+}, width = 7, height = 3.2)
+```
+
+**What you see.** The complete-case mean is biased because older people
+skipped the measurement. The imputations centre near the truth, and their
+spread is the between-imputation variance $B$ that Rubin's rules add to the
+[standard error](../../../glossary.md#standard-error).
+
 ## 3. Detection limits are censoring, not missingness
 
 A value below the limit of detection $L$ is *known to be below $L$*. The
@@ -169,6 +188,23 @@ cat(sprintf("complete-case mean %.3f;  IPW mean %.3f;  truth %.3f\n", mean(y[!m_
 
 **What you see.** Weighting the under-represented (older) observed patients up
 removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
+
+**What this cell does.** Plots $y$ against age, with observed people drawn
+in proportion to their weight $1/\hat\pi$ and missing people as open
+circles. **Output:** a figure.
+
+```{r fig_ipw}
+show_plot("ipw", function() {
+  plot(age[m_], y[m_], col = COL["grey"], cex = 0.6, xlim = range(age), ylim = range(y), xlab = "age", ylab = "y",
+       main = "Observed older people stand in for the missing ones")
+  points(age[!m_], y[!m_], pch = 19, cex = 0.3 * sqrt(w[!m_]) * 2, col = adjustcolor(COL["blue"], 0.5))
+  legend("topleft", c("observed (size = weight)", "missing (unknown in practice)"), col = COL[c("blue", "grey")], pch = c(19, 1), bty = "n", cex = 0.8)
+}, width = 6.5, height = 4)
+```
+
+**What you see.** Missingness rises with age, so the observed older people
+get large weights (big dots) and represent the older people who are missing;
+the weighted mean then recovers the population mean.
 
 # Problems
 

@@ -118,6 +118,25 @@ print(f"coverage over 5000 repeats: {hits / 5000:.3f}")
 # truth 95% of the time. With $n = 20$ an observed $r = 0.8$ is compatible with
 # anything from about 0.55 to 0.92.
 #
+# %% [markdown]
+# **What this cell does.** Draws 40 new samples of 20 pairs (true $r = 0.8$)
+# and their Fisher-$z$ 95% intervals; intervals that miss the truth are red.
+# **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(7, 3.4))
+for k in range(40):
+    xy_ = rng.multivariate_normal([0, 0], cov, 20); r_ = np.corrcoef(xy_.T)[0, 1]; lo_, hi_ = fisher_ci(r_, 20)
+    col = COLORS["blue"] if lo_ <= 0.8 <= hi_ else COLORS["red"]
+    ax.plot([k, k], [lo_, hi_], color=col); ax.plot(k, r_, "o", color=col, ms=3)
+ax.axhline(0.8, ls="--", color="black"); ax.set_xlabel("repeat"); ax.set_ylabel("r and 95% CI"); ax.set_title("Asymmetric intervals, about 95% coverage")
+show(fig, "r_intervals")
+
+# %% [markdown]
+# **What you see.** The intervals are longer below $r$ than above it, because
+# $r$ cannot exceed 1; about 1 in 20 misses 0.8. The Fisher $z$ transform is
+# what makes them come out right.
+#
 # ## 3. Partial correlation: direct or indirect?
 #
 # (eqs. (10.5)-(10.6)):

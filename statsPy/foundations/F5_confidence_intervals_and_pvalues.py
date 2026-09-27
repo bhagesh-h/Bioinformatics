@@ -93,6 +93,29 @@ print(f"critical value t(0.975, {n - 1}) = {crit:.3f}   (normal would be 1.960)"
 print(f"95% CI = {ybar:.2f} +/- {crit:.3f} x {se:.3f} = ({lo:.2f}, {hi:.2f});  truth {TRUE_MU}")
 
 # %% [markdown]
+# **What this cell does.** Draws the 16 values, their mean, the 95% interval
+# built from them, and the truth; below, the $t$ [distribution](../../../glossary.md#distribution) with 15 degrees
+# of freedom against the normal, with the two critical values. **Output:** a
+# two-panel figure.
+
+# %%
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7, 4.4))
+ax1.plot(s_, np.zeros(n), "o", color=COLORS["blue"], alpha=0.6)
+ax1.errorbar(ybar, 0.5, xerr=[[ybar - lo], [hi - ybar]], fmt="s", color=COLORS["red"], capsize=5, label="mean and 95% CI")
+ax1.axvline(TRUE_MU, color="black", ls="--", label="truth"); ax1.set_ylim(-0.5, 1); ax1.set_yticks([]); ax1.legend(fontsize=8, loc="upper left")
+ax1.set_title("One sample, one interval")
+zz = np.linspace(-4, 4, 300); ax2.plot(zz, st.norm.pdf(zz), color=COLORS["grey"], label="normal"); ax2.plot(zz, st.t.pdf(zz, n - 1), color=COLORS["purple"], label="t, 15 df")
+ax2.axvline(1.96, color=COLORS["grey"], ls=":"); ax2.axvline(crit, color=COLORS["purple"], ls=":"); ax2.legend(fontsize=8); ax2.set_xlabel("standardised distance")
+show(fig, "build_ci")
+
+# %% [markdown]
+# **What you see.** The interval is the sample mean plus or minus a critical
+# value times the SE. Because $s$ is estimated from only 16 values, the $t$
+# distribution has heavier tails than the normal, so its critical value (2.13)
+# is a little larger than 1.96.
+#
+
+# %% [markdown]
 # ## 2. What "95% confident" means
 #
 # **What this cell does.** Defines a function `ci()` that returns an interval,
@@ -237,6 +260,24 @@ show_table(pd.DataFrame({
 # assumptions diverge (skew, [outliers](../../../glossary.md#outlier), structure). A permutation must shuffle
 # **within** the design's structure (within batches, within pairs), or it builds
 # the wrong null (exercise E2).
+#
+# %% [markdown]
+# **What this cell does.** Plots the five p-values for the same comparison on
+# a log scale, with the 0.05 line. **Output:** a figure.
+
+# %%
+p_list = [st.ttest_ind(a, b).pvalue, st.ttest_ind(a, b, equal_var=False).pvalue, np.mean(np.abs(nd) >= abs(ob)),
+          st.mannwhitneyu(a, b).pvalue, 2 * min(np.mean(boot <= 0), np.mean(boot >= 0))]
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.barh(["Student t", "Welch t", "permutation", "Mann-Whitney", "bootstrap"], p_list, color=COLORS["blue"])
+ax.axvline(0.05, ls="--", color=COLORS["red"], label="0.05"); ax.set_xscale("log"); ax.invert_yaxis(); ax.set_xlabel("p-value (log scale)")
+ax.legend(fontsize=8); ax.set_title("Different assumptions, similar answers")
+show(fig, "p_kinds")
+
+# %% [markdown]
+# **What you see.** All five methods agree roughly here because the data are
+# well behaved; they differ in what they assume, which matters when data are
+# skewed, small or unequal in spread.
 #
 # ## 6. One-sided tests and p-hacking
 #

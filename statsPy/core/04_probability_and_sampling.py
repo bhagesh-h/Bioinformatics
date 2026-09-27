@@ -257,6 +257,21 @@ show_table(pd.DataFrame({"formula": ["(1 + count) / (B + 1)", "count / B"],
 # **What you see.** With the +1 the error rate is at or below 5%; without it,
 # slightly above: the naive formula is anti-conservative.
 #
+# %% [markdown]
+# **What this cell does.** Draws the false positive rate of each formula under
+# the null, with the 5% target. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(5.5, 3.2))
+ax.bar(["(1 + count) / (B + 1)", "count / B"], [with_1 / 2000, without / 2000], color=[COLORS["blue"], COLORS["red"]])
+ax.axhline(0.05, ls="--", color="black"); ax.set_ylabel("P(p <= 0.05) with no effect"); ax.set_title("The +1 keeps the test valid")
+show(fig, "plus_one")
+
+# %% [markdown]
+# **What you see.** Without the +1 the permutation p-value can be exactly 0
+# and rejects more often than 5% when nothing is going on; with it the rate
+# stays at or below 0.05.
+#
 # # Problems
 #
 # ## Problem 1: How much does pairing buy?

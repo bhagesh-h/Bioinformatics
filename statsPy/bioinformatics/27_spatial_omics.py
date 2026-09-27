@@ -131,6 +131,26 @@ print(f"expected I under no pattern: {-1 / (nsp - 1):.5f}")
 # **What you see.** The domain gene has a clearly positive $I$ and $C$ below 1;
 # the random gene sits near the null values ($I \approx -0.001$, $C \approx 1$).
 #
+# %% [markdown]
+# **What this cell does.** Draws a Moran [scatter plot](../../../glossary.md#scatter-plot) for each gene: each
+# spot's standardised value against the average of its neighbours. The slope
+# of this cloud is essentially Moran's I. **Output:** a two-panel figure.
+
+# %%
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+for ax, (k, v) in zip(axs, expr.items()):
+    z = (v - v.mean()) / v.std(); lag = Wm @ z / Wm.sum(1)
+    ax.scatter(z, lag, s=4, color=COLORS["blue"], alpha=0.5)
+    b = np.polyfit(z, lag, 1)[0]; xs = np.array([z.min(), z.max()]); ax.plot(xs, b * xs, color=COLORS["red"])
+    ax.set_title(f"{k}: slope {b:.2f}"); ax.set_xlabel("spot value (standardised)")
+axs[0].set_ylabel("mean of neighbours")
+show(fig, "moran_scatter")
+
+# %% [markdown]
+# **What you see.** For the domain gene, high spots sit next to high spots (a
+# clear upward slope); for the random gene the neighbours' average does not
+# depend on the spot's own value (slope near 0).
+#
 # ## 3. Is the pattern real? A permutation test
 #
 # The normal approximation for $I$ is poor on irregular tissue, so shuffle the
@@ -212,6 +232,24 @@ show_table(pd.DataFrame(rows).T)
 # **What you see.** Without the offset both genes show a spurious $x$ trend
 # (about 0.6, the thickness gradient in total UMI). With the offset the trend
 # disappears and the tumour effect is close to 1.39.
+#
+# %% [markdown]
+# **What this cell does.** Plots the random gene's raw count against each
+# spot's total UMI, and its count divided by the total against the total.
+# **Output:** a two-panel figure.
+
+# %%
+yr = g0["random gene"]
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+ax1.scatter(tot0, yr, s=4, color=COLORS["grey"]); ax1.set_xlabel("total UMI per spot"); ax1.set_ylabel("raw count"); ax1.set_title("Raw counts follow depth")
+ax2.scatter(tot0, yr / tot0 * 1e3, s=4, color=COLORS["blue"]); ax2.set_xlabel("total UMI per spot"); ax2.set_ylabel("count per 1,000 UMI")
+ax2.set_title("Scaled by depth: flat")
+show(fig, "counts_vs_total")
+
+# %% [markdown]
+# **What you see.** A gene with no biology still rises with depth in raw
+# counts, so anything correlated with depth (here the x gradient) looks like
+# an effect. With the total as an offset the model compares like with like.
 #
 # ## 6. The neighbourhood graph is a choice
 #

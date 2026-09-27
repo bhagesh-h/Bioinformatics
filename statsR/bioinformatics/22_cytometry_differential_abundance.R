@@ -92,6 +92,24 @@ show_table(rbind(donor = s_donor, stimulated = s_cond, day = s_day + 1, events =
 #' only 8 donors. Note how day and stimulation overlap: that will matter in
 #' section 7.
 #'
+
+#' **What this cell does.** Draws the true population make-up of every sample
+#' as stacked bars (the simulation's labels, before any clustering).
+#' **Output:** a figure.
+
+#+ fig_true_composition
+comp <- t(sapply(1:16, function(i) tabulate(ev_pop[ev_sample == i], 5))); comp <- comp / rowSums(comp)
+show_plot("true_composition", function() {
+  par(mar = c(4.5, 4.5, 4, 1), xpd = TRUE)
+  barplot(t(comp), col = COL[c("blue", "purple", "green", "orange", "red")], border = NA, ylab = "share of events",
+          names.arg = paste0("D", s_donor, ifelse(s_cond == 1, "S", "R")), cex.names = 0.6)
+  legend("top", inset = -0.18, pops, fill = COL[c("blue", "purple", "green", "orange", "red")], ncol = 5, bty = "n", cex = 0.7)
+}, width = 8, height = 3.6)
+
+#' **What you see.** The green B cell band is thicker in every stimulated
+#' sample (S) than in its donor's reference sample (R): the abundance change
+#' the DA analysis of section 5 should find.
+#'
 #' ## 2. The arcsinh transformation
 #'
 #' Intensities span several decades and can be negative after compensation or

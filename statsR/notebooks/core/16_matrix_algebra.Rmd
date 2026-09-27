@@ -70,6 +70,23 @@ show_table(data.frame(quantity = c("cos(angle) of centred vectors", "correlation
 **What you see.** Pairs of identical numbers: correlation is a cosine, and
 regression is a projection.
 
+**What this cell does.** Plots the centred $y$ against the centred $x$ with
+the projection line through the origin, whose slope is $\mathbf
+x^\top\mathbf y/\mathbf x^\top\mathbf x$. **Output:** a figure.
+
+```{r fig_projection}
+show_plot("projection", function() {
+  bproj <- sum(xc * yc) / sum(xc^2)
+  plot(xc, yc, pch = 19, col = COL["blue"], xlab = "x - mean(x)", ylab = "y - mean(y)", main = sprintf("projection slope %.3f; r = cos(angle) = %.3f", bproj, cosang))
+  abline(0, bproj, col = COL["red"], lwd = 2); abline(h = 0, v = 0, lwd = 0.5)
+}, width = 5.5, height = 4.2)
+```
+
+**What you see.** After centring, the regression line passes through the
+origin and its slope is the projection coefficient; the correlation is the
+cosine of the angle between the two centred vectors. One operation, three
+names.
+
 ## 2. The centring matrix; covariance and Gram matrices
 
 (eqs. (16.3)-(16.4)):
@@ -96,6 +113,24 @@ cat("eigenvalues equal:", isTRUE(all.equal(ev_S, ev_K)), sprintf(";  1000 x 1000
 **What you see.** Same eigenvalues, very different cost. This is why PCA on
 genes x samples is fast.
 
+**What this cell does.** Draws the $8\times8$ centring matrix $\mathbf C =
+\mathbf I - \frac1n\mathbf 1\mathbf 1^\top$ as a heatmap with its entries.
+**Output:** a figure.
+
+```{r fig_centring_matrix}
+show_plot("centring_matrix", function() {
+  image(1:n, 1:n, C[n:1, ], col = hcl.colors(50, "RdBu", rev = TRUE), zlim = c(-1, 1), axes = FALSE, xlab = "", ylab = "",
+        main = "C: 1 - 1/8 on the diagonal, -1/8 elsewhere")
+  text(rep(1:n, each = n), rep(n:1, n), sprintf("%.2f", as.vector(C)), cex = 0.6)
+}, width = 4.8, height = 4.4)
+```
+
+**What you see.** Multiplying by $\mathbf C$ subtracts the average from
+every entry. With 8 samples and 1,000 genes, the $8\times8$ Gram matrix
+$\mathbf{\tilde X\tilde X}^\top$ carries the same non-zero eigenvalues as
+the $1000\times1000$ covariance matrix, which is why PCA of wide omics data
+is cheap.
+
 ## 3. Rank and identifiability
 
 (eq. (16.5)): $\operatorname{rank}(\mathbf X) \le \min(n, p)$, and if
@@ -117,6 +152,23 @@ for (nm in c("confounded", "crossed")) {
 
 **What you see.** The confounded design has rank 2 and a zero eigenvalue: no
 method can separate batch from condition (Module 19).
+
+**What this cell does.** Draws the two $8\times3$ design matrices as grids.
+**Output:** a two-panel figure.
+
+```{r fig_rank_designs}
+show_plot("rank_designs", function() {
+  par(mfrow = c(1, 2), mar = c(4, 1, 3, 1))
+  for (nm in c("confounded", "crossed")) {
+    batch <- if (nm == "confounded") cond else rep(0:1, 4); Xd <- cbind(1, cond, batch)
+    image(1:3, 1:8, t(Xd[8:1, ]), col = hcl.colors(10, "Blues", rev = TRUE), zlim = c(0, 1.3), axes = FALSE, xlab = "", ylab = "", main = sprintf("%s: rank %d", nm, qr(Xd)$rank))
+    text(rep(1:3, each = 8), rep(8:1, 3), as.vector(Xd), col = ifelse(as.vector(Xd) == 1, "white", "black")); axis(1, 1:3, c("intercept", "condition", "batch"), cex.axis = 0.8) }
+}, width = 10, height = 4)
+```
+
+**What you see.** When batch copies condition, two columns are identical and
+$\mathbf X^\top\mathbf X$ has a zero eigenvalue: it cannot be inverted and
+the two effects are not identifiable.
 
 ## 4. SVD and the best low-rank approximation
 
@@ -176,6 +228,24 @@ cat("coefficients:", round(b1, 2), " ->  after a 1% nudge to y:", round(b2, 2), 
 **What you see.** $\kappa$ in the thousands; the two collinear coefficients
 swing wildly after a tiny change in $y$ while their sum stays stable. Only the
 sum is identifiable.
+
+**What this cell does.** Plots the two nearly identical predictors against
+each other, and the fitted coefficients before and after a 1% nudge to $y$.
+**Output:** a two-panel figure.
+
+```{r fig_conditioning}
+show_plot("conditioning", function() {
+  par(mfrow = c(1, 2))
+  plot(x1, x2, pch = 19, cex = 0.5, col = COL["blue"], main = "x2 is almost a copy of x1")
+  barplot(rbind(as.vector(b1), as.vector(b2)), beside = TRUE, col = COL[c("blue", "red")], names.arg = c("intercept", "x1", "x2"),
+          main = "Coefficients jump; their sum does not"); abline(h = 0)
+  legend("topright", c("original y", "y nudged by 1%"), fill = COL[c("blue", "red")], bty = "n", cex = 0.8)
+}, width = 10, height = 3.8)
+```
+
+**What you see.** With nearly collinear columns the individual coefficients
+of $x_1$ and $x_2$ swing wildly after a tiny change in $y$, while their sum
+(about 1) stays put: the data only determine the combination.
 
 ## 6. Quadratic forms: why ANOVA sums of squares are $\chi^2$
 

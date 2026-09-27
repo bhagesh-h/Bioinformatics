@@ -138,6 +138,24 @@ show_table(pd.DataFrame({"method": ["t-test", "linear model"],
 # **What you see.** Identical difference, t and p. [ANOVA](../../../glossary.md#anova), [covariate](../../../glossary.md#covariate) adjustment
 # and limma are all this same model with more columns (Topic 11).
 #
+# %% [markdown]
+# **What this cell does.** Plots the 20 values against treatment (0 or 1) with
+# the fitted regression line through the two group means. **Output:** a
+# figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(5.5, 3.6))
+ax.scatter(g2.treated + rng.uniform(-0.05, 0.05, 20), g2.y, color=COLORS["blue"], s=20)
+b0_, b1_ = lm_fit.params["Intercept"], lm_fit.params["treated"]
+ax.plot([0, 1], [b0_, b0_ + b1_], color=COLORS["red"], lw=2, label=f"intercept {b0_:.2f} (control mean), slope {b1_:.2f}")
+ax.set_xticks([0, 1], ["control (0)", "treated (1)"]); ax.set_ylabel("y"); ax.legend(fontsize=8); ax.set_title("The t-test is a regression on a 0/1 variable")
+show(fig, "ttest_lm_f6")
+
+# %% [markdown]
+# **What you see.** The intercept is the control mean and the slope is the
+# difference between the groups, so testing the slope is the same as the
+# t-test.
+#
 # ## 3. What "adjusting for" does: confounding
 #
 # A **confounder** $C$ causes both the exposure $X$ and the outcome $Y$. If you

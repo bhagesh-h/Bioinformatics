@@ -105,6 +105,28 @@ show_table(res)
 estimate and [p-value](../../../glossary.md#p-value). With ordered doses the trend contrast uses all groups and
 is typically the most powerful single question.
 
+**What this cell does.** Plots the four group means with their standard
+errors and, below, the weights of each contrast. **Output:** a two-panel
+figure.
+
+```{r fig_contrasts}
+show_plot("contrasts", function() {
+  layout(matrix(1:2), heights = c(2, 1.4)); par(mar = c(1, 4.5, 2, 1))
+  se_ <- sqrt(s2 / 6)
+  plot(1:4, gmeans, pch = 19, col = COL["blue"], ylim = range(c(gmeans - 2 * se_, gmeans + 2 * se_)), xaxt = "n", xlab = "", ylab = "group mean")
+  arrows(1:4, gmeans - se_, 1:4, gmeans + se_, angle = 90, code = 3, length = 0.05, col = COL["blue"])
+  par(mar = c(4, 4.5, 1, 1))
+  W <- rbind(c(-1, 0, 0, 1), c(-1, 1/3, 1/3, 1/3), c(-3, -1, 1, 3) / 3)
+  barplot(W, beside = TRUE, col = COL[c("red", "orange", "purple")], names.arg = names(gmeans), ylab = "weight (scaled)")
+  legend("topleft", c("high vs control", "treated vs control", "linear trend"), fill = COL[c("red", "orange", "purple")], bty = "n", cex = 0.7)
+}, width = 6.5, height = 5)
+```
+
+**What you see.** A contrast is a weighted sum of the group means with
+weights adding to zero: the weights say exactly which comparison is being
+tested (one group against another, one against the average of three, or a
+steady trend).
+
 ## 3. Coding schemes change meaning, not fit
 
 With treatment coding $\beta_0$ is the reference group's mean and $\beta_j$ the
@@ -123,6 +145,25 @@ cat("same fitted values:", isTRUE(all.equal(fitted(f_tr), fitted(f_sum))), "\n")
 
 **What you see.** Different coefficients, identical fits. Always say which
 coding produced a reported coefficient.
+
+**What this cell does.** Plots the coefficients of the two codings side by
+side, and the group means each model predicts. **Output:** a two-panel
+figure.
+
+```{r fig_coding}
+show_plot("coding", function() {
+  par(mfrow = c(1, 2))
+  barplot(rbind(coef(f_tr), coef(f_sum)), beside = TRUE, col = COL[c("blue", "orange")], names.arg = paste0("b", 0:3), ylab = "coefficient", main = "Different coefficients")
+  legend("topright", c("treatment coding", "sum coding"), fill = COL[c("blue", "orange")], bty = "n", cex = 0.8)
+  lv <- levels(factor(d$dose)); pt <- tapply(fitted(f_tr), d$dose, mean); ps <- tapply(fitted(f_sum), d$dose, mean)
+  plot(1:4, pt, pch = 19, cex = 1.6, col = COL["blue"], xaxt = "n", xlab = "", ylab = "predicted group mean", main = "Identical fitted values")
+  points(1:4, ps, pch = 4, cex = 1.6, lwd = 2, col = COL["orange"]); axis(1, 1:4, lv)
+}, width = 10, height = 3.6)
+```
+
+**What you see.** The codings give different coefficients because they
+answer different questions (difference from control versus difference from
+the grand mean), yet predict exactly the same group means.
 
 ## 4. Factorial designs and interaction
 
@@ -179,6 +220,19 @@ print(TukeyHSD(aov(y ~ dose, d)))
 **What you see.** $\omega^2 < \eta^2$ (the correction removes chance
 between-group variation). Tukey's intervals are wider than unadjusted ones
 because they cover all six comparisons at once.
+
+**What this cell does.** Draws Tukey's simultaneous 95% intervals for all
+pairwise differences between doses. **Output:** a figure.
+
+```{r fig_tukey}
+show_plot("tukey", function() {
+  par(mar = c(4.5, 10, 3, 1)); plot(TukeyHSD(aov(y ~ dose, d)), las = 1, cex.axis = 0.8)
+}, width = 6.5, height = 3.8)
+```
+
+**What you see.** Intervals that cross 0 are pairs the data cannot tell
+apart. The intervals are wider than six separate t-intervals because they
+hold for all six comparisons at once.
 
 # Problems
 

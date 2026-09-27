@@ -120,6 +120,25 @@ show_table(pd.DataFrame(rows))
 # estimate and [p-value](../../../glossary.md#p-value). With ordered doses the trend contrast uses all groups and
 # is typically the most powerful single question.
 #
+# %% [markdown]
+# **What this cell does.** Plots the four group means with their standard
+# errors and, below, the weights of each contrast. **Output:** a two-panel
+# figure.
+
+# %%
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.5, 5), sharex=True, gridspec_kw={"height_ratios": [2, 1.4]})
+ax1.errorbar(range(4), gmeans, yerr=np.sqrt(s2 / 6), fmt="o", color=COLORS["blue"], capsize=4); ax1.set_ylabel("group mean")
+for k, (name, c) in enumerate([("high vs control", [-1, 0, 0, 1]), ("treated vs control", [-1, 1/3, 1/3, 1/3]), ("linear trend", [-3, -1, 1, 3])]):
+    ax2.bar(np.arange(4) + (k - 1) * 0.25, np.array(c) / np.max(np.abs(c)), 0.25, color=COLORS[["red", "orange", "purple"][k]], label=name)
+ax2.axhline(0, color="black", lw=0.6); ax2.set_ylabel("weight (scaled)"); ax2.set_xticks(range(4), doses); ax2.legend(fontsize=7, ncol=3)
+show(fig, "contrasts")
+
+# %% [markdown]
+# **What you see.** A contrast is a weighted sum of the group means with
+# weights adding to zero: the weights say exactly which comparison is being
+# tested (one group against another, one against the average of three, or a
+# steady trend).
+#
 # ## 3. Coding schemes change meaning, not fit
 #
 # With treatment coding $\beta_0$ is the reference group's mean and $\beta_j$ the
@@ -138,6 +157,26 @@ print("same fitted values:", np.allclose(f_tr.fittedvalues, f_sum.fittedvalues))
 # %% [markdown]
 # **What you see.** Different coefficients, identical fits. Always say which
 # coding produced a reported coefficient.
+#
+# %% [markdown]
+# **What this cell does.** Plots the coefficients of the two codings side by
+# side, and the group means each model predicts. **Output:** a two-panel
+# figure.
+
+# %%
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.4))
+xp = np.arange(4)
+ax1.bar(xp - 0.2, f_tr.params.values, 0.4, color=COLORS["blue"], label="treatment coding"); ax1.bar(xp + 0.2, f_sum.params.values, 0.4, color=COLORS["orange"], label="sum coding")
+ax1.set_xticks(xp, ["b0", "b1", "b2", "b3"]); ax1.set_ylabel("coefficient"); ax1.legend(fontsize=8); ax1.set_title("Different coefficients")
+pred_tr = [f_tr.fittedvalues[d.dose == k].iloc[0] for k in doses]; pred_sum = [f_sum.fittedvalues[d.dose == k].iloc[0] for k in doses]
+ax2.plot(range(4), pred_tr, "o", color=COLORS["blue"], ms=10); ax2.plot(range(4), pred_sum, "x", color=COLORS["orange"], ms=10, mew=2)
+ax2.set_xticks(range(4), doses); ax2.set_ylabel("predicted group mean"); ax2.set_title("Identical fitted values")
+show(fig, "coding")
+
+# %% [markdown]
+# **What you see.** The codings give different coefficients because they
+# answer different questions (difference from control versus difference from
+# the grand mean), yet predict exactly the same group means.
 #
 # ## 4. Factorial designs and interaction
 #
@@ -194,6 +233,26 @@ print(pairwise_tukeyhsd(d.y, d.dose))
 # **What you see.** $\omega^2 < \eta^2$ (the correction removes chance
 # between-group variation). Tukey's intervals are wider than unadjusted ones
 # because they cover all six comparisons at once.
+#
+# %% [markdown]
+# **What this cell does.** Draws Tukey's simultaneous 95% intervals for all
+# pairwise differences between doses. **Output:** a figure.
+
+# %%
+tk = pairwise_tukeyhsd(d.y, d.dose)
+res_tk = pd.DataFrame(tk._results_table.data[1:], columns=tk._results_table.data[0])
+fig, ax = plt.subplots(figsize=(6.5, 3.6))
+labs = res_tk.group1 + " vs " + res_tk.group2; yy = np.arange(len(res_tk))
+ax.errorbar(res_tk.meandiff.astype(float), yy, xerr=[res_tk.meandiff.astype(float) - res_tk.lower.astype(float), res_tk.upper.astype(float) - res_tk.meandiff.astype(float)],
+            fmt="o", color=COLORS["blue"], capsize=3)
+ax.axvline(0, color="black", lw=0.8); ax.set_yticks(yy, labs); ax.set_xlabel("difference in means (simultaneous 95% CI)")
+ax.set_title("All pairwise comparisons, family-wise 95%")
+show(fig, "tukey")
+
+# %% [markdown]
+# **What you see.** Intervals that cross 0 are pairs the data cannot tell
+# apart. The intervals are wider than six separate t-intervals because they
+# hold for all six comparisons at once.
 #
 # # Problems
 #

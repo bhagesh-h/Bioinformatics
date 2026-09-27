@@ -226,6 +226,24 @@ show_table(pd.DataFrame({"resample": ["cells", "donors"], "coverage of 95% CI": 
 # much closer to 95% (with only 5 donors the percentile interval is still a bit
 # narrow). Always resample the **[experimental unit](../../../glossary.md#unit-of-replication)**.
 #
+# %% [markdown]
+# **What this cell does.** Draws the coverage of the two bootstrap intervals
+# (resampling cells versus resampling donors) against the 95% target.
+# **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(5.5, 3.2))
+ax.bar(["resample cells", "resample donors"], [cover_cell / 300, cover_donor / 300], color=[COLORS["red"], COLORS["blue"]])
+ax.axhline(0.95, ls="--", color="black"); ax.set_ylim(0, 1.05); ax.set_ylabel("coverage of the 95% interval")
+ax.set_title("Resample the unit that was sampled")
+show(fig, "boot_unit")
+
+# %% [markdown]
+# **What you see.** Resampling cells treats 500 correlated cells as
+# independent and gives intervals that miss the truth most of the time;
+# resampling the 5 donors gives much better coverage (with only 5 donors,
+# still a little under 95%).
+#
 # ## 6. Robust (sandwich) standard errors
 #
 # If the noise variance differs across observations, the usual OLS SE is wrong.
@@ -254,6 +272,26 @@ show_table(pd.DataFrame({"SE": ["usual OLS", "sandwich (HC3)"], "coverage of 95%
 # %% [markdown]
 # **What you see.** The usual SE under-covers (the high-$x$ points are noisier
 # and carry more [leverage](../../../glossary.md#leverage-and-cooks-distance)); the sandwich SE is close to 95%.
+#
+# %% [markdown]
+# **What this cell does.** Simulates one data set from the same model (noise
+# SD grows with $x$) and draws it with its fitted line, next to the coverage
+# of the two kinds of confidence interval. **Output:** a two-panel figure.
+
+# %%
+xh = rng.uniform(0, 3, 40); yh = 1 + 0.5 * xh + rng.normal(0, 0.2 + xh ** 2, 40)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
+ax1.scatter(xh, yh, color=COLORS["blue"], s=15); xs = np.array([0, 3]); b = np.polyfit(xh, yh, 1); ax1.plot(xs, np.polyval(b, xs), color=COLORS["red"])
+ax1.set_xlabel("x"); ax1.set_ylabel("y"); ax1.set_title("Noise grows with x")
+ax2.bar(["usual OLS", "sandwich (HC3)"], [cov_ols / 2000, cov_hc / 2000], color=[COLORS["red"], COLORS["blue"]])
+ax2.axhline(0.95, ls="--", color="black"); ax2.set_ylim(0, 1.05); ax2.set_ylabel("coverage"); ax2.set_title("Coverage of the slope's 95% CI")
+show(fig, "heteroscedastic")
+
+# %% [markdown]
+# **What you see.** The points fan out to the right. The usual [standard error](../../../glossary.md#standard-error)
+# assumes constant noise and gives intervals that are too short; the sandwich
+# standard error estimates the variance from the residuals themselves and
+# brings coverage close to 95%.
 #
 # ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #

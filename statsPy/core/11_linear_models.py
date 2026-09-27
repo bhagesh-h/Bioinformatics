@@ -97,6 +97,26 @@ show_table(pd.DataFrame({"by hand: beta": beta, "SE": se, "t": beta / se, "libra
 # **What you see.** The formulas reproduce the library exactly. The sex
 # coefficient is the difference between sexes *at the same age*.
 #
+# %% [markdown]
+# **What this cell does.** Plots expression against age coloured by sex, with
+# the fitted model drawn as two parallel lines (one per sex) from the
+# coefficients computed by hand. **Output:** a figure.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 3.8)); ages = np.array([20, 70])
+for sx, col in [(0, "blue"), (1, "red")]:
+    m_ = d["sex"] == sx
+    ax.scatter(d.age[m_], d.expr[m_], color=COLORS[col], s=15, label=f"sex = {sx}")
+    ax.plot(ages, beta[0] + beta[1] * ages + beta[2] * sx, color=COLORS[col])
+ax.set_xlabel("age"); ax.set_ylabel("expression"); ax.legend(fontsize=8)
+ax.set_title(f"slope per year {beta[1]:.3f}; gap between sexes {beta[2]:.2f}")
+show(fig, "two_lines")
+
+# %% [markdown]
+# **What you see.** Each coefficient is a piece of the picture: the intercept
+# places the blue line, the age coefficient is the common slope, and the sex
+# coefficient is the vertical gap between the lines.
+#
 # ## 2. Nested F test and $R^2$
 #
 # (eqs. (11.6)-(11.7)):

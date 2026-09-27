@@ -152,6 +152,27 @@ show_table(data.frame(comparison = c("x - y (predicted direction)", "y - x (oppo
 #' two-sided one; in the opposite direction it is close to 1: a one-sided test
 #' cannot detect the unexpected. Choose the side before seeing the data.
 #'
+
+#' **What this cell does.** Draws the null $t$ distribution (22 degrees of
+#' freedom) with the observed $t$, shading the tail area that each p-value adds
+#' up. **Output:** a two-panel figure.
+
+#+ fig_one_two_sided
+t_obs <- t.test(x, y, var.equal = TRUE)$statistic; tt_ <- seq(-5, 5, length.out = 400); dens <- dt(tt_, 22)
+show_plot("one_two_sided", function() {
+  par(mfrow = c(1, 2))
+  for (two in c(FALSE, TRUE)) {
+    plot(tt_, dens, type = "l", xlab = "t", ylab = "density under H0",
+         main = if (two) sprintf("two-sided: p = %.4f", 2 * pt(-abs(t_obs), 22)) else sprintf("one-sided: p = %.4f", pt(t_obs, 22, lower.tail = FALSE)))
+    sel <- tt_ >= abs(t_obs); polygon(c(tt_[sel], rev(tt_[sel])), c(dens[sel], rep(0, sum(sel))), col = COL["red"], border = NA)
+    if (two) { sel <- tt_ <= -abs(t_obs); polygon(c(tt_[sel], rev(tt_[sel])), c(dens[sel], rep(0, sum(sel))), col = COL["red"], border = NA) }
+    abline(v = t_obs, lty = 2, col = COL["blue"]) }
+}, width = 10, height = 3.4)
+
+#' **What you see.** The one-sided p-value is one red tail; the two-sided
+#' p-value adds the mirror-image tail, so it is twice as large. A one-sided
+#' test is only honest if the direction was fixed before seeing the data.
+#'
 #' ## 5. Combining independent p-values
 #'
 #' (eqs. (6.6)-(6.7)):
@@ -173,6 +194,22 @@ cat(sprintf("Stouffer: Z = %.2f, p = %.4f\n", Z, p_stouffer))
 #' **What you see.** None of the five is significant alone; together they are.
 #' Combined p-values test "no study has an effect"; they give no [effect size](../../../glossary.md#effect-size), and
 #' a [meta-analysis](../../../glossary.md#meta-analysis) (Module 38) is usually the better tool.
+#'
+
+#' **What this cell does.** Plots each study's p-value and the two combined
+#' p-values on a $-\log_{10}$ scale, with the 0.05 line. **Output:** a figure.
+
+#+ fig_combine_p
+show_plot("combine_p", function() {
+  vals <- c(pk, p_fisher, p_stouffer)
+  barplot(-log10(vals), names.arg = c(paste("study", 1:5), "Fisher", "Stouffer"), col = c(rep(COL["grey"], 5), COL[c("blue", "purple")]),
+          ylab = "-log10 p", main = "Weak evidence from five studies adds up", cex.names = 0.8)
+  abline(h = -log10(0.05), lty = 2, col = COL["red"])
+}, width = 7, height = 3.4)
+
+#' **What you see.** Only one study is below 0.05 on its own, but together they
+#' are clearly significant. The combined tests say something is non-null
+#' somewhere; they do not give an effect size.
 #'
 #' # Problems
 #'

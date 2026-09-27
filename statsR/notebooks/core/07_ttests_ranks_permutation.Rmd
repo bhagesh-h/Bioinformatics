@@ -119,6 +119,22 @@ show_table(data.frame(method = c("regression slope", "pooled t-test"),
 **What you see.** Identical to machine precision. Everything that follows
 ([ANOVA](../../../glossary.md#anova), [covariates](../../../glossary.md#covariate), limma) extends this model.
 
+**What this cell does.** Plots the 24 values against the group code (0 or
+1), the two group means, and the regression line through them. **Output:** a
+figure.
+
+```{r fig_ttest_as_lm}
+show_plot("ttest_as_lm", function() {
+  plot(g$x + runif(24, -0.05, 0.05), g$y, pch = 19, col = COL["blue"], xaxt = "n", xlab = "", ylab = "y", main = "A two-group comparison is a straight line")
+  axis(1, at = 0:1, labels = c("group 0", "group 1")); segments(0, coef(f)[1], 1, sum(coef(f)), col = COL["red"], lwd = 2)
+  legend("topleft", sprintf("slope = %.2f = difference in means", coef(f)[2]), col = COL["red"], lwd = 2, bty = "n", cex = 0.8)
+}, width = 5.5, height = 3.8)
+```
+
+**What you see.** With $x$ coded 0 and 1 the regression line joins the two
+group means, so its slope is the difference in means and its t-test is the
+pooled t-test.
+
 ## 3. What Mann-Whitney actually tests
 
 Rank all $N = n_1 + n_2$ values; $R_1$ is the rank sum of group 1

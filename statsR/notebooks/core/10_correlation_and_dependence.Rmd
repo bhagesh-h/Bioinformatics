@@ -101,6 +101,23 @@ cat(sprintf("coverage over 5000 repeats: %.3f\n", hits))
 truth 95% of the time. With $n = 20$ an observed $r = 0.8$ is compatible with
 anything from about 0.55 to 0.92.
 
+**What this cell does.** Draws 40 new samples of 20 pairs (true $r = 0.8$)
+and their Fisher-$z$ 95% intervals; intervals that miss the truth are red.
+**Output:** a figure.
+
+```{r fig_r_intervals}
+show_plot("r_intervals", function() {
+  plot(NA, xlim = c(1, 40), ylim = c(0, 1), xlab = "repeat", ylab = "r and 95% CI", main = "Asymmetric intervals, about 95% coverage")
+  for (k in 1:40) { r_ <- cor(mvn(20, 0.8))[1, 2]; ci <- fisher_ci(r_, 20); col <- if (ci[1] <= 0.8 & 0.8 <= ci[2]) COL["blue"] else COL["red"]
+    segments(k, ci[1], k, ci[2], col = col); points(k, r_, pch = 19, cex = 0.5, col = col) }
+  abline(h = 0.8, lty = 2)
+}, width = 7, height = 3.6)
+```
+
+**What you see.** The intervals are longer below $r$ than above it, because
+$r$ cannot exceed 1; about 1 in 20 misses 0.8. The Fisher $z$ transform is
+what makes them come out right.
+
 ## 3. Partial correlation: direct or indirect?
 
 (eqs. (10.5)-(10.6)):

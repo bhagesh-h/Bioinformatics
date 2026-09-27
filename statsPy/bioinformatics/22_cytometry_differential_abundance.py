@@ -107,6 +107,26 @@ show_table(pd.DataFrame({"donor": s_donor + 1, "stimulated": s_cond, "day": s_da
 # only 8 donors. Note how day and stimulation overlap: that will matter in
 # section 7.
 #
+# %% [markdown]
+# **What this cell does.** Draws the true population make-up of every sample
+# as stacked bars (the simulation's labels, before any clustering).
+# **Output:** a figure.
+
+# %%
+comp = np.array([np.bincount(ev_pop[ev_sample == i], minlength=5) for i in range(16)], float)
+comp /= comp.sum(1, keepdims=True)
+fig, ax = plt.subplots(figsize=(8, 3.4)); bottom = np.zeros(16)
+for c_, col in zip(range(5), ["blue", "purple", "green", "orange", "red"]):
+    ax.bar(range(16), comp[:, c_], bottom=bottom, color=COLORS[col], label=pops[c_]); bottom += comp[:, c_]
+ax.set_xticks(range(16), [f"D{d + 1}{'S' if c else 'R'}" for d, c in zip(s_donor, s_cond)], fontsize=7)
+ax.set_ylabel("share of events"); ax.legend(fontsize=7, ncol=5, loc="lower center", bbox_to_anchor=(0.5, 1.0))
+show(fig, "true_composition")
+
+# %% [markdown]
+# **What you see.** The green B cell band is thicker in every stimulated
+# sample (S) than in its donor's reference sample (R): the abundance change
+# the DA analysis of section 5 should find.
+#
 # ## 2. The arcsinh transformation
 #
 # Intensities span several decades and can be negative after compensation or

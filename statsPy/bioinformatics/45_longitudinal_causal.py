@@ -110,6 +110,24 @@ show_table(pd.DataFrame(fits, index=["effect of A0 (truth 1.0)", "effect of A1 (
 # $L_1$, leaving only its direct 0.2. Both answers are wrong, in different
 # directions.
 #
+# %% [markdown]
+# **What this cell does.** Draws the two regression estimates of each
+# treatment effect next to the truth (1.0). **Output:** a figure.
+
+# %%
+tabf = pd.DataFrame(fits, index=["A0", "A1"]).T
+fig, ax = plt.subplots(figsize=(6.5, 3.2)); xp = np.arange(2)
+for j, (lab, col) in enumerate(zip(tabf.index, ["orange", "purple"])):
+    ax.bar(xp + (j - 0.5) * 0.35, tabf.loc[lab], 0.35, color=COLORS[col], label=lab)
+ax.axhline(1.0, ls="--", color="black", label="truth"); ax.set_xticks(xp, ["effect of A0", "effect of A1"])
+ax.set_ylabel("estimate"); ax.legend(fontsize=8); ax.set_title("Each regression gets one effect wrong")
+show(fig, "two_regressions")
+
+# %% [markdown]
+# **What you see.** Ignoring $L_1$ biases the effect of $A_1$ upwards;
+# adjusting for $L_1$ cuts the effect of $A_0$ down to its direct part (0.2).
+# No single regression gets both right.
+#
 # ## 3. A marginal structural model fitted by weighting
 #
 # The MSM (eq. (45.2)) models the counterfactual mean under a treatment
@@ -199,6 +217,29 @@ show(fig, "weights")
 # the Aalen-Johansen [estimator](../../../glossary.md#estimator) generalises [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve). A [covariate](../../../glossary.md#covariate) that
 # changes state after baseline must enter as time-dependent (Applied 28b):
 # the same immortal-time logic applies.
+#
+# %% [markdown]
+# **What this cell does.** Draws a three-state model (healthy, relapse, death)
+# with the transition intensities $\lambda_{gh}$ on the arrows. **Output:** a
+# diagram.
+
+# %%
+fig, ax = plt.subplots(figsize=(6.5, 3))
+boxes = {"healthy": (0, 1), "relapse": (2, 1), "death": (1, 0)}
+for a, b, lab, (lx, ly) in [("healthy", "relapse", "lambda_HR", (1, 1.1)), ("healthy", "death", "lambda_HD", (0.2, 0.45)),
+                            ("relapse", "death", "lambda_RD", (1.8, 0.45))]:
+    ax.annotate("", xy=boxes[b], xytext=boxes[a], arrowprops=dict(arrowstyle="-|>", lw=1.5, shrinkA=25, shrinkB=25))
+    ax.text(lx, ly, lab, ha="center", fontsize=9, color=COLORS["red"])
+for k, (x, y_) in boxes.items():
+    ax.text(x, y_, k, ha="center", va="center", fontsize=11, bbox=dict(boxstyle="round", fc="white", ec=COLORS["blue"]))
+ax.set_xlim(-0.6, 2.6); ax.set_ylim(-0.4, 1.4); ax.axis("off"); ax.set_title("Multi-state model: a hazard for each arrow")
+show(fig, "multistate")
+
+# %% [markdown]
+# **What you see.** Each arrow has its own hazard. Competing risks is the
+# special case with no way back and death blocking relapse; the Aalen-Johansen
+# estimator turns the hazards into probabilities of being in each state over
+# time.
 #
 # # Problems
 #

@@ -102,6 +102,24 @@ cat("top PC1 genes, correlation PCA:", pc1_top(X2, TRUE), " <- group genes (1-30
 scaling lets the group signal lead. For log-expression, scaling is usually not
 done (variance is informative); for mixed units it must be.
 
+**What this cell does.** Draws the absolute PC1 loadings of every gene under
+covariance PCA and correlation PCA, with the five artificially inflated
+genes in red. **Output:** a two-panel figure.
+
+```{r fig_scaling}
+show_plot("scaling", function() {
+  par(mfrow = c(2, 1), mar = c(3, 4.5, 2.5, 1))
+  for (sc_ in c(FALSE, TRUE)) { ld <- abs(prcomp(X2, center = TRUE, scale. = sc_)$rotation[, 1])
+    barplot(ld, col = ifelse(seq_along(ld) %in% 51:55, COL["red"], COL["blue"]), border = NA, space = 0, ylab = "|loading|",
+            main = if (sc_) "correlation PCA: PC1 = the group genes" else "covariance PCA: PC1 = the 5 inflated genes", cex.main = 0.9) }
+}, width = 8, height = 4.6)
+```
+
+**What you see.** Without scaling, five genes measured on a 20-fold larger
+scale take over PC1 although they carry no biology; scaling each gene to SD
+1 lets the 30 group genes define PC1. Whether to scale is a decision about
+what counts as signal.
+
 ## 3. How many components?
 
 For pure noise with $p/n \to \gamma$, eigenvalues of the correlation matrix do

@@ -121,6 +121,30 @@ print("top PC1 genes, correlation PCA:", pc1_top(X2, True), " <- group genes (0-
 # scaling lets the group signal lead. For log-expression, scaling is usually not
 # done (variance is informative); for mixed units it must be.
 #
+# %% [markdown]
+# **What this cell does.** Draws the absolute PC1 loadings of every gene under
+# covariance PCA and correlation PCA, with the five artificially inflated
+# genes in red. **Output:** a two-panel figure.
+
+# %%
+def loadings(M, scale):
+    M = M - M.mean(0)
+    if scale:
+        M = M / M.std(0, ddof=1)
+    return np.abs(np.linalg.svd(M, full_matrices=False)[2][0])
+fig, axs = plt.subplots(2, 1, figsize=(8, 4.4), sharex=True)
+for ax, sc_, t in [(axs[0], False, "covariance PCA: PC1 = the 5 inflated genes"), (axs[1], True, "correlation PCA: PC1 = the group genes")]:
+    ld = loadings(X2, sc_); ax.bar(range(len(ld)), ld, color=[COLORS["red"] if 50 <= j < 55 else COLORS["blue"] for j in range(len(ld))], width=1.0)
+    ax.set_ylabel("|loading|"); ax.set_title(t, fontsize=10)
+axs[1].set_xlabel("gene")
+show(fig, "scaling")
+
+# %% [markdown]
+# **What you see.** Without scaling, five genes measured on a 20-fold larger
+# scale take over PC1 although they carry no biology; scaling each gene to SD
+# 1 lets the 30 group genes define PC1. Whether to scale is a decision about
+# what counts as signal.
+#
 # ## 3. How many components?
 #
 # For pure noise with $p/n \to \gamma$, eigenvalues of the correlation matrix do
