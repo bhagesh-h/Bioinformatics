@@ -36,24 +36,25 @@ each other. Open it locally, or publish it with GitHub Pages
 12. [Conventions used throughout](#12-conventions-used-throughout)
 13. [Using real public data](#13-using-real-public-data)
 14. [The interactive diagram](#14-the-interactive-diagram)
-15. [Troubleshooting](#15-troubleshooting)
-16. [Licence](#16-licence)
+15. [Using it as a Claude skill](#15-using-it-as-a-claude-skill)
+16. [Troubleshooting](#16-troubleshooting)
+17. [Licence](#17-licence)
 
 
 ## 1. What is in here
 
 | Component | Count | What it is |
 |---|---|---|
-| [`cheatsheet.md`](cheatsheet.md) | 1 reference card | Notation, 165 definitions and 392 key equations with their symbols explained, generated from `stats.md` and `glossary.md` by `tools/build_cheatsheet.py` |
-| `stats.md` | Part 0 + 46 topics, 402 numbered equations | The mathematical companion. **Part 0 starts from zero and assumes no maths at all**; Topics 1-46 are the full treatment. Every equation is followed by a "where" clause defining each symbol, and key terms link to the glossary |
-| [`glossary.md`](glossary.md) | 165 entries | Plain-language definitions with a formula, a worked example and (for many) a figure: variance, p-value, negative binomial, dispersion, pseudobulk, and the coding terms used in the modules |
+| [`cheatsheet.md`](cheatsheet.md) | 1 reference card | Notation, 206 definitions and 392 key equations with their symbols explained, generated from `stats.md` and `glossary.md` by `tools/build_cheatsheet.py` |
+| `stats.md` | Part 0 + 46 topics, 404 numbered equations | The mathematical companion. **Part 0 starts from zero and assumes no maths at all**; Topics 1-46 are the full treatment. Every equation is followed by a "where" clause defining each symbol, and key terms link to the glossary |
+| [`glossary.md`](glossary.md) | 206 entries | Plain-language definitions with a formula, a worked example and (for many) a figure: variance, p-value, negative binomial, dispersion, pseudobulk, and the coding terms used in the modules |
 | `statsPy/course.py`, `statsR/course.R` | 2 helper files | The small shared toolkit every module loads: `setup`, `show` / `show_plot` (draw a figure inline **and** save it), `show_table`, and the fill-in-the-blank machinery (`___`, `exercise`, `check`) |
 | `statsPy/foundations/`, `statsR/foundations/` | 6 modules each | Statistics from scratch for absolute beginners: variables, probability, distributions, standard errors, p-values, causal roles |
 | `statsPy/core/`, `statsR/core/` | 30 modules each | Statistical foundations, from study design to reproducibility, then modern multiple testing, measurement error, meta-analysis, conformal prediction and simulation design |
 | `statsPy/bioinformatics/`, `statsR/bioinformatics/` | 17 modules each | Applied analyses: RNA-seq, single-cell, methylation, GWAS, proteomics, microbiome, spatial, survival, enrichment, networks, trajectories, deconvolution, statistical genetics, omics design, longitudinal causal inference, interpretability |
 | `statsPy/exercises/`, `statsR/exercises/` | 4 exercises each | Integrative problem sets combining several topics, with full worked solutions |
 | `statsPy/notebooks/`, `statsR/notebooks/` | 57 each | **Executed** notebooks generated from every script: `.ipynb` with all tables and figures embedded; `.Rmd` plus a rendered R Notebook (`.nb.html`) |
-| `tools/` | 12 scripts | Test runners, solution checker, notebook builder, site builder, cross-reference generator, cheatsheet and figure builders, glossary linker, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](data/README.md)) |
+| `tools/` | 13 scripts | Test runners, solution checker, notebook builder, site builder, cross-reference generator, cheatsheet and figure builders, glossary linker, skill builder, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](data/README.md)) |
 | `docs/` | 1 page + figures | A single-page map of all 57 modules and their dependencies, for GitHub Pages; `docs/figures/` holds the 96 figures used in `stats.md` and `glossary.md` (built by `tools/build_figures.py`) |
 | `env/`, `docker/` | - | Pinned environment manifests and Dockerfiles |
 
@@ -126,6 +127,10 @@ runr  statsR/core/08_multiple_testing.R
 +-- cheatsheet.md                  <- generated reference card
 +-- CURRICULUM.md                  <- the decision-centred syllabus this grew from
 |
++-- skills/bioinformatics-statistics/  <- the course as an importable Claude skill (generated, see 15)
++-- dist/bioinformatics-statistics.skill  <- the same, zipped for upload
++-- skill_src/                     <- hand-written skill sources: SKILL.md, tested toolkit
+|
 +-- statsPy/                       -- PYTHON TRACK --------------------------
 |   +-- foundations/               6 beginner modules       (F1 ... F6)
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
@@ -165,6 +170,7 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- build_cheatsheet.py        regenerate cheatsheet.md
 |   +-- build_figures.py           regenerate docs/figures/ (with an overlap check)
 |   +-- link_glossary.py           link glossary terms in stats.md
+|   +-- build_skill.py             regenerate the Claude skill and dist/*.skill
 |   +-- fetch_data.py              optional: fetch the real public datasets
 |   \-- check_docs.py              fast consistency checks, no Docker needed
 |
@@ -206,7 +212,7 @@ they are read after the core track. The order is in
 ## 5. The four kinds of file
 
 **1. `stats.md` - the mathematics.** Part 0 (statistics from zero, no maths
-assumed) plus 46 topics, 402 numbered equations in total (each followed by a
+assumed) plus 46 topics, 404 numbered equations in total (each followed by a
 definition of every symbol in it), 54 topic figures, a
 notation table, three appendices (a distribution reference sheet, the
 identities worth memorising, and a symbol-to-code dictionary showing the same
@@ -662,7 +668,64 @@ line out of each `statsPy/**/*.py` header and rewrites `docs/index.html` from
 `docs/_template.html`. It uses only the standard library.
 
 
-## 15. Troubleshooting
+## 15. Using it as a Claude skill
+
+The whole course is also packaged as an Agent Skill, so that Claude can answer
+bioinformatics statistics questions from this material: the unit of
+replication, choosing and checking a model, DE and pseudobulk, multiple
+testing, power, batch effects, GWAS and fine-mapping, compositional data,
+survival, prediction and leakage, causal inference, and reviewing an analysis.
+
+| Path | What it is |
+|---|---|
+| `skills/bioinformatics-statistics/` | the skill folder, ready to copy |
+| `dist/bioinformatics-statistics.skill` | the same folder zipped, for upload |
+| `skill_src/` | its hand-written sources: `SKILL.md` and the tested toolkit |
+| `tools/build_skill.py` | regenerates the skill folder from the sources and the course |
+
+Inside the skill:
+
+| Part | Contents |
+|---|---|
+| `SKILL.md` | the analysis checklist Claude follows, and a router from question to topic |
+| `references/stats/` | `stats.md` split into one file per Part 0 section, topic and appendix, so only the relevant topic is loaded |
+| `references/decision-rules.md` | the "Decision rules" of all 46 topics in one list |
+| `references/glossary.md`, `references/cheatsheet.md` | every definition and every numbered equation |
+| `examples/python/`, `examples/r/` | all 57 module scripts in each language |
+| `scripts/biostat_toolkit.py`, `scripts/biostat_toolkit.R` | about 50 small functions (BH, q-values, size factors, NB GLM, pseudobulk, CLR, PERMANOVA, Moran's I, fine-mapping, Kaplan-Meier, IPTW, meta-analysis, conformal, ...), each citing its equation, with self-tests |
+
+**Install it.**
+
+* *Claude Code*, for yourself on every project:
+  `cp -r skills/bioinformatics-statistics ~/.claude/skills/`
+* *Claude Code*, for one project only: copy it into that project's
+  `.claude/skills/` directory.
+* *Claude apps (claude.ai, desktop)*: Settings, Capabilities, Skills, upload
+  `dist/bioinformatics-statistics.skill`.
+
+The skill is then used automatically when a question matches its description;
+you can also ask for it by name.
+
+**Rebuild it** after editing `stats.md`, `glossary.md`, a module, or anything in
+`skill_src/`:
+
+```bash
+python3 tools/build_skill.py          # regenerate the folder and dist/*.skill
+python3 tools/build_skill.py --eqs    # also list every equation the toolkit cites
+
+# run the toolkit self-tests
+docker run --rm -v "$PWD":/work -w /work learn-stats-py:1.0 \
+    python skills/bioinformatics-statistics/scripts/biostat_toolkit.py
+docker run --rm -v "$PWD":/work -w /work learn-stats-r:1.0 \
+    Rscript skills/bioinformatics-statistics/scripts/biostat_toolkit.R
+```
+
+The builder fails if any link or anchor inside the skill does not resolve, or
+if the toolkit cites an equation number that `stats.md` does not have. It uses
+only the Python standard library.
+
+
+## 16. Troubleshooting
 
 **`docker: permission denied`**: your user is not in the `docker` group. Use
 `sudo`, or add yourself: `sudo usermod -aG docker $USER` and log out and back
@@ -691,7 +754,7 @@ package set.
 parameter. The narration was written against the committed seeds.
 
 
-## 16. Licence
+## 17. Licence
 
 This project is released under the **GNU General Public License, version 3**.
 The full text is in [`LICENSE`](LICENSE).
