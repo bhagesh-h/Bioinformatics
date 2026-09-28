@@ -5,133 +5,189 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Statistics for Bioinformatics</title>
 <meta name="description" content="A runnable statistics curriculum for biological data, in R and Python. Every module is a script you can run.">
+<link rel="icon" type="image/png" href="logo/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@300;400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
+/* A photocopy: white paper, black toner, nothing else. Grey appears only
+   where a copier would make it (uneven toner, specks, streaks, edge shadow). */
 :root{
-  --paper:#f4f1e8; --paper2:#efebe0; --fg:#22211d; --muted:#6a675e;
-  --line:#d6d0c0; --panel:#faf8f2;
-  --foundations:#2f6f7e; --core:#31527c; --bioinformatics:#8d5230; --exercises:#4f6435;
-  --grain:.055;
-}
-:root[data-theme="dark"]{
-  --paper:#171714; --paper2:#131310; --fg:#e8e6df; --muted:#9a968b;
-  --line:#33322c; --panel:#1d1d19;
-  --foundations:#6fb3c4; --core:#7aa3d8; --bioinformatics:#d59468; --exercises:#9dbd6e;
-  --grain:.05;
+  --paper:#fcfcf9; --ink:#141414; --ink2:#3c3c3a; --grey:#7c7c78; --rule:#1d1d1b;
+  --hair:rgba(20,20,20,.28);
+  /* tracks are told apart by pattern, not colour (see .dot and the SVG defs) */
+  --foundations:#141414; --core:#141414; --bioinformatics:#141414; --exercises:#141414;
+  color-scheme:light;
 }
 
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  color:var(--fg);
+  color:var(--ink);
   background-color:var(--paper);
-  background-image:
-    radial-gradient(ellipse at 22% 8%, var(--panel) 0%, rgba(0,0,0,0) 55%),
-    linear-gradient(176deg, var(--paper) 0%, var(--paper2) 100%);
-  font-family:'Ubuntu',system-ui,sans-serif; font-weight:400;
-  line-height:1.55; -webkit-font-smoothing:antialiased;
-  min-height:100vh;
+  /* uneven toner density: large, faint grey mottling */
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='900'%20height='900'%3E%3Cfilter%20id='m'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.006'%20numOctaves='3'%20seed='4'/%3E%3CfeColorMatrix%20type='matrix'%20values='0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%20-0.16%200.085'/%3E%3C/filter%3E%3Crect%20width='900'%20height='900'%20filter='url(%23m)'/%3E%3C/svg%3E");
+  font-family:'Courier Prime','Courier New',ui-monospace,monospace;
+  line-height:1.55; min-height:100vh;
+  text-shadow:0 0 .45px rgba(0,0,0,.5);           /* toner bleed */
 }
-/* Paper grain. A fixed overlay so it never tiles visibly while scrolling. */
+
+/* Toner specks, drum streaks and the grey band a copier leaves at the edges.
+   Fixed on top of everything, like marks on the copy itself. */
 body::before{
-  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='180'%20height='180'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.82'%20numOctaves='4'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%3C/filter%3E%3Crect%20width='180'%20height='180'%20filter='url%28%23n%29'%20opacity='0.4'/%3E%3C/svg%3E");
-  opacity:var(--grain); mix-blend-mode:multiply;
+  content:""; position:fixed; inset:0; z-index:5; pointer-events:none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='420'%20height='420'%3E%3Cfilter%20id='s'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.68'%20numOctaves='2'%20seed='11'/%3E%3CfeColorMatrix%20type='matrix'%20values='0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%2030%20-23.4'/%3E%3C/filter%3E%3Crect%20width='420'%20height='420'%20filter='url(%23s)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg,
+      transparent 0 12.6%, rgba(0,0,0,.045) 12.6% 12.75%, transparent 12.75% 41.2%,
+      rgba(0,0,0,.03) 41.2% 41.3%, transparent 41.3% 77.9%,
+      rgba(0,0,0,.05) 77.9% 78.02%, transparent 78.02%),
+    linear-gradient(90deg, rgba(0,0,0,.16), rgba(0,0,0,.05) 1.1%, transparent 2.6%,
+      transparent 97.6%, rgba(0,0,0,.06) 99%, rgba(0,0,0,.14)),
+    linear-gradient(180deg, rgba(0,0,0,.08), transparent 1.6%);
+  mix-blend-mode:multiply; opacity:.9;
 }
-:root[data-theme="dark"] body::before{ mix-blend-mode:screen }
+/* One pass of the scan light when the page opens. */
+body::after{
+  content:""; position:fixed; left:0; right:0; top:-30vh; height:26vh; z-index:6;
+  pointer-events:none;
+  background:linear-gradient(180deg, transparent, rgba(255,255,255,.0) 20%,
+    rgba(210,214,206,.55) 50%, rgba(255,255,255,0) 80%, transparent);
+  mix-blend-mode:multiply; animation:scan 1.5s cubic-bezier(.45,.05,.55,.95) .15s 1 both;
+}
+@keyframes scan{ from{transform:translateY(0)} to{transform:translateY(140vh)} }
+@media (prefers-reduced-motion:reduce){ body::after{display:none} }
+
 .wrap{position:relative; z-index:1; max-width:1860px; margin:0 auto;
-  padding:0 clamp(18px,2.6vw,44px)}
+  padding:0 clamp(16px,2.6vw,44px)}
 
-header{padding:54px 0 22px}
-h1{font-size:clamp(28px,3.6vw,44px); font-weight:500; letter-spacing:-.022em; margin:0 0 16px}
-.lede{font-size:clamp(15px,1.28vw,19px); color:var(--muted); margin:0; font-weight:300;
-  max-width:none; text-wrap:balance}
-.lede strong{color:var(--fg); font-weight:500}
-.meta{font-size:13.5px; color:var(--muted); margin-top:16px; font-weight:300}
-.meta code{font-family:'Ubuntu Mono',monospace}
-
-.bar{display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center;
-  padding:15px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
-  margin-top:26px}
-.key{display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--muted);
-  background:none; border:0; padding:0; cursor:pointer; font-family:inherit}
-.key:hover{color:var(--fg)}
-.key[aria-pressed="false"]{opacity:.35}
-.dot{width:10px; height:10px; border-radius:2px; display:inline-block}
-.spacer{flex:1}
-.toggle{font-size:13px; color:var(--muted); display:inline-flex; gap:7px; align-items:center;
-  cursor:pointer}
-
-/* Diagram on the left, explanation on the right. */
-.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(300px,23vw,400px);
-  gap:clamp(24px,2.4vw,46px); align-items:start; padding:24px 0 80px}
-.stage{position:relative; overflow-x:auto; min-width:0}
-svg{display:block; width:100%; height:auto}
-
-.node rect{fill:var(--panel); stroke:var(--line); stroke-width:1; rx:4;
-  transition:stroke .12s, opacity .12s}
-.node text{font-size:12.5px; fill:var(--fg)}
-.node .k{font-family:'Ubuntu Mono',monospace; font-size:11.5px; fill:var(--muted)}
-.node{cursor:pointer}
-.node:hover rect{stroke:currentColor; stroke-width:1.8}
-.edge{fill:none; stroke:var(--line); stroke-width:1}
-.edge.order{stroke-dasharray:2 4}
-.dim{opacity:.13}
-.on rect{stroke:currentColor; stroke-width:1.8}
-.edge.on{stroke:currentColor; stroke-width:1.7; stroke-dasharray:none; opacity:1}
-.colhead{font-size:11px; letter-spacing:.09em; text-transform:uppercase; fill:var(--muted);
-  font-weight:500}
-
-.detail{position:sticky; top:22px; border-left:1px solid var(--line);
-  padding:2px 0 0 clamp(18px,1.6vw,28px); min-height:220px}
-.detail h2{font-size:17.5px; font-weight:500; margin:0 0 4px; line-height:1.3}
-.detail .t{font-size:12.5px; color:var(--muted); font-family:'Ubuntu Mono',monospace;
-  margin-bottom:12px}
-.detail p{margin:0 0 16px; color:var(--muted); font-weight:300; font-size:14.5px}
-.detail .files{font-family:'Ubuntu Mono',monospace; font-size:12.5px; color:var(--muted);
-  line-height:1.9; word-break:break-all}
-.detail .rel{margin-top:16px; font-size:13px}
-.detail .rel > div{margin-bottom:14px}
-.detail .rel b{font-weight:500; display:block; margin-bottom:4px; font-size:11px;
-  letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
-.detail .rel span{display:block; color:var(--muted); font-weight:300; line-height:1.5}
-.hint{color:var(--muted); font-weight:300; font-size:14.5px}
-
-@media (max-width:1040px){
-  .layout{grid-template-columns:1fr; gap:26px}
-  .detail{position:static; border-left:0; border-top:1px solid var(--line);
-    padding:20px 0 0}
-  .lede{text-wrap:pretty}
-}
-@media (max-width:640px){ header{padding:34px 0 16px} }
-.head{display:flex; justify-content:space-between; align-items:flex-start;
-  gap:14px 32px; flex-wrap:wrap}
-.head h1{margin-bottom:0}
-.links{display:flex; gap:20px; align-items:center; flex-wrap:wrap; padding-top:12px}
-.links a{display:inline-flex; align-items:center; gap:7px; color:var(--muted);
-  text-decoration:none; font-size:13.5px; border-bottom:1px solid transparent;
-  transition:color .12s, border-color .12s}
-.links a:hover, .links a:focus-visible{color:var(--fg); border-bottom-color:var(--line)}
+/* ---------------------------------------------------------------- header */
+header{padding:46px 0 18px}
+.head{display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:18px 30px;
+  align-items:center}
+.logo{width:clamp(96px,9vw,138px); height:auto; display:block;
+  transform:rotate(-2.2deg); mix-blend-mode:multiply;
+  filter:contrast(1.08)}
+h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
+  font-size:clamp(30px,4.2vw,58px); line-height:1.02; letter-spacing:-.01em;
+  margin:0; filter:url(#rough)}
+.sub{font-size:clamp(14px,1.1vw,16px); color:var(--ink2); margin:10px 0 0;
+  letter-spacing:.02em}
+.stamp{display:inline-block; margin-top:14px; padding:4px 10px 3px;
+  border:2px solid var(--ink); border-radius:3px;
+  font-family:'Special Elite',monospace; font-size:13px; letter-spacing:.14em;
+  text-transform:uppercase; white-space:nowrap; transform:rotate(-2.5deg); opacity:.88;
+  filter:url(#rough)}
+.links{display:flex; flex-direction:column; gap:8px; align-items:flex-end;
+  align-self:start; padding-top:6px}
+.links a{display:inline-flex; align-items:center; gap:8px; color:var(--ink);
+  text-decoration:none; font-size:14px; border-bottom:1px solid transparent}
+.links a:hover, .links a:focus-visible{border-bottom-color:var(--ink)}
 .links svg{width:15px; height:15px; fill:currentColor; flex:none}
-header .lede{margin-top:16px}
+
+.lede{font-size:clamp(15px,1.2vw,18px); margin:26px 0 0; max-width:88ch;
+  text-wrap:pretty}
+.lede strong{font-weight:700}
+.meta{font-size:13.5px; color:var(--ink2); margin-top:10px}
+.meta code{font-family:inherit; background:rgba(0,0,0,.07); padding:0 4px}
+
+/* ---------------------------------------------------------------- legend bar */
+.bar{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center;
+  padding:12px 0; border-top:2px solid var(--rule); border-bottom:1px solid var(--rule);
+  margin-top:24px}
+.key{display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--ink);
+  background:none; border:0; padding:2px 0; cursor:pointer; font-family:inherit;
+  text-shadow:inherit}
+.key:hover{text-decoration:underline; text-underline-offset:3px}
+.key[aria-pressed="false"]{opacity:.3; text-decoration:line-through}
+.dot{width:14px; height:14px; display:inline-block; border:1.3px solid var(--ink)}
+.dot.foundations{background:var(--ink)}
+.dot.core{background:#8a8a86}
+.dot.bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
+.dot.exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
+.spacer{flex:1}
+.toggle{font-size:14px; display:inline-flex; gap:8px; align-items:center; cursor:pointer}
+.toggle input{accent-color:#141414; width:15px; height:15px; margin:0}
+
+/* ---------------------------------------------------------------- diagram */
+.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,21vw,370px);
+  gap:clamp(24px,2.4vw,46px); align-items:start; padding:26px 0 70px}
+.stage{position:relative; overflow-x:auto; min-width:0}
+svg#g{display:block; width:100%; height:auto}
+
+.node rect.box{fill:#fff; stroke:var(--ink); stroke-width:1}
+.node text{font-family:'Courier Prime',monospace; font-size:11.5px; fill:var(--ink)}
+.node .k{font-weight:700; font-size:11px; fill:var(--ink2)}
+.node{cursor:pointer}
+.node:hover rect.box, .node:focus-visible rect.box{stroke-width:2.4}
+.node:focus{outline:none}
+.edge{fill:none; stroke:var(--ink); stroke-width:1; opacity:.34}
+.edge.order{stroke-dasharray:3 4}
+.dim{opacity:.1}
+.on rect.box{stroke-width:2.4}
+.edge.on{stroke-width:1.7; stroke-dasharray:none; opacity:.95}
+.colhead{font-family:'Special Elite',monospace; font-size:14px; letter-spacing:.12em;
+  text-transform:uppercase; fill:var(--ink)}
+
+/* the explanation: a typed card taped onto the page */
+.detail{position:sticky; top:26px; background:#fff; border:1px solid var(--ink);
+  padding:26px clamp(18px,1.6vw,26px) 20px; min-height:220px;
+  box-shadow:3px 3px 0 rgba(0,0,0,.13); transform:rotate(.35deg)}
+.detail::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
+  margin-left:-48px; background:rgba(120,120,116,.28); transform:rotate(-2deg);
+  border-left:1px dashed rgba(0,0,0,.18); border-right:1px dashed rgba(0,0,0,.18)}
+.detail h2{font-family:'Special Elite',monospace; font-weight:400; font-size:19px;
+  margin:0 0 6px; line-height:1.25}
+.detail .t{font-size:13px; color:var(--ink2); margin-bottom:12px;
+  border-bottom:1px dashed var(--hair); padding-bottom:10px}
+.detail p{margin:0 0 16px; font-size:14.5px}
+.detail .files{font-size:13px; color:var(--ink2); line-height:1.8; word-break:break-all}
+.detail .rel{margin-top:16px; font-size:13.5px}
+.detail .rel > div{margin-bottom:14px}
+.detail .rel b{font-family:'Special Elite',monospace; font-weight:400; display:block;
+  margin-bottom:4px; font-size:12.5px; letter-spacing:.12em; text-transform:uppercase}
+.detail .rel span{display:block; color:var(--ink2); line-height:1.5}
+.hint{font-size:14.5px; margin:0}
 
 footer{display:flex; justify-content:space-between; align-items:center; gap:16px;
-  flex-wrap:wrap; border-top:1px solid var(--line); padding:20px 0 56px;
-  font-size:13px; color:var(--muted); font-weight:300}
-footer a{color:var(--muted); text-decoration:none; border-bottom:1px solid var(--line)}
-footer a:hover{color:var(--fg)}
-@media (max-width:640px){ .links{gap:16px} }
+  flex-wrap:wrap; border-top:2px solid var(--rule); padding:18px 0 56px;
+  font-size:13.5px; color:var(--ink2)}
+footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
+.pageno{font-family:'Special Elite',monospace; letter-spacing:.1em}
 
+@media (max-width:1040px){
+  .layout{grid-template-columns:1fr; gap:30px}
+  .detail{position:relative; top:0; transform:none}
+}
+@media (max-width:720px){
+  header{padding:28px 0 14px}
+  .head{grid-template-columns:auto minmax(0,1fr)}
+  .links{grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:center;
+    gap:8px 18px; padding-top:0}
+}
 </style>
 </head>
 <body>
+
+<!-- Rough toner edges for the display type. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="rough" x="-2%" y="-10%" width="104%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
 <div class="wrap">
 
 <header>
   <div class="head">
-    <h1>Statistics for Bioinformatics</h1>
+    <img class="logo" src="logo/logo-photocopy.png" width="138" height="138"
+         alt="Bioinformatics logo: an engraved drawing of a cell on a hexagon">
+    <div>
+      <h1>Statistics for Bioinformatics</h1>
+      <p class="sub">a runnable curriculum, in R and Python</p>
+      <span class="stamp" id="stamp">Copy / all modules</span>
+    </div>
     <nav class="links" aria-label="Project and author links">
       <a href="https://github.com/bhagesh-h/Bioinformatics/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>GitHub</title><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Repository</a>
       <a href="https://github.com/bhagesh-h/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>GitHub</title><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>bhagesh-h</a>
@@ -142,21 +198,21 @@ footer a:hover{color:var(--fg)}
      where every claim is demonstrated by a script you can run. Each module simulates data from
      a known truth, does the wrong thing first, measures how wrong it is, then does it properly
      and measures that too.</p>
-  <p class="meta">46 modules per language. Every node below exists twice, once as
-     <code>.py</code> and once as <code>.R</code>.</p>
+  <p class="meta" id="meta">Every node below exists twice, once as <code>.py</code> and once as
+     <code>.R</code>, each with an executed notebook.</p>
 </header>
 
 <div class="bar" id="bar">
-  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot" style="background:var(--foundations)"></span>Foundations</button>
-  <button class="key" data-track="core" aria-pressed="true"><span class="dot" style="background:var(--core)"></span>Core</button>
-  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot" style="background:var(--bioinformatics)"></span>Applied</button>
-  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot" style="background:var(--exercises)"></span>Exercises</button>
+  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot foundations"></span>Foundations</button>
+  <button class="key" data-track="core" aria-pressed="true"><span class="dot core"></span>Core</button>
+  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot bioinformatics"></span>Applied</button>
+  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot exercises"></span>Exercises</button>
   <span class="spacer"></span>
   <label class="toggle"><input type="checkbox" id="showOrder" checked> reading order</label>
 </div>
 
 <div class="layout">
-  <div class="stage"><svg id="g" role="img" aria-label="Dependency diagram of the 46 modules"></svg></div>
+  <div class="stage"><svg id="g" role="img" aria-label="Dependency diagram of the course modules"></svg></div>
   <aside class="detail" id="detail">
     <p class="hint">Point at a module to trace what it needs and what needs it. Click to keep it selected.</p>
   </aside>
@@ -164,6 +220,7 @@ footer a:hover{color:var(--fg)}
 
 <footer>
   <span>Released under the GNU General Public License v3.0.</span>
+  <span class="pageno">- 1 -</span>
   <a href="https://github.com/bhagesh-h/Bioinformatics/" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
 </footer>
 
@@ -172,7 +229,12 @@ footer a:hover{color:var(--fg)}
 const DATA = __DATA__;
 const TRACKS = ["foundations","core","bioinformatics","exercises"];
 const LABEL  = {foundations:"Foundations", core:"Core", bioinformatics:"Applied", exercises:"Exercises"};
-const NW = 244, NH = 30, GAPY = 8, COLGAP = 46, TOP = 34;
+const NW = 262, NH = 30, GAPY = 8, COLGAP = 46, TOP = 36, TICK = 7;
+
+// counts in the header come from the data, so they cannot go stale
+const nMod = DATA.nodes.length;
+document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
+document.getElementById("g").setAttribute("aria-label", `Dependency diagram of the ${nMod} modules`);
 
 const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
 const up = {}, down = {};
@@ -194,7 +256,7 @@ const svg = document.getElementById("g");
 // to start left of zero or the foundations chain is clipped at the edge.
 const PAD = 38;
 svg.setAttribute("viewBox", `${-PAD} 0 ${W + PAD} ${H}`);
-svg.setAttribute("style", `min-width:${Math.round((W + PAD) * 0.82)}px`);
+svg.setAttribute("style", `min-width:${Math.round((W + PAD) * 0.8)}px`);
 
 function path(e) {
   const a = pos[e.from], b = pos[e.to];
@@ -207,9 +269,15 @@ function path(e) {
   return `M${ax} ${ay} C${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`;
 }
 
-let svgHTML = "";
+// Track patterns: solid, grey, hatched, dotted (the same as the legend).
+let svgHTML = `<defs>
+  <pattern id="p-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
+  <pattern id="p-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
+  <pattern id="p-bioinformatics" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.7" height="4.2" fill="#141414"/></pattern>
+  <pattern id="p-exercises" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><circle cx="2.2" cy="2.2" r="1.15" fill="#141414"/></pattern>
+</defs>`;
 TRACKS.forEach((t, ci) => {
-  svgHTML += `<text class="colhead" x="${ci * (NW + COLGAP)}" y="14">${LABEL[t]}</text>`;
+  svgHTML += `<text class="colhead" x="${ci * (NW + COLGAP)}" y="16">${LABEL[t]}</text>`;
 });
 DATA.edges.forEach((e, i) => {
   svgHTML += `<path class="edge ${e.kind}" id="e${i}" d="${path(e)}"
@@ -217,13 +285,13 @@ DATA.edges.forEach((e, i) => {
 });
 DATA.nodes.forEach(n => {
   const p = pos[n.id];
-  const t = n.title.length > 30 ? n.title.slice(0, 29) + "..." : n.title;
+  const t = n.title.length > 28 ? n.title.slice(0, 27) + "..." : n.title;
   svgHTML += `<g class="node" id="n-${n.id}" data-id="${n.id}" tabindex="0"
-       style="color:var(--${n.track})" transform="translate(${p.x},${p.y})">
-     <rect width="${NW}" height="${NH}"></rect>
-     <rect class="tick" width="3" height="${NH}" fill="currentColor" stroke="none"></rect>
-     <text class="k" x="14" y="${NH / 2 + 4}">${n.key}</text>
-     <text x="46" y="${NH / 2 + 4}">${t}</text>
+       transform="translate(${p.x},${p.y})">
+     <rect class="box" width="${NW}" height="${NH}"></rect>
+     <rect x=".5" y=".5" width="${TICK}" height="${NH - 1}" fill="url(#p-${n.track})"></rect>
+     <text class="k" x="${TICK + 8}" y="${NH / 2 + 4}">${n.key}</text>
+     <text x="${TICK + 41}" y="${NH / 2 + 4}">${t}</text>
    </g>`;
 });
 svg.innerHTML = svgHTML;

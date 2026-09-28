@@ -40,7 +40,7 @@ skill, and troubleshooting.
 | `statsPy/bioinformatics/`, `statsR/bioinformatics/` | 17 modules each | Applied analyses: RNA-seq, single-cell, methylation, GWAS, proteomics, microbiome, spatial, survival, enrichment, networks, trajectories, deconvolution, statistical genetics, omics design, longitudinal causal inference, interpretability |
 | `statsPy/exercises/`, `statsR/exercises/` | 4 exercises each | Integrative problem sets combining several topics, with full worked solutions |
 | `statsPy/notebooks/`, `statsR/notebooks/` | 57 each | **Executed** notebooks generated from every script: `.ipynb` with all tables and figures embedded; `.Rmd` plus a rendered R Notebook (`.nb.html`) |
-| `tools/` | 13 scripts | Test runners, solution checker, notebook builder, site builder, cross-reference generator, cheatsheet and figure builders, glossary linker, skill builder, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](../data/README.md)) |
+| `tools/` | 14 scripts | Test runners, solution checker, notebook builder, site and logo builders, cross-reference generator, cheatsheet and figure builders, glossary linker, skill builder, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](../data/README.md)) |
 | `docs/` | 1 page + figures | A single-page map of all 57 modules and their dependencies, for GitHub Pages; `docs/figures/` holds the 96 figures used in `stats.md` and `glossary.md` (built by `tools/build_figures.py`) |
 | `env/`, `docker/` | - | Pinned environment manifests and Dockerfiles |
 
@@ -220,6 +220,7 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- uncomment_solutions.py     helper used by check_solutions.sh
 |   +-- build_notebooks.sh         regenerate all notebooks from the scripts
 |   +-- build_site.py              regenerate docs/index.html from the headers
+|   +-- build_logo.py              make the photocopied web logo and favicon
 |   +-- build_crossref.py          regenerate the module tables in stats.md
 |   +-- build_cheatsheet.py        regenerate cheatsheet.md
 |   +-- build_figures.py           regenerate docs/figures/ (with an overlap check)
@@ -232,6 +233,7 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- GUIDE.md                   <- this guide
 |   +-- index.html                 the module map (GitHub Pages entry point)
 |   +-- _template.html             its source, with the data injected
+|   +-- logo/                      the logo, its photocopied web copy and favicon
 |   \-- figures/                   figures for stats.md and glossary.md
 |
 +-- data/
