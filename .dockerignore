@@ -1,0 +1,4 @@
+# The Dockerfiles copy only the environment manifests, so send nothing else to
+# the Docker build (results/, notebooks and .git would only slow it down).
+*
+!env/

@@ -1353,10 +1353,11 @@ it into something you can run.
 |---|---|
 | `stats.md` | the **mathematics**: Part 0 (statistics from zero, no prerequisites) plus 35 topics matching the ones below, 305 numbered equations, a notation table, and appendices |
 | `statsPy/`, `statsR/` | the **code**: 46 modules per language (6 foundations, 25 core, 11 applied, 4 integrative exercises), each demonstrating a topic on simulated data with a known truth |
-| `README.md` | **how to run everything**, in Docker, with nothing installed locally |
+| `README.md` | **how to start**: one command opens the notebooks, with nothing installed locally but Docker |
+| `docs/GUIDE.md` | **how to run everything else**: scripts, tests, notebooks, environment |
 
 The numbering is shared. Topic *n* below corresponds to equations `(n.x)` in
-`stats.md`; the module map in `README.md` names the script for each topic.
+`stats.md`; the module map in `docs/GUIDE.md` names the script for each topic.
 
 Every module is built the same way: it performs the naive analysis first,
 measures how wrong it is against the simulated truth, then does it correctly
@@ -1367,7 +1368,8 @@ signal, because a method that cannot return "nothing" on noise is not usable.
 
 ```
 stats.md                  the mathematical companion (Part 0 + Topics 1-35)
-README.md                 how to build, run, learn and test
+README.md                 one command to the notebooks (start.sh)
+docs/GUIDE.md             how to build, run, learn and test
 statsPy/  statsR/         foundations/ (F1-F6), core/ (00-24),
                           bioinformatics/ (30-40), exercises/ (E1-E4),
                           notebooks/ (generated)

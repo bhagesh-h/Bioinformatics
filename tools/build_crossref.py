@@ -191,7 +191,7 @@ def main():
     touched = []
     if rewrite_topic_module_lines(tops, mods):
         touched.append("stats.md:**Module:** lines")
-    for path in ("stats.md", "README.md"):
+    for path in ("stats.md", "docs/GUIDE.md"):
         for name, body in blocks.items():
             if splice(path, name, body):
                 touched.append(f"{path}:{name}")

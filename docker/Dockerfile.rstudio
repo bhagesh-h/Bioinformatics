@@ -1,0 +1,27 @@
+# =============================================================================
+# RStudio in the browser, for working through the R notebooks interactively.
+#
+# This is a thin layer on top of the tested R image: same R, same packages,
+# plus RStudio Server. `bash start.sh r` builds and starts it for you; by hand:
+#
+#     docker build -f docker/Dockerfile.rstudio -t learn-stats-rstudio:1.0 docker/
+#
+# The build context is docker/ (only rstudio-prefs.json is copied), so the
+# build is quick once learn-stats-r:1.0 exists.
+# =============================================================================
+FROM learn-stats-r:1.0
+
+# install_rstudio.sh ships with every rocker image. It installs RStudio Server
+# and the s6 init system, and creates the login user "rstudio". The version is
+# pinned so a rebuild gives the same editor; R and its packages come from the
+# base image and do not change.
+ENV DEFAULT_USER=rstudio \
+    RSTUDIO_VERSION=2026.09.0+174
+RUN /rocker_scripts/install_rstudio.sh
+
+# Site-wide RStudio preferences: open in the R notebooks folder and never
+# save or restore a workspace (every notebook starts from a clean session).
+COPY rstudio-prefs.json /etc/rstudio/rstudio-prefs.json
+
+EXPOSE 8787
+CMD ["/init"]

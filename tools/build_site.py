@@ -134,7 +134,7 @@ def collect():
                   for a, b in zip(seq, seq[1:])]
     # Cross-track reading order: finish the beginner track before core, and
     # the whole core track before the applied one. Within a track, the file
-    # order IS the reading order (see README section 6), because the numbers
+    # order IS the reading order (see docs/GUIDE.md section 7), because the numbers
     # were chosen so that sorting them gives the teaching sequence.
     for a, b in [("F6_connecting_variables", "01_study_design_and_estimands"),
                  ("40_simulation_and_benchmarking",

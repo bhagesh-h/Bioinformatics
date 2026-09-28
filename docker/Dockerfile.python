@@ -8,9 +8,8 @@
 #     docker run --rm -v "$PWD":/work -w /work learn-stats-py:1.0 \
 #         python statsPy/core/01_study_design_and_estimands.py
 #
-# Run JupyterLab:
-#     docker run --rm -p 8888:8888 -v "$PWD":/work -w /work learn-stats-py:1.0 \
-#         jupyter lab --ip=0.0.0.0 --no-browser --allow-root
+# Run JupyterLab: `bash start.sh` from the repository root does it for you
+# (local-only address, random token, opens the browser); see docs/GUIDE.md.
 # =============================================================================
 FROM python:3.12-slim
 

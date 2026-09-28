@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = ["README.md", "stats.md", "CURRICULUM.md", "data/README.md", "cheatsheet.md",
+DOCS = ["README.md", "docs/GUIDE.md", "stats.md", "CURRICULUM.md", "data/README.md", "cheatsheet.md",
         "glossary.md"]
 fail = []
 
@@ -98,8 +98,8 @@ def check_site():
 
 
 def check_crossref():
-    """stats.md and README tables must match tools/build_crossref.py output."""
-    paths = [os.path.join(ROOT, p) for p in ("stats.md", "README.md")]
+    """stats.md and docs/GUIDE.md tables must match tools/build_crossref.py output."""
+    paths = [os.path.join(ROOT, p) for p in ("stats.md", "docs/GUIDE.md")]
     before = {p: open(p, encoding="utf-8").read() for p in paths}
     subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_crossref.py")],
                    check=True, capture_output=True)
