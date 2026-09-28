@@ -63,63 +63,112 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .meta{font-size:13.5px; color:var(--ink2); margin-top:10px}
 .meta code{font-family:inherit; background:rgba(0,0,0,.07); padding:0 4px}
 
-/* ---------------------------------------------------------------- legend bar */
-.bar{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center;
+/* ---------------------------------------------------------------- controls */
+.bar{display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center;
   padding:12px 0; border-top:2px solid var(--rule); border-bottom:1px solid var(--rule);
   margin-top:24px}
 .key{display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--ink);
-  background:none; border:0; padding:2px 0; cursor:pointer; font-family:inherit;
-}
+  background:none; border:0; padding:2px 0; cursor:pointer; font-family:inherit}
 .key:hover{text-decoration:underline; text-underline-offset:3px}
 .key[aria-pressed="false"]{opacity:.3; text-decoration:line-through}
 .dot{width:14px; height:14px; display:inline-block; border:1.3px solid var(--ink)}
-.dot.foundations{background:var(--ink)}
-.dot.core{background:#8a8a86}
-.dot.bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
-.dot.exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
+/* track patterns, shared by the legend, the list and the map */
+.t-foundations{background:var(--ink)}
+.t-core{background:#8a8a86}
+.t-bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
+.t-exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
 .spacer{flex:1}
-.toggle{font-size:14px; display:inline-flex; gap:8px; align-items:center; cursor:pointer}
-.toggle input{accent-color:#141414; width:15px; height:15px; margin:0}
+.group{display:inline-flex; align-items:center; gap:8px; font-size:14px}
+.seg{display:inline-flex; border:1.3px solid var(--ink)}
+.seg button{font:inherit; font-size:13.5px; background:none; border:0; padding:3px 10px;
+  cursor:pointer; color:var(--ink)}
+.seg button + button{border-left:1.3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+.find{font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0;
+  border-bottom:1.3px solid var(--ink); padding:3px 2px; width:210px; max-width:100%}
+.find::placeholder{color:var(--grey)}
+.find:focus{outline:none; border-bottom-width:2.5px}
 
-/* ---------------------------------------------------------------- diagram */
-.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,21vw,370px);
-  gap:clamp(24px,2.4vw,46px); align-items:start; padding:26px 0 70px}
-.stage{position:relative; overflow-x:auto; min-width:0}
-svg#g{display:block; width:100%; height:auto}
+/* ---------------------------------------------------------------- contents */
+.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,26vw,420px);
+  gap:clamp(24px,2.6vw,48px); align-items:start; padding:26px 0 70px}
+.contents{column-width:420px; column-gap:44px; min-width:0}
+.grp{margin:0 0 24px}
+.grp h3{font-size:13.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  margin:0 0 4px; padding-bottom:5px; border-bottom:1.5px solid var(--ink);
+  break-after:avoid}
+.grp h3 .n{font-weight:400; color:var(--ink2); letter-spacing:.04em; text-transform:none}
+.mods{list-style:none; margin:0; padding:0}
+.mods li{break-inside:avoid}
+.row{display:grid; grid-template-columns:8px 2.6em minmax(0,1fr); gap:0 10px; width:100%;
+  text-align:left; font:inherit; font-size:14px; line-height:1.4; color:var(--ink);
+  background:none; border:0; border-bottom:1px solid var(--hair); padding:7px 8px 7px 0;
+  cursor:pointer}
+.row .tick{align-self:stretch; border:1px solid var(--ink); min-height:14px}
+.row .num{font-weight:700}
+.row .tag{grid-column:3; font-size:11.5px; font-weight:700; letter-spacing:.1em;
+  text-transform:uppercase}
+.row .tag:empty{display:none}
+.row:hover .ttl{text-decoration:underline; text-underline-offset:3px}
+.row:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+.row[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+.row[aria-pressed="true"] .tick{border-color:var(--paper)}
+.row[aria-pressed="true"] .ttl{text-decoration:none}
+li.faded .row{opacity:.32}
+li.hidden, .grp.hidden{display:none}
+.none{font-size:14px; margin:0}
 
-.node rect.box{fill:#fff; stroke:var(--ink); stroke-width:1}
-.node text{font-family:'Courier Prime',monospace; font-size:11.5px; fill:var(--ink)}
-.node .k{font-weight:700; font-size:11px; fill:var(--ink2)}
-.node{cursor:pointer}
-.node:hover rect.box, .node:focus-visible rect.box{stroke-width:2.4}
-.node:focus{outline:none}
-.edge{fill:none; stroke:var(--ink); stroke-width:1; opacity:.34}
-.edge.order{stroke-dasharray:3 4}
-.dim{opacity:.1}
-.on rect.box{stroke-width:2.4}
-.edge.on{stroke-width:1.7; stroke-dasharray:none; opacity:.95}
-.colhead{font-family:'Courier Prime',monospace; font-weight:700; font-size:13.5px; letter-spacing:.12em;
-  text-transform:uppercase; fill:var(--ink)}
+/* the topic card inside the list (narrow screens) */
+.inline{display:none}
+.inline.open{display:block; background:#fff; border:1px solid var(--ink);
+  padding:2px 14px 6px; margin:6px 0 14px}
 
-/* the explanation: a typed card taped onto the page */
-.detail{position:sticky; top:26px; background:#fff; border:1px solid var(--ink);
-  padding:26px clamp(18px,1.6vw,26px) 20px; min-height:220px;
-  box-shadow:3px 3px 0 rgba(0,0,0,.13); transform:rotate(.35deg)}
-.detail::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
+/* ---------------------------------------------------------------- side card */
+.panel{position:sticky; top:14px; max-height:calc(100vh - 28px); overflow:auto;
+  padding:14px 8px 10px 2px}
+.card{position:relative; background:#fff; border:1px solid var(--ink);
+  padding:22px clamp(16px,1.5vw,24px) 18px; box-shadow:3px 3px 0 rgba(0,0,0,.13);
+  transform:rotate(.35deg)}
+.card::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
   margin-left:-48px; background:rgba(120,120,116,.28); transform:rotate(-2deg);
   border-left:1px dashed rgba(0,0,0,.18); border-right:1px dashed rgba(0,0,0,.18)}
-.detail h2{font-family:'Courier Prime',monospace; font-weight:700; font-size:18px;
-  margin:0 0 6px; line-height:1.25}
-.detail .t{font-size:13px; color:var(--ink2); margin-bottom:12px;
-  border-bottom:1px dashed var(--hair); padding-bottom:10px}
-.detail p{margin:0 0 16px; font-size:14.5px}
-.detail .files{font-size:13px; color:var(--ink2); line-height:1.8; word-break:break-all}
-.detail .rel{margin-top:16px; font-size:13.5px}
-.detail .rel > div{margin-bottom:14px}
-.detail .rel b{font-family:'Courier Prime',monospace; font-weight:700; display:block;
-  margin-bottom:4px; font-size:12.5px; letter-spacing:.12em; text-transform:uppercase}
-.detail .rel span{display:block; color:var(--ink2); line-height:1.5}
-.hint{font-size:14.5px; margin:0}
+.label{font-size:12.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  margin:0 0 10px}
+#map{display:block; width:100%; height:auto}
+.tile{cursor:pointer}
+.tile rect.b{fill:#fff; stroke:var(--ink); stroke-width:1}
+.tile text{font-family:'Courier Prime',monospace; font-size:9.4px; font-weight:700;
+  fill:var(--ink); text-anchor:middle}
+.tile:hover rect.b{stroke-width:2}
+.tile.sel rect.b{fill:var(--ink)}
+.tile.sel text{fill:#fff}
+.tile.rel rect.b{stroke-width:1.9}
+.tile.fade{opacity:.22}
+.tile.hide{opacity:.07}
+.medge{fill:none; stroke:var(--ink); stroke-width:1.3}
+.rowlab{font-family:'Courier Prime',monospace; font-size:9px; fill:var(--ink2)}
+.stages{list-style:none; margin:10px 0 0; padding:0; columns:2; column-gap:14px;
+  font-size:12px; line-height:1.55; color:var(--ink2)}
+.stages b{color:var(--ink)}
+.hint{font-size:14px; margin:14px 0 0}
+
+/* the topic details: same markup in the side card and inside the list */
+.info{margin-top:16px; border-top:1px dashed var(--hair); padding-top:14px}
+.inline .info{margin-top:10px; border-top:0; padding-top:0}
+.info h2{font-size:17px; font-weight:700; margin:0 0 4px; line-height:1.3}
+.info .t{font-size:13px; color:var(--ink2); margin-bottom:10px}
+.info p{margin:0 0 14px; font-size:14px}
+.info .files{font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:break-all}
+.info .rel{margin-top:14px; font-size:13.5px}
+.info .rel > div{margin-bottom:12px}
+.info .rel b{display:block; margin-bottom:4px; font-size:12px; letter-spacing:.12em;
+  text-transform:uppercase}
+.info .rel button{display:block; font:inherit; font-size:13.5px; color:var(--ink2);
+  background:none; border:0; padding:2px 0; text-align:left; cursor:pointer}
+.info .rel button:hover{color:var(--ink); text-decoration:underline}
+.info .rel span{display:block; color:var(--ink2)}
+.tomap{font:inherit; font-size:13.5px; color:var(--ink); background:none; border:1.3px solid var(--ink);
+  padding:4px 10px; margin:4px 0 10px; cursor:pointer}
 
 footer{display:flex; justify-content:space-between; align-items:center; gap:16px;
   flex-wrap:wrap; border-top:2px solid var(--rule); padding:18px 0 56px;
@@ -127,15 +176,19 @@ footer{display:flex; justify-content:space-between; align-items:center; gap:16px
 footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
 .pageno{font-family:'Special Elite',monospace; letter-spacing:.1em}
 
-@media (max-width:1040px){
-  .layout{grid-template-columns:1fr; gap:30px}
-  .detail{position:relative; top:0; transform:none}
+@media (max-width:1039px){
+  .layout{grid-template-columns:1fr; gap:22px}
+  .panel{position:static; max-height:none; overflow:visible; order:-1; padding:14px 0 0}
+  .card{transform:none}
+  .panel .info{display:none}
 }
 @media (max-width:720px){
   header{padding:28px 0 14px}
   .head{grid-template-columns:auto minmax(0,1fr)}
   .links{grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:center;
     gap:8px 18px; padding-top:0}
+  .find{width:100%}
+  .spacer{display:none}
 }
 </style>
 </head>
@@ -166,18 +219,29 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 </header>
 
 <div class="bar" id="bar">
-  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot foundations"></span>Foundations</button>
-  <button class="key" data-track="core" aria-pressed="true"><span class="dot core"></span>Core</button>
-  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot bioinformatics"></span>Applied</button>
-  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot exercises"></span>Exercises</button>
+  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot t-foundations"></span>Foundations</button>
+  <button class="key" data-track="core" aria-pressed="true"><span class="dot t-core"></span>Core</button>
+  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot t-bioinformatics"></span>Applied</button>
+  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot t-exercises"></span>Exercises</button>
   <span class="spacer"></span>
-  <label class="toggle"><input type="checkbox" id="showOrder" checked> reading order</label>
+  <span class="group">Group by
+    <span class="seg" role="group" aria-label="Group topics by">
+      <button type="button" data-group="stage" aria-pressed="true">stage</button><button type="button" data-group="track" aria-pressed="false">track</button>
+    </span>
+  </span>
+  <input class="find" id="find" type="search" placeholder="Find a topic..." aria-label="Find a topic">
 </div>
 
 <div class="layout">
-  <div class="stage"><svg id="g" role="img" aria-label="Dependency diagram of the course modules"></svg></div>
-  <aside class="detail" id="detail">
-    <p class="hint">Point at a module to trace what it needs and what needs it. Click to keep it selected.</p>
+  <main class="contents" id="contents" aria-label="Course contents"></main>
+  <aside class="panel" aria-label="Course map and topic details">
+    <div class="card">
+      <p class="label">Course map</p>
+      <svg id="map" role="img" aria-label="Course map: one row per reading stage, one tile per module"></svg>
+      <ol class="stages" id="stages"></ol>
+      <p class="hint" id="hint">Pick a topic from the contents or the map to see what it needs and what builds on it.</p>
+      <div id="info" aria-live="polite"></div>
+    </div>
   </aside>
 </div>
 
@@ -189,155 +253,195 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 
 </div>
 <script>
-const DATA = {"nodes":[{"key":"F1","id":"F1_variables_populations_samples","track":"foundations","order":0,"title":"Variables, populations, and samples","topic":"Part 0, \u00a70.2-\u00a70.3","desc":"You measure a few things and want to say something about all the things. The gap between the handful you measured (the sample) and everything you care about (the population) is what statistics is for."},{"key":"F2","id":"F2_probability_basics","track":"foundations","order":1,"title":"Probability, independence, and conditional probability","topic":"Part 0, \u00a70.4","desc":"Your sample could have come out otherwise: F1 showed a different sample mean every time. Probability is the mathematics of \"could have come out otherwise\", and it sits underneath every p-value, confidence interval and error rate"},{"key":"F3","id":"F3_distributions","track":"foundations","order":2,"title":"Distributions","topic":"Part 0, \u00a70.5","desc":"A distribution answers: which values does this variable take, and how often? The mean and SD summarise it; the distribution is the whole picture."},{"key":"F4","id":"F4_estimates_and_standard_errors","track":"foundations","order":3,"title":"Estimates, standard errors, and the central limit theorem","topic":"Part 0, \u00a70.6","desc":"You computed an average. How much should you trust it?"},{"key":"F5","id":"F5_confidence_intervals_and_pvalues","track":"foundations","order":4,"title":"Confidence intervals and p-values","topic":"Part 0, \u00a70.7-\u00a70.8","desc":"Confidence intervals and p-values are what every paper reports and what is most often misread."},{"key":"F6","id":"F6_connecting_variables","track":"foundations","order":5,"title":"Connecting variables","topic":"Part 0, \u00a70.9","desc":"Most questions in biology are about how one variable depends on another: does the drug lower the marker, does expression rise with age?"},{"key":"00","id":"00_setup_and_environment","track":"core","order":0,"title":"Setup, environment check, and house rules","topic":"Topic 35 (Reproducible statistical workflows)","desc":"Next: Module 01 Study design and estimands. Run this first."},{"key":"01","id":"01_study_design_and_estimands","track":"core","order":1,"title":"Statistical thinking: units, estimands, and pseudoreplication","topic":"Topic 1","desc":"Every other module assumes you know what is. This one shows by simulation that getting it wrong turns a 5% false-positive rate into 60% or more."},{"key":"02","id":"02_data_structures_and_scales","track":"core","order":2,"title":"Data structures and measurement scales","topic":"Topic 2","desc":"Where this fits. Module 01 defined what we want to estimate; here we look at how the data arrive: scales of measurement, the assay and sample- table layout of omics data, and transformations such as the log."},{"key":"03","id":"03_exploratory_data_analysis","track":"core","order":3,"title":"Exploratory data analysis and QC","topic":"Topic 3","desc":"Where this fits. With the data organised (Module 02), the first step is always to look: distributions, outliers, the mean-variance relationship and quality control."},{"key":"04","id":"04_probability_and_sampling","track":"core","order":4,"title":"Probability models and sampling distributions","topic":"Topic 4","desc":"Where this fits. Exploratory plots (Module 03) showed skewed values and counts whose variance grows with the mean."},{"key":"05","id":"05_estimation_and_intervals","track":"core","order":5,"title":"Estimation, effect sizes, and confidence intervals","topic":"Topic 5","desc":"Where this fits. Module 04 described how data are generated; here we go the other way, estimating unknown parameters from a sample, with standard errors, confidence intervals and the bootstrap."},{"key":"06","id":"06_hypothesis_tests_and_pvalues","track":"core","order":6,"title":"Hypothesis tests and p-values","topic":"Topic 6","desc":"Where this fits. Estimates with standard errors (Module 05) lead naturally to asking whether an effect could be zero: test statistics, p-values, and errors of type I and II."},{"key":"07","id":"07_ttests_ranks_permutation","track":"core","order":7,"title":"t-tests, rank tests, and permutation tests","topic":"Topic 7","desc":"Where this fits. Module 06 built the general logic of tests; here it is applied to two-group comparisons with t-tests, rank tests and permutation tests, with their assumptions."},{"key":"08","id":"08_multiple_testing","track":"core","order":8,"title":"Multiple testing and selective inference","topic":"Topic 8","desc":"Where this fits. Running Module 07's test on 20,000 genes produces hundreds of false positives by chance alone."},{"key":"09","id":"09_power_and_sample_size","track":"core","order":9,"title":"Power, sample size, and design","topic":"Topic 9","desc":"Where this fits. Tests (Modules 06-08) can only find effects the design has power for."},{"key":"10","id":"10_correlation_and_dependence","track":"core","order":10,"title":"Correlation and dependence","topic":"Topic 10","desc":"Where this fits. So far we compared groups; here we measure association between continuous variables: covariance, correlation, rank and partial correlation, and why correlation is not causation."},{"key":"11","id":"11_linear_models","track":"core","order":11,"title":"Linear regression as the core framework","topic":"Topic 11","desc":"Where this fits. Correlation (Module 10) measures association; a linear model describes it with an equation, adjusts for other variables, and underlies almost every later method: ANOVA (12), GLMs (13), mixed models (14) and the"},{"key":"12","id":"12_anova_and_contrasts","track":"core","order":12,"title":"ANOVA, factorial designs, and contrasts","topic":"Topic 12","desc":"Where this fits. ANOVA and contrasts are linear models (Module 11) with categorical predictors: several groups, factorial designs and the specific comparisons biologists want."},{"key":"13","id":"13_generalized_linear_models","track":"core","order":13,"title":"Generalised linear models","topic":"Topic 13","desc":"Where this fits. Linear models (11-12) assume normal errors; counts and yes/no outcomes do not."},{"key":"14","id":"14_mixed_models","track":"core","order":14,"title":"Mixed, multilevel, and repeated-measures models","topic":"Topic 14","desc":"Where this fits. Modules 11-13 assumed independent observations; repeated measures, donors with many cells and batches break that."},{"key":"15","id":"15_missing_data_and_censoring","track":"core","order":15,"title":"Missing data, censoring, and detection limits","topic":"Topic 15","desc":"Where this fits. The models so far assume complete data."},{"key":"16","id":"16_matrix_algebra","track":"core","order":16,"title":"Matrix algebra for statistics","topic":"Topic 16","desc":"Where this fits. With many features per sample, the natural language is matrices: design matrices (Module 11), covariance matrices, projections and the singular value decomposition."},{"key":"17","id":"17_pca","track":"core","order":17,"title":"Principal component analysis","topic":"Topic 17","desc":"Where this fits. Using the SVD of Module 16, principal component analysis summarises thousands of genes in a few directions of largest variation: the first plot of any omics study, and the tool that reveals batch effects (19)."},{"key":"18","id":"18_distances_and_clustering","track":"core","order":18,"title":"Distances, clustering, and embeddings","topic":"Topic 18","desc":"Where this fits. PCA (17) shows structure; distances and clustering turn it into groups."},{"key":"19","id":"19_batch_effects","track":"core","order":19,"title":"Batch effects and unwanted variation","topic":"Topic 19","desc":"Where this fits. PCA and clustering (17-18) often reveal batch before biology."},{"key":"28a","id":"28a_survival_and_longitudinal","track":"core","order":20,"title":"Longitudinal data and survival analysis","topic":"Topic 28","desc":"Where this fits. Many outcomes unfold over time: repeated measurements on the same people, and times until an event."},{"key":"31","id":"31_prediction_and_validation","track":"core","order":21,"title":"Statistical learning and biomarker prediction","topic":"Topic 31","desc":"The story: a biomarker model is judged only by how it performs on samples it has never seen."},{"key":"32","id":"32_causal_inference","track":"core","order":22,"title":"Causal inference for observational bioinformatics","topic":"Topic 32","desc":"The story: in observational data, \"treated\" and \"untreated\" samples differ in more than the treatment."},{"key":"33","id":"33_bayesian_and_shrinkage","track":"core","order":23,"title":"Bayesian reasoning and hierarchical shrinkage","topic":"Topic 33","desc":"The story: a Bayesian analysis turns a prior belief and the data into a posterior belief. With thousands of genes, the \"prior\" can be estimated from the genes themselves, and pulling noisy estimates towards it (shrinkage) is"},{"key":"34","id":"34_diagnostics_and_reproducibility","track":"core","order":24,"title":"Diagnostics, sensitivity analysis, and reproducibility","topic":"Topics 34-35","desc":"The story: a fitted model always returns numbers. This module is about checking whether those numbers deserve belief: does the model fit, does one sample drive the result, would a different defensible analysis agree, and does the"},{"key":"36","id":"36_modern_multiple_testing","track":"core","order":25,"title":"Multiple testing beyond Benjamini-Hochberg","topic":"Topic 36","desc":"The story: BH treats every gene alike and says nothing about how variable the realised false discovery proportion is."},{"key":"37","id":"37_measurement_error_and_regression","track":"core","order":26,"title":"Measurement error, attenuation, and regression to the mean","topic":"Topic 37","desc":"The story: every assay measures with error. Where the error sits (in the predictor or in the outcome) and how samples were selected decide whether it merely adds noise or creates false conclusions."},{"key":"38","id":"38_meta_analysis","track":"core","order":27,"title":"Meta-analysis and evidence synthesis","topic":"Topic 38","desc":"The story: several studies (or datasets) estimate the same effect. Pooling them is more than averaging: precise studies should count more, and when the studies disagree the question itself changes."},{"key":"39","id":"39_conformal_prediction","track":"core","order":28,"title":"Conformal prediction and distribution-free uncertainty","topic":"Topic 39","desc":"The story: any model, even a wrong one, can be wrapped to give prediction intervals with a guaranteed coverage, using only a held-out calibration set."},{"key":"40","id":"40_simulation_and_benchmarking","track":"core","order":29,"title":"Designing a simulation study","topic":"Topic 40","desc":"The story: every module in this course checks a method by simulation. A simulation study is itself an experiment, with a design, an estimand and sampling error, and it can be done well or badly."},{"key":"20","id":"20_bulk_rnaseq_differential_expression","track":"bioinformatics","order":0,"title":"Bulk RNA-seq differential expression","topic":"Topic 20","desc":"The biological question. Which genes respond to dexamethasone in airway smooth muscle cells, given that the four donors differ from each other?"},{"key":"21","id":"21_single_cell_pseudobulk","track":"bioinformatics","order":1,"title":"Single-cell RNA-seq: replicated inference","topic":"Topic 21","desc":"The biological question. Which genes change with stimulation within CD14 monocytes, and does the monocyte population itself expand?"},{"key":"22","id":"22_cytometry_differential_abundance","track":"bioinformatics","order":2,"title":"Flow and mass cytometry: differential abundance and state","topic":"Topic 22","desc":"The two questions. Does stimulation change how many cells of each population there are (differential abundance, DA), and does it change marker levels within a population (differential state, DS)?"},{"key":"23","id":"23_methylation_epigenomics","track":"bioinformatics","order":3,"title":"DNA methylation and epigenomics","topic":"Topic 23","desc":"The three decisions. Which scale to model on (beta or M), what to do about cell composition, and whether to test single CpGs or regions."},{"key":"24","id":"24_gwas_association","track":"bioinformatics","order":4,"title":"Genotypes, GWAS, and statistical genetics","topic":"Topic 24","desc":"The central problem. Allele frequencies differ between ancestries, and so, for non-genetic reasons, can the trait."},{"key":"25","id":"25_proteomics_missing_values","track":"bioinformatics","order":5,"title":"Proteomics: missing values, batch structure, and inference","topic":"Topic 25","desc":"The central decision. Why is a value missing?"},{"key":"26","id":"26_microbiome_compositional","track":"bioinformatics","order":6,"title":"Microbiome and compositional data","topic":"Topic 26","desc":"Why this module is different. We simulate the absolute truth first, so we can see exactly what sequencing (which only measures shares) hides."},{"key":"27","id":"27_spatial_omics","track":"bioinformatics","order":7,"title":"Spatial transcriptomics and spatial omics","topic":"Topic 27","desc":"The central trap. A section has 900 spots but is one observation of one patient."},{"key":"28b","id":"28b_survival_biomarkers","track":"bioinformatics","order":8,"title":"Survival analysis with molecular biomarkers","topic":"Topic 28","desc":"The question. Which genes predict survival, and how well does a score built from them predict for new patients?"},{"key":"29","id":"29_gene_set_enrichment","track":"bioinformatics","order":9,"title":"Functional enrichment and pathway statistics","topic":"Topic 29","desc":"The single most important fact. Genes in a pathway are correlated, so they are not independent evidence."},{"key":"30","id":"30_networks_and_multiomics","track":"bioinformatics","order":10,"title":"Networks and multi-omics integration","topic":"Topic 30","desc":"The recurring failure. Networks and factors are always found; the question is whether they are stable, and whether they are biology or technique."},{"key":"41","id":"41_trajectory_and_pseudotime","track":"bioinformatics","order":11,"title":"Trajectory inference and pseudotime","topic":"Topic 41","desc":"The single most important fact. Each cell is observed once, at one moment."},{"key":"42","id":"42_deconvolution_and_integration","track":"bioinformatics","order":12,"title":"Deconvolution, batch integration, and zero-inflation","topic":"Topic 42","desc":"Three claims to test. Deconvolution recovers cell proportions; integration removes batch without removing biology; single-cell data are \"zero-inflated\"."},{"key":"43","id":"43_advanced_statistical_genetics","track":"bioinformatics","order":13,"title":"Fine-mapping, colocalisation, and heritability","topic":"Topic 43","desc":"What Applied 24 left unfinished. A GWAS hit is a region, not a variant; a shared hit is not a shared cause; and a significant effect estimate is too large."},{"key":"44","id":"44_power_and_design_for_omics","track":"bioinformatics","order":14,"title":"Power and design for omics experiments","topic":"Topic 44","desc":"Where this fits. Having analysed many assays, we return to design (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth for the question you actually care about."},{"key":"45","id":"45_longitudinal_causal","track":"bioinformatics","order":15,"title":"Longitudinal and time-varying causal inference","topic":"Topic 45","desc":"Where this fits. Module 32's causal tools assumed a single treatment decision."},{"key":"46","id":"46_interpretation_and_foundation_models","track":"bioinformatics","order":16,"title":"Model interpretation and pretrained models","topic":"Topic 46","desc":"Where this fits. The prediction story of Module 31 ends with interpretation: what a model is using, why explanations can mislead, and how to judge pretrained models."},{"key":"E1","id":"E1_design_audit","track":"exercises","order":0,"title":"Audit a confounded, pseudoreplicated experiment","topic":"Topics 1, 7, 9, 14, 19","desc":"A collaborator sends this result and asks you to \"just check the stats\": On asking, you learn: Work through Q1-Q4."},{"key":"E2","id":"E2_rnaseq_end_to_end","track":"exercises","order":1,"title":"A differential expression analysis, end to end","topic":"Topics 8, 13, 20, 29","desc":"You are handed a raw count matrix: 12 samples (6 control, 6 treated), 4,000 genes. Build the analysis and, at every step, check the step rather than trusting it."},{"key":"E3","id":"E3_prediction_audit","track":"exercises","order":2,"title":"Audit a biomarker classifier","topic":"Topics 18, 21, 31","desc":"A group reports a 40-gene signature that predicts treatment response with a very high cross-validated AUC in 200 patients from 4 hospitals."},{"key":"E4","id":"E4_causal_question","track":"exercises","order":3,"title":"Answer a causal question from observational data","topic":"Topics 11, 15, 32, 34","desc":"A registry of 4,000 patients: some received drug A, the rest did not. Does drug A raise the follow-up biomarker?"}],"edges":[{"from":"F1_variables_populations_samples","to":"F2_probability_basics","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F3_distributions","kind":"dep"},{"from":"F2_probability_basics","to":"F3_distributions","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F2_probability_basics","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F3_distributions","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F5_confidence_intervals_and_pvalues","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"F5_confidence_intervals_and_pvalues","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F6_connecting_variables","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"F6_connecting_variables","kind":"dep"},{"from":"F1_variables_populations_samples","to":"00_setup_and_environment","kind":"dep"},{"from":"F6_connecting_variables","to":"00_setup_and_environment","kind":"dep"},{"from":"00_setup_and_environment","to":"01_study_design_and_estimands","kind":"dep"},{"from":"F1_variables_populations_samples","to":"01_study_design_and_estimands","kind":"dep"},{"from":"F6_connecting_variables","to":"01_study_design_and_estimands","kind":"dep"},{"from":"01_study_design_and_estimands","to":"02_data_structures_and_scales","kind":"dep"},{"from":"F3_distributions","to":"02_data_structures_and_scales","kind":"dep"},{"from":"02_data_structures_and_scales","to":"03_exploratory_data_analysis","kind":"dep"},{"from":"F3_distributions","to":"03_exploratory_data_analysis","kind":"dep"},{"from":"F2_probability_basics","to":"04_probability_and_sampling","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"04_probability_and_sampling","kind":"dep"},{"from":"03_exploratory_data_analysis","to":"04_probability_and_sampling","kind":"dep"},{"from":"04_probability_and_sampling","to":"05_estimation_and_intervals","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"05_estimation_and_intervals","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"05_estimation_and_intervals","kind":"dep"},{"from":"05_estimation_and_intervals","to":"06_hypothesis_tests_and_pvalues","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"06_hypothesis_tests_and_pvalues","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"07_ttests_ranks_permutation","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"08_multiple_testing","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"08_multiple_testing","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"09_power_and_sample_size","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"09_power_and_sample_size","kind":"dep"},{"from":"08_multiple_testing","to":"09_power_and_sample_size","kind":"dep"},{"from":"01_study_design_and_estimands","to":"09_power_and_sample_size","kind":"dep"},{"from":"F6_connecting_variables","to":"10_correlation_and_dependence","kind":"dep"},{"from":"05_estimation_and_intervals","to":"10_correlation_and_dependence","kind":"dep"},{"from":"08_multiple_testing","to":"10_correlation_and_dependence","kind":"dep"},{"from":"F6_connecting_variables","to":"11_linear_models","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"11_linear_models","kind":"dep"},{"from":"10_correlation_and_dependence","to":"11_linear_models","kind":"dep"},{"from":"11_linear_models","to":"12_anova_and_contrasts","kind":"dep"},{"from":"08_multiple_testing","to":"12_anova_and_contrasts","kind":"dep"},{"from":"11_linear_models","to":"13_generalized_linear_models","kind":"dep"},{"from":"04_probability_and_sampling","to":"13_generalized_linear_models","kind":"dep"},{"from":"01_study_design_and_estimands","to":"14_mixed_models","kind":"dep"},{"from":"11_linear_models","to":"14_mixed_models","kind":"dep"},{"from":"13_generalized_linear_models","to":"14_mixed_models","kind":"dep"},{"from":"11_linear_models","to":"15_missing_data_and_censoring","kind":"dep"},{"from":"13_generalized_linear_models","to":"15_missing_data_and_censoring","kind":"dep"},{"from":"11_linear_models","to":"16_matrix_algebra","kind":"dep"},{"from":"16_matrix_algebra","to":"17_pca","kind":"dep"},{"from":"16_matrix_algebra","to":"18_distances_and_clustering","kind":"dep"},{"from":"17_pca","to":"18_distances_and_clustering","kind":"dep"},{"from":"11_linear_models","to":"19_batch_effects","kind":"dep"},{"from":"17_pca","to":"19_batch_effects","kind":"dep"},{"from":"14_mixed_models","to":"28a_survival_and_longitudinal","kind":"dep"},{"from":"13_generalized_linear_models","to":"28a_survival_and_longitudinal","kind":"dep"},{"from":"11_linear_models","to":"31_prediction_and_validation","kind":"dep"},{"from":"13_generalized_linear_models","to":"31_prediction_and_validation","kind":"dep"},{"from":"01_study_design_and_estimands","to":"32_causal_inference","kind":"dep"},{"from":"11_linear_models","to":"32_causal_inference","kind":"dep"},{"from":"13_generalized_linear_models","to":"32_causal_inference","kind":"dep"},{"from":"05_estimation_and_intervals","to":"33_bayesian_and_shrinkage","kind":"dep"},{"from":"14_mixed_models","to":"33_bayesian_and_shrinkage","kind":"dep"},{"from":"11_linear_models","to":"34_diagnostics_and_reproducibility","kind":"dep"},{"from":"13_generalized_linear_models","to":"34_diagnostics_and_reproducibility","kind":"dep"},{"from":"08_multiple_testing","to":"36_modern_multiple_testing","kind":"dep"},{"from":"10_correlation_and_dependence","to":"37_measurement_error_and_regression","kind":"dep"},{"from":"11_linear_models","to":"37_measurement_error_and_regression","kind":"dep"},{"from":"05_estimation_and_intervals","to":"38_meta_analysis","kind":"dep"},{"from":"14_mixed_models","to":"38_meta_analysis","kind":"dep"},{"from":"31_prediction_and_validation","to":"39_conformal_prediction","kind":"dep"},{"from":"05_estimation_and_intervals","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"09_power_and_sample_size","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"04_probability_and_sampling","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"08_multiple_testing","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"13_generalized_linear_models","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"19_batch_effects","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"01_study_design_and_estimands","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"14_mixed_models","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"18_distances_and_clustering","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"01_study_design_and_estimands","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"02_data_structures_and_scales","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"13_generalized_linear_models","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"18_distances_and_clustering","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"19_batch_effects","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"02_data_structures_and_scales","to":"23_methylation_epigenomics","kind":"dep"},{"from":"11_linear_models","to":"23_methylation_epigenomics","kind":"dep"},{"from":"13_generalized_linear_models","to":"23_methylation_epigenomics","kind":"dep"},{"from":"32_causal_inference","to":"23_methylation_epigenomics","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"23_methylation_epigenomics","kind":"dep"},{"from":"08_multiple_testing","to":"24_gwas_association","kind":"dep"},{"from":"11_linear_models","to":"24_gwas_association","kind":"dep"},{"from":"17_pca","to":"24_gwas_association","kind":"dep"},{"from":"31_prediction_and_validation","to":"24_gwas_association","kind":"dep"},{"from":"32_causal_inference","to":"24_gwas_association","kind":"dep"},{"from":"02_data_structures_and_scales","to":"25_proteomics_missing_values","kind":"dep"},{"from":"15_missing_data_and_censoring","to":"25_proteomics_missing_values","kind":"dep"},{"from":"19_batch_effects","to":"25_proteomics_missing_values","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"25_proteomics_missing_values","kind":"dep"},{"from":"02_data_structures_and_scales","to":"26_microbiome_compositional","kind":"dep"},{"from":"10_correlation_and_dependence","to":"26_microbiome_compositional","kind":"dep"},{"from":"18_distances_and_clustering","to":"26_microbiome_compositional","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"26_microbiome_compositional","kind":"dep"},{"from":"01_study_design_and_estimands","to":"27_spatial_omics","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"27_spatial_omics","kind":"dep"},{"from":"13_generalized_linear_models","to":"27_spatial_omics","kind":"dep"},{"from":"14_mixed_models","to":"27_spatial_omics","kind":"dep"},{"from":"28a_survival_and_longitudinal","to":"28b_survival_biomarkers","kind":"dep"},{"from":"31_prediction_and_validation","to":"28b_survival_biomarkers","kind":"dep"},{"from":"32_causal_inference","to":"28b_survival_biomarkers","kind":"dep"},{"from":"08_multiple_testing","to":"28b_survival_biomarkers","kind":"dep"},{"from":"01_study_design_and_estimands","to":"29_gene_set_enrichment","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"29_gene_set_enrichment","kind":"dep"},{"from":"08_multiple_testing","to":"29_gene_set_enrichment","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"29_gene_set_enrichment","kind":"dep"},{"from":"10_correlation_and_dependence","to":"30_networks_and_multiomics","kind":"dep"},{"from":"16_matrix_algebra","to":"30_networks_and_multiomics","kind":"dep"},{"from":"17_pca","to":"30_networks_and_multiomics","kind":"dep"},{"from":"18_distances_and_clustering","to":"30_networks_and_multiomics","kind":"dep"},{"from":"19_batch_effects","to":"30_networks_and_multiomics","kind":"dep"},{"from":"11_linear_models","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"13_generalized_linear_models","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"17_pca","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"18_distances_and_clustering","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"11_linear_models","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"13_generalized_linear_models","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"19_batch_effects","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"26_microbiome_compositional","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"24_gwas_association","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"32_causal_inference","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"08_multiple_testing","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"01_study_design_and_estimands","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"09_power_and_sample_size","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"40_simulation_and_benchmarking","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"14_mixed_models","to":"45_longitudinal_causal","kind":"dep"},{"from":"28a_survival_and_longitudinal","to":"45_longitudinal_causal","kind":"dep"},{"from":"32_causal_inference","to":"45_longitudinal_causal","kind":"dep"},{"from":"28b_survival_biomarkers","to":"45_longitudinal_causal","kind":"dep"},{"from":"19_batch_effects","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"31_prediction_and_validation","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"39_conformal_prediction","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"01_study_design_and_estimands","to":"E1_design_audit","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"E1_design_audit","kind":"dep"},{"from":"09_power_and_sample_size","to":"E1_design_audit","kind":"dep"},{"from":"14_mixed_models","to":"E1_design_audit","kind":"dep"},{"from":"19_batch_effects","to":"E1_design_audit","kind":"dep"},{"from":"08_multiple_testing","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"13_generalized_linear_models","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"29_gene_set_enrichment","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"18_distances_and_clustering","to":"E3_prediction_audit","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"E3_prediction_audit","kind":"dep"},{"from":"31_prediction_and_validation","to":"E3_prediction_audit","kind":"dep"},{"from":"28b_survival_biomarkers","to":"E3_prediction_audit","kind":"dep"},{"from":"11_linear_models","to":"E4_causal_question","kind":"dep"},{"from":"32_causal_inference","to":"E4_causal_question","kind":"dep"},{"from":"34_diagnostics_and_reproducibility","to":"E4_causal_question","kind":"dep"},{"from":"28b_survival_biomarkers","to":"E4_causal_question","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F2_probability_basics","kind":"order"},{"from":"F2_probability_basics","to":"F3_distributions","kind":"order"},{"from":"F3_distributions","to":"F4_estimates_and_standard_errors","kind":"order"},{"from":"F4_estimates_and_standard_errors","to":"F5_confidence_intervals_and_pvalues","kind":"order"},{"from":"F5_confidence_intervals_and_pvalues","to":"F6_connecting_variables","kind":"order"},{"from":"00_setup_and_environment","to":"01_study_design_and_estimands","kind":"order"},{"from":"01_study_design_and_estimands","to":"02_data_structures_and_scales","kind":"order"},{"from":"02_data_structures_and_scales","to":"03_exploratory_data_analysis","kind":"order"},{"from":"03_exploratory_data_analysis","to":"04_probability_and_sampling","kind":"order"},{"from":"04_probability_and_sampling","to":"05_estimation_and_intervals","kind":"order"},{"from":"05_estimation_and_intervals","to":"06_hypothesis_tests_and_pvalues","kind":"order"},{"from":"06_hypothesis_tests_and_pvalues","to":"07_ttests_ranks_permutation","kind":"order"},{"from":"07_ttests_ranks_permutation","to":"08_multiple_testing","kind":"order"},{"from":"08_multiple_testing","to":"09_power_and_sample_size","kind":"order"},{"from":"09_power_and_sample_size","to":"10_correlation_and_dependence","kind":"order"},{"from":"10_correlation_and_dependence","to":"11_linear_models","kind":"order"},{"from":"11_linear_models","to":"12_anova_and_contrasts","kind":"order"},{"from":"12_anova_and_contrasts","to":"13_generalized_linear_models","kind":"order"},{"from":"13_generalized_linear_models","to":"14_mixed_models","kind":"order"},{"from":"14_mixed_models","to":"15_missing_data_and_censoring","kind":"order"},{"from":"15_missing_data_and_censoring","to":"16_matrix_algebra","kind":"order"},{"from":"16_matrix_algebra","to":"17_pca","kind":"order"},{"from":"17_pca","to":"18_distances_and_clustering","kind":"order"},{"from":"18_distances_and_clustering","to":"19_batch_effects","kind":"order"},{"from":"19_batch_effects","to":"28a_survival_and_longitudinal","kind":"order"},{"from":"28a_survival_and_longitudinal","to":"31_prediction_and_validation","kind":"order"},{"from":"31_prediction_and_validation","to":"32_causal_inference","kind":"order"},{"from":"32_causal_inference","to":"33_bayesian_and_shrinkage","kind":"order"},{"from":"33_bayesian_and_shrinkage","to":"34_diagnostics_and_reproducibility","kind":"order"},{"from":"34_diagnostics_and_reproducibility","to":"36_modern_multiple_testing","kind":"order"},{"from":"36_modern_multiple_testing","to":"37_measurement_error_and_regression","kind":"order"},{"from":"37_measurement_error_and_regression","to":"38_meta_analysis","kind":"order"},{"from":"38_meta_analysis","to":"39_conformal_prediction","kind":"order"},{"from":"39_conformal_prediction","to":"40_simulation_and_benchmarking","kind":"order"},{"from":"20_bulk_rnaseq_differential_expression","to":"21_single_cell_pseudobulk","kind":"order"},{"from":"21_single_cell_pseudobulk","to":"22_cytometry_differential_abundance","kind":"order"},{"from":"22_cytometry_differential_abundance","to":"23_methylation_epigenomics","kind":"order"},{"from":"23_methylation_epigenomics","to":"24_gwas_association","kind":"order"},{"from":"24_gwas_association","to":"25_proteomics_missing_values","kind":"order"},{"from":"25_proteomics_missing_values","to":"26_microbiome_compositional","kind":"order"},{"from":"26_microbiome_compositional","to":"27_spatial_omics","kind":"order"},{"from":"27_spatial_omics","to":"28b_survival_biomarkers","kind":"order"},{"from":"28b_survival_biomarkers","to":"29_gene_set_enrichment","kind":"order"},{"from":"29_gene_set_enrichment","to":"30_networks_and_multiomics","kind":"order"},{"from":"30_networks_and_multiomics","to":"41_trajectory_and_pseudotime","kind":"order"},{"from":"41_trajectory_and_pseudotime","to":"42_deconvolution_and_integration","kind":"order"},{"from":"42_deconvolution_and_integration","to":"43_advanced_statistical_genetics","kind":"order"},{"from":"43_advanced_statistical_genetics","to":"44_power_and_design_for_omics","kind":"order"},{"from":"44_power_and_design_for_omics","to":"45_longitudinal_causal","kind":"order"},{"from":"45_longitudinal_causal","to":"46_interpretation_and_foundation_models","kind":"order"},{"from":"E1_design_audit","to":"E2_rnaseq_end_to_end","kind":"order"},{"from":"E2_rnaseq_end_to_end","to":"E3_prediction_audit","kind":"order"},{"from":"E3_prediction_audit","to":"E4_causal_question","kind":"order"},{"from":"F6_connecting_variables","to":"01_study_design_and_estimands","kind":"order"},{"from":"40_simulation_and_benchmarking","to":"20_bulk_rnaseq_differential_expression","kind":"order"}]};
+const DATA = {"nodes":[{"key":"F1","id":"F1_variables_populations_samples","track":"foundations","order":0,"title":"Variables, populations, and samples","topic":"Part 0, \u00a70.2-\u00a70.3","desc":"You measure a few things and want to say something about all the things. The gap between the handful you measured (the sample) and everything you care about (the population) is what statistics is for."},{"key":"F2","id":"F2_probability_basics","track":"foundations","order":1,"title":"Probability, independence, and conditional probability","topic":"Part 0, \u00a70.4","desc":"Your sample could have come out otherwise: F1 showed a different sample mean every time. Probability is the mathematics of \"could have come out otherwise\", and it sits underneath every p-value, confidence interval and error rate"},{"key":"F3","id":"F3_distributions","track":"foundations","order":2,"title":"Distributions","topic":"Part 0, \u00a70.5","desc":"A distribution answers: which values does this variable take, and how often? The mean and SD summarise it; the distribution is the whole picture."},{"key":"F4","id":"F4_estimates_and_standard_errors","track":"foundations","order":3,"title":"Estimates, standard errors, and the central limit theorem","topic":"Part 0, \u00a70.6","desc":"You computed an average. How much should you trust it?"},{"key":"F5","id":"F5_confidence_intervals_and_pvalues","track":"foundations","order":4,"title":"Confidence intervals and p-values","topic":"Part 0, \u00a70.7-\u00a70.8","desc":"Confidence intervals and p-values are what every paper reports and what is most often misread."},{"key":"F6","id":"F6_connecting_variables","track":"foundations","order":5,"title":"Connecting variables","topic":"Part 0, \u00a70.9","desc":"Most questions in biology are about how one variable depends on another: does the drug lower the marker, does expression rise with age?"},{"key":"00","id":"00_setup_and_environment","track":"core","order":0,"title":"Setup, environment check, and house rules","topic":"Topic 35 (Reproducible statistical workflows)","desc":"Next: Module 01 Study design and estimands. Run this first."},{"key":"01","id":"01_study_design_and_estimands","track":"core","order":1,"title":"Statistical thinking: units, estimands, and pseudoreplication","topic":"Topic 1","desc":"Every other module assumes you know what is. This one shows by simulation that getting it wrong turns a 5% false-positive rate into 60% or more."},{"key":"02","id":"02_data_structures_and_scales","track":"core","order":2,"title":"Data structures and measurement scales","topic":"Topic 2","desc":"Where this fits. Module 01 defined what we want to estimate; here we look at how the data arrive: scales of measurement, the assay and sample- table layout of omics data, and transformations such as the log."},{"key":"03","id":"03_exploratory_data_analysis","track":"core","order":3,"title":"Exploratory data analysis and QC","topic":"Topic 3","desc":"Where this fits. With the data organised (Module 02), the first step is always to look: distributions, outliers, the mean-variance relationship and quality control."},{"key":"04","id":"04_probability_and_sampling","track":"core","order":4,"title":"Probability models and sampling distributions","topic":"Topic 4","desc":"Where this fits. Exploratory plots (Module 03) showed skewed values and counts whose variance grows with the mean."},{"key":"05","id":"05_estimation_and_intervals","track":"core","order":5,"title":"Estimation, effect sizes, and confidence intervals","topic":"Topic 5","desc":"Where this fits. Module 04 described how data are generated; here we go the other way, estimating unknown parameters from a sample, with standard errors, confidence intervals and the bootstrap."},{"key":"06","id":"06_hypothesis_tests_and_pvalues","track":"core","order":6,"title":"Hypothesis tests and p-values","topic":"Topic 6","desc":"Where this fits. Estimates with standard errors (Module 05) lead naturally to asking whether an effect could be zero: test statistics, p-values, and errors of type I and II."},{"key":"07","id":"07_ttests_ranks_permutation","track":"core","order":7,"title":"t-tests, rank tests, and permutation tests","topic":"Topic 7","desc":"Where this fits. Module 06 built the general logic of tests; here it is applied to two-group comparisons with t-tests, rank tests and permutation tests, with their assumptions."},{"key":"08","id":"08_multiple_testing","track":"core","order":8,"title":"Multiple testing and selective inference","topic":"Topic 8","desc":"Where this fits. Running Module 07's test on 20,000 genes produces hundreds of false positives by chance alone."},{"key":"09","id":"09_power_and_sample_size","track":"core","order":9,"title":"Power, sample size, and design","topic":"Topic 9","desc":"Where this fits. Tests (Modules 06-08) can only find effects the design has power for."},{"key":"10","id":"10_correlation_and_dependence","track":"core","order":10,"title":"Correlation and dependence","topic":"Topic 10","desc":"Where this fits. So far we compared groups; here we measure association between continuous variables: covariance, correlation, rank and partial correlation, and why correlation is not causation."},{"key":"11","id":"11_linear_models","track":"core","order":11,"title":"Linear regression as the core framework","topic":"Topic 11","desc":"Where this fits. Correlation (Module 10) measures association; a linear model describes it with an equation, adjusts for other variables, and underlies almost every later method: ANOVA (12), GLMs (13), mixed models (14) and the"},{"key":"12","id":"12_anova_and_contrasts","track":"core","order":12,"title":"ANOVA, factorial designs, and contrasts","topic":"Topic 12","desc":"Where this fits. ANOVA and contrasts are linear models (Module 11) with categorical predictors: several groups, factorial designs and the specific comparisons biologists want."},{"key":"13","id":"13_generalized_linear_models","track":"core","order":13,"title":"Generalised linear models","topic":"Topic 13","desc":"Where this fits. Linear models (11-12) assume normal errors; counts and yes/no outcomes do not."},{"key":"14","id":"14_mixed_models","track":"core","order":14,"title":"Mixed, multilevel, and repeated-measures models","topic":"Topic 14","desc":"Where this fits. Modules 11-13 assumed independent observations; repeated measures, donors with many cells and batches break that."},{"key":"15","id":"15_missing_data_and_censoring","track":"core","order":15,"title":"Missing data, censoring, and detection limits","topic":"Topic 15","desc":"Where this fits. The models so far assume complete data."},{"key":"16","id":"16_matrix_algebra","track":"core","order":16,"title":"Matrix algebra for statistics","topic":"Topic 16","desc":"Where this fits. With many features per sample, the natural language is matrices: design matrices (Module 11), covariance matrices, projections and the singular value decomposition."},{"key":"17","id":"17_pca","track":"core","order":17,"title":"Principal component analysis","topic":"Topic 17","desc":"Where this fits. Using the SVD of Module 16, principal component analysis summarises thousands of genes in a few directions of largest variation: the first plot of any omics study, and the tool that reveals batch effects (19)."},{"key":"18","id":"18_distances_and_clustering","track":"core","order":18,"title":"Distances, clustering, and embeddings","topic":"Topic 18","desc":"Where this fits. PCA (17) shows structure; distances and clustering turn it into groups."},{"key":"19","id":"19_batch_effects","track":"core","order":19,"title":"Batch effects and unwanted variation","topic":"Topic 19","desc":"Where this fits. PCA and clustering (17-18) often reveal batch before biology."},{"key":"28a","id":"28a_survival_and_longitudinal","track":"core","order":20,"title":"Longitudinal data and survival analysis","topic":"Topic 28","desc":"Where this fits. Many outcomes unfold over time: repeated measurements on the same people, and times until an event."},{"key":"31","id":"31_prediction_and_validation","track":"core","order":21,"title":"Statistical learning and biomarker prediction","topic":"Topic 31","desc":"The story: a biomarker model is judged only by how it performs on samples it has never seen."},{"key":"32","id":"32_causal_inference","track":"core","order":22,"title":"Causal inference for observational bioinformatics","topic":"Topic 32","desc":"The story: in observational data, \"treated\" and \"untreated\" samples differ in more than the treatment."},{"key":"33","id":"33_bayesian_and_shrinkage","track":"core","order":23,"title":"Bayesian reasoning and hierarchical shrinkage","topic":"Topic 33","desc":"The story: a Bayesian analysis turns a prior belief and the data into a posterior belief. With thousands of genes, the \"prior\" can be estimated from the genes themselves, and pulling noisy estimates towards it (shrinkage) is"},{"key":"34","id":"34_diagnostics_and_reproducibility","track":"core","order":24,"title":"Diagnostics, sensitivity analysis, and reproducibility","topic":"Topics 34-35","desc":"The story: a fitted model always returns numbers. This module is about checking whether those numbers deserve belief: does the model fit, does one sample drive the result, would a different defensible analysis agree, and does the"},{"key":"36","id":"36_modern_multiple_testing","track":"core","order":25,"title":"Multiple testing beyond Benjamini-Hochberg","topic":"Topic 36","desc":"The story: BH treats every gene alike and says nothing about how variable the realised false discovery proportion is."},{"key":"37","id":"37_measurement_error_and_regression","track":"core","order":26,"title":"Measurement error, attenuation, and regression to the mean","topic":"Topic 37","desc":"The story: every assay measures with error. Where the error sits (in the predictor or in the outcome) and how samples were selected decide whether it merely adds noise or creates false conclusions."},{"key":"38","id":"38_meta_analysis","track":"core","order":27,"title":"Meta-analysis and evidence synthesis","topic":"Topic 38","desc":"The story: several studies (or datasets) estimate the same effect. Pooling them is more than averaging: precise studies should count more, and when the studies disagree the question itself changes."},{"key":"39","id":"39_conformal_prediction","track":"core","order":28,"title":"Conformal prediction and distribution-free uncertainty","topic":"Topic 39","desc":"The story: any model, even a wrong one, can be wrapped to give prediction intervals with a guaranteed coverage, using only a held-out calibration set."},{"key":"40","id":"40_simulation_and_benchmarking","track":"core","order":29,"title":"Designing a simulation study","topic":"Topic 40","desc":"The story: every module in this course checks a method by simulation. A simulation study is itself an experiment, with a design, an estimand and sampling error, and it can be done well or badly."},{"key":"20","id":"20_bulk_rnaseq_differential_expression","track":"bioinformatics","order":0,"title":"Bulk RNA-seq differential expression","topic":"Topic 20","desc":"The biological question. Which genes respond to dexamethasone in airway smooth muscle cells, given that the four donors differ from each other?"},{"key":"21","id":"21_single_cell_pseudobulk","track":"bioinformatics","order":1,"title":"Single-cell RNA-seq: replicated inference","topic":"Topic 21","desc":"The biological question. Which genes change with stimulation within CD14 monocytes, and does the monocyte population itself expand?"},{"key":"22","id":"22_cytometry_differential_abundance","track":"bioinformatics","order":2,"title":"Flow and mass cytometry: differential abundance and state","topic":"Topic 22","desc":"The two questions. Does stimulation change how many cells of each population there are (differential abundance, DA), and does it change marker levels within a population (differential state, DS)?"},{"key":"23","id":"23_methylation_epigenomics","track":"bioinformatics","order":3,"title":"DNA methylation and epigenomics","topic":"Topic 23","desc":"The three decisions. Which scale to model on (beta or M), what to do about cell composition, and whether to test single CpGs or regions."},{"key":"24","id":"24_gwas_association","track":"bioinformatics","order":4,"title":"Genotypes, GWAS, and statistical genetics","topic":"Topic 24","desc":"The central problem. Allele frequencies differ between ancestries, and so, for non-genetic reasons, can the trait."},{"key":"25","id":"25_proteomics_missing_values","track":"bioinformatics","order":5,"title":"Proteomics: missing values, batch structure, and inference","topic":"Topic 25","desc":"The central decision. Why is a value missing?"},{"key":"26","id":"26_microbiome_compositional","track":"bioinformatics","order":6,"title":"Microbiome and compositional data","topic":"Topic 26","desc":"Why this module is different. We simulate the absolute truth first, so we can see exactly what sequencing (which only measures shares) hides."},{"key":"27","id":"27_spatial_omics","track":"bioinformatics","order":7,"title":"Spatial transcriptomics and spatial omics","topic":"Topic 27","desc":"The central trap. A section has 900 spots but is one observation of one patient."},{"key":"28b","id":"28b_survival_biomarkers","track":"bioinformatics","order":8,"title":"Survival analysis with molecular biomarkers","topic":"Topic 28","desc":"The question. Which genes predict survival, and how well does a score built from them predict for new patients?"},{"key":"29","id":"29_gene_set_enrichment","track":"bioinformatics","order":9,"title":"Functional enrichment and pathway statistics","topic":"Topic 29","desc":"The single most important fact. Genes in a pathway are correlated, so they are not independent evidence."},{"key":"30","id":"30_networks_and_multiomics","track":"bioinformatics","order":10,"title":"Networks and multi-omics integration","topic":"Topic 30","desc":"The recurring failure. Networks and factors are always found; the question is whether they are stable, and whether they are biology or technique."},{"key":"41","id":"41_trajectory_and_pseudotime","track":"bioinformatics","order":11,"title":"Trajectory inference and pseudotime","topic":"Topic 41","desc":"The single most important fact. Each cell is observed once, at one moment."},{"key":"42","id":"42_deconvolution_and_integration","track":"bioinformatics","order":12,"title":"Deconvolution, batch integration, and zero-inflation","topic":"Topic 42","desc":"Three claims to test. Deconvolution recovers cell proportions; integration removes batch without removing biology; single-cell data are \"zero-inflated\"."},{"key":"43","id":"43_advanced_statistical_genetics","track":"bioinformatics","order":13,"title":"Fine-mapping, colocalisation, and heritability","topic":"Topic 43","desc":"What Applied 24 left unfinished. A GWAS hit is a region, not a variant; a shared hit is not a shared cause; and a significant effect estimate is too large."},{"key":"44","id":"44_power_and_design_for_omics","track":"bioinformatics","order":14,"title":"Power and design for omics experiments","topic":"Topic 44","desc":"Where this fits. Having analysed many assays, we return to design (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth for the question you actually care about."},{"key":"45","id":"45_longitudinal_causal","track":"bioinformatics","order":15,"title":"Longitudinal and time-varying causal inference","topic":"Topic 45","desc":"Where this fits. Module 32's causal tools assumed a single treatment decision."},{"key":"46","id":"46_interpretation_and_foundation_models","track":"bioinformatics","order":16,"title":"Model interpretation and pretrained models","topic":"Topic 46","desc":"Where this fits. The prediction story of Module 31 ends with interpretation: what a model is using, why explanations can mislead, and how to judge pretrained models."},{"key":"E1","id":"E1_design_audit","track":"exercises","order":0,"title":"Audit a confounded, pseudoreplicated experiment","topic":"Topics 1, 7, 9, 14, 19","desc":"A collaborator sends this result and asks you to \"just check the stats\": On asking, you learn: Work through Q1-Q4."},{"key":"E2","id":"E2_rnaseq_end_to_end","track":"exercises","order":1,"title":"A differential expression analysis, end to end","topic":"Topics 8, 13, 20, 29","desc":"You are handed a raw count matrix: 12 samples (6 control, 6 treated), 4,000 genes. Build the analysis and, at every step, check the step rather than trusting it."},{"key":"E3","id":"E3_prediction_audit","track":"exercises","order":2,"title":"Audit a biomarker classifier","topic":"Topics 18, 21, 31","desc":"A group reports a 40-gene signature that predicts treatment response with a very high cross-validated AUC in 200 patients from 4 hospitals."},{"key":"E4","id":"E4_causal_question","track":"exercises","order":3,"title":"Answer a causal question from observational data","topic":"Topics 11, 15, 32, 34","desc":"A registry of 4,000 patients: some received drug A, the rest did not. Does drug A raise the follow-up biomarker?"}],"edges":[{"from":"F1_variables_populations_samples","to":"F2_probability_basics","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F3_distributions","kind":"dep"},{"from":"F2_probability_basics","to":"F3_distributions","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F2_probability_basics","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F3_distributions","to":"F4_estimates_and_standard_errors","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F5_confidence_intervals_and_pvalues","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"F5_confidence_intervals_and_pvalues","kind":"dep"},{"from":"F1_variables_populations_samples","to":"F6_connecting_variables","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"F6_connecting_variables","kind":"dep"},{"from":"F1_variables_populations_samples","to":"00_setup_and_environment","kind":"dep"},{"from":"F6_connecting_variables","to":"00_setup_and_environment","kind":"dep"},{"from":"00_setup_and_environment","to":"01_study_design_and_estimands","kind":"dep"},{"from":"F1_variables_populations_samples","to":"01_study_design_and_estimands","kind":"dep"},{"from":"F6_connecting_variables","to":"01_study_design_and_estimands","kind":"dep"},{"from":"01_study_design_and_estimands","to":"02_data_structures_and_scales","kind":"dep"},{"from":"F3_distributions","to":"02_data_structures_and_scales","kind":"dep"},{"from":"02_data_structures_and_scales","to":"03_exploratory_data_analysis","kind":"dep"},{"from":"F3_distributions","to":"03_exploratory_data_analysis","kind":"dep"},{"from":"F2_probability_basics","to":"04_probability_and_sampling","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"04_probability_and_sampling","kind":"dep"},{"from":"03_exploratory_data_analysis","to":"04_probability_and_sampling","kind":"dep"},{"from":"04_probability_and_sampling","to":"05_estimation_and_intervals","kind":"dep"},{"from":"F4_estimates_and_standard_errors","to":"05_estimation_and_intervals","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"05_estimation_and_intervals","kind":"dep"},{"from":"05_estimation_and_intervals","to":"06_hypothesis_tests_and_pvalues","kind":"dep"},{"from":"F5_confidence_intervals_and_pvalues","to":"06_hypothesis_tests_and_pvalues","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"07_ttests_ranks_permutation","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"08_multiple_testing","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"08_multiple_testing","kind":"dep"},{"from":"06_hypothesis_tests_and_pvalues","to":"09_power_and_sample_size","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"09_power_and_sample_size","kind":"dep"},{"from":"08_multiple_testing","to":"09_power_and_sample_size","kind":"dep"},{"from":"01_study_design_and_estimands","to":"09_power_and_sample_size","kind":"dep"},{"from":"F6_connecting_variables","to":"10_correlation_and_dependence","kind":"dep"},{"from":"05_estimation_and_intervals","to":"10_correlation_and_dependence","kind":"dep"},{"from":"08_multiple_testing","to":"10_correlation_and_dependence","kind":"dep"},{"from":"F6_connecting_variables","to":"11_linear_models","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"11_linear_models","kind":"dep"},{"from":"10_correlation_and_dependence","to":"11_linear_models","kind":"dep"},{"from":"11_linear_models","to":"12_anova_and_contrasts","kind":"dep"},{"from":"08_multiple_testing","to":"12_anova_and_contrasts","kind":"dep"},{"from":"11_linear_models","to":"13_generalized_linear_models","kind":"dep"},{"from":"04_probability_and_sampling","to":"13_generalized_linear_models","kind":"dep"},{"from":"01_study_design_and_estimands","to":"14_mixed_models","kind":"dep"},{"from":"11_linear_models","to":"14_mixed_models","kind":"dep"},{"from":"13_generalized_linear_models","to":"14_mixed_models","kind":"dep"},{"from":"11_linear_models","to":"15_missing_data_and_censoring","kind":"dep"},{"from":"13_generalized_linear_models","to":"15_missing_data_and_censoring","kind":"dep"},{"from":"11_linear_models","to":"16_matrix_algebra","kind":"dep"},{"from":"16_matrix_algebra","to":"17_pca","kind":"dep"},{"from":"16_matrix_algebra","to":"18_distances_and_clustering","kind":"dep"},{"from":"17_pca","to":"18_distances_and_clustering","kind":"dep"},{"from":"11_linear_models","to":"19_batch_effects","kind":"dep"},{"from":"17_pca","to":"19_batch_effects","kind":"dep"},{"from":"14_mixed_models","to":"28a_survival_and_longitudinal","kind":"dep"},{"from":"13_generalized_linear_models","to":"28a_survival_and_longitudinal","kind":"dep"},{"from":"11_linear_models","to":"31_prediction_and_validation","kind":"dep"},{"from":"13_generalized_linear_models","to":"31_prediction_and_validation","kind":"dep"},{"from":"01_study_design_and_estimands","to":"32_causal_inference","kind":"dep"},{"from":"11_linear_models","to":"32_causal_inference","kind":"dep"},{"from":"13_generalized_linear_models","to":"32_causal_inference","kind":"dep"},{"from":"05_estimation_and_intervals","to":"33_bayesian_and_shrinkage","kind":"dep"},{"from":"14_mixed_models","to":"33_bayesian_and_shrinkage","kind":"dep"},{"from":"11_linear_models","to":"34_diagnostics_and_reproducibility","kind":"dep"},{"from":"13_generalized_linear_models","to":"34_diagnostics_and_reproducibility","kind":"dep"},{"from":"08_multiple_testing","to":"36_modern_multiple_testing","kind":"dep"},{"from":"10_correlation_and_dependence","to":"37_measurement_error_and_regression","kind":"dep"},{"from":"11_linear_models","to":"37_measurement_error_and_regression","kind":"dep"},{"from":"05_estimation_and_intervals","to":"38_meta_analysis","kind":"dep"},{"from":"14_mixed_models","to":"38_meta_analysis","kind":"dep"},{"from":"31_prediction_and_validation","to":"39_conformal_prediction","kind":"dep"},{"from":"05_estimation_and_intervals","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"09_power_and_sample_size","to":"40_simulation_and_benchmarking","kind":"dep"},{"from":"04_probability_and_sampling","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"08_multiple_testing","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"13_generalized_linear_models","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"19_batch_effects","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"20_bulk_rnaseq_differential_expression","kind":"dep"},{"from":"01_study_design_and_estimands","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"14_mixed_models","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"18_distances_and_clustering","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"21_single_cell_pseudobulk","kind":"dep"},{"from":"01_study_design_and_estimands","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"02_data_structures_and_scales","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"13_generalized_linear_models","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"18_distances_and_clustering","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"19_batch_effects","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"22_cytometry_differential_abundance","kind":"dep"},{"from":"02_data_structures_and_scales","to":"23_methylation_epigenomics","kind":"dep"},{"from":"11_linear_models","to":"23_methylation_epigenomics","kind":"dep"},{"from":"13_generalized_linear_models","to":"23_methylation_epigenomics","kind":"dep"},{"from":"32_causal_inference","to":"23_methylation_epigenomics","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"23_methylation_epigenomics","kind":"dep"},{"from":"08_multiple_testing","to":"24_gwas_association","kind":"dep"},{"from":"11_linear_models","to":"24_gwas_association","kind":"dep"},{"from":"17_pca","to":"24_gwas_association","kind":"dep"},{"from":"31_prediction_and_validation","to":"24_gwas_association","kind":"dep"},{"from":"32_causal_inference","to":"24_gwas_association","kind":"dep"},{"from":"02_data_structures_and_scales","to":"25_proteomics_missing_values","kind":"dep"},{"from":"15_missing_data_and_censoring","to":"25_proteomics_missing_values","kind":"dep"},{"from":"19_batch_effects","to":"25_proteomics_missing_values","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"25_proteomics_missing_values","kind":"dep"},{"from":"02_data_structures_and_scales","to":"26_microbiome_compositional","kind":"dep"},{"from":"10_correlation_and_dependence","to":"26_microbiome_compositional","kind":"dep"},{"from":"18_distances_and_clustering","to":"26_microbiome_compositional","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"26_microbiome_compositional","kind":"dep"},{"from":"01_study_design_and_estimands","to":"27_spatial_omics","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"27_spatial_omics","kind":"dep"},{"from":"13_generalized_linear_models","to":"27_spatial_omics","kind":"dep"},{"from":"14_mixed_models","to":"27_spatial_omics","kind":"dep"},{"from":"28a_survival_and_longitudinal","to":"28b_survival_biomarkers","kind":"dep"},{"from":"31_prediction_and_validation","to":"28b_survival_biomarkers","kind":"dep"},{"from":"32_causal_inference","to":"28b_survival_biomarkers","kind":"dep"},{"from":"08_multiple_testing","to":"28b_survival_biomarkers","kind":"dep"},{"from":"01_study_design_and_estimands","to":"29_gene_set_enrichment","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"29_gene_set_enrichment","kind":"dep"},{"from":"08_multiple_testing","to":"29_gene_set_enrichment","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"29_gene_set_enrichment","kind":"dep"},{"from":"10_correlation_and_dependence","to":"30_networks_and_multiomics","kind":"dep"},{"from":"16_matrix_algebra","to":"30_networks_and_multiomics","kind":"dep"},{"from":"17_pca","to":"30_networks_and_multiomics","kind":"dep"},{"from":"18_distances_and_clustering","to":"30_networks_and_multiomics","kind":"dep"},{"from":"19_batch_effects","to":"30_networks_and_multiomics","kind":"dep"},{"from":"11_linear_models","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"13_generalized_linear_models","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"17_pca","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"18_distances_and_clustering","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"41_trajectory_and_pseudotime","kind":"dep"},{"from":"11_linear_models","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"13_generalized_linear_models","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"19_batch_effects","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"26_microbiome_compositional","to":"42_deconvolution_and_integration","kind":"dep"},{"from":"24_gwas_association","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"33_bayesian_and_shrinkage","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"32_causal_inference","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"08_multiple_testing","to":"43_advanced_statistical_genetics","kind":"dep"},{"from":"01_study_design_and_estimands","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"09_power_and_sample_size","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"40_simulation_and_benchmarking","to":"44_power_and_design_for_omics","kind":"dep"},{"from":"14_mixed_models","to":"45_longitudinal_causal","kind":"dep"},{"from":"28a_survival_and_longitudinal","to":"45_longitudinal_causal","kind":"dep"},{"from":"32_causal_inference","to":"45_longitudinal_causal","kind":"dep"},{"from":"28b_survival_biomarkers","to":"45_longitudinal_causal","kind":"dep"},{"from":"19_batch_effects","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"31_prediction_and_validation","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"39_conformal_prediction","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"46_interpretation_and_foundation_models","kind":"dep"},{"from":"01_study_design_and_estimands","to":"E1_design_audit","kind":"dep"},{"from":"07_ttests_ranks_permutation","to":"E1_design_audit","kind":"dep"},{"from":"09_power_and_sample_size","to":"E1_design_audit","kind":"dep"},{"from":"14_mixed_models","to":"E1_design_audit","kind":"dep"},{"from":"19_batch_effects","to":"E1_design_audit","kind":"dep"},{"from":"08_multiple_testing","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"13_generalized_linear_models","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"20_bulk_rnaseq_differential_expression","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"29_gene_set_enrichment","to":"E2_rnaseq_end_to_end","kind":"dep"},{"from":"18_distances_and_clustering","to":"E3_prediction_audit","kind":"dep"},{"from":"21_single_cell_pseudobulk","to":"E3_prediction_audit","kind":"dep"},{"from":"31_prediction_and_validation","to":"E3_prediction_audit","kind":"dep"},{"from":"28b_survival_biomarkers","to":"E3_prediction_audit","kind":"dep"},{"from":"11_linear_models","to":"E4_causal_question","kind":"dep"},{"from":"32_causal_inference","to":"E4_causal_question","kind":"dep"},{"from":"34_diagnostics_and_reproducibility","to":"E4_causal_question","kind":"dep"},{"from":"28b_survival_biomarkers","to":"E4_causal_question","kind":"dep"}],"stages":[{"name":"Absolute basics","ids":["F1_variables_populations_samples","F2_probability_basics","F3_distributions","F4_estimates_and_standard_errors","F5_confidence_intervals_and_pvalues","F6_connecting_variables"]},{"name":"Foundations","ids":["00_setup_and_environment","01_study_design_and_estimands","02_data_structures_and_scales","03_exploratory_data_analysis","04_probability_and_sampling","05_estimation_and_intervals","06_hypothesis_tests_and_pvalues","07_ttests_ranks_permutation","08_multiple_testing","09_power_and_sample_size","E1_design_audit"]},{"name":"Models","ids":["10_correlation_and_dependence","11_linear_models","12_anova_and_contrasts","13_generalized_linear_models","14_mixed_models","15_missing_data_and_censoring"]},{"name":"High-dimensional","ids":["16_matrix_algebra","17_pca","18_distances_and_clustering","19_batch_effects"]},{"name":"Inference and validation","ids":["28a_survival_and_longitudinal","31_prediction_and_validation","32_causal_inference","33_bayesian_and_shrinkage","34_diagnostics_and_reproducibility","E3_prediction_audit","E4_causal_question"]},{"name":"Modern core methods","ids":["36_modern_multiple_testing","37_measurement_error_and_regression","38_meta_analysis","39_conformal_prediction","40_simulation_and_benchmarking"]},{"name":"Applied assays","ids":["20_bulk_rnaseq_differential_expression","21_single_cell_pseudobulk","22_cytometry_differential_abundance","23_methylation_epigenomics","24_gwas_association","25_proteomics_missing_values","26_microbiome_compositional","27_spatial_omics","28b_survival_biomarkers","29_gene_set_enrichment","30_networks_and_multiomics","E2_rnaseq_end_to_end"]},{"name":"Advanced applied","ids":["41_trajectory_and_pseudotime","42_deconvolution_and_integration","43_advanced_statistical_genetics","44_power_and_design_for_omics","45_longitudinal_causal","46_interpretation_and_foundation_models"]}]};
 const TRACKS = ["foundations","core","bioinformatics","exercises"];
 const LABEL  = {foundations:"Foundations", core:"Core", bioinformatics:"Applied", exercises:"Exercises"};
-const NW = 262, NH = 30, GAPY = 8, COLGAP = 46, TOP = 36, TICK = 7;
-
-// counts in the header come from the data, so they cannot go stale
-const nMod = DATA.nodes.length;
-document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
-document.getElementById("g").setAttribute("aria-label", `Dependency diagram of the ${nMod} modules`);
+const STAGES = DATA.stages;
 
 const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
-const up = {}, down = {};
+const byKey = Object.fromEntries(DATA.nodes.map(n => [n.key, n.id]));
+const up = {}, down = {};                       // direct prerequisites / direct dependents
 DATA.nodes.forEach(n => { up[n.id] = []; down[n.id] = []; });
-DATA.edges.filter(e => e.kind === "dep").forEach(e => {
-  up[e.to].push(e.from); down[e.from].push(e.to);
-});
+DATA.edges.filter(e => e.kind === "dep").forEach(e => { up[e.to].push(e.from); down[e.from].push(e.to); });
 
-const cols = TRACKS.map(t => DATA.nodes.filter(n => n.track === t));
-const pos = {};
-cols.forEach((col, ci) => col.forEach((n, ri) => {
-  pos[n.id] = { x: ci * (NW + COLGAP), y: TOP + ri * (NH + GAPY) };
-}));
-const W = TRACKS.length * NW + (TRACKS.length - 1) * COLGAP;
-const H = TOP + Math.max(...cols.map(c => c.length)) * (NH + GAPY) + 10;
+const nMod = DATA.nodes.length;             // counts come from the data, so they cannot go stale
+document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
 
-const svg = document.getElementById("g");
-// Same-column edges bow out to the LEFT of their column, so the viewBox has
-// to start left of zero or the foundations chain is clipped at the edge.
-const PAD = 38;
-svg.setAttribute("viewBox", `${-PAD} 0 ${W + PAD} ${H}`);
-svg.setAttribute("style", `min-width:${Math.round((W + PAD) * 0.8)}px`);
+const contents = document.getElementById("contents");
+const info = document.getElementById("info");
+const hint = document.getElementById("hint");
+const narrow = matchMedia("(max-width: 1039px)");
+const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function path(e) {
-  const a = pos[e.from], b = pos[e.to];
-  const ax = a.x + NW, ay = a.y + NH / 2, bx = b.x, by = b.y + NH / 2;
-  if (byId[e.from].track === byId[e.to].track) {          // same column: arc on the left
-    const x = a.x, dy = Math.abs(by - ay), bow = Math.min(30, 12 + dy * 0.22);
-    return `M${x} ${ay} C${x - bow} ${ay}, ${x - bow} ${by}, ${x} ${by}`;
-  }
-  const mx = (ax + bx) / 2;
-  return `M${ax} ${ay} C${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`;
+let sel = null, groupBy = "stage", query = "";
+const off = new Set();
+
+// ---------------------------------------------------------------- contents list
+function groups() {
+  if (groupBy === "stage")
+    return STAGES.map((s, i) => ({ title: `${i + 1}. ${s.name}`, ids: s.ids }));
+  return TRACKS.map(t => ({ title: LABEL[t], ids: DATA.nodes.filter(n => n.track === t).map(n => n.id) }));
+}
+function rowHTML(id) {
+  const n = byId[id];
+  return `<li data-id="${id}">
+    <button class="row" type="button" data-id="${id}" aria-pressed="false">
+      <span class="tick t-${n.track}"></span><span class="num">${n.key}</span>
+      <span class="ttl">${n.title}</span><span class="tag"></span>
+    </button>
+    <div class="inline" id="inline-${id}"></div>
+  </li>`;
+}
+function renderList() {
+  contents.innerHTML = groups().map(g =>
+    `<section class="grp"><h3>${g.title} <span class="n">(${g.ids.length})</span></h3>
+       <ol class="mods">${g.ids.map(rowHTML).join("")}</ol></section>`).join("")
+    + `<p class="none" id="none" hidden>No topic matches.</p>`;
+  contents.querySelectorAll(".row").forEach(b =>
+    b.addEventListener("click", () => select(b.dataset.id === sel ? null : b.dataset.id)));
+  applyView(); renderInfo();
 }
 
-// Track patterns: solid, grey, hatched, dotted (the same as the legend).
-let svgHTML = `<defs>
-  <pattern id="p-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
-  <pattern id="p-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
-  <pattern id="p-bioinformatics" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.7" height="4.2" fill="#141414"/></pattern>
-  <pattern id="p-exercises" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><circle cx="2.2" cy="2.2" r="1.15" fill="#141414"/></pattern>
-</defs>`;
-TRACKS.forEach((t, ci) => {
-  svgHTML += `<text class="colhead" x="${ci * (NW + COLGAP)}" y="16">${LABEL[t]}</text>`;
-});
-DATA.edges.forEach((e, i) => {
-  svgHTML += `<path class="edge ${e.kind}" id="e${i}" d="${path(e)}"
-               data-from="${e.from}" data-to="${e.to}"></path>`;
-});
-DATA.nodes.forEach(n => {
-  const p = pos[n.id];
-  const t = n.title.length > 28 ? n.title.slice(0, 27) + "..." : n.title;
-  svgHTML += `<g class="node" id="n-${n.id}" data-id="${n.id}" tabindex="0"
-       transform="translate(${p.x},${p.y})">
-     <rect class="box" width="${NW}" height="${NH}"></rect>
-     <rect x=".5" y=".5" width="${TICK}" height="${NH - 1}" fill="url(#p-${n.track})"></rect>
-     <text class="k" x="${TICK + 8}" y="${NH / 2 + 4}">${n.key}</text>
-     <text x="${TICK + 41}" y="${NH / 2 + 4}">${t}</text>
-   </g>`;
-});
-svg.innerHTML = svgHTML;
+// ---------------------------------------------------------------- course map
+const TW = 25, TH = 19, GX = 3, GY = 7, LAB = 13;
+const map = document.getElementById("map");
+const tilePos = {};
+(function buildMap() {
+  const cols = Math.max(...STAGES.map(s => s.ids.length));
+  const W = LAB + cols * (TW + GX) - GX, H = STAGES.length * (TH + GY) - GY;
+  map.setAttribute("viewBox", `0 0 ${W} ${H + 1}`);
+  let h = `<defs>
+    <pattern id="mp-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
+    <pattern id="mp-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
+    <pattern id="mp-bioinformatics" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.3" height="3" fill="#141414"/></pattern>
+    <pattern id="mp-exercises" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#141414"/></pattern>
+  </defs><g id="medges"></g>`;
+  STAGES.forEach((s, r) => {
+    const y = r * (TH + GY);
+    h += `<text class="rowlab" x="0" y="${y + TH / 2 + 3}">${r + 1}</text>`;
+    s.ids.forEach((id, c) => {
+      const x = LAB + c * (TW + GX), n = byId[id];
+      tilePos[id] = { x: x + TW / 2, y: y + TH / 2 };
+      h += `<g class="tile" data-id="${id}" transform="translate(${x},${y})"><title>${n.key}  ${n.title}</title>
+        <rect class="b" width="${TW}" height="${TH}" rx="1.5"></rect>
+        <rect x=".5" y=".5" width="4" height="${TH - 1}" fill="url(#mp-${n.track})"></rect>
+        <text x="${TW / 2 + 2}" y="${TH / 2 + 3}">${n.key}</text></g>`;
+    });
+  });
+  map.innerHTML = h;
+  map.querySelectorAll(".tile").forEach(t => t.addEventListener("click", () => {
+    select(t.dataset.id === sel ? null : t.dataset.id);
+    if (sel) scrollToRow(sel);
+  }));
+  document.getElementById("stages").innerHTML =
+    STAGES.map((s, i) => `<li><b>${i + 1}</b> ${s.name}</li>`).join("");
+})();
 
-const detail = document.getElementById("detail");
-let pinned = null;
-
-function clearMarks() {
-  svg.querySelectorAll(".node,.edge").forEach(el => el.classList.remove("on", "dim"));
-}
-function related(id) {
-  const seen = new Set([id]);
-  (function walk(i, dir) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j, dir); } }); })(id, up);
-  (function walk(i, dir) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j, dir); } }); })(id, down);
+// ---------------------------------------------------------------- selection
+function closure(id, dir) {
+  const seen = new Set();
+  (function walk(i) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j); } }); })(id);
   return seen;
 }
-function highlight(id) {
-  clearMarks();
-  const keep = related(id);
-  svg.querySelectorAll(".node").forEach(el => {
-    el.classList.toggle("dim", !keep.has(el.dataset.id));
-    el.classList.toggle("on", el.dataset.id === id);
+function matches(n) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [n.key, n.title, n.topic, n.desc, n.id.replace(/_/g, " ")].some(v => (v || "").toLowerCase().includes(q));
+}
+function applyView() {
+  const related = sel ? new Set([sel, ...closure(sel, up), ...closure(sel, down)]) : null;
+  const needs = new Set(sel ? up[sel] : []), usedBy = new Set(sel ? down[sel] : []);
+  let shown = 0;
+  contents.querySelectorAll("li[data-id]").forEach(li => {
+    const id = li.dataset.id, n = byId[id];
+    const hide = off.has(n.track) || !matches(n);
+    li.classList.toggle("hidden", hide);
+    li.classList.toggle("faded", !!related && !related.has(id));
+    if (!hide) shown++;
+    const row = li.querySelector(".row");
+    row.setAttribute("aria-pressed", String(id === sel));
+    row.querySelector(".tag").textContent = needs.has(id) ? "needed first" : usedBy.has(id) ? "builds on it" : "";
   });
-  svg.querySelectorAll(".edge").forEach(el => {
-    const live = keep.has(el.dataset.from) && keep.has(el.dataset.to);
-    el.classList.toggle("dim", !live);
-    el.classList.toggle("on", live && el.classList.contains("dep"));
+  contents.querySelectorAll(".grp").forEach(g =>
+    g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)")));
+  document.getElementById("none").hidden = shown > 0;
+  map.querySelectorAll(".tile").forEach(t => {
+    const id = t.dataset.id, n = byId[id];
+    t.classList.toggle("sel", id === sel);
+    t.classList.toggle("rel", !!sel && (needs.has(id) || usedBy.has(id)));
+    t.classList.toggle("fade", !!related && !related.has(id));
+    t.classList.toggle("hide", off.has(n.track) || !matches(n));
   });
-  show(id);
+  // only the selected topic's direct links are drawn, under the tiles
+  let e = "";
+  if (sel) [...needs].map(a => [a, sel]).concat([...usedBy].map(b => [sel, b])).forEach(([a, b]) => {
+    const p = tilePos[a], q = tilePos[b], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    const bow = p.y === q.y ? -14 : 0, bx = p.y === q.y ? 0 : (q.y - p.y) * 0.18;
+    e += `<path class="medge" d="M${p.x} ${p.y} Q${mx + bx} ${my + bow} ${q.x} ${q.y}"></path>`;
+  });
+  document.getElementById("medges").innerHTML = e;
 }
 function names(ids) {
   return ids.length
-    ? ids.map(i => `<span>${byId[i].key} &nbsp;${byId[i].title}</span>`).join("")
+    ? ids.map(i => `<button type="button" data-go="${i}">${byId[i].key} &nbsp;${byId[i].title}</button>`).join("")
     : `<span>none</span>`;
 }
-function show(id) {
+function infoHTML(id) {
   const n = byId[id];
-  const dir = n.track;
-  detail.innerHTML =
-    `<h2>${n.key} &nbsp;${n.title}</h2>
-     <div class="t">${n.topic}</div>
+  return `<div class="info">
+     <h2>${n.key} &nbsp;${n.title}</h2>
+     <div class="t">${n.topic} &nbsp;/ ${LABEL[n.track]}</div>
      <p>${n.desc || ""}</p>
-     <div class="files">statsPy/${dir}/${n.id}.py<br>statsR/${dir}/${n.id}.R</div>
+     <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>
        <div><b>Needed by</b>${names(down[id])}</div>
-     </div>`;
+     </div>${narrow.matches ? `<button type="button" class="tomap">Back to the map</button>` : ""}</div>`;
 }
-svg.querySelectorAll(".node").forEach(el => {
-  const id = el.dataset.id;
-  el.addEventListener("mouseenter", () => { if (!pinned) highlight(id); });
-  el.addEventListener("focus",      () => { if (!pinned) highlight(id); });
-  el.addEventListener("click", () => {
-    pinned = pinned === id ? null : id;
-    pinned ? highlight(id) : reset();
-  });
-  el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.click(); } });
-});
-document.querySelector(".stage").addEventListener("mouseleave", () => { if (!pinned) reset(); });
-function reset() {
-  clearMarks();
-  detail.innerHTML = `<p class="hint">Point at a module to trace what it needs and what needs it. Click to keep it selected.</p>`;
-  applyFilters();
+function renderInfo() {
+  contents.querySelectorAll(".inline").forEach(d => { d.classList.remove("open"); d.innerHTML = ""; });
+  info.innerHTML = "";
+  hint.hidden = !!sel;
+  if (!sel) return;
+  const target = narrow.matches ? document.getElementById(`inline-${sel}`) : info;
+  if (!target) return;
+  target.innerHTML = infoHTML(sel);
+  target.classList.add("open");
+  const tm = target.querySelector(".tomap");
+  if (tm) tm.addEventListener("click", () => map.scrollIntoView({ block: "start", behavior: smooth }));
+  target.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+    select(b.dataset.go); scrollToRow(b.dataset.go);
+  }));
 }
-document.getElementById("showOrder").addEventListener("change", e => {
-  svg.querySelectorAll(".edge.order").forEach(p => p.style.display = e.target.checked ? "" : "none");
-});
-const off = new Set();
+function scrollToRow(id) {
+  const row = contents.querySelector(`.row[data-id="${id}"]`);
+  if (row && !row.closest(".hidden")) row.scrollIntoView({ block: narrow.matches ? "start" : "nearest", behavior: smooth });
+}
+function select(id) {
+  sel = id;
+  applyView(); renderInfo();
+  const url = location.pathname + location.search + (sel ? `#${byId[sel].key}` : "");
+  history.replaceState(null, "", url);
+}
+
+// ---------------------------------------------------------------- controls
 document.querySelectorAll(".key").forEach(b => b.addEventListener("click", () => {
   const t = b.dataset.track;
   off.has(t) ? off.delete(t) : off.add(t);
   b.setAttribute("aria-pressed", String(!off.has(t)));
-  pinned = null; clearMarks(); applyFilters();
+  applyView();
 }));
-function applyFilters() {
-  svg.querySelectorAll(".node").forEach(el => {
-    el.style.display = off.has(byId[el.dataset.id].track) ? "none" : "";
-  });
-  svg.querySelectorAll(".edge").forEach(el => {
-    const hide = off.has(byId[el.dataset.from].track) || off.has(byId[el.dataset.to].track);
-    el.style.display = hide ? "none" : "";
-  });
-}
+document.querySelectorAll("[data-group]").forEach(b => b.addEventListener("click", () => {
+  groupBy = b.dataset.group;
+  document.querySelectorAll("[data-group]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderList();
+}));
+document.getElementById("find").addEventListener("input", e => { query = e.target.value.trim(); applyView(); });
+narrow.addEventListener("change", renderInfo);
+
+renderList();
+const fromHash = byKey[decodeURIComponent(location.hash.slice(1))];   // e.g. index.html#20
+if (fromHash) { select(fromHash); scrollToRow(fromHash); }
 </script>
 </body>
 </html>

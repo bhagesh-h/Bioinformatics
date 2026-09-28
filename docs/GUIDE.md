@@ -21,7 +21,7 @@ skill, and troubleshooting.
 12. [Reproducing the environment](#12-reproducing-the-environment)
 13. [Conventions used throughout](#13-conventions-used-throughout)
 14. [Using real public data](#14-using-real-public-data)
-15. [The interactive diagram](#15-the-interactive-diagram)
+15. [The course map page](#15-the-course-map-page)
 16. [Using it as a Claude skill](#16-using-it-as-a-claude-skill)
 17. [Troubleshooting](#17-troubleshooting)
 18. [Licence](#18-licence)
@@ -690,12 +690,22 @@ loading code, and what to look for in each.
 Keep both. Real data gives you the answer; a simulation with parameters
 matched to it tells you what that answer can and cannot support.
 
-## 15. The interactive diagram
+## 15. The course map page
 
-`docs/index.html` is a single page showing all 57 modules as a dependency
-diagram: four columns for the four tracks, dashed edges for reading order,
-solid edges for declared dependencies. Point at a module to trace everything it
-needs and everything that needs it.
+`docs/index.html` is a single page with all 57 modules, in two views:
+
+* **Contents**: every module with its full title, grouped by reading stage
+  (the order in [§7](#7-how-to-learn-from-this)) or by track, with a filter
+  box that searches titles, descriptions and file names.
+* **Course map**: one row per reading stage, one tile per module, labelled
+  by its key only, so it fits a phone screen.
+
+Select a module in either view to see its description, its files, what it
+needs and what builds on it. The list marks its direct links ("needed first",
+"builds on it") and fades unrelated modules; the map draws its direct
+dependency links. On a phone the details open under the tapped row. The
+address updates to `index.html#20` and so on, so a module can be linked
+directly.
 
 Open it directly:
 

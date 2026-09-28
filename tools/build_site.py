@@ -15,6 +15,10 @@ import html
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_crossref import READING_ORDER  # noqa: E402
 
 TRACKS = ["foundations", "core", "bioinformatics", "exercises"]
 def _valid_keys():
@@ -128,23 +132,24 @@ def collect():
         for d in n.pop("_deps"):
             if (d in valid or re.match(r"^[EF]\d$", d)) and by_key.get(d, n["id"]) != n["id"]:
                 edges.append({"from": by_key[d], "to": n["id"], "kind": "dep"})
-    for track in TRACKS:                                       # reading order
-        seq = [n for n in nodes if n["track"] == track]
-        edges += [{"from": a["id"], "to": b["id"], "kind": "order"}
-                  for a, b in zip(seq, seq[1:])]
-    # Cross-track reading order: finish the beginner track before core, and
-    # the whole core track before the applied one. Within a track, the file
-    # order IS the reading order (see docs/GUIDE.md section 7), because the numbers
-    # were chosen so that sorting them gives the teaching sequence.
-    for a, b in [("F6_connecting_variables", "01_study_design_and_estimands"),
-                 ("40_simulation_and_benchmarking",
-                  "20_bulk_rnaseq_differential_expression")]:
-        edges.append({"from": a, "to": b, "kind": "order"})
+    # Reading-order stages, for the contents list and the course map. The
+    # order is a teaching decision stated once, in tools/build_crossref.py;
+    # each exercise sits in the stage whose topics it combines.
+    key_to_id = {n["key"]: n["id"] for n in nodes}
+    stages = []
+    for name, keys, exercise in READING_ORDER:
+        ids = [key_to_id[k] for k in keys if k in key_to_id]
+        ids += [key_to_id[k] for k in re.findall(r"\bE\d\b", exercise) if k in key_to_id]
+        stages.append({"name": name, "ids": ids})
+    placed = {i for st in stages for i in st["ids"]}
+    missing = sorted(set(key_to_id.values()) - placed)
+    if missing:
+        raise SystemExit(f"modules missing from READING_ORDER in build_crossref.py: {missing}")
 
     for n in nodes:                                            # escape once, here
         for f in ("title", "topic", "desc"):
             n[f] = html.escape(n[f], quote=False)
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": edges, "stages": stages}
 
 
 def main():

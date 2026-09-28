@@ -63,63 +63,112 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .meta{font-size:13.5px; color:var(--ink2); margin-top:10px}
 .meta code{font-family:inherit; background:rgba(0,0,0,.07); padding:0 4px}
 
-/* ---------------------------------------------------------------- legend bar */
-.bar{display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center;
+/* ---------------------------------------------------------------- controls */
+.bar{display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center;
   padding:12px 0; border-top:2px solid var(--rule); border-bottom:1px solid var(--rule);
   margin-top:24px}
 .key{display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--ink);
-  background:none; border:0; padding:2px 0; cursor:pointer; font-family:inherit;
-}
+  background:none; border:0; padding:2px 0; cursor:pointer; font-family:inherit}
 .key:hover{text-decoration:underline; text-underline-offset:3px}
 .key[aria-pressed="false"]{opacity:.3; text-decoration:line-through}
 .dot{width:14px; height:14px; display:inline-block; border:1.3px solid var(--ink)}
-.dot.foundations{background:var(--ink)}
-.dot.core{background:#8a8a86}
-.dot.bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
-.dot.exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
+/* track patterns, shared by the legend, the list and the map */
+.t-foundations{background:var(--ink)}
+.t-core{background:#8a8a86}
+.t-bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
+.t-exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
 .spacer{flex:1}
-.toggle{font-size:14px; display:inline-flex; gap:8px; align-items:center; cursor:pointer}
-.toggle input{accent-color:#141414; width:15px; height:15px; margin:0}
+.group{display:inline-flex; align-items:center; gap:8px; font-size:14px}
+.seg{display:inline-flex; border:1.3px solid var(--ink)}
+.seg button{font:inherit; font-size:13.5px; background:none; border:0; padding:3px 10px;
+  cursor:pointer; color:var(--ink)}
+.seg button + button{border-left:1.3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+.find{font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0;
+  border-bottom:1.3px solid var(--ink); padding:3px 2px; width:210px; max-width:100%}
+.find::placeholder{color:var(--grey)}
+.find:focus{outline:none; border-bottom-width:2.5px}
 
-/* ---------------------------------------------------------------- diagram */
-.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,21vw,370px);
-  gap:clamp(24px,2.4vw,46px); align-items:start; padding:26px 0 70px}
-.stage{position:relative; overflow-x:auto; min-width:0}
-svg#g{display:block; width:100%; height:auto}
+/* ---------------------------------------------------------------- contents */
+.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,26vw,420px);
+  gap:clamp(24px,2.6vw,48px); align-items:start; padding:26px 0 70px}
+.contents{column-width:420px; column-gap:44px; min-width:0}
+.grp{margin:0 0 24px}
+.grp h3{font-size:13.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  margin:0 0 4px; padding-bottom:5px; border-bottom:1.5px solid var(--ink);
+  break-after:avoid}
+.grp h3 .n{font-weight:400; color:var(--ink2); letter-spacing:.04em; text-transform:none}
+.mods{list-style:none; margin:0; padding:0}
+.mods li{break-inside:avoid}
+.row{display:grid; grid-template-columns:8px 2.6em minmax(0,1fr); gap:0 10px; width:100%;
+  text-align:left; font:inherit; font-size:14px; line-height:1.4; color:var(--ink);
+  background:none; border:0; border-bottom:1px solid var(--hair); padding:7px 8px 7px 0;
+  cursor:pointer}
+.row .tick{align-self:stretch; border:1px solid var(--ink); min-height:14px}
+.row .num{font-weight:700}
+.row .tag{grid-column:3; font-size:11.5px; font-weight:700; letter-spacing:.1em;
+  text-transform:uppercase}
+.row .tag:empty{display:none}
+.row:hover .ttl{text-decoration:underline; text-underline-offset:3px}
+.row:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+.row[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+.row[aria-pressed="true"] .tick{border-color:var(--paper)}
+.row[aria-pressed="true"] .ttl{text-decoration:none}
+li.faded .row{opacity:.32}
+li.hidden, .grp.hidden{display:none}
+.none{font-size:14px; margin:0}
 
-.node rect.box{fill:#fff; stroke:var(--ink); stroke-width:1}
-.node text{font-family:'Courier Prime',monospace; font-size:11.5px; fill:var(--ink)}
-.node .k{font-weight:700; font-size:11px; fill:var(--ink2)}
-.node{cursor:pointer}
-.node:hover rect.box, .node:focus-visible rect.box{stroke-width:2.4}
-.node:focus{outline:none}
-.edge{fill:none; stroke:var(--ink); stroke-width:1; opacity:.34}
-.edge.order{stroke-dasharray:3 4}
-.dim{opacity:.1}
-.on rect.box{stroke-width:2.4}
-.edge.on{stroke-width:1.7; stroke-dasharray:none; opacity:.95}
-.colhead{font-family:'Courier Prime',monospace; font-weight:700; font-size:13.5px; letter-spacing:.12em;
-  text-transform:uppercase; fill:var(--ink)}
+/* the topic card inside the list (narrow screens) */
+.inline{display:none}
+.inline.open{display:block; background:#fff; border:1px solid var(--ink);
+  padding:2px 14px 6px; margin:6px 0 14px}
 
-/* the explanation: a typed card taped onto the page */
-.detail{position:sticky; top:26px; background:#fff; border:1px solid var(--ink);
-  padding:26px clamp(18px,1.6vw,26px) 20px; min-height:220px;
-  box-shadow:3px 3px 0 rgba(0,0,0,.13); transform:rotate(.35deg)}
-.detail::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
+/* ---------------------------------------------------------------- side card */
+.panel{position:sticky; top:14px; max-height:calc(100vh - 28px); overflow:auto;
+  padding:14px 8px 10px 2px}
+.card{position:relative; background:#fff; border:1px solid var(--ink);
+  padding:22px clamp(16px,1.5vw,24px) 18px; box-shadow:3px 3px 0 rgba(0,0,0,.13);
+  transform:rotate(.35deg)}
+.card::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
   margin-left:-48px; background:rgba(120,120,116,.28); transform:rotate(-2deg);
   border-left:1px dashed rgba(0,0,0,.18); border-right:1px dashed rgba(0,0,0,.18)}
-.detail h2{font-family:'Courier Prime',monospace; font-weight:700; font-size:18px;
-  margin:0 0 6px; line-height:1.25}
-.detail .t{font-size:13px; color:var(--ink2); margin-bottom:12px;
-  border-bottom:1px dashed var(--hair); padding-bottom:10px}
-.detail p{margin:0 0 16px; font-size:14.5px}
-.detail .files{font-size:13px; color:var(--ink2); line-height:1.8; word-break:break-all}
-.detail .rel{margin-top:16px; font-size:13.5px}
-.detail .rel > div{margin-bottom:14px}
-.detail .rel b{font-family:'Courier Prime',monospace; font-weight:700; display:block;
-  margin-bottom:4px; font-size:12.5px; letter-spacing:.12em; text-transform:uppercase}
-.detail .rel span{display:block; color:var(--ink2); line-height:1.5}
-.hint{font-size:14.5px; margin:0}
+.label{font-size:12.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  margin:0 0 10px}
+#map{display:block; width:100%; height:auto}
+.tile{cursor:pointer}
+.tile rect.b{fill:#fff; stroke:var(--ink); stroke-width:1}
+.tile text{font-family:'Courier Prime',monospace; font-size:9.4px; font-weight:700;
+  fill:var(--ink); text-anchor:middle}
+.tile:hover rect.b{stroke-width:2}
+.tile.sel rect.b{fill:var(--ink)}
+.tile.sel text{fill:#fff}
+.tile.rel rect.b{stroke-width:1.9}
+.tile.fade{opacity:.22}
+.tile.hide{opacity:.07}
+.medge{fill:none; stroke:var(--ink); stroke-width:1.3}
+.rowlab{font-family:'Courier Prime',monospace; font-size:9px; fill:var(--ink2)}
+.stages{list-style:none; margin:10px 0 0; padding:0; columns:2; column-gap:14px;
+  font-size:12px; line-height:1.55; color:var(--ink2)}
+.stages b{color:var(--ink)}
+.hint{font-size:14px; margin:14px 0 0}
+
+/* the topic details: same markup in the side card and inside the list */
+.info{margin-top:16px; border-top:1px dashed var(--hair); padding-top:14px}
+.inline .info{margin-top:10px; border-top:0; padding-top:0}
+.info h2{font-size:17px; font-weight:700; margin:0 0 4px; line-height:1.3}
+.info .t{font-size:13px; color:var(--ink2); margin-bottom:10px}
+.info p{margin:0 0 14px; font-size:14px}
+.info .files{font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:break-all}
+.info .rel{margin-top:14px; font-size:13.5px}
+.info .rel > div{margin-bottom:12px}
+.info .rel b{display:block; margin-bottom:4px; font-size:12px; letter-spacing:.12em;
+  text-transform:uppercase}
+.info .rel button{display:block; font:inherit; font-size:13.5px; color:var(--ink2);
+  background:none; border:0; padding:2px 0; text-align:left; cursor:pointer}
+.info .rel button:hover{color:var(--ink); text-decoration:underline}
+.info .rel span{display:block; color:var(--ink2)}
+.tomap{font:inherit; font-size:13.5px; color:var(--ink); background:none; border:1.3px solid var(--ink);
+  padding:4px 10px; margin:4px 0 10px; cursor:pointer}
 
 footer{display:flex; justify-content:space-between; align-items:center; gap:16px;
   flex-wrap:wrap; border-top:2px solid var(--rule); padding:18px 0 56px;
@@ -127,15 +176,19 @@ footer{display:flex; justify-content:space-between; align-items:center; gap:16px
 footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
 .pageno{font-family:'Special Elite',monospace; letter-spacing:.1em}
 
-@media (max-width:1040px){
-  .layout{grid-template-columns:1fr; gap:30px}
-  .detail{position:relative; top:0; transform:none}
+@media (max-width:1039px){
+  .layout{grid-template-columns:1fr; gap:22px}
+  .panel{position:static; max-height:none; overflow:visible; order:-1; padding:14px 0 0}
+  .card{transform:none}
+  .panel .info{display:none}
 }
 @media (max-width:720px){
   header{padding:28px 0 14px}
   .head{grid-template-columns:auto minmax(0,1fr)}
   .links{grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:center;
     gap:8px 18px; padding-top:0}
+  .find{width:100%}
+  .spacer{display:none}
 }
 </style>
 </head>
@@ -166,18 +219,29 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 </header>
 
 <div class="bar" id="bar">
-  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot foundations"></span>Foundations</button>
-  <button class="key" data-track="core" aria-pressed="true"><span class="dot core"></span>Core</button>
-  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot bioinformatics"></span>Applied</button>
-  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot exercises"></span>Exercises</button>
+  <button class="key" data-track="foundations" aria-pressed="true"><span class="dot t-foundations"></span>Foundations</button>
+  <button class="key" data-track="core" aria-pressed="true"><span class="dot t-core"></span>Core</button>
+  <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot t-bioinformatics"></span>Applied</button>
+  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot t-exercises"></span>Exercises</button>
   <span class="spacer"></span>
-  <label class="toggle"><input type="checkbox" id="showOrder" checked> reading order</label>
+  <span class="group">Group by
+    <span class="seg" role="group" aria-label="Group topics by">
+      <button type="button" data-group="stage" aria-pressed="true">stage</button><button type="button" data-group="track" aria-pressed="false">track</button>
+    </span>
+  </span>
+  <input class="find" id="find" type="search" placeholder="Find a topic..." aria-label="Find a topic">
 </div>
 
 <div class="layout">
-  <div class="stage"><svg id="g" role="img" aria-label="Dependency diagram of the course modules"></svg></div>
-  <aside class="detail" id="detail">
-    <p class="hint">Point at a module to trace what it needs and what needs it. Click to keep it selected.</p>
+  <main class="contents" id="contents" aria-label="Course contents"></main>
+  <aside class="panel" aria-label="Course map and topic details">
+    <div class="card">
+      <p class="label">Course map</p>
+      <svg id="map" role="img" aria-label="Course map: one row per reading stage, one tile per module"></svg>
+      <ol class="stages" id="stages"></ol>
+      <p class="hint" id="hint">Pick a topic from the contents or the map to see what it needs and what builds on it.</p>
+      <div id="info" aria-live="polite"></div>
+    </div>
   </aside>
 </div>
 
@@ -192,152 +256,192 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 const DATA = __DATA__;
 const TRACKS = ["foundations","core","bioinformatics","exercises"];
 const LABEL  = {foundations:"Foundations", core:"Core", bioinformatics:"Applied", exercises:"Exercises"};
-const NW = 262, NH = 30, GAPY = 8, COLGAP = 46, TOP = 36, TICK = 7;
-
-// counts in the header come from the data, so they cannot go stale
-const nMod = DATA.nodes.length;
-document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
-document.getElementById("g").setAttribute("aria-label", `Dependency diagram of the ${nMod} modules`);
+const STAGES = DATA.stages;
 
 const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
-const up = {}, down = {};
+const byKey = Object.fromEntries(DATA.nodes.map(n => [n.key, n.id]));
+const up = {}, down = {};                       // direct prerequisites / direct dependents
 DATA.nodes.forEach(n => { up[n.id] = []; down[n.id] = []; });
-DATA.edges.filter(e => e.kind === "dep").forEach(e => {
-  up[e.to].push(e.from); down[e.from].push(e.to);
-});
+DATA.edges.filter(e => e.kind === "dep").forEach(e => { up[e.to].push(e.from); down[e.from].push(e.to); });
 
-const cols = TRACKS.map(t => DATA.nodes.filter(n => n.track === t));
-const pos = {};
-cols.forEach((col, ci) => col.forEach((n, ri) => {
-  pos[n.id] = { x: ci * (NW + COLGAP), y: TOP + ri * (NH + GAPY) };
-}));
-const W = TRACKS.length * NW + (TRACKS.length - 1) * COLGAP;
-const H = TOP + Math.max(...cols.map(c => c.length)) * (NH + GAPY) + 10;
+const nMod = DATA.nodes.length;             // counts come from the data, so they cannot go stale
+document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
 
-const svg = document.getElementById("g");
-// Same-column edges bow out to the LEFT of their column, so the viewBox has
-// to start left of zero or the foundations chain is clipped at the edge.
-const PAD = 38;
-svg.setAttribute("viewBox", `${-PAD} 0 ${W + PAD} ${H}`);
-svg.setAttribute("style", `min-width:${Math.round((W + PAD) * 0.8)}px`);
+const contents = document.getElementById("contents");
+const info = document.getElementById("info");
+const hint = document.getElementById("hint");
+const narrow = matchMedia("(max-width: 1039px)");
+const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function path(e) {
-  const a = pos[e.from], b = pos[e.to];
-  const ax = a.x + NW, ay = a.y + NH / 2, bx = b.x, by = b.y + NH / 2;
-  if (byId[e.from].track === byId[e.to].track) {          // same column: arc on the left
-    const x = a.x, dy = Math.abs(by - ay), bow = Math.min(30, 12 + dy * 0.22);
-    return `M${x} ${ay} C${x - bow} ${ay}, ${x - bow} ${by}, ${x} ${by}`;
-  }
-  const mx = (ax + bx) / 2;
-  return `M${ax} ${ay} C${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`;
+let sel = null, groupBy = "stage", query = "";
+const off = new Set();
+
+// ---------------------------------------------------------------- contents list
+function groups() {
+  if (groupBy === "stage")
+    return STAGES.map((s, i) => ({ title: `${i + 1}. ${s.name}`, ids: s.ids }));
+  return TRACKS.map(t => ({ title: LABEL[t], ids: DATA.nodes.filter(n => n.track === t).map(n => n.id) }));
+}
+function rowHTML(id) {
+  const n = byId[id];
+  return `<li data-id="${id}">
+    <button class="row" type="button" data-id="${id}" aria-pressed="false">
+      <span class="tick t-${n.track}"></span><span class="num">${n.key}</span>
+      <span class="ttl">${n.title}</span><span class="tag"></span>
+    </button>
+    <div class="inline" id="inline-${id}"></div>
+  </li>`;
+}
+function renderList() {
+  contents.innerHTML = groups().map(g =>
+    `<section class="grp"><h3>${g.title} <span class="n">(${g.ids.length})</span></h3>
+       <ol class="mods">${g.ids.map(rowHTML).join("")}</ol></section>`).join("")
+    + `<p class="none" id="none" hidden>No topic matches.</p>`;
+  contents.querySelectorAll(".row").forEach(b =>
+    b.addEventListener("click", () => select(b.dataset.id === sel ? null : b.dataset.id)));
+  applyView(); renderInfo();
 }
 
-// Track patterns: solid, grey, hatched, dotted (the same as the legend).
-let svgHTML = `<defs>
-  <pattern id="p-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
-  <pattern id="p-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
-  <pattern id="p-bioinformatics" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.7" height="4.2" fill="#141414"/></pattern>
-  <pattern id="p-exercises" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><circle cx="2.2" cy="2.2" r="1.15" fill="#141414"/></pattern>
-</defs>`;
-TRACKS.forEach((t, ci) => {
-  svgHTML += `<text class="colhead" x="${ci * (NW + COLGAP)}" y="16">${LABEL[t]}</text>`;
-});
-DATA.edges.forEach((e, i) => {
-  svgHTML += `<path class="edge ${e.kind}" id="e${i}" d="${path(e)}"
-               data-from="${e.from}" data-to="${e.to}"></path>`;
-});
-DATA.nodes.forEach(n => {
-  const p = pos[n.id];
-  const t = n.title.length > 28 ? n.title.slice(0, 27) + "..." : n.title;
-  svgHTML += `<g class="node" id="n-${n.id}" data-id="${n.id}" tabindex="0"
-       transform="translate(${p.x},${p.y})">
-     <rect class="box" width="${NW}" height="${NH}"></rect>
-     <rect x=".5" y=".5" width="${TICK}" height="${NH - 1}" fill="url(#p-${n.track})"></rect>
-     <text class="k" x="${TICK + 8}" y="${NH / 2 + 4}">${n.key}</text>
-     <text x="${TICK + 41}" y="${NH / 2 + 4}">${t}</text>
-   </g>`;
-});
-svg.innerHTML = svgHTML;
+// ---------------------------------------------------------------- course map
+const TW = 25, TH = 19, GX = 3, GY = 7, LAB = 13;
+const map = document.getElementById("map");
+const tilePos = {};
+(function buildMap() {
+  const cols = Math.max(...STAGES.map(s => s.ids.length));
+  const W = LAB + cols * (TW + GX) - GX, H = STAGES.length * (TH + GY) - GY;
+  map.setAttribute("viewBox", `0 0 ${W} ${H + 1}`);
+  let h = `<defs>
+    <pattern id="mp-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
+    <pattern id="mp-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
+    <pattern id="mp-bioinformatics" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.3" height="3" fill="#141414"/></pattern>
+    <pattern id="mp-exercises" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#141414"/></pattern>
+  </defs><g id="medges"></g>`;
+  STAGES.forEach((s, r) => {
+    const y = r * (TH + GY);
+    h += `<text class="rowlab" x="0" y="${y + TH / 2 + 3}">${r + 1}</text>`;
+    s.ids.forEach((id, c) => {
+      const x = LAB + c * (TW + GX), n = byId[id];
+      tilePos[id] = { x: x + TW / 2, y: y + TH / 2 };
+      h += `<g class="tile" data-id="${id}" transform="translate(${x},${y})"><title>${n.key}  ${n.title}</title>
+        <rect class="b" width="${TW}" height="${TH}" rx="1.5"></rect>
+        <rect x=".5" y=".5" width="4" height="${TH - 1}" fill="url(#mp-${n.track})"></rect>
+        <text x="${TW / 2 + 2}" y="${TH / 2 + 3}">${n.key}</text></g>`;
+    });
+  });
+  map.innerHTML = h;
+  map.querySelectorAll(".tile").forEach(t => t.addEventListener("click", () => {
+    select(t.dataset.id === sel ? null : t.dataset.id);
+    if (sel) scrollToRow(sel);
+  }));
+  document.getElementById("stages").innerHTML =
+    STAGES.map((s, i) => `<li><b>${i + 1}</b> ${s.name}</li>`).join("");
+})();
 
-const detail = document.getElementById("detail");
-let pinned = null;
-
-function clearMarks() {
-  svg.querySelectorAll(".node,.edge").forEach(el => el.classList.remove("on", "dim"));
-}
-function related(id) {
-  const seen = new Set([id]);
-  (function walk(i, dir) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j, dir); } }); })(id, up);
-  (function walk(i, dir) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j, dir); } }); })(id, down);
+// ---------------------------------------------------------------- selection
+function closure(id, dir) {
+  const seen = new Set();
+  (function walk(i) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j); } }); })(id);
   return seen;
 }
-function highlight(id) {
-  clearMarks();
-  const keep = related(id);
-  svg.querySelectorAll(".node").forEach(el => {
-    el.classList.toggle("dim", !keep.has(el.dataset.id));
-    el.classList.toggle("on", el.dataset.id === id);
+function matches(n) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [n.key, n.title, n.topic, n.desc, n.id.replace(/_/g, " ")].some(v => (v || "").toLowerCase().includes(q));
+}
+function applyView() {
+  const related = sel ? new Set([sel, ...closure(sel, up), ...closure(sel, down)]) : null;
+  const needs = new Set(sel ? up[sel] : []), usedBy = new Set(sel ? down[sel] : []);
+  let shown = 0;
+  contents.querySelectorAll("li[data-id]").forEach(li => {
+    const id = li.dataset.id, n = byId[id];
+    const hide = off.has(n.track) || !matches(n);
+    li.classList.toggle("hidden", hide);
+    li.classList.toggle("faded", !!related && !related.has(id));
+    if (!hide) shown++;
+    const row = li.querySelector(".row");
+    row.setAttribute("aria-pressed", String(id === sel));
+    row.querySelector(".tag").textContent = needs.has(id) ? "needed first" : usedBy.has(id) ? "builds on it" : "";
   });
-  svg.querySelectorAll(".edge").forEach(el => {
-    const live = keep.has(el.dataset.from) && keep.has(el.dataset.to);
-    el.classList.toggle("dim", !live);
-    el.classList.toggle("on", live && el.classList.contains("dep"));
+  contents.querySelectorAll(".grp").forEach(g =>
+    g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)")));
+  document.getElementById("none").hidden = shown > 0;
+  map.querySelectorAll(".tile").forEach(t => {
+    const id = t.dataset.id, n = byId[id];
+    t.classList.toggle("sel", id === sel);
+    t.classList.toggle("rel", !!sel && (needs.has(id) || usedBy.has(id)));
+    t.classList.toggle("fade", !!related && !related.has(id));
+    t.classList.toggle("hide", off.has(n.track) || !matches(n));
   });
-  show(id);
+  // only the selected topic's direct links are drawn, under the tiles
+  let e = "";
+  if (sel) [...needs].map(a => [a, sel]).concat([...usedBy].map(b => [sel, b])).forEach(([a, b]) => {
+    const p = tilePos[a], q = tilePos[b], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+    const bow = p.y === q.y ? -14 : 0, bx = p.y === q.y ? 0 : (q.y - p.y) * 0.18;
+    e += `<path class="medge" d="M${p.x} ${p.y} Q${mx + bx} ${my + bow} ${q.x} ${q.y}"></path>`;
+  });
+  document.getElementById("medges").innerHTML = e;
 }
 function names(ids) {
   return ids.length
-    ? ids.map(i => `<span>${byId[i].key} &nbsp;${byId[i].title}</span>`).join("")
+    ? ids.map(i => `<button type="button" data-go="${i}">${byId[i].key} &nbsp;${byId[i].title}</button>`).join("")
     : `<span>none</span>`;
 }
-function show(id) {
+function infoHTML(id) {
   const n = byId[id];
-  const dir = n.track;
-  detail.innerHTML =
-    `<h2>${n.key} &nbsp;${n.title}</h2>
-     <div class="t">${n.topic}</div>
+  return `<div class="info">
+     <h2>${n.key} &nbsp;${n.title}</h2>
+     <div class="t">${n.topic} &nbsp;/ ${LABEL[n.track]}</div>
      <p>${n.desc || ""}</p>
-     <div class="files">statsPy/${dir}/${n.id}.py<br>statsR/${dir}/${n.id}.R</div>
+     <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>
        <div><b>Needed by</b>${names(down[id])}</div>
-     </div>`;
+     </div>${narrow.matches ? `<button type="button" class="tomap">Back to the map</button>` : ""}</div>`;
 }
-svg.querySelectorAll(".node").forEach(el => {
-  const id = el.dataset.id;
-  el.addEventListener("mouseenter", () => { if (!pinned) highlight(id); });
-  el.addEventListener("focus",      () => { if (!pinned) highlight(id); });
-  el.addEventListener("click", () => {
-    pinned = pinned === id ? null : id;
-    pinned ? highlight(id) : reset();
-  });
-  el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.click(); } });
-});
-document.querySelector(".stage").addEventListener("mouseleave", () => { if (!pinned) reset(); });
-function reset() {
-  clearMarks();
-  detail.innerHTML = `<p class="hint">Point at a module to trace what it needs and what needs it. Click to keep it selected.</p>`;
-  applyFilters();
+function renderInfo() {
+  contents.querySelectorAll(".inline").forEach(d => { d.classList.remove("open"); d.innerHTML = ""; });
+  info.innerHTML = "";
+  hint.hidden = !!sel;
+  if (!sel) return;
+  const target = narrow.matches ? document.getElementById(`inline-${sel}`) : info;
+  if (!target) return;
+  target.innerHTML = infoHTML(sel);
+  target.classList.add("open");
+  const tm = target.querySelector(".tomap");
+  if (tm) tm.addEventListener("click", () => map.scrollIntoView({ block: "start", behavior: smooth }));
+  target.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+    select(b.dataset.go); scrollToRow(b.dataset.go);
+  }));
 }
-document.getElementById("showOrder").addEventListener("change", e => {
-  svg.querySelectorAll(".edge.order").forEach(p => p.style.display = e.target.checked ? "" : "none");
-});
-const off = new Set();
+function scrollToRow(id) {
+  const row = contents.querySelector(`.row[data-id="${id}"]`);
+  if (row && !row.closest(".hidden")) row.scrollIntoView({ block: narrow.matches ? "start" : "nearest", behavior: smooth });
+}
+function select(id) {
+  sel = id;
+  applyView(); renderInfo();
+  const url = location.pathname + location.search + (sel ? `#${byId[sel].key}` : "");
+  history.replaceState(null, "", url);
+}
+
+// ---------------------------------------------------------------- controls
 document.querySelectorAll(".key").forEach(b => b.addEventListener("click", () => {
   const t = b.dataset.track;
   off.has(t) ? off.delete(t) : off.add(t);
   b.setAttribute("aria-pressed", String(!off.has(t)));
-  pinned = null; clearMarks(); applyFilters();
+  applyView();
 }));
-function applyFilters() {
-  svg.querySelectorAll(".node").forEach(el => {
-    el.style.display = off.has(byId[el.dataset.id].track) ? "none" : "";
-  });
-  svg.querySelectorAll(".edge").forEach(el => {
-    const hide = off.has(byId[el.dataset.from].track) || off.has(byId[el.dataset.to].track);
-    el.style.display = hide ? "none" : "";
-  });
-}
+document.querySelectorAll("[data-group]").forEach(b => b.addEventListener("click", () => {
+  groupBy = b.dataset.group;
+  document.querySelectorAll("[data-group]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderList();
+}));
+document.getElementById("find").addEventListener("input", e => { query = e.target.value.trim(); applyView(); });
+narrow.addEventListener("change", renderInfo);
+
+renderList();
+const fromHash = byKey[decodeURIComponent(location.hash.slice(1))];   // e.g. index.html#20
+if (fromHash) { select(fromHash); scrollToRow(fromHash); }
 </script>
 </body>
 </html>
