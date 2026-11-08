@@ -67,3 +67,110 @@ def equivalence_test(estimate, se, margin, alpha=0.05):
     interval = estimation.Interval(float(estimate), float(estimate - z * se),
                                    float(estimate + z * se), 1 - 2 * alpha)
     return interval, bool(-margin < interval.low and interval.high < margin)
+
+
+# ---- built in 06_hypothesis_tests_and_pvalues, section 3. Type S and Type M errors: the winner's curse ----
+def sign_and_magnitude_errors(true_effect, rng, se=1.0, alpha=0.05, n_simulations=50_000):
+    """Power, Type S and Type M errors (eq. (6.5)) for a normal estimate with
+    the given true effect and SE, tested two-sided at level alpha."""
+    estimates = rng.normal(true_effect, se, n_simulations)
+    significant = np.abs(estimates) > stats.norm.ppf(1 - alpha / 2) * se
+    return {"true effect": true_effect,
+            "power": np.mean(significant),
+            "Type S": np.mean(np.sign(estimates[significant]) != np.sign(true_effect)),
+            "Type M": np.mean(np.abs(estimates[significant])) / abs(true_effect)}
+
+
+# ---- built in 06_hypothesis_tests_and_pvalues, section 5. Combining independent p-values, and p as surprise ----
+def fisher_combination(pvalues):
+    """Fisher's method (eq. (6.6)): returns (X^2, combined p)."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    statistic = -2 * np.sum(np.log(pvalues))
+    return statistic, stats.chi2.sf(statistic, 2 * len(pvalues))
+
+
+def stouffer_combination(pvalues, weights=None):
+    """Stouffer's weighted z method (eq. (6.7)): returns (Z, combined p)."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    weights = np.ones(len(pvalues)) if weights is None else np.asarray(weights, dtype=float)
+    z = np.sum(weights * stats.norm.ppf(1 - pvalues)) / np.sqrt(np.sum(weights ** 2))
+    return z, stats.norm.sf(z)
+
+
+# ---- built in 07_ttests_ranks_permutation, section 1. The three t-tests from their formulas ----
+def welch_ttest(group_1, group_2):
+    """Welch's two-sample t-test (eqs. (7.3)-(7.4)): t, degrees of freedom, two-sided p."""
+    group_1 = np.asarray(group_1, dtype=float)
+    group_2 = np.asarray(group_2, dtype=float)
+    v_1 = np.var(group_1, ddof=1) / len(group_1)
+    v_2 = np.var(group_2, ddof=1) / len(group_2)
+    t = (np.mean(group_1) - np.mean(group_2)) / np.sqrt(v_1 + v_2)
+    df = (v_1 + v_2) ** 2 / (v_1 ** 2 / (len(group_1) - 1) + v_2 ** 2 / (len(group_2) - 1))
+    return {"t": t, "df": df, "p": 2 * stats.t.sf(abs(t), df)}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 3. What Mann-Whitney actually tests ----
+def probability_of_superiority(group_1, group_2):
+    """P(Y1 > Y2) + 0.5 P(Y1 = Y2) over all pairs: Mann-Whitney's U / (n1 n2),
+    also the AUC (eq. (7.7))."""
+    group_1 = np.asarray(group_1, dtype=float)
+    group_2 = np.asarray(group_2, dtype=float)
+    greater = group_1[:, None] > group_2[None, :]
+    ties = group_1[:, None] == group_2[None, :]
+    return np.mean(greater) + 0.5 * np.mean(ties)
+
+
+# ---- built in 07_ttests_ranks_permutation, section 4. Exact permutation for paired data ----
+import itertools
+
+
+def sign_flip_test(differences):
+    """Exact two-sided sign-flip permutation test for paired differences
+    (eq. (7.7a)). Enumerates all 2^n sign patterns, so keep n below about 20.
+    Returns the p-value and the null distribution of the signed sums."""
+    differences = np.asarray(differences, dtype=float)
+    signs = np.array(list(itertools.product([-1, 1], repeat=len(differences))))
+    null_sums = signs @ differences
+    p_value = np.mean(np.abs(null_sums) >= abs(np.sum(differences)) - 1e-12)
+    return p_value, null_sums
+
+
+# ---- built in 07_ttests_ranks_permutation, section 5. More than two groups: Kruskal-Wallis ----
+def kruskal_wallis(groups):
+    """Kruskal-Wallis H and its chi-squared p-value (eq. (7.8), no tie correction).
+
+    groups  a list of arrays, one per group
+    """
+    sizes = np.array([len(g) for g in groups])
+    ranks = stats.rankdata(np.concatenate(groups))
+    n_total = len(ranks)
+    rank_sums = np.array([np.sum(r) for r in np.split(ranks, np.cumsum(sizes)[:-1])])
+    h = 12 / (n_total * (n_total + 1)) * np.sum(rank_sums ** 2 / sizes) - 3 * (n_total + 1)
+    return h, stats.chi2.sf(h, len(groups) - 1)
+
+
+# ---- built in 07_ttests_ranks_permutation, section 6. Yes/no outcomes: chi-squared and Fisher's exact test ----
+def chi_square_2x2(table):
+    """Chi-squared test of a 2 x 2 table (eq. (7.9), no continuity correction).
+    Returns X^2, the p-value and the table of expected counts."""
+    table = np.asarray(table, dtype=float)
+    expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / table.sum()
+    statistic = np.sum((table - expected) ** 2 / expected)
+    return statistic, stats.chi2.sf(statistic, 1), expected
+
+
+def fisher_exact_2x2(table):
+    """Fisher's exact test of a 2 x 2 table [[a, b], [c, d]] (eq. (7.10)).
+
+    Fixes the row and column totals; the top-left count is hypergeometric.
+    The two-sided p-value adds every possible table no more likely than the
+    observed one. Returns (p-value, the possible top-left counts, their
+    probabilities).
+    """
+    (a, b), (c, d) = np.asarray(table, dtype=int)
+    row_1, column_1, n = a + b, a + c, a + b + c + d
+    possible = np.arange(max(0, column_1 - (n - row_1)), min(row_1, column_1) + 1)
+    probabilities = stats.hypergeom.pmf(possible, n, row_1, column_1)
+    observed = stats.hypergeom.pmf(a, n, row_1, column_1)
+    p_value = np.sum(probabilities[probabilities <= observed * (1 + 1e-7)])
+    return min(1.0, p_value), possible, probabilities

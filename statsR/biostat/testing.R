@@ -58,3 +58,103 @@ equivalence_test <- function(estimate, se, margin, alpha = 0.05) {
   interval <- estimation$new_interval(estimate, estimate - z * se, estimate + z * se, 1 - 2 * alpha)
   list(interval = interval, equivalent = (-margin < interval$low) && (interval$high < margin))
 }
+
+
+# ---- built in 06_hypothesis_tests_and_pvalues, section 3. Type S and Type M errors: the winner's curse ----
+# Power, Type S and Type M errors (eq. (6.5)) for a normal estimate with the
+# given true effect and SE, tested two-sided at level alpha.
+sign_and_magnitude_errors <- function(true_effect, se = 1, alpha = 0.05, n_simulations = 50000) {
+  estimates <- stats::rnorm(n_simulations, true_effect, se)
+  significant <- abs(estimates) > stats::qnorm(1 - alpha / 2) * se
+  c(true_effect = true_effect,
+    power = mean(significant),
+    type_S = mean(sign(estimates[significant]) != sign(true_effect)),
+    type_M = mean(abs(estimates[significant])) / abs(true_effect))
+}
+
+
+# ---- built in 06_hypothesis_tests_and_pvalues, section 5. Combining independent p-values, and p as surprise ----
+# Fisher's method (eq. (6.6)): returns c(statistic, p).
+fisher_combination <- function(pvalues) {
+  statistic <- -2 * sum(log(pvalues))
+  c(statistic = statistic, p = stats::pchisq(statistic, 2 * length(pvalues), lower.tail = FALSE))
+}
+
+# Stouffer's weighted z method (eq. (6.7)): returns c(z, p).
+stouffer_combination <- function(pvalues, weights = rep(1, length(pvalues))) {
+  z <- sum(weights * stats::qnorm(1 - pvalues)) / sqrt(sum(weights^2))
+  c(z = z, p = stats::pnorm(z, lower.tail = FALSE))
+}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 1. The three t-tests from their formulas ----
+# Welch's two-sample t-test (eqs. (7.3)-(7.4)): t, degrees of freedom, two-sided p.
+welch_ttest <- function(group_1, group_2) {
+  v_1 <- stats::var(group_1) / length(group_1)
+  v_2 <- stats::var(group_2) / length(group_2)
+  t <- (mean(group_1) - mean(group_2)) / sqrt(v_1 + v_2)
+  df <- (v_1 + v_2)^2 / (v_1^2 / (length(group_1) - 1) + v_2^2 / (length(group_2) - 1))
+  list(t = t, df = df, p = 2 * stats::pt(abs(t), df, lower.tail = FALSE))
+}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 3. What Mann-Whitney actually tests ----
+# P(Y1 > Y2) + 0.5 P(Y1 = Y2) over all pairs: Mann-Whitney's U / (n1 n2),
+# also the AUC (eq. (7.7)).
+probability_of_superiority <- function(group_1, group_2) {
+  greater <- outer(group_1, group_2, ">")
+  ties <- outer(group_1, group_2, "==")
+  mean(greater) + 0.5 * mean(ties)
+}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 4. Exact permutation for paired data ----
+# Exact two-sided sign-flip permutation test for paired differences (eq.
+# (7.7a)). Enumerates all 2^n sign patterns, so keep n below about 20.
+# Returns a list: the p-value and the null distribution of the signed sums.
+sign_flip_test <- function(differences) {
+  signs <- as.matrix(expand.grid(rep(list(c(-1, 1)), length(differences))))
+  null_sums <- as.vector(signs %*% differences)
+  p_value <- mean(abs(null_sums) >= abs(sum(differences)) - 1e-12)
+  list(p_value = p_value, null_sums = null_sums)
+}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 5. More than two groups: Kruskal-Wallis ----
+# Kruskal-Wallis H and its chi-squared p-value (eq. (7.8), no tie correction).
+#   groups  a list of vectors, one per group
+kruskal_wallis <- function(groups) {
+  sizes <- lengths(groups)
+  ranks <- rank(unlist(groups))
+  n_total <- length(ranks)
+  group_index <- rep(seq_along(groups), sizes)
+  rank_sums <- tapply(ranks, group_index, sum)
+  h <- 12 / (n_total * (n_total + 1)) * sum(rank_sums^2 / sizes) - 3 * (n_total + 1)
+  c(H = h, p = stats::pchisq(h, length(groups) - 1, lower.tail = FALSE))
+}
+
+
+# ---- built in 07_ttests_ranks_permutation, section 6. Yes/no outcomes: chi-squared and Fisher's exact test ----
+# Chi-squared test of a 2 x 2 table (eq. (7.9), no continuity correction).
+# Returns a list: X^2, the p-value and the table of expected counts.
+chi_square_2x2 <- function(table) {
+  expected <- outer(rowSums(table), colSums(table)) / sum(table)
+  statistic <- sum((table - expected)^2 / expected)
+  list(statistic = statistic, p = stats::pchisq(statistic, 1, lower.tail = FALSE), expected = expected)
+}
+
+# Fisher's exact test of a 2 x 2 table [[a, b], [c, d]] (eq. (7.10)). Fixes
+# the row and column totals; the top-left count is hypergeometric. The
+# two-sided p-value adds every possible table no more likely than the observed
+# one. Returns a list: p, the possible top-left counts and their probabilities.
+fisher_exact_2x2 <- function(table) {
+  a <- table[1, 1]
+  row_1 <- sum(table[1, ])
+  column_1 <- sum(table[, 1])
+  n <- sum(table)
+  possible <- max(0, column_1 - (n - row_1)):min(row_1, column_1)
+  probabilities <- stats::dhyper(possible, row_1, n - row_1, column_1)
+  observed <- stats::dhyper(a, row_1, n - row_1, column_1)
+  list(p = min(1, sum(probabilities[probabilities <= observed * (1 + 1e-7)])),
+       possible = possible, probabilities = probabilities)
+}
