@@ -6,6 +6,7 @@
 #     python3 tools/build_library.py
 #
 # Load it with  models <- course$library("models")  and call  models$fun(...).
+# needs: estimation
 
 
 # ---- built in F6_connecting_variables, section 1. Fitting a line ----
@@ -42,4 +43,86 @@ sandwich_standard_errors <- function(design, residuals, kind = "HC3") {
   weights <- if (kind == "HC0") residuals^2 else residuals^2 / (1 - leverage)^2
   meat <- t(X * weights) %*% X
   sqrt(diag(bread %*% meat %*% bread))
+}
+
+
+# ---- built in 11_linear_models, section 1. Many predictors at once: the model as matrices ----
+# A linear model y = X beta + error, fitted by least squares with matrices
+# (eqs. (11.1)-(11.5)).
+#   X      the n x p design matrix: a column of 1s, then one column per predictor
+#   y      the n outcomes
+#   names  one name per column of X
+# Returns a list: coef, se, fitted, residuals, rss, df_residual, sigma,
+# leverage (the diagonal of the hat matrix), and the functions table(),
+# intervals(level), r_squared(), predict(x_new, interval, level) and
+# cooks_distance().
+linear_model <- function(X, y, names = colnames(X)) {
+  xtx_inverse <- solve(t(X) %*% X)
+  coef <- as.vector(xtx_inverse %*% t(X) %*% y)                 # eq. (11.2)
+  fitted <- as.vector(X %*% coef)
+  residuals <- y - fitted
+  rss <- sum(residuals^2)
+  df_residual <- nrow(X) - ncol(X)
+  sigma <- sqrt(rss / df_residual)                              # eq. (11.4)
+  se <- sigma * sqrt(diag(xtx_inverse))
+  leverage <- rowSums((X %*% xtx_inverse) * X)                  # h_ii for every row (eq. (11.10))
+  model <- list(X = X, y = y, names = names, n = nrow(X), p = ncol(X), coef = coef, se = se,
+                fitted = fitted, residuals = residuals, rss = rss, df_residual = df_residual,
+                sigma = sigma, leverage = leverage, xtx_inverse = xtx_inverse)
+  model$table <- function() {                                   # eq. (11.5)
+    t_value <- coef / se
+    data.frame(estimate = coef, SE = se, t = t_value,
+               p = 2 * stats::pt(abs(t_value), df_residual, lower.tail = FALSE), row.names = names)
+  }
+  model$intervals <- function(level = 0.95) {
+    cutoff <- stats::qt(1 - (1 - level) / 2, df_residual)
+    lapply(seq_along(coef), function(j)
+      estimation$new_interval(coef[j], coef[j] - cutoff * se[j], coef[j] + cutoff * se[j], level))
+  }
+  model$r_squared <- function() 1 - rss / sum((y - mean(y))^2)  # eq. (11.7)
+  model$predict <- function(x_new, interval = "confidence", level = 0.95) {   # eqs. (11.8)-(11.9)
+    if (is.null(dim(x_new))) x_new <- matrix(x_new, nrow = 1)
+    fit <- as.vector(x_new %*% coef)
+    spread <- rowSums((x_new %*% xtx_inverse) * x_new)
+    if (interval == "prediction") spread <- 1 + spread
+    half <- stats::qt(1 - (1 - level) / 2, df_residual) * sigma * sqrt(spread)
+    data.frame(fit = fit, low = fit - half, high = fit + half)
+  }
+  model$cooks_distance <- function() {                          # eqs. (11.10)-(11.11)
+    standardised <- residuals / (sigma * sqrt(1 - leverage))
+    standardised^2 / ncol(X) * leverage / (1 - leverage)
+  }
+  model
+}
+
+
+# ---- built in 11_linear_models, section 3. Is a bigger model better? ----
+# F test of a linear_model `small` nested inside a linear_model `big`
+# (eq. (11.6)). Returns c(F, p).
+nested_f_test <- function(small, big) {
+  added <- big$p - small$p
+  f <- ((small$rss - big$rss) / added) / (big$rss / big$df_residual)
+  c(F = f, p = stats::pf(f, added, big$df_residual, lower.tail = FALSE))
+}
+
+
+# ---- built in 11_linear_models, section 5. Points that pull, and predictors that compete ----
+# VIF of each predictor (eq. (11.12)): 1 / (1 - R^2), where R^2 comes from
+# regressing that column of X on all the others. Column 1 of X must be the
+# intercept, which gets no VIF.
+variance_inflation <- function(X, names = colnames(X)) {
+  vif <- sapply(2:ncol(X), function(j) 1 / (1 - linear_model(X[, -j, drop = FALSE], X[, j])$r_squared()))
+  stats::setNames(vif, names[-1])
+}
+
+
+# ---- built in 11_linear_models, section 6. Curves with a linear model: splines ----
+# Cubic B-spline basis functions B_k(x) (eq. (11.13)) with n_knots knots
+# evenly spaced from lower to upper (x must lie in that range). Returns a
+# matrix with one column per basis function; the columns add up to 1.
+spline_basis <- function(x, lower, upper, n_knots = 5, degree = 3) {
+  knots <- seq(lower, upper, length.out = n_knots)
+  basis <- splines::bs(x, knots = knots[-c(1, n_knots)], Boundary.knots = c(lower, upper),
+                       degree = degree, intercept = TRUE)
+  matrix(as.numeric(basis), nrow = length(x))
 }

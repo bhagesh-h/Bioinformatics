@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy import stats
+from biostat import estimation
 
 
 # ---- built in F6_connecting_variables, section 1. Fitting a line ----
@@ -54,3 +55,97 @@ def sandwich_standard_errors(design, residuals, kind="HC3"):
     weights = e ** 2 if kind == "HC0" else e ** 2 / (1 - leverage) ** 2
     meat = (X * weights[:, None]).T @ X
     return np.sqrt(np.diag(bread @ meat @ bread))
+
+
+# ---- built in 11_linear_models, section 1. Many predictors at once: the model as matrices ----
+class LinearModel:
+    """A linear model y = X beta + error, fitted by least squares with
+    matrices (eqs. (11.1)-(11.5)).
+
+    X      the n x p design matrix: a column of 1s, then one column per predictor
+    y      the n outcomes
+    names  one name per column of X
+    After fitting: coef, se, fitted, residuals, rss, df_residual, sigma,
+    leverage (the diagonal of the hat matrix).
+    """
+
+    def __init__(self, X, y, names):
+        self.X = np.asarray(X, dtype=float)
+        self.y = np.asarray(y, dtype=float)
+        self.names = list(names)
+        self.n, self.p = self.X.shape
+        self.xtx_inverse = np.linalg.inv(self.X.T @ self.X)
+        self.coef = self.xtx_inverse @ self.X.T @ self.y                  # eq. (11.2)
+        self.fitted = self.X @ self.coef
+        self.residuals = self.y - self.fitted
+        self.rss = np.sum(self.residuals ** 2)
+        self.df_residual = self.n - self.p
+        self.sigma = np.sqrt(self.rss / self.df_residual)                 # eq. (11.4)
+        self.se = self.sigma * np.sqrt(np.diag(self.xtx_inverse))
+        # leverage h_ii = x_i' (X'X)^-1 x_i for every row i at once (eq. (11.10))
+        self.leverage = np.sum((self.X @ self.xtx_inverse) * self.X, axis=1)
+
+    def table(self):
+        """Estimates, standard errors, t values and p-values (eq. (11.5))."""
+        t = self.coef / self.se
+        p = 2 * stats.t.sf(np.abs(t), self.df_residual)
+        return pd.DataFrame({"estimate": self.coef, "SE": self.se, "t": t, "p": p}, index=self.names)
+
+    def intervals(self, level=0.95):
+        """A confidence interval for every coefficient, as Interval objects."""
+        cutoff = stats.t.ppf(1 - (1 - level) / 2, self.df_residual)
+        return [estimation.Interval(b, b - cutoff * s, b + cutoff * s, level) for b, s in zip(self.coef, self.se)]
+
+    def r_squared(self):
+        """Share of the variation explained (eq. (11.7))."""
+        return 1 - self.rss / np.sum((self.y - np.mean(self.y)) ** 2)
+
+    def predict(self, x_new, interval="confidence", level=0.95):
+        """Predictions for the rows of x_new, with a confidence interval for the
+        mean line (eq. (11.8)) or a prediction interval for one new
+        observation (interval="prediction", eq. (11.9))."""
+        x_new = np.atleast_2d(np.asarray(x_new, dtype=float))
+        fit = x_new @ self.coef
+        spread = np.sum((x_new @ self.xtx_inverse) * x_new, axis=1)
+        if interval == "prediction":
+            spread = 1 + spread
+        half = stats.t.ppf(1 - (1 - level) / 2, self.df_residual) * self.sigma * np.sqrt(spread)
+        return pd.DataFrame({"fit": fit, "low": fit - half, "high": fit + half})
+
+    def cooks_distance(self):
+        """Influence of each point (eqs. (11.10)-(11.11))."""
+        standardised = self.residuals / (self.sigma * np.sqrt(1 - self.leverage))
+        return standardised ** 2 / self.p * self.leverage / (1 - self.leverage)
+
+
+# ---- built in 11_linear_models, section 3. Is a bigger model better? ----
+def nested_f_test(small, big):
+    """F test of a LinearModel `small` nested inside a LinearModel `big`
+    (eq. (11.6)). Returns F and its p-value."""
+    added = big.p - small.p
+    f = ((small.rss - big.rss) / added) / (big.rss / big.df_residual)
+    return f, stats.f.sf(f, added, big.df_residual)
+
+
+# ---- built in 11_linear_models, section 5. Points that pull, and predictors that compete ----
+def variance_inflation(X, names):
+    """VIF of each predictor (eq. (11.12)): 1 / (1 - R^2), where R^2 comes
+    from regressing that column of X on all the others. Column 0 of X must be
+    the intercept, which gets no VIF."""
+    X = np.asarray(X, dtype=float)
+    vif = {}
+    for j in range(1, X.shape[1]):
+        others = np.delete(X, j, axis=1)
+        vif[names[j]] = float(1 / (1 - LinearModel(others, X[:, j], ["?"] * others.shape[1]).r_squared()))
+    return vif
+
+
+# ---- built in 11_linear_models, section 6. Curves with a linear model: splines ----
+def spline_basis(x, lower, upper, n_knots=5, degree=3):
+    """Cubic B-spline basis functions B_k(x) (eq. (11.13)) with n_knots knots
+    evenly spaced from lower to upper (x must lie in that range). Returns a
+    matrix with one column per basis function; the columns add up to 1."""
+    from scipy.interpolate import BSpline
+    inner = np.linspace(lower, upper, n_knots)
+    knots = np.r_[[lower] * degree, inner, [upper] * degree]
+    return BSpline.design_matrix(np.asarray(x, dtype=float), knots, degree).toarray()
