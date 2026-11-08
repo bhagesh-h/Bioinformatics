@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy import stats
+from biostat import estimation
 
 
 # ---- built in F5_confidence_intervals_and_pvalues, section 4. What a p-value is ----
@@ -55,3 +56,14 @@ def unit_level_ttest(values, units, groups):
     return stats.ttest_ind(unit_means.loc[unit_means["group"] == first, "value"],
                            unit_means.loc[unit_means["group"] == second, "value"],
                            equal_var=False).pvalue
+
+
+# ---- built in 05_estimation_and_intervals, section 7. Equivalence: the only valid way to claim "no meaningful difference" ----
+def equivalence_test(estimate, se, margin, alpha=0.05):
+    """TOST (eq. (5.15)) with a normal approximation: equivalence is shown when
+    the 100(1 - 2 alpha)% interval lies inside (-margin, +margin)."""
+    z = stats.norm.ppf(1 - alpha)
+    from biostat import estimation
+    interval = estimation.Interval(float(estimate), float(estimate - z * se),
+                                   float(estimate + z * se), 1 - 2 * alpha)
+    return interval, bool(-margin < interval.low and interval.high < margin)

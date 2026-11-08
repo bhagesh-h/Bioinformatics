@@ -67,3 +67,56 @@ t_interval <- function(values, level = 0.95) {
   new_interval(summary$mean, summary$mean - t_cutoff * summary$se,
                summary$mean + t_cutoff * summary$se, level)
 }
+
+
+# ---- built in 05_estimation_and_intervals, section 3. Standardised effect sizes ----
+# Small-sample correction factor J(nu) of eq. (5.6).
+hedges_j <- function(degrees_of_freedom) {
+  nu <- degrees_of_freedom
+  gamma(nu / 2) / (sqrt(nu / 2) * gamma((nu - 1) / 2))
+}
+
+# Cohen's d and Hedges' g for group_1 minus group_2 (eqs. (5.5)-(5.6)).
+standardised_effect <- function(group_1, group_2) {
+  n_1 <- length(group_1)
+  n_2 <- length(group_2)
+  nu <- n_1 + n_2 - 2
+  pooled_sd <- sqrt(((n_1 - 1) * stats::var(group_1) + (n_2 - 1) * stats::var(group_2)) / nu)
+  d <- (mean(group_1) - mean(group_2)) / pooled_sd
+  c(d = d, g = hedges_j(nu) * d)
+}
+
+
+# ---- built in 05_estimation_and_intervals, section 4. Ratio measures and the delta method ----
+# Odds ratio of a 2 x 2 table [[a, b], [c, d]] with a log-scale interval.
+# a, b: exposed with / without the event; c, d: unexposed with / without.
+# Returns a list: the interval for the OR, and the SE of log OR (eq. (5.9)).
+odds_ratio <- function(a, b, c, d, level = 0.95) {
+  log_or <- log((a * d) / (b * c))
+  se <- sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+  z <- stats::qnorm(1 - (1 - level) / 2)
+  list(interval = new_interval(exp(log_or), exp(log_or - z * se), exp(log_or + z * se), level),
+       se = se)
+}
+
+
+# ---- built in 05_estimation_and_intervals, section 5. Bootstrap intervals, and resampling the unit ----
+# Bootstrap confidence interval for statistic(values), returned as an interval.
+#   units   optional: the unit (donor, mouse) of each value. If given, whole
+#           units are resampled with replacement (a cluster bootstrap).
+#   method  "percentile" or "basic" (eq. (5.12))
+bootstrap_interval <- function(values, statistic, units = NULL, n_resamples = 2000,
+                               level = 0.95, method = "percentile") {
+  estimate <- statistic(values)
+  groups <- if (is.null(units)) as.list(values) else split(values, units)
+  resampled <- numeric(n_resamples)
+  for (b in 1:n_resamples) {
+    chosen <- sample(length(groups), length(groups), replace = TRUE)
+    resampled[b] <- statistic(unlist(groups[chosen]))
+  }
+  quantiles <- stats::quantile(resampled, c((1 - level) / 2, 1 - (1 - level) / 2), names = FALSE)
+  if (method == "basic") {
+    return(new_interval(estimate, 2 * estimate - quantiles[2], 2 * estimate - quantiles[1], level))
+  }
+  new_interval(estimate, quantiles[1], quantiles[2], level)
+}

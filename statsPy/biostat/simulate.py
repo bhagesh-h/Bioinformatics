@@ -60,3 +60,17 @@ def negative_binomial_counts(means, dispersion, rng):
     dispersion = np.broadcast_to(dispersion, means.shape)
     rate = rng.gamma(shape=1 / dispersion, scale=means * dispersion)
     return rng.poisson(rate)
+
+
+# ---- built in 04_probability_and_sampling, section 1. Variance algebra: why pairing works ----
+def paired_measurements(n, sigma, correlation, rng, mean_before=0.0, effect=0.0):
+    """Two measurements per unit (before, after), each with SD sigma and the
+    given correlation between them; `after` is shifted by `effect`.
+
+    Each unit has a stable level (variance r sigma^2) shared by both
+    measurements, plus its own noise (variance (1 - r) sigma^2) each time.
+    """
+    level = rng.normal(0, np.sqrt(correlation) * sigma, n)
+    before = mean_before + level + rng.normal(0, np.sqrt(1 - correlation) * sigma, n)
+    after = mean_before + effect + level + rng.normal(0, np.sqrt(1 - correlation) * sigma, n)
+    return before, after

@@ -53,3 +53,16 @@ negative_binomial_counts <- function(means, dispersion) {
   counts <- stats::rnbinom(length(means), size = 1 / phi, mu = means)
   matrix(counts, nrow = nrow(means), ncol = ncol(means), dimnames = dimnames(means))
 }
+
+
+# ---- built in 04_probability_and_sampling, section 1. Variance algebra: why pairing works ----
+# Two measurements per unit (before, after), each with SD sigma and the given
+# correlation between them; `after` is shifted by `effect`. Each unit has a
+# stable level (variance r sigma^2) shared by both measurements, plus its own
+# noise (variance (1 - r) sigma^2) each time. Returns a list.
+paired_measurements <- function(n, sigma, correlation, mean_before = 0, effect = 0) {
+  level <- stats::rnorm(n, 0, sqrt(correlation) * sigma)
+  before <- mean_before + level + stats::rnorm(n, 0, sqrt(1 - correlation) * sigma)
+  after <- mean_before + effect + level + stats::rnorm(n, 0, sqrt(1 - correlation) * sigma)
+  list(before = before, after = after)
+}

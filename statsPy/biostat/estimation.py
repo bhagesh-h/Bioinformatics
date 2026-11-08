@@ -73,3 +73,65 @@ def t_interval(values, level=0.95):
                     float(summary["mean"] - t_cutoff * summary["se"]),
                     float(summary["mean"] + t_cutoff * summary["se"]),
                     level)
+
+
+# ---- built in 05_estimation_and_intervals, section 3. Standardised effect sizes ----
+from scipy import special
+
+
+def hedges_j(degrees_of_freedom):
+    """Small-sample correction factor J(nu) of eq. (5.6)."""
+    nu = degrees_of_freedom
+    return special.gamma(nu / 2) / (np.sqrt(nu / 2) * special.gamma((nu - 1) / 2))
+
+
+def standardised_effect(group_1, group_2):
+    """Cohen's d and Hedges' g for group_1 minus group_2 (eqs. (5.5)-(5.6))."""
+    group_1 = np.asarray(group_1, dtype=float)
+    group_2 = np.asarray(group_2, dtype=float)
+    n_1, n_2 = len(group_1), len(group_2)
+    nu = n_1 + n_2 - 2
+    pooled_sd = np.sqrt(((n_1 - 1) * np.var(group_1, ddof=1) + (n_2 - 1) * np.var(group_2, ddof=1)) / nu)
+    d = (np.mean(group_1) - np.mean(group_2)) / pooled_sd
+    return {"d": d, "g": hedges_j(nu) * d}
+
+
+# ---- built in 05_estimation_and_intervals, section 4. Ratio measures and the delta method ----
+def odds_ratio(a, b, c, d, level=0.95):
+    """Odds ratio of a 2 x 2 table [[a, b], [c, d]] with a log-scale interval.
+
+    a, b: exposed with / without the event; c, d: unexposed with / without.
+    Returns (Interval for the OR, SE of log OR) using eq. (5.9).
+    """
+    log_or = np.log((a * d) / (b * c))
+    se = np.sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+    z = stats.norm.ppf(1 - (1 - level) / 2)
+    interval = Interval(float(np.exp(log_or)), float(np.exp(log_or - z * se)),
+                        float(np.exp(log_or + z * se)), level)
+    return interval, float(se)
+
+
+# ---- built in 05_estimation_and_intervals, section 5. Bootstrap intervals, and resampling the unit ----
+def bootstrap_interval(values, statistic, rng, units=None, n_resamples=2000, level=0.95,
+                       method="percentile"):
+    """Bootstrap confidence interval for statistic(values), returned as an Interval.
+
+    units   optional: the unit (donor, mouse) of each value. If given, whole
+            units are resampled with replacement (a cluster bootstrap).
+    method  "percentile" or "basic" (eq. (5.12))
+    """
+    values = np.asarray(values, dtype=float)
+    estimate = statistic(values)
+    if units is None:
+        groups = [np.array([v]) for v in values]
+    else:
+        units = np.asarray(units)
+        groups = [values[units == u] for u in pd.unique(units)]
+    resampled = np.zeros(n_resamples)
+    for b in range(n_resamples):
+        chosen = rng.integers(0, len(groups), len(groups))
+        resampled[b] = statistic(np.concatenate([groups[i] for i in chosen]))
+    lower_q, upper_q = np.quantile(resampled, [(1 - level) / 2, 1 - (1 - level) / 2])
+    if method == "basic":
+        return Interval(float(estimate), float(2 * estimate - upper_q), float(2 * estimate - lower_q), level)
+    return Interval(float(estimate), float(lower_q), float(upper_q), level)

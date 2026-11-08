@@ -70,3 +70,16 @@ def principal_components(matrix, n_components=2):
     scores = right_vectors[:n_components].T * singular_values[:n_components]
     share = singular_values ** 2 / np.sum(singular_values ** 2)
     return scores, share[:n_components]
+
+
+# ---- built in 04_probability_and_sampling, section 2. The law of total variance ----
+def variance_parts(values, groups):
+    """Split the variance of `values` into within-group and between-group
+    parts (eq. (4.4)). Uses divide-by-n variances so the parts add up exactly
+    when every group has the same size."""
+    table = pd.DataFrame({"value": values, "group": groups})
+    by_group = table.groupby("group")["value"]
+    within = np.mean(by_group.var(ddof=0))
+    between = np.var(by_group.mean())
+    return {"within": within, "between": between, "sum": within + between,
+            "total": np.var(table["value"])}

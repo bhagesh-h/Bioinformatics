@@ -12,356 +12,554 @@
 #'
 #' **Next:** [Module 06 Hypothesis tests and p-values](06_hypothesis_tests_and_pvalues.nb.html).
 #'
+#' ## Where we are
+#'
+#' Module 04 ended with the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood): a model gives an estimate, and the
+#' curvature of the likelihood gives its [standard error](../../../glossary.md#standard-error). This module is about
+#' what to report. Which estimate is "best"? How should an effect be put on a
+#' scale people can compare? How do you get an interval when there is no
+#' formula, or when the formula's assumptions fail? And how do you show that
+#' two things are *the same*, which a non-significant test never does?
+#'
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
 #' | bias-variance trade-off and [MSE](../../../glossary.md#mean-squared-error), eq. (5.1) | |
-#' | CI coverage and the CI/test duality, eqs. (5.3)-(5.4) | |
-#' | [effect sizes](../../../glossary.md#effect-size): Cohen's d, Hedges' g, eqs. (5.5)-(5.6) | `gamma` |
-#' | [odds ratios](../../../glossary.md#logistic-regression-and-odds-ratio), risk ratios and the delta method, eqs. (5.7)-(5.10) | 2x2 tables |
-#' | [bootstrap](../../../glossary.md#bootstrap) intervals; resample the unit, eqs. (5.12)-(5.13) | |
-#' | robust (sandwich) SEs, eq. (5.14); equivalence (TOST), eq. (5.15) | manual sandwich |
-#'
-#' **Where this fits.** Module 04 described how data are generated; here we go
-#' the other way, estimating unknown parameters from a sample, with standard
-#' errors, confidence intervals and the bootstrap. Module 06 adds hypothesis
-#' tests.
-#'
+#' | CI coverage and the CI/test duality, eqs. (5.3)-(5.4) | a p-value function |
+#' | [effect sizes](../../../glossary.md#effect-size): Cohen's d, Hedges' g, eqs. (5.5)-(5.6) | the gamma function, `gamma()` |
+#' | [odds ratios](../../../glossary.md#logistic-regression-and-odds-ratio) and the delta method, eqs. (5.7)-(5.10) | a 2 x 2 table function returning an interval |
+#' | [bootstrap](../../../glossary.md#bootstrap) intervals; resample the unit, eqs. (5.12)-(5.13) | a cluster bootstrap for the library |
+#' | robust (sandwich) SEs, eq. (5.14); equivalence (TOST), eq. (5.15) | the sandwich formula with matrices |
+
 #' ## 0. Setup
-#'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "stats.md")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+distributions <- course$library("distributions")   # course library
+estimation <- course$library("estimation")
+plots <- course$library("plots")
+simulate <- course$library("simulate")
 
-course_setup("05_estimation_and_intervals")
+course$setup("05_estimation_and_intervals")
 set.seed(5)
 
 #' ## 1. Bias, variance and mean squared error
 #'
+#' F4 asked whether an estimator is unbiased. That is not the whole story: an
+#' estimator can be right on average and still be far off in any one
+#' experiment. The **mean squared error** (MSE) counts both kinds of error
 #' (eq. (5.1)):
 #'
 #' $$\mathrm{MSE}(\hat\theta) = \mathbb{E}\big[(\hat\theta - \theta)^2\big] = \big(\mathbb{E}[\hat\theta] - \theta\big)^2 + \operatorname{Var}(\hat\theta)$$
 #'
-#' where $\hat\theta$ is an [estimator](../../../glossary.md#estimator) of $\theta$; the first term is the squared
-#' [bias](../../../glossary.md#bias), the second the [variance](../../../glossary.md#variance). A slightly biased
-#' estimator with much smaller variance can have a smaller MSE: this is what
-#' every [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) method
-#' does.
+#' where $\hat\theta$ is an [estimator](../../../glossary.md#estimator) of
+#' $\theta$; the first term is the squared [bias](../../../glossary.md#bias),
+#' the second the [variance](../../../glossary.md#variance). A slightly biased
+#' estimator with much smaller variance can have a smaller MSE. Every
+#' [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) method in
+#' the course (limma, DESeq2's [fold changes](../../../glossary.md#fold-change-and-log-fold-change), [ridge regression](../../../glossary.md#lasso-and-ridge-regression)) uses this.
 #'
-#' **What this cell does.** Estimates a true mean of 1 from 5 values with SD 3,
-#' using the sample mean and "shrunk" versions $w \bar y$ for $w$ between 0 and 1.
-#' It plots bias$^2$, variance and MSE against $w$. **Output:** a figure.
+#' A test case: estimate a true mean of 1 from 5 values with SD 3, using the
+#' sample mean multiplied by a weight $w$ between 0 and 1. $w = 1$ is the
+#' ordinary, unbiased mean; smaller $w$ pulls the estimate towards 0.
 
-#+ biasvar
-theta <- 1; sd_ <- 3; n <- 5
-ybars <- rowMeans(matrix(rnorm(50000 * n, theta, sd_), ncol = n))
-ws <- seq(0, 1, length.out = 41)
-bias2 <- (ws * mean(ybars) - theta)^2; vv <- sapply(ws, function(w) var(w * ybars))
-show_plot("bias_variance", function() {
-  plot(ws, bias2 + vv, type = "l", lwd = 3, col = COL["red"], ylim = c(0, max(bias2 + vv)),
-       xlab = "shrinkage weight w (1 = plain sample mean)", ylab = "value",
-       main = "Accepting a little bias can remove a lot of variance")
-  lines(ws, bias2, col = COL["orange"], lwd = 2); lines(ws, vv, col = COL["blue"], lwd = 2)
-  best <- ws[which.min(bias2 + vv)]; abline(v = best, lty = 3); text(best, max(vv) * 0.8, sprintf("best w = %.2f", best), pos = 4)
-  legend("topleft", c("MSE", "bias^2", "variance"), col = COL[c("red", "orange", "blue")], lwd = 2, bty = "n")
+#+ fig_bias_variance
+# Squared bias, variance and MSE of a vector of repeated estimates.
+bias_variance_mse <- function(estimates, truth) {
+  bias_squared <- (mean(estimates) - truth)^2
+  variance <- mean((estimates - mean(estimates))^2)
+  c(bias_squared = bias_squared, variance = variance, mse = bias_squared + variance)
+}
+
+sample_means <- rowMeans(simulate$many_samples(distributions$normal_model(1, 3), 5, 50000))
+weights <- seq(0, 1, length.out = 41)
+results <- t(sapply(weights, function(w) bias_variance_mse(w * sample_means, truth = 1)))
+best_weight <- weights[which.min(results[, "mse"])]
+
+course$show_plot("bias_variance", function() {
+  colours <- plots$PALETTE[c("orange", "blue", "red")]
+  graphics::matplot(weights, results, type = "l", lty = 1, lwd = c(1.5, 1.5, 2.5), col = colours,
+                    xlab = "shrinkage weight w (1 = plain sample mean)", ylab = "value",
+                    main = "Accepting a little bias can remove a lot of variance")
+  graphics::abline(v = best_weight, lty = 3)
+  graphics::text(best_weight, max(results[, "variance"]) * 0.8, sprintf("best w = %.2f", best_weight), pos = 4)
+  graphics::legend("top", bty = "n", lwd = 2, col = colours,
+                   legend = c("bias^2", "variance", "MSE = bias^2 + variance"))
 })
 
-#' **What you see.** The unbiased sample mean ($w = 1$) is not the best: shrinking
-#' toward 0 by about 40% gives a lower MSE here, because the data are so noisy.
-#' With more data the best $w$ moves toward 1.
+#' `which.min` gives the position of the smallest value.
+#'
+#' **What you see.** The unbiased sample mean ($w = 1$) is not the best:
+#' shrinking towards 0 by about 40% gives a lower MSE here, because the data
+#' are so noisy. With more data the best $w$ moves towards 1. (In real data we
+#' do not know the truth, so shrinkage methods estimate how much to shrink;
+#' Topic 33.)
 #'
 #' ## 2. The CI/test duality
 #'
-#' A confidence interval is the set of null values a test would not reject
-#' (eqs. (5.3)-(5.4)):
+#' F5 built intervals and p-values as two separate tools. They are the same
+#' tool. A confidence interval is the set of null values a test would not
+#' reject (eqs. (5.3)-(5.4)):
 #'
 #' $$\bar{Y} \pm t_{1-\alpha/2,\,n-1}\cdot \frac{s}{\sqrt{n}}, \qquad \mathrm{CI}_{1-\alpha} = \{\theta_0 : p(\theta_0) > \alpha\}$$
 #'
-#' where $p(\theta_0)$ is the [p-value](../../../glossary.md#p-value) of the test of $H_0: \theta = \theta_0$ and
-#' $\alpha$ the [significance level](../../../glossary.md#significance-level).
+#' where $p(\theta_0)$ is the [p-value](../../../glossary.md#p-value) of the
+#' test of $H_0: \theta = \theta_0$ and $\alpha$ the
+#' [significance level](../../../glossary.md#significance-level).
 #'
-#' **What this cell does.** For one sample of 12 it computes the one-sample
-#' [t-test](../../../glossary.md#t-test) p-value for every candidate $\theta_0$ on a grid, and marks where it
-#' crosses 0.05: those points are the 95% CI. **Output:** the CI both ways and a
-#' figure (the "p-value function").
+#' To see it, compute the one-sample [t-test](../../../glossary.md#t-test) p-value
+#' (`stats::t.test(sample, mu = theta_0)`) for every candidate $\theta_0$ on a
+#' grid. The curve of p against $\theta_0$ is called the **p-value function**;
+#' it crosses 0.05 exactly at the ends of the 95% CI, which
+#' `estimation$t_interval` from F5 gives directly.
 
-#+ duality
-y <- rnorm(12, 10, 2)
-grid <- seq(7, 13, length.out = 400)
-pvals <- sapply(grid, function(t0) t.test(y, mu = t0)$p.value)
-inside <- grid[pvals > 0.05]
-cat(sprintf("t-interval:              (%.3f, %.3f)\n", t.test(y)$conf.int[1], t.test(y)$conf.int[2]))
-cat(sprintf("values with p > 0.05:    (%.3f, %.3f)\n", min(inside), max(inside)))
-show_plot("p_value_function", function() {
-  plot(grid, pvals, type = "l", lwd = 2, col = COL["blue"], xlab = "null value theta_0", ylab = "p-value",
-       main = "The 95% CI is where p > 0.05")
-  rect(min(inside), -1, max(inside), 2, col = adjustcolor(COL["red"], 0.1), border = NA); abline(h = 0.05, lty = 2, col = COL["red"])
-}, width = 7, height = 3.6)
+#+ fig_p_value_function
+one_sample <- distributions$normal_model(10, 2)$draw(12)
+null_values <- seq(7, 13, length.out = 400)
+p_function <- sapply(null_values, function(null) stats::t.test(one_sample, mu = null)$p.value)
+not_rejected <- null_values[p_function > 0.05]
+interval <- estimation$t_interval(one_sample)
+
+cat(sprintf("t-interval:           (%.3f, %.3f)\n", interval$low, interval$high))
+cat(sprintf("values with p > 0.05: (%.3f, %.3f)\n", min(not_rejected), max(not_rejected)))
+
+course$show_plot("p_value_function", function() {
+  graphics::plot(null_values, p_function, type = "l", lwd = 2, col = plots$PALETTE[["blue"]],
+                 xlab = "null value theta_0", ylab = "p-value", main = "The 95% CI is where p > 0.05")
+  graphics::rect(interval$low, 0, interval$high, 1,
+                 col = grDevices::adjustcolor(plots$PALETTE[["red"]], 0.1), border = NA)
+  graphics::abline(h = 0.05, lty = 2, col = plots$PALETTE[["red"]])
+}, width = 7, height = 3.8)
 
 #' **What you see.** The two intervals agree (up to the grid). A CI carries
-#' strictly more information than one p-value: it is the p-value for every null
-#' at once.
+#' strictly more information than one p-value: it is the p-value for every
+#' null at once.
 #'
 #' ## 3. Standardised effect sizes
 #'
-#' (eqs. (5.5)-(5.6)):
+#' A difference of 2 units means little until you know the units. To compare
+#' effects across studies and assays, they are often divided by the SD,
+#' giving a standardised effect size (eqs. (5.5)-(5.6)):
 #'
 #' $$d = \frac{\bar{y}_1 - \bar{y}_2}{s_p}, \quad s_p^2 = \frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}, \qquad g = J(\nu)\,d, \quad J(\nu) = \frac{\Gamma(\nu/2)}{\sqrt{\nu/2}\;\Gamma\big((\nu-1)/2\big)}$$
 #'
-#' where $s_p$ is the pooled SD, $\nu = n_1 + n_2 - 2$, $\Gamma$ the gamma
-#' function and $g$ Hedges' bias-corrected effect size.
-#'
-#' **What this cell does.** Simulates 20,000 experiments with a true $d = 0.8$
-#' and $n = 4$ per group, and compares the average $d$ and $g$. **Output:** a
-#' table and [histograms](../../../glossary.md#histogram).
+#' where $d$ is Cohen's d, $s_p$ the pooled SD, $\nu = n_1 + n_2 - 2$ the
+#' [degrees of freedom](../../../glossary.md#degrees-of-freedom), $\Gamma$ the gamma function (base R's `gamma`) and $g$
+#' Hedges' bias-corrected effect size. Both go into the library.
 
-#+ hedges
-n1 <- 4; n2 <- 4; nu <- n1 + n2 - 2
-J <- gamma(nu / 2) / (sqrt(nu / 2) * gamma((nu - 1) / 2))
-a <- matrix(rnorm(20000 * n1, 0.8), ncol = n1); b <- matrix(rnorm(20000 * n2), ncol = n2)
-sp <- sqrt(((n1 - 1) * apply(a, 1, var) + (n2 - 1) * apply(b, 1, var)) / nu)
-d <- (rowMeans(a) - rowMeans(b)) / sp
-show_table(data.frame(estimator = c("Cohen's d", "Hedges' g = J d"), average = c(mean(d), mean(J * d)), truth = 0.8))
-cat(sprintf("J(6) = %.4f\n", J))
-show_plot("hedges", function() {
-  hist(pmin(pmax(d, -3), 6), breaks = 80, col = "grey70", border = NA, xlab = "estimated effect size (n = 4 per group)",
-       main = "Small samples overstate d; Hedges' J corrects it")
-  abline(v = 0.8, lwd = 2); abline(v = mean(d), col = COL["red"], lty = 2, lwd = 2); abline(v = mean(J * d), col = COL["blue"], lty = 2, lwd = 2)
-  legend("topright", c("truth 0.8", "mean d", "mean g"), col = c("black", COL[c("red", "blue")]), lty = c(1, 2, 2), lwd = 2, bty = "n")
+#+ effect_size_functions
+# Saved in the course library as biostat/estimation.R
+# Small-sample correction factor J(nu) of eq. (5.6).
+hedges_j <- function(degrees_of_freedom) {
+  nu <- degrees_of_freedom
+  gamma(nu / 2) / (sqrt(nu / 2) * gamma((nu - 1) / 2))
+}
+
+# Cohen's d and Hedges' g for group_1 minus group_2 (eqs. (5.5)-(5.6)).
+standardised_effect <- function(group_1, group_2) {
+  n_1 <- length(group_1)
+  n_2 <- length(group_2)
+  nu <- n_1 + n_2 - 2
+  pooled_sd <- sqrt(((n_1 - 1) * stats::var(group_1) + (n_2 - 1) * stats::var(group_2)) / nu)
+  d <- (mean(group_1) - mean(group_2)) / pooled_sd
+  c(d = d, g = hedges_j(nu) * d)
+}
+
+#' How biased is $d$ in a small study? 20,000 experiments with a true
+#' $d = 0.8$ and 4 animals per group:
+
+#+ fig_hedges
+effects <- t(replicate(20000, standardised_effect(stats::rnorm(4, 0.8), stats::rnorm(4, 0))))
+course$show_table(data.frame(estimator = c("Cohen's d", "Hedges' g = J d"),
+                             average = c(mean(effects[, "d"]), mean(effects[, "g"])),
+                             truth = c(0.8, 0.8)))
+cat(sprintf("J(6) = %.4f\n", hedges_j(6)))
+
+course$show_plot("hedges", function() {
+  plots$hist_with_lines(pmin(pmax(effects[, "d"], -3), 6), breaks = 80, col = plots$PALETTE[["grey"]],
+                        lines = stats::setNames(c(0.8, mean(effects[, "d"]), mean(effects[, "g"])),
+                                                c("truth 0.8", sprintf("mean d %.2f", mean(effects[, "d"])),
+                                                  sprintf("mean g %.2f", mean(effects[, "g"])))),
+                        main = "Small samples overstate d; Hedges' J corrects it",
+                        xlab = "estimated effect size (n = 4 per group)", ylab = "experiments")
 })
 
-#' **What you see.** With 4 per group $d$ averages about 0.95, overstating the
-#' truth by about 15%; $g$ averages 0.8. Also note the enormous spread: with $n =
-#' 4$, any single $d$ is very uncertain. Always report the raw difference too.
+#' `pmin(pmax(x, -3), 6)` clips values to the range -3 to 6, so a few extreme
+#' estimates do not stretch the axis.
+#'
+#' **What you see.** With 4 per group $d$ averages about 0.92 (theory:
+#' $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8.
+#' Notice also the enormous spread: with $n = 4$ any single $d$ is very
+#' uncertain. Always report the raw difference too.
 #'
 #' ## 4. Ratio measures and the delta method
 #'
-#' For a $2 \times 2$ table with cells $a, b$ (exposed with/without the event) and
-#' $c, d$ (unexposed with/without), eqs. (5.7) and (5.9):
+#' For yes/no outcomes the natural effect is a ratio: how much more likely is
+#' the event in the exposed? Ratios are skewed (they cannot go below 0 but can
+#' be huge), so their intervals are built on the log scale. For a
+#' $2 \times 2$ table with cells $a, b$ (exposed with and without the event)
+#' and $c, d$ (unexposed with and without), eqs. (5.7) and (5.9):
 #'
 #' $$\widehat{\mathrm{OR}} = \frac{ad}{bc}, \quad \widehat{\operatorname{Var}}\big(\log \widehat{\mathrm{OR}}\big) = \frac{1}{a}+\frac{1}{b}+\frac{1}{c}+\frac{1}{d}; \qquad \operatorname{Var}\big(g(\hat\theta)\big) \approx \big[g'(\theta)\big]^2 \operatorname{Var}(\hat\theta)$$
 #'
-#' where OR is the odds ratio and the second formula is the **delta method**: the
-#' variance of a transformed estimate is the slope squared times the variance.
-#' Intervals are built on the log scale, then exponentiated.
+#' where OR is the odds ratio and the second formula is the **delta method**
+#' met in Module 02: the variance of a transformed estimate is about the slope
+#' squared times the variance.
 #'
-#' **What this cell does.** Simulates 20,000 studies (100 exposed with risk 0.3,
-#' 100 unexposed with risk 0.15), and compares the SD of $\log \widehat{\mathrm{OR}}$
-#' with the formula. **Output:** a table and a histogram on both scales.
+#' The library function returns an interval object (F5): the interval is
+#' built for $\log$ OR as estimate $\pm 1.96$ SE, and its ends are
+#' exponentiated. [GWAS](../../../glossary.md#gwas) (Topic 24) and [enrichment](../../../glossary.md#gene-set-and-enrichment) (Topic 29) report odds ratios
+#' this way.
 
-#+ oddsratio
-ev1 <- rbinom(20000, 100, 0.3); ev0 <- rbinom(20000, 100, 0.15)
-logor <- log((ev1 * (100 - ev0)) / ((100 - ev1) * ev0))
-formula <- sqrt(1 / 30 + 1 / 70 + 1 / 15 + 1 / 85)
-show_table(data.frame(quantity = c("true OR", "median estimated OR", "SD of log OR (simulated)", "delta-method SE"),
-                      value = c((0.3 / 0.7) / (0.15 / 0.85), median(exp(logor)), sd(logor), formula)))
-show_plot("odds_ratio", function() {
-  par(mfrow = c(1, 2))
-  hist(exp(logor), breaks = 80, col = COL["purple"], border = NA, main = "OR: skewed", xlab = "estimated odds ratio")
-  hist(logor, breaks = 80, col = COL["green"], border = NA, main = "log OR: symmetric, near normal", xlab = "log odds ratio")
-}, width = 11, height = 3.4)
+#+ odds_ratio_function
+# Saved in the course library as biostat/estimation.R
+# Odds ratio of a 2 x 2 table [[a, b], [c, d]] with a log-scale interval.
+# a, b: exposed with / without the event; c, d: unexposed with / without.
+# Returns a list: the interval for the OR, and the SE of log OR (eq. (5.9)).
+odds_ratio <- function(a, b, c, d, level = 0.95) {
+  log_or <- log((a * d) / (b * c))
+  se <- sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+  z <- stats::qnorm(1 - (1 - level) / 2)
+  list(interval = new_interval(exp(log_or), exp(log_or - z * se), exp(log_or + z * se), level),
+       se = se)
+}
 
-#' **What you see.** The formula matches the simulation. The OR itself is [skewed](../../../glossary.md#skewness);
-#' its log is symmetric, which is why intervals are computed on the log scale.
+#' In the library, `new_interval` sits higher up in the same file. Here we
+#' give it its short name first, then check the delta-method SE on 20,000
+#' simulated studies (100 exposed with risk 0.3, 100 unexposed with risk
+#' 0.15).
+
+#+ fig_odds_ratio
+new_interval <- estimation$new_interval
+
+events_exposed <- stats::rbinom(20000, 100, 0.3)
+events_unexposed <- stats::rbinom(20000, 100, 0.15)
+log_ors <- log((events_exposed * (100 - events_unexposed)) / ((100 - events_exposed) * events_unexposed))
+typical_study <- odds_ratio(30, 70, 15, 85)
+
+course$show_table(data.frame(
+  quantity = c("true OR", "median estimated OR", "SD of log OR (simulated)", "delta-method SE"),
+  value = c((0.3 / 0.7) / (0.15 / 0.85), stats::median(exp(log_ors)), stats::sd(log_ors),
+            typical_study$se)))
+cat("the typical study, 30/100 vs 15/100:", estimation$interval_text(typical_study$interval), "\n")
+
+course$show_plot("odds_ratio", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::hist(exp(log_ors), breaks = 80, col = plots$PALETTE[["purple"]], border = "white",
+                 main = "OR: skewed", xlab = "estimated odds ratio", ylab = "studies")
+  graphics::hist(log_ors, breaks = 80, col = plots$PALETTE[["green"]], border = "white",
+                 main = "log OR: symmetric, near normal", xlab = "log odds ratio", ylab = "studies")
+}, width = 11, height = 3.6)
+
+#' **What you see.** The formula matches the simulation. The OR itself is
+#' [skewed](../../../glossary.md#skewness); its log is symmetric, which is why
+#' intervals are computed on the log scale. Note that the interval for the
+#' typical study is not symmetric around 2.43.
 #'
 #' ## 5. Bootstrap intervals, and resampling the unit
 #'
-#' The percentile interval takes [quantiles](../../../glossary.md#quantile) of the bootstrap estimates
-#' $\hat\theta^*$; the basic interval reflects them around $\hat\theta$
+#' Odds ratios had a formula. Many statistics do not: a median, a ratio of
+#' two medians, the slope of a robust line. F4 met the bootstrap SE; here it
+#' gives an interval. The **percentile** interval takes the
+#' [quantiles](../../../glossary.md#quantile) of the bootstrap estimates
+#' $\hat\theta^*$; the **basic** interval reflects them around $\hat\theta$
 #' (eq. (5.12)):
 #'
 #' $$\big(\hat\theta^*_{(\alpha/2)},\ \hat\theta^*_{(1-\alpha/2)}\big) \ \text{(percentile)}, \qquad \big(2\hat\theta - \hat\theta^*_{(1-\alpha/2)},\ 2\hat\theta - \hat\theta^*_{(\alpha/2)}\big) \ \text{(basic)}$$
 #'
 #' where $\hat\theta^*_{(q)}$ is the $q$ quantile of the bootstrap estimates.
 #'
-#' **What this cell does.** Five donors with 100 cells each; it builds a 95%
-#' bootstrap CI for the overall mean by resampling cells and by resampling
-#' donors, repeats that for 300 datasets, and records how often each interval
-#' contains the true mean. **Output:** a table.
+#' The bootstrap has one rule that matters more than any formula: resample
+#' the units that were *sampled independently*. With cells inside donors that
+#' means resampling whole donors, each with all its cells: a **cluster
+#' bootstrap** (eq. (5.13)). The library function does either: give it
+#' `units` and it resamples units; leave them out and it resamples single
+#' values.
 
-#+ bootunit
-cover_cell <- cover_donor <- 0
-for (r in 1:300) {
-  cells <- rnorm(5) + matrix(rnorm(500), nrow = 5)
-  bc <- replicate(500, mean(sample(as.vector(cells), replace = TRUE)))
-  cover_cell <- cover_cell + (quantile(bc, 0.025) <= 0 & 0 <= quantile(bc, 0.975))
-  bd <- replicate(500, mean(cells[sample(5, replace = TRUE), ]))
-  cover_donor <- cover_donor + (quantile(bd, 0.025) <= 0 & 0 <= quantile(bd, 0.975))
+#+ bootstrap_function
+# Saved in the course library as biostat/estimation.R
+# Bootstrap confidence interval for statistic(values), returned as an interval.
+#   units   optional: the unit (donor, mouse) of each value. If given, whole
+#           units are resampled with replacement (a cluster bootstrap).
+#   method  "percentile" or "basic" (eq. (5.12))
+bootstrap_interval <- function(values, statistic, units = NULL, n_resamples = 2000,
+                               level = 0.95, method = "percentile") {
+  estimate <- statistic(values)
+  groups <- if (is.null(units)) as.list(values) else split(values, units)
+  resampled <- numeric(n_resamples)
+  for (b in 1:n_resamples) {
+    chosen <- sample(length(groups), length(groups), replace = TRUE)
+    resampled[b] <- statistic(unlist(groups[chosen]))
+  }
+  quantiles <- stats::quantile(resampled, c((1 - level) / 2, 1 - (1 - level) / 2), names = FALSE)
+  if (method == "basic") {
+    return(new_interval(estimate, 2 * estimate - quantiles[2], 2 * estimate - quantiles[1], level))
+  }
+  new_interval(estimate, quantiles[1], quantiles[2], level)
 }
-show_table(data.frame(resample = c("cells", "donors"), coverage = c(cover_cell, cover_donor) / 300))
 
-#' **What you see.** Resampling cells covers the truth in only about a quarter of
-#' datasets: the bootstrap reproduces [pseudoreplication](../../../glossary.md#pseudoreplication). Resampling donors comes
-#' much closer to 95% (with only 5 donors the percentile interval is still a bit
-#' narrow). Always resample the **[experimental unit](../../../glossary.md#unit-of-replication)**.
+#' `split(values, units)` makes a list with one element per unit, holding
+#' that unit's values; picking list elements at random then resamples whole
+#' units.
 #'
-
-#' **What this cell does.** Draws the coverage of the two bootstrap intervals
-#' (resampling cells versus resampling donors) against the 95% target.
-#' **Output:** a figure.
+#' Five donors with 100 cells each, true mean 0. For 300 datasets we build a
+#' 95% bootstrap interval for the mean twice, resampling cells and resampling
+#' donors, and count how often each contains 0.
 
 #+ fig_boot_unit
-show_plot("boot_unit", function() {
-  barplot(c("resample cells" = cover_cell, "resample donors" = cover_donor) / 300, col = COL[c("red", "blue")], ylim = c(0, 1.05),
-          ylab = "coverage of the 95% interval", main = "Resample the unit that was sampled"); abline(h = 0.95, lty = 2)
+covered_cells <- 0
+covered_donors <- 0
+for (d in 1:300) {
+  data <- simulate$clustered_sample(5, 100, 1, 1)
+  covered_cells <- covered_cells + bootstrap_interval(data$values, mean, n_resamples = 500)$contains(0)
+  covered_donors <- covered_donors +
+    bootstrap_interval(data$values, mean, units = data$unit, n_resamples = 500)$contains(0)
+}
+coverage <- data.frame(resample = c("cells", "donors"),
+                       coverage_of_95_ci = c(covered_cells, covered_donors) / 300)
+course$show_table(coverage)
+
+course$show_plot("boot_unit", function() {
+  graphics::barplot(coverage$coverage_of_95_ci, names.arg = paste("resample", coverage$resample),
+                    col = c(plots$PALETTE[["red"]], plots$PALETTE[["blue"]]), ylim = c(0, 1.05),
+                    ylab = "coverage of the 95% interval", main = "Resample the unit that was sampled")
+  graphics::abline(h = 0.95, lty = 2)
 }, width = 5.5, height = 3.4)
 
-#' **What you see.** Resampling cells treats 500 correlated cells as
-#' independent and gives intervals that miss the truth most of the time;
-#' resampling the 5 donors gives much better coverage (with only 5 donors,
-#' still a little under 95%).
+#' **What you see.** Resampling cells covers the truth in fewer than a
+#' quarter of datasets: the bootstrap faithfully reproduces
+#' [pseudoreplication](../../../glossary.md#pseudoreplication). Resampling
+#' donors comes much closer to 95% (with only 5 donors the percentile
+#' interval is still a bit narrow). Always resample the
+#' **[experimental unit](../../../glossary.md#unit-of-replication)**.
 #'
 #' ## 6. Robust (sandwich) standard errors
 #'
-#' If the noise variance differs across observations, the usual OLS SE is wrong.
-#' The sandwich estimator (eq. (5.14)) uses each observation's own squared
-#' [residual](../../../glossary.md#residual):
+#' The bootstrap repairs an interval when the data are clustered. A second
+#' common failure is unequal noise: if the variance of the outcome differs
+#' across observations, the usual [least-squares](../../../glossary.md#least-squares) SE is wrong. The **sandwich**
+#' estimator replaces the single noise variance by each observation's own
+#' squared [residual](../../../glossary.md#residual) (eq. (5.14)):
 #'
 #' $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf{X}^\top\mathbf{X})^{-1}\Big(\sum_i \hat e_i^2\, \mathbf{x}_i\mathbf{x}_i^\top\Big)(\mathbf{X}^\top\mathbf{X})^{-1}$$
 #'
-#' where $\mathbf X$ is the [design matrix](../../../glossary.md#design-matrix), $\mathbf x_i$ its row $i$ and $\hat e_i$
-#' the residual of observation $i$.
+#' where $\mathbf X$ is the [design matrix](../../../glossary.md#design-matrix),
+#' $\mathbf x_i$ its row $i$ and $\hat e_i$ the residual of observation $i$.
+#' The two outer factors are the "bread" and the middle sum the "meat". The
+#' common HC3 version divides each $\hat e_i^2$ by $(1 - h_{ii})^2$, where
+#' $h_{ii}$ is the [leverage](../../../glossary.md#leverage-and-cooks-distance)
+#' of point $i$ (how strongly it pulls the fit); that corrects the residuals of
+#' high-leverage points, which are too small.
 #'
-#' **What this cell does.** 2,000 datasets where the noise SD grows with $x$;
-#' compares the coverage of 95% intervals for the slope using the usual SE and the
-#' sandwich SE. **Output:** a table.
+#' The library function writes the formula out with matrices: `t(X)` is the
+#' transpose, `%*%` matrix multiplication and `solve` the inverse. (The
+#' `sandwich` package does the same; we write it out once.)
 
-#+ sandwich
-cov_ols <- cov_hc <- 0
-for (r in 1:2000) {
-  x <- runif(40, 0, 3); y <- 1 + 0.5 * x + rnorm(40, 0, 0.2 + x^2)
-  fit <- lm(y ~ x); X <- model.matrix(fit); e <- resid(fit); h <- hatvalues(fit)
-  XtXi <- solve(crossprod(X))
-  V_hc3 <- XtXi %*% crossprod(X * (e / (1 - h))) %*% XtXi          # HC3 sandwich
-  cov_ols <- cov_ols + (abs(coef(fit)[2] - 0.5) < qt(0.975, 38) * summary(fit)$coef[2, 2])
-  cov_hc <- cov_hc + (abs(coef(fit)[2] - 0.5) < 1.96 * sqrt(V_hc3[2, 2]))
+#+ sandwich_function
+# Saved in the course library as biostat/models.R
+# Robust standard errors of least-squares coefficients (eq. (5.14)).
+#   design     the n x p design matrix X (include a column of 1s)
+#   residuals  the n residuals of the least-squares fit
+#   kind       "HC0" uses e_i^2; "HC3" uses e_i^2 / (1 - h_ii)^2
+sandwich_standard_errors <- function(design, residuals, kind = "HC3") {
+  X <- as.matrix(design)
+  bread <- solve(t(X) %*% X)
+  leverage <- rowSums((X %*% bread) * X)                 # h_ii, the diagonal of X (X'X)^-1 X'
+  weights <- if (kind == "HC0") residuals^2 else residuals^2 / (1 - leverage)^2
+  meat <- t(X * weights) %*% X
+  sqrt(diag(bread %*% meat %*% bread))
 }
-show_table(data.frame(SE = c("usual OLS", "sandwich (HC3)"), coverage = c(cov_ols, cov_hc) / 2000))
 
-#' **What you see.** The usual SE under-covers (the high-$x$ points are noisier
-#' and carry more [leverage](../../../glossary.md#leverage-and-cooks-distance)); the sandwich SE is close to 95%.
-#'
+#' One dataset in which the noise SD grows with $x$, fitted with
+#' `stats::lm`. `stats::model.matrix(fit)` returns the design matrix the fit
+#' used, and `stats::residuals(fit)` its residuals.
 
-#' **What this cell does.** Simulates one data set from the same model (noise
-#' SD grows with $x$) and draws it with its fitted line, next to the coverage
-#' of the two kinds of confidence interval. **Output:** a two-panel figure.
+#+ sandwich_example
+# y = 1 + 0.5 x with noise SD 0.2 + x^2: the noise grows with x.
+heteroscedastic_data <- function(n = 40) {
+  x <- stats::runif(n, 0, 3)
+  data.frame(x = x, y = 1 + 0.5 * x + stats::rnorm(n, 0, 0.2 + x^2))
+}
+
+example <- heteroscedastic_data()
+usual_fit <- stats::lm(y ~ x, data = example)
+robust <- sandwich_standard_errors(stats::model.matrix(usual_fit), stats::residuals(usual_fit))
+cat(sprintf("usual SE of the slope: %.4f;  sandwich SE (HC3): %.4f\n",
+            summary(usual_fit)$coefficients["x", "Std. Error"], robust[["x"]]))
+
+#' Now the real test: 2,000 such datasets, and the coverage of 95% intervals
+#' for the slope with each SE.
 
 #+ fig_heteroscedastic
-xh <- runif(40, 0, 3); yh <- 1 + 0.5 * xh + rnorm(40, 0, 0.2 + xh^2)
-show_plot("heteroscedastic", function() {
-  par(mfrow = c(1, 2))
-  plot(xh, yh, pch = 19, col = COL["blue"], xlab = "x", ylab = "y", main = "Noise grows with x"); abline(lm(yh ~ xh), col = COL["red"], lwd = 2)
-  barplot(c("usual OLS" = cov_ols, "sandwich (HC3)" = cov_hc) / 2000, col = COL[c("red", "blue")], ylim = c(0, 1.05), ylab = "coverage",
-          main = "Coverage of the slope's 95% CI"); abline(h = 0.95, lty = 2)
-}, width = 10, height = 3.8)
+covered_usual <- 0
+covered_sandwich <- 0
+for (d in 1:2000) {
+  data <- heteroscedastic_data()
+  fit <- stats::lm(y ~ x, data = data)
+  slope <- stats::coef(fit)[["x"]]
+  usual_se <- summary(fit)$coefficients["x", "Std. Error"]
+  robust_se <- sandwich_standard_errors(stats::model.matrix(fit), stats::residuals(fit))[["x"]]
+  covered_usual <- covered_usual + (abs(slope - 0.5) < stats::qt(0.975, 38) * usual_se)
+  covered_sandwich <- covered_sandwich + (abs(slope - 0.5) < 1.96 * robust_se)
+}
 
-#' **What you see.** The points fan out to the right. The usual [standard error](../../../glossary.md#standard-error)
-#' assumes constant noise and gives intervals that are too short; the sandwich
-#' standard error estimates the variance from the residuals themselves and
-#' brings coverage close to 95%.
+course$show_plot("heteroscedastic", function() {
+  graphics::par(mfrow = c(1, 2))
+  plots$scatter_with_line(example$x, example$y, stats::coef(usual_fit)[[1]], stats::coef(usual_fit)[[2]],
+                          main = "Noise grows with x")
+  graphics::barplot(c(covered_usual, covered_sandwich) / 2000, names.arg = c("usual OLS", "sandwich (HC3)"),
+                    col = c(plots$PALETTE[["red"]], plots$PALETTE[["blue"]]), ylim = c(0, 1.05),
+                    ylab = "coverage", main = "Coverage of the slope's 95% CI")
+  graphics::abline(h = 0.95, lty = 2)
+}, width = 10, height = 3.8)
+cat(sprintf("coverage: usual %.3f, sandwich %.3f\n", covered_usual / 2000, covered_sandwich / 2000))
+
+#' **What you see.** The points fan out to the right; the usual SE assumes
+#' constant noise and gives intervals that are too short, while the sandwich
+#' SE estimates the variance from the residuals themselves and brings coverage
+#' close to 95%.
 #'
 #' ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #'
-#' Test two [one-sided](../../../glossary.md#one-sided-and-two-sided-tests) nulls against a margin $\Delta$ (eq. (5.15)):
+#' Sections 2 to 6 all built intervals. The last use of an interval is the
+#' one most often skipped: showing that an effect is *small*. A
+#' non-significant test cannot do it ("absence of evidence"). The
+#' **two one-sided tests** (TOST) procedure can. Choose a margin $\Delta$
+#' below which a difference does not matter, and test two
+#' [one-sided](../../../glossary.md#one-sided-and-two-sided-tests) nulls
+#' (eq. (5.15)):
 #'
 #' $$H_{01}: \theta \le -\Delta \quad\text{and}\quad H_{02}: \theta \ge +\Delta$$
 #'
-#' Reject both at level $\alpha$ exactly when the $100(1-2\alpha)\%$ CI lies within
-#' $(-\Delta, +\Delta)$.
+#' Both are rejected at level $\alpha$ exactly when the $100(1-2\alpha)\%$ CI
+#' (90% for $\alpha = 0.05$) lies inside $(-\Delta, +\Delta)$. The library
+#' function returns that interval and the verdict.
+
+#+ tost_function
+# Saved in the course library as biostat/testing.R
+# TOST (eq. (5.15)) with a normal approximation: equivalence is shown when the
+# 100(1 - 2 alpha)% interval lies inside (-margin, +margin). Returns a list.
+equivalence_test <- function(estimate, se, margin, alpha = 0.05) {
+  z <- stats::qnorm(1 - alpha)
+  interval <- estimation$new_interval(estimate, estimate - z * se, estimate + z * se, 1 - 2 * alpha)
+  list(interval = interval, equivalent = (-margin < interval$low) && (interval$high < margin))
+}
+
+#+ fig_tost
+studies <- list(equivalent = c(0.05, 0.12), inconclusive = c(0.1, 0.35), different = c(0.9, 0.15))
+tost_results <- lapply(studies, function(s) equivalence_test(s[1], s[2], margin = 0.5))
+for (name in names(tost_results)) {
+  result <- tost_results[[name]]
+  cat(sprintf("%-13s 90%% CI (%+.2f, %+.2f)  equivalent: %s\n", name, result$interval$low,
+              result$interval$high, result$equivalent))
+}
+
+course$show_plot("tost", function() {
+  graphics::par(mar = c(4.2, 8, 2.6, 1))
+  colours <- ifelse(sapply(tost_results, function(r) r$equivalent), plots$PALETTE[["green"]],
+                    plots$PALETTE[["grey"]])
+  plots$interval_plot(lapply(tost_results, function(r) r$interval), labels = names(studies),
+                      reference = 0, cols = colours, xlim = c(-0.7, 1.3),
+                      xlab = "effect (90% CI); shaded = equivalence margin",
+                      main = "Equivalence is shown only when the whole CI sits inside the margin")
+  graphics::rect(-0.5, 0, 0.5, 4, col = grDevices::adjustcolor(plots$PALETTE[["green"]], 0.08), border = NA)
+}, width = 7.5, height = 3)
+
+#' **What you see.** Only the first study demonstrates equivalence. The
+#' second is "not significant" but proves nothing: $p > 0.05$ is never
+#' evidence of no effect. The forest plot is the F5 library function again.
 #'
-#' **What this cell does.** Draws the 90% CIs of three studies against a margin of
-#' $\pm 0.5$. **Output:** a figure.
-
-#+ tost
-studies <- data.frame(name = c("equivalent", "inconclusive", "different"), est = c(0.05, 0.1, 0.9), se = c(0.12, 0.35, 0.15))
-show_plot("tost", function() {
-  lo <- studies$est - 1.645 * studies$se; hi <- studies$est + 1.645 * studies$se
-  ok <- lo > -0.5 & hi < 0.5
-  plot(NA, xlim = c(-1, 1.4), ylim = c(0.5, 3.5), yaxt = "n", ylab = "", xlab = "effect (90% CI); shaded = equivalence margin",
-       main = "Equivalence is shown only when the whole CI sits inside the margin")
-  rect(-0.5, 0, 0.5, 4, col = adjustcolor(COL["green"], 0.08), border = NA)
-  segments(lo, 1:3, hi, 1:3, lwd = 6, col = ifelse(ok, COL["green"], "grey60")); points(studies$est, 1:3, pch = 19)
-  axis(2, 1:3, studies$name, las = 1, cex.axis = 0.8); abline(v = 0)
-}, width = 7, height = 3)
-
-#' **What you see.** Only the first study demonstrates equivalence. The second is
-#' "not significant" but proves nothing; $p > 0.05$ is never evidence of no
-#' effect.
+#' [Module 06](06_hypothesis_tests_and_pvalues.nb.html) turns to the other
+#' half of the duality of Section 2, the hypothesis test, and asks what a
+#' p-value can and cannot tell you.
 #'
 #' # Problems
 #'
 #' ## Problem 1: Hedges' J for different sample sizes
 #'
-#' **Your task.** Compute $J(\nu)$ exactly and with the approximation
+#' **Your task.** Compute $J(\nu)$ with `hedges_j` and with the approximation
 #' $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
 #'
-#' **What you should see.** $J$ climbs from about 0.80 to 0.99; the approximation
-#' is accurate throughout.
+#' **What you should see.** $J$ climbs from about 0.80 to 0.99; the
+#' approximation is accurate throughout.
 
 #+ problem1
 exercise({
-  res <- data.frame()
-  for (n in c(3, 5, 10, 30)) {
-    nu <- 2 * n - .___
-    exact <- gamma(nu / 2) / (sqrt(nu / 2) * gamma((nu - 1) / 2))
-    res <- rbind(res, data.frame(n_per_group = n, nu = nu, J_exact = exact, approx = 1 - 3 / (4 * nu - .___)))
-  }
-  show_table(res, digits = 4)
+  n <- c(3, 5, 10, 30)
+  nu <- 2 * n - .___
+  course$show_table(data.frame(n_per_group = n, nu = nu, J_exact = hedges_j(nu),
+                               J_approx = 1 - 3 / (4 * nu - .___)), digits = 4)
 })
 ## SOLUTION (uncomment to check)
-# res <- data.frame()
-# for (n in c(3, 5, 10, 30)) {
-#   nu <- 2 * n - 2
-#   exact <- gamma(nu / 2) / (sqrt(nu / 2) * gamma((nu - 1) / 2))
-#   res <- rbind(res, data.frame(n_per_group = n, nu = nu, J_exact = exact, approx = 1 - 3 / (4 * nu - 1)))
-# }
-# show_table(res, digits = 4)
+# n <- c(3, 5, 10, 30)
+# nu <- 2 * n - 2
+# course$show_table(data.frame(n_per_group = n, nu = nu, J_exact = hedges_j(nu),
+#                              J_approx = 1 - 3 / (4 * nu - 1)), digits = 4)
 
-#' **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes common
-#' in biology.
+#' **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes
+#' common in biology.
 #'
-#' ## Problem 2: A delta-method SE for a log fold change
+#' ## Problem 2: A bootstrap interval for a median ratio
 #'
-#' If the mean count in a group is estimated with SE 0.8 at mean 10, the delta
-#' method gives the SE of $\log_2 \hat\mu$ as $\frac{1}{\mu \ln 2} \times 0.8$
-#' (the derivative of $\log_2 \mu$ is $1/(\mu \ln 2)$).
+#' Two groups of 15 skewed measurements. The effect of interest is the ratio
+#' of their medians, which has no simple SE formula.
 #'
-#' **Your task.** Compute it, and check by simulating $\hat\mu \sim \mathcal N(10, 0.8^2)$.
+#' **Your task.** Bootstrap the ratio of medians by hand: in each of 2,000
+#' rounds, resample each group on its own (each keeps its 15 values), compute
+#' the ratio of the two medians, and finally take the 2.5% and 97.5%
+#' quantiles of the 2,000 ratios.
 #'
-#' **What you should see.** Both about 0.115.
+#' **Hint.** `sample(x, replace = TRUE)` resamples one group with
+#' replacement.
+#'
+#' **What you should see.** An estimate near 2 (the true ratio) with an
+#' interval that is not symmetric around it.
 
 #+ problem2
+group_1 <- distributions$log_normal_model(median = 20, sigma_log = 0.6)$draw(15)
+group_2 <- distributions$log_normal_model(median = 10, sigma_log = 0.6)$draw(15)
+
 exercise({
-  mu <- 10; se_mu <- 0.8
-  delta_se <- se_mu / (mu * log(.___))
-  sim_se <- sd(log2(rnorm(200000, mu, .___)))
-  cat(sprintf("delta method %.4f;  simulation %.4f\n", delta_se, sim_se))
+  ratios <- numeric(2000)
+  for (b in 1:2000) {
+    resample_1 <- sample(group_1, replace = TRUE)
+    resample_2 <- sample(.___, replace = TRUE)
+    ratios[b] <- stats::median(resample_1) / stats::median(resample_2)
+  }
+  estimate <- stats::median(group_1) / stats::median(group_2)
+  limits <- stats::quantile(ratios, c(0.025, .___))
+  cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estimate, limits[1], limits[2]))
 })
 ## SOLUTION (uncomment to check)
-# mu <- 10; se_mu <- 0.8
-# delta_se <- se_mu / (mu * log(2))
-# sim_se <- sd(log2(rnorm(200000, mu, se_mu)))
-# cat(sprintf("delta method %.4f;  simulation %.4f\n", delta_se, sim_se))
+# ratios <- numeric(2000)
+# for (b in 1:2000) {
+#   resample_1 <- sample(group_1, replace = TRUE)
+#   resample_2 <- sample(group_2, replace = TRUE)
+#   ratios[b] <- stats::median(resample_1) / stats::median(resample_2)
+# }
+# estimate <- stats::median(group_1) / stats::median(group_2)
+# limits <- stats::quantile(ratios, c(0.025, 0.975))
+# cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estimate, limits[1], limits[2]))
 
-#' **Explanation.** The delta method works when the SE is small relative to the
-#' mean; for low counts it breaks down (Module 02, section 3).
+#' **Explanation.** Each group is resampled on its own, because the groups
+#' were sampled independently and each must keep its size. The interval is
+#' asymmetric, like the odds ratio's, because ratios are skewed.
 #'
 #' ## What to take away
 #'
-#' 1. MSE = bias$^2$ + variance: shrinkage trades a little bias for less variance.
+#' 1. MSE = bias$^2$ + variance: shrinkage trades a little bias for less
+#'    variance.
 #' 2. A CI is the set of nulls not rejected.
-#' 3. $d$ is biased upward in small samples; report $g$ and the raw difference.
-#' 4. Ratios: compute on the log scale; delta method for SEs.
-#' 5. Bootstrap the **unit**.
+#' 3. $d$ is biased upward in small samples; report $g$ and the raw
+#'    difference.
+#' 4. Ratios: compute on the log scale; the delta method gives the SE.
+#' 5. Bootstrap the **unit** that was sampled independently.
 #' 6. Sandwich SEs for unequal variances; TOST to claim equivalence.
 #'
 #' **Next:** [Module 06](06_hypothesis_tests_and_pvalues.nb.html).

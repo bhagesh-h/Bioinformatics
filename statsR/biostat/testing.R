@@ -6,6 +6,7 @@
 #     python3 tools/build_library.py
 #
 # Load it with  testing <- course$library("testing")  and call  testing$fun(...).
+# needs: estimation
 
 
 # ---- built in F5_confidence_intervals_and_pvalues, section 4. What a p-value is ----
@@ -46,4 +47,14 @@ unit_level_ttest <- function(values, units, groups) {
   group_names <- unique(groups)
   stats::t.test(unit_means[unit_groups == group_names[1]],
                 unit_means[unit_groups == group_names[2]])$p.value
+}
+
+
+# ---- built in 05_estimation_and_intervals, section 7. Equivalence: the only valid way to claim "no meaningful difference" ----
+# TOST (eq. (5.15)) with a normal approximation: equivalence is shown when the
+# 100(1 - 2 alpha)% interval lies inside (-margin, +margin). Returns a list.
+equivalence_test <- function(estimate, se, margin, alpha = 0.05) {
+  z <- stats::qnorm(1 - alpha)
+  interval <- estimation$new_interval(estimate, estimate - z * se, estimate + z * se, 1 - 2 * alpha)
+  list(interval = interval, equivalent = (-margin < interval$low) && (interval$high < margin))
 }

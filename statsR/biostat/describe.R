@@ -61,3 +61,16 @@ principal_components <- function(matrix, n_components = 2) {
   share <- decomposition$d^2 / sum(decomposition$d^2)
   list(scores = scores, share = share[1:n_components])
 }
+
+
+# ---- built in 04_probability_and_sampling, section 2. The law of total variance ----
+# Split the variance of `values` into within-group and between-group parts
+# (eq. (4.4)). Uses divide-by-n variances so the parts add up exactly when
+# every group has the same size.
+variance_parts <- function(values, groups) {
+  divide_by_n_variance <- function(v) mean((v - mean(v))^2)
+  within <- mean(tapply(values, groups, divide_by_n_variance))
+  between <- divide_by_n_variance(tapply(values, groups, mean))
+  c(within = within, between = between, sum = within + between,
+    total = divide_by_n_variance(values))
+}

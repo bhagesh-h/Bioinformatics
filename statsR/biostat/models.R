@@ -15,3 +15,31 @@ least_squares_line <- function(x, y) {
   intercept <- mean(y) - slope * mean(x)
   list(intercept = intercept, slope = slope)
 }
+
+
+# ---- built in 04_probability_and_sampling, section 5. Likelihood and Fisher information give the standard error ----
+# Maximise a one-parameter log-likelihood between `bounds`. Returns the
+# estimate, its standard error from the curvature at the maximum
+# (1 / sqrt(observed information)), and the maximum value.
+maximum_likelihood <- function(log_likelihood, bounds, step = 1e-4) {
+  result <- stats::optimize(log_likelihood, interval = bounds, maximum = TRUE)
+  estimate <- result$maximum
+  curvature <- (log_likelihood(estimate + step) - 2 * log_likelihood(estimate) +
+                  log_likelihood(estimate - step)) / step^2
+  list(estimate = estimate, se = 1 / sqrt(-curvature), max_log_likelihood = result$objective)
+}
+
+
+# ---- built in 05_estimation_and_intervals, section 6. Robust (sandwich) standard errors ----
+# Robust standard errors of least-squares coefficients (eq. (5.14)).
+#   design     the n x p design matrix X (include a column of 1s)
+#   residuals  the n residuals of the least-squares fit
+#   kind       "HC0" uses e_i^2; "HC3" uses e_i^2 / (1 - h_ii)^2
+sandwich_standard_errors <- function(design, residuals, kind = "HC3") {
+  X <- as.matrix(design)
+  bread <- solve(t(X) %*% X)
+  leverage <- rowSums((X %*% bread) * X)                 # h_ii, the diagonal of X (X'X)^-1 X'
+  weights <- if (kind == "HC0") residuals^2 else residuals^2 / (1 - leverage)^2
+  meat <- t(X * weights) %*% X
+  sqrt(diag(bread %*% meat %*% bread))
+}

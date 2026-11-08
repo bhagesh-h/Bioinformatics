@@ -171,16 +171,23 @@ def undefined_names(path, text):
             for a in node.names:
                 top.add((a.asname or a.name).split(".")[0])
     problems = []
-    for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.Lambda))]:
+    functions = []
+    for node in tree.body:                      # top-level functions and class methods
+        if isinstance(node, ast.FunctionDef):
+            functions.append(node)
+        elif isinstance(node, ast.ClassDef):
+            functions += [n for n in node.body if isinstance(n, ast.FunctionDef)]
+    for fn in functions:
         local = set()
-        args = fn.args
-        for a in args.args + args.kwonlyargs + args.posonlyargs:
-            local.add(a.arg)
-        if args.vararg:
-            local.add(args.vararg.arg)
-        if args.kwarg:
-            local.add(args.kwarg.arg)
-        body = fn.body if isinstance(fn.body, list) else [fn.body]
+        for inner in [fn] + [n for n in ast.walk(fn) if isinstance(n, (ast.FunctionDef, ast.Lambda))]:
+            args = inner.args
+            for a in args.args + args.kwonlyargs + args.posonlyargs:
+                local.add(a.arg)
+            if args.vararg:
+                local.add(args.vararg.arg)
+            if args.kwarg:
+                local.add(args.kwarg.arg)
+        body = fn.body
         for node in body:
             for n in ast.walk(node):
                 if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
