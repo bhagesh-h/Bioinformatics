@@ -149,3 +149,84 @@ def spline_basis(x, lower, upper, n_knots=5, degree=3):
     inner = np.linspace(lower, upper, n_knots)
     knots = np.r_[[lower] * degree, inner, [upper] * degree]
     return BSpline.design_matrix(np.asarray(x, dtype=float), knots, degree).toarray()
+
+
+# ---- built in 12_anova_and_contrasts, section 1. Several groups as a linear model ----
+def group_design(groups, levels=None, coding="treatment"):
+    """Design matrix for one factor (a predictor with categories).
+
+    groups  the group of each observation
+    levels  the order of the groups; the first is the reference
+    coding  "treatment": an intercept and a 0/1 column for every level but
+            the first; coefficients are differences from the reference.
+            "sum": an intercept (the unweighted grand mean) and +1/0/-1
+            columns; coefficients are each level's deviation from it.
+            "means": one 0/1 column per level and no intercept;
+            coefficients are the group means.
+    Returns the matrix and a name for each column.
+    """
+    groups = np.asarray(groups)
+    levels = list(pd.unique(groups)) if levels is None else list(levels)
+    indicator = np.column_stack([(groups == level).astype(float) for level in levels])
+    ones = np.ones((len(groups), 1))
+    if coding == "means":
+        return indicator, [f"mean {level}" for level in levels]
+    if coding == "treatment":
+        return np.hstack([ones, indicator[:, 1:]]), ["intercept"] + [f"{level} - {levels[0]}" for level in levels[1:]]
+    if coding == "sum":
+        deviations = indicator[:, :-1] - indicator[:, [-1]]
+        return np.hstack([ones, deviations]), ["grand mean"] + [f"{level} effect" for level in levels[:-1]]
+    raise ValueError(f"unknown coding {coding!r}")
+
+
+# ---- built in 12_anova_and_contrasts, section 2. Splitting the variation: the F test ----
+def one_way_anova(values, groups):
+    """One-way ANOVA (eqs. (12.1)-(12.2), (12.6)): the sums of squares
+    between and within groups, F, its p-value, eta^2 and omega^2."""
+    table = pd.DataFrame({"y": np.asarray(values, dtype=float), "group": np.asarray(groups)})
+    group_mean = table.groupby("group")["y"].transform("mean")
+    grand_mean = table["y"].mean()
+    k, n = table["group"].nunique(), len(table)
+    ss_between = np.sum((group_mean - grand_mean) ** 2)
+    ss_within = np.sum((table["y"] - group_mean) ** 2)
+    ss_total = np.sum((table["y"] - grand_mean) ** 2)
+    ms_within = ss_within / (n - k)
+    f = (ss_between / (k - 1)) / ms_within
+    return {"ss_between": ss_between, "ss_within": ss_within, "ss_total": ss_total,
+            "df_between": k - 1, "df_within": n - k, "F": f, "p": stats.f.sf(f, k - 1, n - k),
+            "eta_squared": ss_between / ss_total,
+            "omega_squared": (ss_between - (k - 1) * ms_within) / (ss_total + ms_within)}
+
+
+# ---- built in 12_anova_and_contrasts, section 3. One precise question: contrasts ----
+def model_contrast(model, weights, level=0.95):
+    """A contrast of the coefficients of a LinearModel (eq. (12.3)):
+    L = sum of weights x coefficients, with SE = sigma sqrt(c'(X'X)^-1 c),
+    its t test and confidence Interval. Returns a dict."""
+    c = np.asarray(weights, dtype=float)
+    estimate = c @ model.coef
+    se = model.sigma * np.sqrt(c @ model.xtx_inverse @ c)
+    t = estimate / se
+    cutoff = stats.t.ppf(1 - (1 - level) / 2, model.df_residual)
+    return {"estimate": estimate, "SE": se, "t": t, "p": 2 * stats.t.sf(abs(t), model.df_residual),
+            "interval": estimation.Interval(estimate, estimate - cutoff * se, estimate + cutoff * se, level)}
+
+
+# ---- built in 12_anova_and_contrasts, section 5. All pairs at once: Tukey's intervals and an estimation plot ----
+def tukey_intervals(values, groups, level=0.95):
+    """Tukey's simultaneous intervals for every pairwise difference of group
+    means (eq. (12.7)). Returns a list of (label, Interval)."""
+    table = pd.DataFrame({"y": np.asarray(values, dtype=float), "group": np.asarray(groups)})
+    summary = table.groupby("group", sort=False)["y"].agg(["mean", "count"])
+    k, n = len(summary), len(table)
+    sigma = np.sqrt(np.sum((table["y"] - table.groupby("group")["y"].transform("mean")) ** 2) / (n - k))
+    q = stats.studentized_range.ppf(level, k, n - k)
+    labels = list(summary.index)
+    result = []
+    for i in range(k):
+        for j in range(i + 1, k):
+            difference = summary["mean"].iloc[j] - summary["mean"].iloc[i]
+            half = q / np.sqrt(2) * sigma * np.sqrt(1 / summary["count"].iloc[i] + 1 / summary["count"].iloc[j])
+            result.append((f"{labels[j]} - {labels[i]}",
+                           estimation.Interval(difference, difference - half, difference + half, level)))
+    return result

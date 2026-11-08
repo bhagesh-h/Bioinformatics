@@ -63,11 +63,16 @@ course$style <- function() {
 course$show_plot <- function(name, draw, width = 7.5, height = 4) {
   folder <- if (is.null(course$out)) file.path(course$root, "results") else course$out
   path <- file.path(folder, paste0(name, ".png"))
+  # A drawing may use random numbers (jitter, a bootstrap). Remember the
+  # random-number state, so the second copy below draws exactly the same
+  # picture and leaves the state as a single drawing would.
+  seed <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   grDevices::png(path, width = width, height = height, units = "in", res = 110)
   course$style()
   draw()
   invisible(grDevices::dev.off())
   if (course$in_notebook) {
+    if (!is.null(seed)) assign(".Random.seed", seed, envir = globalenv())
     course$style()
     draw()               # knitr captures this second copy and shows it inline
   } else {

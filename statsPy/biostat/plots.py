@@ -454,3 +454,41 @@ def clustered_heatmap(fig, matrix, labels, title="", vmin=-1, vmax=1, cmap="cool
     heatmap(bottom, matrix[np.ix_(order, order)], ordered, ordered, cmap=cmap, vmin=vmin, vmax=vmax,
             colorbar_label=colorbar_label)
     return order
+
+
+# ---- built in 12_anova_and_contrasts, section 5. All pairs at once: Tukey's intervals and an estimation plot ----
+def estimation_plot(fig, groups, reference, rng, n_resamples=4000, colors=None, ylabel="value", title=""):
+    """A Cumming estimation plot. Top: every value, jittered, with each
+    group's mean +/- SD. Bottom: each group's difference in means from the
+    reference group, with its bootstrap distribution (a half violin) and
+    95% percentile interval.
+
+    fig        a matplotlib figure (or subfigure)
+    groups     a dict {name: values}, in the order to draw
+    reference  the name of the group the others are compared with
+    """
+    names = list(groups)
+    colours = colors or GROUP_COLOURS
+    top, bottom = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [3, 2]})
+    base = np.asarray(groups[reference], dtype=float)
+    for k, name in enumerate(names):
+        values = np.asarray(groups[name], dtype=float)
+        colour = colours[k % len(colours)]
+        top.scatter(k + rng.uniform(-0.12, 0.12, len(values)), values, s=14, color=colour, alpha=0.8)
+        top.errorbar(k + 0.28, np.mean(values), yerr=np.std(values, ddof=1), fmt="o", color="black", capsize=3)
+        if name == reference:
+            continue
+        boot = np.array([np.mean(rng.choice(values, len(values))) - np.mean(rng.choice(base, len(base)))
+                         for _ in range(n_resamples)])
+        grid = np.linspace(boot.min(), boot.max(), 200)
+        density = describe.kernel_density(boot, grid)
+        bottom.fill_betweenx(grid, k, k + 0.35 * density / density.max(), color=colour, alpha=0.5)
+        low, high = np.percentile(boot, [2.5, 97.5])
+        bottom.plot([k, k], [low, high], color="black", linewidth=2)
+        bottom.plot(k, np.mean(values) - np.mean(base), "o", color="black")
+    bottom.axhline(0, color="#636363", linestyle="--", linewidth=1)
+    top.set_ylabel(ylabel)
+    top.set_title(title)
+    bottom.set_ylabel(f"difference from {reference}")
+    bottom.set_xticks(range(len(names)), names)
+    return top, bottom

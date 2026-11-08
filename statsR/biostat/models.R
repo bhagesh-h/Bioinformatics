@@ -126,3 +126,94 @@ spline_basis <- function(x, lower, upper, n_knots = 5, degree = 3) {
                        degree = degree, intercept = TRUE)
   matrix(as.numeric(basis), nrow = length(x))
 }
+
+
+# ---- built in 12_anova_and_contrasts, section 1. Several groups as a linear model ----
+# Design matrix for one factor (a predictor with categories).
+#   groups  the group of each observation
+#   levels  the order of the groups; the first is the reference
+#   coding  "treatment": an intercept and a 0/1 column for every level but
+#           the first; coefficients are differences from the reference.
+#           "sum": an intercept (the unweighted grand mean) and +1/0/-1
+#           columns; coefficients are each level's deviation from it.
+#           "means": one 0/1 column per level and no intercept;
+#           coefficients are the group means.
+# Returns the matrix, with a name for each column.
+group_design <- function(groups, levels = unique(groups), coding = "treatment") {
+  indicator <- sapply(levels, function(level) as.numeric(groups == level))
+  k <- length(levels)
+  if (coding == "means") {
+    colnames(indicator) <- paste("mean", levels)
+    return(indicator)
+  }
+  if (coding == "treatment") {
+    X <- cbind(1, indicator[, -1, drop = FALSE])
+    colnames(X) <- c("intercept", paste(levels[-1], "-", levels[1]))
+    return(X)
+  }
+  if (coding == "sum") {
+    X <- cbind(1, indicator[, -k, drop = FALSE] - indicator[, k])
+    colnames(X) <- c("grand mean", paste(levels[-k], "effect"))
+    return(X)
+  }
+  stop("unknown coding ", coding)
+}
+
+
+# ---- built in 12_anova_and_contrasts, section 2. Splitting the variation: the F test ----
+# One-way ANOVA (eqs. (12.1)-(12.2), (12.6)): the sums of squares between and
+# within groups, F, its p-value, eta^2 and omega^2. Returns a list.
+one_way_anova <- function(values, groups) {
+  group_mean <- stats::ave(values, groups)
+  grand_mean <- mean(values)
+  k <- length(unique(groups))
+  n <- length(values)
+  ss_between <- sum((group_mean - grand_mean)^2)
+  ss_within <- sum((values - group_mean)^2)
+  ss_total <- sum((values - grand_mean)^2)
+  ms_within <- ss_within / (n - k)
+  f <- (ss_between / (k - 1)) / ms_within
+  list(ss_between = ss_between, ss_within = ss_within, ss_total = ss_total, df_between = k - 1,
+       df_within = n - k, F = f, p = stats::pf(f, k - 1, n - k, lower.tail = FALSE),
+       eta_squared = ss_between / ss_total,
+       omega_squared = (ss_between - (k - 1) * ms_within) / (ss_total + ms_within))
+}
+
+
+# ---- built in 12_anova_and_contrasts, section 3. One precise question: contrasts ----
+# A contrast of the coefficients of a linear_model (eq. (12.3)):
+# L = sum of weights x coefficients, with SE = sigma sqrt(c'(X'X)^-1 c), its t
+# test and confidence interval. Returns a list.
+model_contrast <- function(model, weights, level = 0.95) {
+  estimate <- sum(weights * model$coef)
+  se <- model$sigma * sqrt(as.numeric(t(weights) %*% model$xtx_inverse %*% weights))
+  t_value <- estimate / se
+  cutoff <- stats::qt(1 - (1 - level) / 2, model$df_residual)
+  list(estimate = estimate, SE = se, t = t_value,
+       p = 2 * stats::pt(abs(t_value), model$df_residual, lower.tail = FALSE),
+       interval = estimation$new_interval(estimate, estimate - cutoff * se, estimate + cutoff * se, level))
+}
+
+
+# ---- built in 12_anova_and_contrasts, section 5. All pairs at once: Tukey's intervals and an estimation plot ----
+# Tukey's simultaneous intervals for every pairwise difference of group means
+# (eq. (12.7)). Returns a named list of intervals.
+tukey_intervals <- function(values, groups, level = 0.95) {
+  levels <- unique(groups)
+  k <- length(levels)
+  n <- length(values)
+  means <- sapply(levels, function(g) mean(values[groups == g]))
+  counts <- sapply(levels, function(g) sum(groups == g))
+  sigma <- sqrt(sum((values - stats::ave(values, groups))^2) / (n - k))
+  q <- stats::qtukey(level, k, n - k)
+  result <- list()
+  for (i in 1:(k - 1)) {
+    for (j in (i + 1):k) {
+      difference <- means[[j]] - means[[i]]
+      half <- q / sqrt(2) * sigma * sqrt(1 / counts[[i]] + 1 / counts[[j]])
+      result[[paste(levels[j], "-", levels[i])]] <-
+        estimation$new_interval(difference, difference - half, difference + half, level)
+    }
+  }
+  result
+}

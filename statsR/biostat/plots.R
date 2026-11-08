@@ -438,3 +438,51 @@ clustered_heatmap <- function(matrix, labels = rownames(matrix), main = "", zlim
           colours = colours, zlim = zlim, key_label = key_label)
   invisible(order)
 }
+
+
+# ---- built in 12_anova_and_contrasts, section 5. All pairs at once: Tukey's intervals and an estimation plot ----
+# A Cumming estimation plot, drawn as two panels (call it on its own figure).
+# Top: every value, jittered, with each group's mean +/- SD. Bottom: each
+# group's difference in means from the reference group, with its bootstrap
+# distribution (a half violin) and 95% percentile interval.
+#   groups     a named list of value vectors, in the order to draw
+#   reference  the name of the group the others are compared with
+estimation_plot <- function(groups, reference, n_resamples = 4000, cols = GROUP_COLOURS,
+                            ylab = "value", main = "") {
+  k <- length(groups)
+  base <- groups[[reference]]
+  graphics::layout(base::matrix(1:2, nrow = 2), heights = c(3, 2))
+  graphics::par(mar = c(1, 4.5, 2.6, 1))
+  graphics::plot(NULL, xlim = c(0.5, k + 0.5), ylim = range(unlist(groups)), xaxt = "n", xlab = "",
+                 ylab = ylab, main = main)
+  for (j in seq_len(k)) {
+    values <- groups[[j]]
+    graphics::points(j + stats::runif(length(values), -0.12, 0.12), values, pch = 19,
+                     col = grDevices::adjustcolor(cols[(j - 1) %% length(cols) + 1], 0.8))
+    graphics::arrows(j + 0.28, mean(values) - stats::sd(values), j + 0.28, mean(values) + stats::sd(values),
+                     angle = 90, code = 3, length = 0.04, lwd = 2)
+    graphics::points(j + 0.28, mean(values), pch = 19, cex = 1.3)
+  }
+  differences <- lapply(names(groups), function(name) {
+    if (name == reference) return(NULL)
+    values <- groups[[name]]
+    replicate(n_resamples, mean(sample(values, replace = TRUE)) - mean(sample(base, replace = TRUE)))
+  })
+  span <- range(c(0, unlist(differences)))
+  graphics::par(mar = c(4.2, 4.5, 0.5, 1))
+  graphics::plot(NULL, xlim = c(0.5, k + 0.5), ylim = span, xaxt = "n", xlab = "",
+                 ylab = paste("difference from", reference))
+  graphics::abline(h = 0, lty = 2, col = "#636363")
+  for (j in seq_len(k)) {
+    boot <- differences[[j]]
+    if (is.null(boot)) next
+    grid <- seq(min(boot), max(boot), length.out = 200)
+    density <- describe$kernel_density(boot, grid)
+    graphics::polygon(c(j, j + 0.35 * density / max(density), j), c(grid[1], grid, grid[200]), border = NA,
+                      col = grDevices::adjustcolor(cols[(j - 1) %% length(cols) + 1], 0.5))
+    ends <- stats::quantile(boot, c(0.025, 0.975))
+    graphics::segments(j, ends[1], j, ends[2], lwd = 3)
+    graphics::points(j, mean(groups[[j]]) - mean(base), pch = 19, cex = 1.3)
+  }
+  graphics::axis(1, at = seq_len(k), labels = names(groups))
+}
