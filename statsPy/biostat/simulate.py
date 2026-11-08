@@ -74,3 +74,23 @@ def paired_measurements(n, sigma, correlation, rng, mean_before=0.0, effect=0.0)
     before = mean_before + level + rng.normal(0, np.sqrt(1 - correlation) * sigma, n)
     after = mean_before + effect + level + rng.normal(0, np.sqrt(1 - correlation) * sigma, n)
     return before, after
+
+
+# ---- built in 08_multiple_testing, section 1. A screen with known truth ----
+def gene_screen(n_genes, n_per_group, fraction_real, rng, effect_range=(1.5, 3.0)):
+    """A simulated two-group screen with known truth.
+
+    Each gene is Normal(0, 1) in controls and Normal(effect, 1) in treated
+    samples; a fraction of genes has a non-zero effect, of random sign and
+    size within effect_range. Each gene is tested with a pooled t-test.
+    Returns a table: real, true_effect, difference (treated - control), p.
+    """
+    real = rng.random(n_genes) < fraction_real
+    size = rng.uniform(effect_range[0], effect_range[1], n_genes)
+    true_effect = np.where(real, rng.choice([-1, 1], n_genes) * size, 0.0)
+    control = rng.normal(0, 1, (n_genes, n_per_group))
+    treated = rng.normal(true_effect[:, None], 1, (n_genes, n_per_group))
+    test = stats.ttest_ind(treated, control, axis=1)
+    return pd.DataFrame({"real": real, "true_effect": true_effect,
+                         "difference": np.mean(treated, axis=1) - np.mean(control, axis=1),
+                         "p": test.pvalue})

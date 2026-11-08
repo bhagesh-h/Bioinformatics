@@ -66,3 +66,24 @@ paired_measurements <- function(n, sigma, correlation, mean_before = 0, effect =
   after <- mean_before + effect + level + stats::rnorm(n, 0, sqrt(1 - correlation) * sigma)
   list(before = before, after = after)
 }
+
+
+# ---- built in 08_multiple_testing, section 1. A screen with known truth ----
+# A simulated two-group screen with known truth. Each gene is Normal(0, 1) in
+# controls and Normal(effect, 1) in treated samples; a fraction of genes has a
+# non-zero effect, of random sign and size within effect_range. Each gene is
+# tested with a pooled t-test. Returns a table: real, true_effect, difference
+# (treated - control), p.
+gene_screen <- function(n_genes, n_per_group, fraction_real, effect_range = c(1.5, 3)) {
+  real <- stats::runif(n_genes) < fraction_real
+  size <- stats::runif(n_genes, effect_range[1], effect_range[2])
+  true_effect <- ifelse(real, sample(c(-1, 1), n_genes, replace = TRUE) * size, 0)
+  control <- matrix(stats::rnorm(n_genes * n_per_group), nrow = n_genes)
+  treated <- matrix(stats::rnorm(n_genes * n_per_group, true_effect), nrow = n_genes)
+  row_variance <- function(m) rowSums((m - rowMeans(m))^2) / (ncol(m) - 1)
+  difference <- rowMeans(treated) - rowMeans(control)
+  pooled_sd <- sqrt((row_variance(treated) + row_variance(control)) / 2)
+  t <- difference / (pooled_sd * sqrt(2 / n_per_group))
+  data.frame(real = real, true_effect = true_effect, difference = difference,
+             p = 2 * stats::pt(abs(t), 2 * n_per_group - 2, lower.tail = FALSE))
+}

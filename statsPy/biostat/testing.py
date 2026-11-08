@@ -174,3 +174,40 @@ def fisher_exact_2x2(table):
     observed = stats.hypergeom.pmf(a, n, row_1, column_1)
     p_value = np.sum(probabilities[probabilities <= observed * (1 + 1e-7)])
     return min(1.0, p_value), possible, probabilities
+
+
+# ---- built in 08_multiple_testing, section 2. Error rates and the procedures ----
+def bh_adjust(pvalues):
+    """Benjamini-Hochberg adjusted p-values (eq. (8.7)); reject where <= alpha."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    m = len(pvalues)
+    order = np.argsort(pvalues)
+    scaled = pvalues[order] * m / np.arange(1, m + 1)
+    running_min = np.minimum.accumulate(scaled[::-1])[::-1]
+    adjusted = np.empty(m)
+    adjusted[order] = np.minimum(running_min, 1)
+    return adjusted
+
+
+def holm_adjust(pvalues):
+    """Holm step-down adjusted p-values (eq. (8.4)); controls the FWER."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    m = len(pvalues)
+    order = np.argsort(pvalues)
+    scaled = pvalues[order] * (m - np.arange(m))
+    running_max = np.maximum.accumulate(scaled)
+    adjusted = np.empty(m)
+    adjusted[order] = np.minimum(running_max, 1)
+    return adjusted
+
+
+# ---- built in 08_multiple_testing, section 4. Storey's $\hat\pi_0$ and q-values ----
+def storey_pi0(pvalues, lam=0.5):
+    """Storey's estimate of the fraction of true nulls (eq. (8.9))."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    return min(1.0, np.mean(pvalues > lam) / (1 - lam))
+
+
+def qvalues(pvalues, lam=0.5):
+    """Storey q-values: pi0-hat times the BH-adjusted p-values (eq. (8.10))."""
+    return np.minimum(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)

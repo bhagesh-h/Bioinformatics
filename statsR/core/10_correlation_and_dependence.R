@@ -8,284 +8,662 @@
 #'
 #' **Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.10)
 #' ([Topic 10](../../../stats.md#topic-10-correlation-and-dependence))
-#' **Assumes:** `F6`, `05`, `08`.
+#' **Assumes:** `F6`, `05`, `09`.
 #'
 #' **Next:** [Module 11 Linear models](11_linear_models.nb.html).
+#'
+#' ## Where we are
+#'
+#' Modules 06-09 compared groups: treated against control, one gene at a
+#' time. Many questions are about two measurements that vary together. Does a
+#' transcription factor's expression rise with its target's? Does a cheap new
+#' assay agree with the old one? Which of 30 genes move as a module?
+#'
+#' F6 met the [correlation](../../../glossary.md#correlation) coefficient as covariance on a
+#' $-1$ to $1$ scale. This module takes it apart: what it measures and what it
+#' misses, how sure we can be of it, how to tell a direct link from one
+#' passed through a third variable, why repeated measurements and method
+#' comparisons need something else, and what happens with many genes at once.
+#' The functions go into a new library file, `biostat/association.R`, and two
+#' new plots into `biostat/plots.R`.
 #'
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | Pearson [correlation](../../../glossary.md#correlation) measures straight lines only, eqs. (10.1)-(10.2) | `cor` |
-#' | Fisher's z interval for $r$, eq. (10.3); [rank correlation](../../../glossary.md#rank-correlation), eq. (10.4) | `atanh` |
+#' | Pearson's $r$, eqs. (10.1)-(10.2) | $r$ written from its formula, checked against `stats::cor` |
+#' | [rank correlations](../../../glossary.md#rank-correlation): Spearman and Kendall's $\tau$, eq. (10.4) | `rank`; all pairs with `utils::combn` |
+#' | a [confidence interval](../../../glossary.md#confidence-interval) for $r$, eq. (10.3) | `atanh`, `tanh` |
 #' | [partial correlation](../../../glossary.md#precision-matrix-and-partial-correlation) and the precision matrix, eqs. (10.5)-(10.6) | `solve` |
-#' | repeated measures and Simpson's paradox, eq. (10.7) | |
-#' | correlation is not agreement: Bland-Altman and Lin's CCC, eqs. (10.8)-(10.9) | |
-#' | shrinking a correlation matrix, eq. (10.10) | |
-#'
-#' **Where this fits.** So far we compared groups; here we measure association
-#' between continuous variables: [covariance](../../../glossary.md#covariance), correlation, rank and partial
-#' correlation, and why correlation is not causation. Module 11 describes the
-#' association with an equation: regression.
-#'
+#' | repeated measures and Simpson's paradox, eq. (10.7) | `ave` |
+#' | agreement is not correlation: Bland-Altman and Lin's CCC, eqs. (10.8)-(10.9) | a Bland-Altman plot for the library |
+#' | many genes at once: a clustered heatmap, shrinkage, eq. (10.10) | `stats::hclust` |
+
 #' ## 0. Setup
-#'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "stats.md")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
+estimation <- course$library("estimation")
 
-course_setup("10_correlation_and_dependence")
+course$setup("10_correlation_and_dependence")
 set.seed(10)
 
-#' ## 1. What Pearson detects
+#' ## 1. One number for "moving together"
 #'
-#' (eqs. (10.1)-(10.2)):
+#' Forty tissue samples, each with the expression of a transcription factor
+#' and of a gene it regulates. When the factor is above its average, is the
+#' target above its average too? The [covariance](../../../glossary.md#covariance) (F6) averages the
+#' product of the two distances from the means; dividing by both standard
+#' deviations puts it on a $-1$ to $1$ scale (eqs. (10.1)-(10.2)):
 #'
 #' $$\rho = \frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}, \qquad r = \frac{\sum_i (x_i-\bar x)(y_i - \bar y)}{\sqrt{\sum_i (x_i - \bar x)^2}\sqrt{\sum_i (y_i-\bar y)^2}}$$
 #'
-#' where $\rho$ is the population correlation, $r$ its estimate, and the numerator
-#' is large when $x$ and $y$ are above their means together.
-#'
-#' **What this cell does.** Builds four relationships (linear, noisy linear,
-#' U-shaped, and a single [outlier](../../../glossary.md#outlier)) and computes Pearson and Spearman correlations.
-#' **Output:** a four-panel figure.
+#' where $\rho$ is the correlation in the population, $r$ its estimate from
+#' the $n$ pairs $(x_i, y_i)$, and $\bar x$, $\bar y$ the sample means. Each
+#' product in the numerator is positive when a sample is on the same side of
+#' both means and negative when it is on opposite sides; $r = 1$ means all
+#' points lie on a rising straight line.
 
-#+ pearson
-x <- runif(200, -2, 2)
-sets <- list(linear = 2 * x + rnorm(200, 0, 0.5), `noisy linear` = x + rnorm(200, 0, 2), `U-shaped` = x^2 + rnorm(200, 0, 0.3))
-x_o <- rnorm(30); y_o <- rnorm(30); x_o[1] <- 8; y_o[1] <- 8
-show_plot("pearson_limits", function() {
-  par(mfrow = c(1, 4))
-  for (nm in names(sets)) plot(x, sets[[nm]], pch = 16, cex = 0.5, col = COL["blue"], xlab = "x", ylab = "y",
-    main = sprintf("%s\nPearson %.2f, Spearman %.2f", nm, cor(x, sets[[nm]]), cor(x, sets[[nm]], method = "spearman")))
-  plot(x_o, y_o, pch = 16, col = COL["red"], xlab = "x", ylab = "y",
-       main = sprintf("one outlier\nPearson %.2f, Spearman %.2f", cor(x_o, y_o), cor(x_o, y_o, method = "spearman")))
+#+ pearson_function
+# Saved in the course library as biostat/association.R
+# Pearson's r (eq. (10.2)): the sum of the products of the distances from the
+# two means, divided by the square roots of the two sums of squares.
+pearson <- function(x, y) {
+  dx <- x - mean(x)
+  dy <- y - mean(y)
+  sum(dx * dy) / sqrt(sum(dx^2) * sum(dy^2))
+}
+
+#+ fig_factor_and_target
+factor_expression <- stats::rnorm(40, 8, 1)
+target <- 2 + 0.7 * factor_expression + stats::rnorm(40, 0, 0.6)
+cat(sprintf("r from the formula: %.4f\nstats::cor:         %.4f\n",
+            pearson(factor_expression, target), stats::cor(factor_expression, target)))
+
+course$show_plot("factor_and_target", function() {
+  graphics::plot(factor_expression, target, pch = 19, cex = 0.8, col = plots$PALETTE[["blue"]],
+                 xlab = "transcription factor (log expression)", ylab = "target gene (log expression)",
+                 main = sprintf("Most samples sit in the matching quarters: r = %.2f",
+                                pearson(factor_expression, target)))
+  graphics::abline(v = mean(factor_expression), h = mean(target), lty = 3, col = plots$PALETTE[["grey"]])
+}, width = 5.5, height = 4)
+
+#' **What you see.** The dotted lines are the two means. Most samples lie
+#' above both or below both, where the products are positive, so $r$ is
+#' clearly positive (about 0.75).
+#'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.1", "10.2")
+
+#' ## 2. What $r$ measures, and what it misses
+#'
+#' $r$ measures how well a *straight line* fits. A perfect curve that goes up
+#' and then down can have $r = 0$, and one extreme point can make $r$ large on
+#' its own. Two rank-based alternatives are steadier. **Spearman's** $r_s$ is
+#' Pearson's $r$ computed on the ranks of the values. **Kendall's** $\tau$
+#' looks at every pair of samples: a pair is *concordant* if $x$ and $y$ go
+#' the same way between them and *discordant* if they go opposite ways
+#' (eq. (10.4)):
+#'
+#' $$\tau = \frac{C - D}{\binom{n}{2}}, \qquad \operatorname{Var}_0(\tau) = \frac{2(2n+5)}{9n(n-1)}$$
+#'
+#' where $C$ and $D$ count the concordant and discordant pairs among all
+#' $\binom{n}{2} = n(n-1)/2$ pairs, and $\operatorname{Var}_0$ is its [variance](../../../glossary.md#variance)
+#' when there is no association. Both depend only on the order of the
+#' values, so they measure any relationship that keeps going up (or down),
+#' straight or not, and one wild value can move them only a little.
+
+#+ rank_functions
+# Saved in the course library as biostat/association.R
+# Spearman's rank correlation: Pearson's r on the ranks.
+spearman <- function(x, y) {
+  pearson(rank(x), rank(y))
+}
+
+# Kendall's tau (eq. (10.4)): (concordant - discordant pairs) / all pairs.
+kendall_tau <- function(x, y) {
+  pairs <- utils::combn(length(x), 2)                  # every pair once, one per column
+  agreement <- sign(x[pairs[1, ]] - x[pairs[2, ]]) * sign(y[pairs[1, ]] - y[pairs[2, ]])
+  (sum(agreement > 0) - sum(agreement < 0)) / ncol(pairs)
+}
+
+#' `utils::combn(n, 2)` lists every pair of the numbers 1 to $n$ as the
+#' columns of a matrix. A product of signs is $+1$ for a concordant pair and
+#' $-1$ for a discordant one. Four datasets show what the three numbers see:
+
+#+ fig_what_r_misses
+x <- stats::runif(100, -2, 2)
+outlier_x <- stats::rnorm(30)
+outlier_y <- stats::rnorm(30)
+outlier_x[1] <- 8
+outlier_y[1] <- 8
+datasets <- list("straight line" = list(x, 2 * x + stats::rnorm(100, 0, 0.8)),
+                 "rising curve" = list(x, exp(1.5 * x) * exp(stats::rnorm(100, 0, 0.1))),
+                 "U-shape" = list(x, x^2 + stats::rnorm(100, 0, 0.3)),
+                 "one extreme point" = list(outlier_x, outlier_y))
+
+course$show_plot("what_r_misses", function() {
+  graphics::par(mfrow = c(1, 4))
+  for (name in names(datasets)) {
+    u <- datasets[[name]][[1]]
+    v <- datasets[[name]][[2]]
+    graphics::plot(u, v, pch = 19, cex = 0.5, col = plots$PALETTE[["blue"]], xlab = "", ylab = "",
+                   main = sprintf("%s\nr %.2f, Spearman %.2f, tau %.2f", name, pearson(u, v),
+                                  spearman(u, v), kendall_tau(u, v)), cex.main = 0.85)
+  }
 }, width = 14, height = 3.4)
 
-#' **What you see.** A perfect U-shape gives $r \approx 0$: zero correlation does
-#' not mean [independence](../../../glossary.md#independence-of-observations). A single outlier creates a large Pearson $r$ from noise;
-#' Spearman (Pearson on ranks) resists it. Always plot.
-#'
-#' ## 2. A confidence interval for $r$
-#'
-#' The [sampling distribution](../../../glossary.md#sampling-distribution) of $r$ is [skewed](../../../glossary.md#skewness) near $\pm 1$; Fisher's transform
-#' fixes that (eq. (10.3)):
-#'
-#' $$z = \operatorname{artanh}(r) = \tfrac{1}{2}\ln\frac{1+r}{1-r}, \qquad z \ \dot\sim\ \mathcal{N}\!\left(\operatorname{artanh}(\rho), \frac{1}{n-3}\right)$$
-#'
-#' Build the interval on the $z$ scale and transform back with tanh.
-#'
-#' **What this cell does.** Computes a 95% CI for $r$ from 20 points with true
-#' $\rho = 0.8$, and checks the coverage over 5,000 repeats. **Output:** the CI and
-#' coverage.
+curve_data <- datasets[["rising curve"]]
+cat(sprintf("Kendall's tau: ours %.4f, stats::cor %.4f\n", kendall_tau(curve_data[[1]], curve_data[[2]]),
+            stats::cor(curve_data[[1]], curve_data[[2]], method = "kendall")))
+cat(sprintf("Spearman:      ours %.4f, stats::cor %.4f\n", spearman(curve_data[[1]], curve_data[[2]]),
+            stats::cor(curve_data[[1]], curve_data[[2]], method = "spearman")))
 
-#+ fisherz
-fisher_ci <- function(r, n) tanh(atanh(r) + c(-1.96, 1.96) / sqrt(n - 3))
-mvn <- function(n, rho) { z1 <- rnorm(n); cbind(z1, rho * z1 + sqrt(1 - rho^2) * rnorm(n)) }
-xy <- mvn(20, 0.8); r <- cor(xy)[1, 2]
-cat(sprintf("r = %.3f, 95%% CI (%.3f, %.3f)\n", r, fisher_ci(r, 20)[1], fisher_ci(r, 20)[2]))
-hits <- mean(replicate(5000, { ci <- fisher_ci(cor(mvn(20, 0.8))[1, 2], 20); ci[1] <= 0.8 & 0.8 <= ci[2] }))
-cat(sprintf("coverage over 5000 repeats: %.3f\n", hits))
+#' **What you see.** On the rising curve Spearman is almost 1 while $r$ is
+#' lower: the relationship is perfectly ordered but not straight. The
+#' U-shape gives about 0 on all three, so zero correlation does not mean no
+#' relationship. The single extreme point creates a large $r$ out of pure
+#' noise; the rank correlations barely notice it. Kendall's $\tau$ runs on a
+#' smaller scale than the other two: for a straight-line relationship it is
+#' about $(2/\pi)\arcsin(r)$, so $r = 0.95$ goes with $\tau \approx 0.8$.
+#' Plot the data before quoting any correlation. Our functions match
+#' `stats::cor`.
+#'
 
-#' **What you see.** The interval is asymmetric (it cannot pass 1) and covers the
-#' truth 95% of the time. With $n = 20$ an observed $r = 0.8$ is compatible with
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.4")
+
+#' ## 3. How sure are we about $r$?
+#'
+#' With 40 samples $r = 0.75$ looks convincing, but $r$ from small samples
+#' swings a lot, and its [sampling distribution](../../../glossary.md#sampling-distribution) is lopsided near $\pm 1$
+#' because it cannot pass 1. Fisher's transform straightens it out
+#' (eq. (10.3)):
+#'
+#' $$z = \operatorname{artanh}(r) = \tfrac12\ln\frac{1+r}{1-r}, \qquad z \ \dot\sim\ \mathcal{N}\!\left(\operatorname{artanh}(\rho), \frac{1}{n-3}\right)$$
+#'
+#' where $\dot\sim$ means "approximately distributed as". On the $z$ scale the
+#' interval is the usual estimate $\pm 1.96$ SE (F5); `tanh` turns its ends
+#' back into correlations. The library function returns the interval object
+#' of Module 05.
+
+#+ fisher_function
+# Saved in the course library as biostat/association.R
+# Confidence interval for a correlation r from n pairs (eq. (10.3)):
+# symmetric on the Fisher z scale, then transformed back with tanh.
+fisher_interval <- function(r, n, level = 0.95) {
+  cutoff <- stats::qnorm(1 - (1 - level) / 2)
+  z <- atanh(r)
+  se <- 1 / sqrt(n - 3)
+  estimation$new_interval(r, tanh(z - cutoff * se), tanh(z + cutoff * se), level)
+}
+
+#+ fig_correlation_intervals
+cat("factor and target:", estimation$interval_text(fisher_interval(pearson(factor_expression, target), 40)), "\n")
+
+true_rho <- 0.8
+draw_pairs <- function(n) {
+  shared <- stats::rnorm(n)
+  cbind(shared, true_rho * shared + sqrt(1 - true_rho^2) * stats::rnorm(n))
+}
+intervals <- lapply(1:40, function(i) {
+  pairs <- draw_pairs(20)
+  fisher_interval(pearson(pairs[, 1], pairs[, 2]), 20)
+})
+coverage <- mean(replicate(5000, {
+  pairs <- draw_pairs(20)
+  fisher_interval(pearson(pairs[, 1], pairs[, 2]), 20)$contains(true_rho)
+}))
+course$show_plot("correlation_intervals", function() {
+  plots$interval_plot(intervals, reference = true_rho,
+                      main = sprintf("40 samples of 20 pairs (rho = 0.8); coverage over 5,000: %.3f", coverage),
+                      xlab = "correlation, with 95% interval")
+}, width = 6.5, height = 5)
+
+#' `draw_pairs` makes pairs with correlation 0.8: both share the part
+#' `shared`, and the second adds its own noise in just the right amount.
+#'
+#' **What you see.** Each interval stretches further below its $r$ than above
+#' it, because $r$ cannot exceed 1. About 1 in 20 misses the true 0.8 (red),
+#' as a 95% interval should: the coverage over 5,000 repeats is close to
+#' 0.95. With only 20 pairs an observed $r$ around 0.8 is compatible with
 #' anything from about 0.55 to 0.92.
 #'
 
-#' **What this cell does.** Draws 40 new samples of 20 pairs (true $r = 0.8$)
-#' and their Fisher-$z$ 95% intervals; intervals that miss the truth are red.
-#' **Output:** a figure.
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.3")
 
-#+ fig_r_intervals
-show_plot("r_intervals", function() {
-  plot(NA, xlim = c(1, 40), ylim = c(0, 1), xlab = "repeat", ylab = "r and 95% CI", main = "Asymmetric intervals, about 95% coverage")
-  for (k in 1:40) { r_ <- cor(mvn(20, 0.8))[1, 2]; ci <- fisher_ci(r_, 20); col <- if (ci[1] <= 0.8 & 0.8 <= ci[2]) COL["blue"] else COL["red"]
-    segments(k, ci[1], k, ci[2], col = col); points(k, r_, pch = 19, cex = 0.5, col = col) }
-  abline(h = 0.8, lty = 2)
-}, width = 7, height = 3.6)
+#' ## 4. Direct or indirect? Partial correlation
+#'
+#' Two genes can correlate strongly without touching each other, because a
+#' third one regulates both. The **partial correlation** asks how $X$ and $Y$
+#' move together once $Z$ is held fixed (eq. (10.5)):
+#'
+#' $$r_{XY\cdot Z} = \frac{r_{XY} - r_{XZ}r_{YZ}}{\sqrt{(1-r_{XZ}^2)(1-r_{YZ}^2)}}$$
+#'
+#' where $r_{XY}$, $r_{XZ}$, $r_{YZ}$ are the ordinary correlations: the part
+#' of $r_{XY}$ that $Z$ explains, $r_{XZ}r_{YZ}$, is removed. With many
+#' variables, all partial correlations come at once from the inverse of the
+#' correlation matrix, the **precision matrix** $\boldsymbol\Omega$
+#' (eq. (10.6)):
+#'
+#' $$r_{ij \cdot \text{rest}} = \frac{-\Omega_{ij}}{\sqrt{\Omega_{ii}\Omega_{jj}}}$$
+#'
+#' A zero there means no direct link between $i$ and $j$ once everything
+#' else is held fixed. Gene networks (Topic 30) are built on this.
 
-#' **What you see.** The intervals are longer below $r$ than above it, because
-#' $r$ cannot exceed 1; about 1 in 20 misses 0.8. The Fisher $z$ transform is
-#' what makes them come out right.
-#'
-#' ## 3. Partial correlation: direct or indirect?
-#'
-#' (eqs. (10.5)-(10.6)):
-#'
-#' $$r_{XY\cdot Z} = \frac{r_{XY} - r_{XZ}r_{YZ}}{\sqrt{(1-r_{XZ}^2)(1-r_{YZ}^2)}}, \qquad r_{ij \cdot \text{rest}} = \frac{-\Omega_{ij}}{\sqrt{\Omega_{ii}\Omega_{jj}}}$$
-#'
-#' where $r_{XY\cdot Z}$ is the correlation of $X$ and $Y$ after removing $Z$, and
-#' $\boldsymbol\Omega$ the inverse of the correlation matrix (the precision matrix);
-#' a zero in $\boldsymbol\Omega$ means "no direct link".
-#'
-#' **What this cell does.** A regulator $Z$ drives genes $X$ and $Y$, which do not
-#' affect each other. Computes the marginal and partial correlations both ways and
-#' shows the correlation and precision matrices. **Output:** a table and a figure.
+#+ partial_functions
+# Saved in the course library as biostat/association.R
+# Correlation of x and y with z held fixed (eq. (10.5)).
+partial_correlation <- function(x, y, z) {
+  r_xy <- pearson(x, y)
+  r_xz <- pearson(x, z)
+  r_yz <- pearson(y, z)
+  (r_xy - r_xz * r_yz) / sqrt((1 - r_xz^2) * (1 - r_yz^2))
+}
 
-#+ partial
-Z <- rnorm(500); X <- Z + rnorm(500, 0, 0.6); Y <- Z + rnorm(500, 0, 0.6)
-R <- cor(cbind(X, Y, Z)); Om <- solve(R)
-r_xy_z <- (R[1, 2] - R[1, 3] * R[2, 3]) / sqrt((1 - R[1, 3]^2) * (1 - R[2, 3]^2))
-show_table(data.frame(quantity = c("marginal r(X, Y)", "partial r(X, Y | Z), eq. (10.5)", "from precision matrix, eq. (10.6)"),
-                      value = c(R[1, 2], r_xy_z, -Om[1, 2] / sqrt(Om[1, 1] * Om[2, 2]))))
-show_plot("partial_correlation", function() {
-  par(mfrow = c(1, 2))
-  P <- -Om / sqrt(outer(diag(Om), diag(Om))); diag(P) <- 1
-  for (k in 1:2) {
-    M <- list(R, P)[[k]]
-    image(1:3, 1:3, M, zlim = c(-1, 1), col = colorRampPalette(c(COL["blue"], "white", COL["red"]))(50), axes = FALSE,
-          main = c("correlation matrix", "partial correlations")[k], xlab = "", ylab = "")
-    axis(1, 1:3, c("X", "Y", "Z")); axis(2, 1:3, c("X", "Y", "Z")); text(rep(1:3, 3), rep(1:3, each = 3), sprintf("%.2f", M))
-  }
-}, width = 9, height = 3.8)
+# Every partial correlation at once (eq. (10.6)), from the precision matrix,
+# the inverse of the correlation matrix. data: samples x variables.
+partial_correlation_matrix <- function(data) {
+  precision <- solve(stats::cor(data))
+  scale <- sqrt(diag(precision))
+  partial <- -precision / outer(scale, scale)
+  diag(partial) <- 1
+  partial
+}
 
-#' **What you see.** $X$ and $Y$ correlate strongly (about 0.73) only because of
-#' $Z$; given $Z$ their partial correlation is about 0. This is the basis of
-#' [Gaussian](../../../glossary.md#normal-distribution) graphical models for networks (Topic 30).
-#'
-#' ## 4. Repeated measures: Simpson's paradox
-#'
-#' Pooling several measurements per subject mixes between-subject and
-#' within-subject associations. The repeated-measures correlation uses only
-#' within-subject variation (eq. (10.7)):
-#'
-#' $$r_{rm} = \operatorname{sign}(\hat\beta)\sqrt{\frac{SS_{\text{model}}}{SS_{\text{model}} + SS_{\text{error}}}} \quad \text{from } y \sim x + \text{factor(subject)}$$
-#'
-#' where $\hat\beta$ is the common within-subject slope and the sums of squares
-#' come from that model.
-#'
-#' **What this cell does.** 8 subjects, 10 measurements each; within each subject
-#' $y$ falls with $x$, but subjects with high $x$ have high $y$. Computes the
-#' pooled $r$ and $r_{rm}$. **Output:** a figure.
+#' A regulator $Z$ drives two genes $X$ and $Y$, which do not affect each
+#' other. `solve(matrix)` inverts a matrix; `outer(scale, scale)` is the
+#' table of all products $\sqrt{\Omega_{ii}\Omega_{jj}}$.
 
-#+ rmcorr
-rm <- do.call(rbind, lapply(0:7, function(s) { xs <- rnorm(10, s, 0.5); data.frame(subject = s, x = xs, y = 2 * s - 0.8 * (xs - s) + rnorm(10, 0, 0.3)) }))
-f <- lm(y ~ x + factor(subject), rm); f0 <- lm(y ~ factor(subject), rm)
-ss_model <- sum(resid(f0)^2) - sum(resid(f)^2)
-r_rm <- sign(coef(f)["x"]) * sqrt(ss_model / (ss_model + sum(resid(f)^2)))
-show_plot("repeated_measures", function() {
-  plot(rm$x, rm$y, pch = 19, col = hcl.colors(8, "Dark 3")[rm$subject + 1], xlab = "x", ylab = "y",
-       main = sprintf("pooled r = %.2f;  repeated-measures r = %.2f", cor(rm$x, rm$y), r_rm))
+#+ fig_partial_correlation
+regulator <- stats::rnorm(500)
+gene_x <- regulator + stats::rnorm(500, 0, 0.6)
+gene_y <- regulator + stats::rnorm(500, 0, 0.6)
+genes <- cbind(X = gene_x, Y = gene_y, "Z (regulator)" = regulator)
+
+cat(sprintf("r(X, Y) = %.3f;  partial r(X, Y | Z) = %.3f\n", pearson(gene_x, gene_y),
+            partial_correlation(gene_x, gene_y, regulator)))
+correlation_colours <- c("#2166ac", "#f7f7f7", "#b2182b")
+course$show_plot("partial_correlation", function() {
+  graphics::par(mfrow = c(1, 2), mar = c(6, 7, 3, 2))
+  plots$heatmap(stats::cor(genes), colours = correlation_colours, zlim = c(-1, 1), annotate = TRUE,
+                main = "Correlations: everything is linked", key_label = "r")
+  plots$heatmap(partial_correlation_matrix(genes), colours = correlation_colours, zlim = c(-1, 1),
+                annotate = TRUE, main = "Partial correlations: only direct links", key_label = "partial r")
+}, width = 10, height = 3.8)
+
+#' **What you see.** $X$ and $Y$ correlate at about 0.75, entirely through
+#' $Z$: with $Z$ held fixed their partial correlation is about 0. The
+#' regulator keeps strong direct links to both. The two formulas, (10.5) for
+#' one pair and (10.6) for the whole matrix, give the same number.
+#'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.5", "10.6")
+
+#' ## 5. Repeated measures and Simpson's paradox
+#'
+#' Eight people, each measured ten times. Within each person $y$ falls when
+#' $x$ rises, but people with high $x$ on average also have high $y$. Pooling
+#' all 80 points mixes the two and gives a *positive* correlation: Simpson's
+#' paradox. The repeated-measures correlation (eq. (10.7)) uses only the
+#' variation within each person:
+#'
+#' $$r_{rm} = \operatorname{sign}(\hat\beta)\sqrt{\frac{SS_{\text{model}}}{SS_{\text{model}} + SS_{\text{error}}}} \quad \text{from } \ y \sim x + \text{factor(subject)}$$
+#'
+#' where $\hat\beta$ is the common within-person slope and the sums of
+#' squares come from that model (Topic 11). The same number comes out in a
+#' simpler way: subtract each person's own mean from their $x$ and $y$, then
+#' correlate what is left. That is how the library computes it; the model
+#' checks it.
+
+#+ repeated_measures_function
+# Saved in the course library as biostat/association.R
+# The within-subject correlation (eq. (10.7)): subtract each subject's own
+# mean from x and from y, then correlate what is left.
+repeated_measures_correlation <- function(x, y, subject) {
+  pearson(x - stats::ave(x, subject), y - stats::ave(y, subject))
+}
+
+#' `stats::ave(x, subject)` gives every value its own subject's mean, so the
+#' subtraction centres each person on zero.
+
+#+ fig_repeated_measures
+repeated <- do.call(rbind, lapply(0:7, function(person) {
+  xs <- stats::rnorm(10, person, 0.5)
+  data.frame(subject = person, x = xs, y = 2 * person - 0.8 * (xs - person) + stats::rnorm(10, 0, 0.3))
+}))
+
+r_rm <- repeated_measures_correlation(repeated$x, repeated$y, repeated$subject)
+full <- stats::lm(y ~ x + factor(subject), data = repeated)
+subjects_only <- stats::lm(y ~ factor(subject), data = repeated)
+ss_error <- sum(stats::residuals(full)^2)
+ss_model <- sum(stats::residuals(subjects_only)^2) - ss_error
+cat(sprintf("r_rm by centring: %.4f;  by the model, eq. (10.7): %.4f\n", r_rm,
+            sign(stats::coef(full)[["x"]]) * sqrt(ss_model / (ss_model + ss_error))))
+
+course$show_plot("repeated_measures", function() {
+  graphics::plot(repeated$x, repeated$y, pch = 19, cex = 0.7,
+                 col = plots$UNIT_COLOURS[repeated$subject %% length(plots$UNIT_COLOURS) + 1],
+                 xlab = "x", ylab = "y",
+                 main = sprintf("pooled r = %.2f;  within people r_rm = %.2f", pearson(repeated$x, repeated$y), r_rm))
 })
 
-#' **What you see.** Pooled: strongly positive. Within subjects: strongly
-#' negative. Which is right depends on the question (between people, or within a
-#' person over time); pooling answers neither.
+#' **What you see.** Pooled, the correlation is strongly positive; within
+#' people it is strongly negative. Which is right depends on the question:
+#' "do people with high $x$ have high $y$?" is about between-person
+#' differences, "when my $x$ rises, does my $y$ fall?" is about within-person
+#' change. Pooling answers neither.
 #'
-#' ## 5. Correlation is not agreement
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.7")
+
+#' ## 6. Correlation is not agreement
 #'
-#' (eqs. (10.8)-(10.9)):
+#' A new assay is compared with the reference on 80 samples. It reads 30%
+#' higher across the board, yet $r$ is almost 1, because $r$ only asks
+#' whether the points lie on *some* straight line, not on the line $y = x$.
+#' Agreement needs its own tools. The Bland-Altman limits of agreement
+#' (eq. (10.8)) and Lin's concordance correlation (eq. (10.9)):
 #'
 #' $$\mathrm{LoA} = \bar d \pm 1.96\, s_d, \qquad \rho_c = \frac{2\sigma_{XY}}{\sigma_X^2 + \sigma_Y^2 + (\mu_X - \mu_Y)^2}$$
 #'
-#' where $d_i = y_{1i} - y_{2i}$ are differences between two assays, LoA the limits
-#' of agreement and $\rho_c$ Lin's concordance correlation, which penalises
-#' systematic [offsets](../../../glossary.md#offset).
-#'
-#' **What this cell does.** Assay 2 reads 30% higher than assay 1 plus noise.
-#' Computes $r$, $\rho_c$ and the Bland-Altman plot. **Output:** a figure.
+#' where $d_i$ is the difference between the two methods on sample $i$,
+#' $\bar d$ its mean (the [bias](../../../glossary.md#bias)) and $s_d$ its SD; $\sigma_{XY}$ is the
+#' covariance of the two methods, $\sigma_X^2$, $\sigma_Y^2$ their variances
+#' and $\mu_X$, $\mu_Y$ their means. $\rho_c$ is 1 only when every point lies
+#' on $y = x$.
 
-#+ agreement
-truth <- runif(80, 5, 15); a1 <- truth + rnorm(80, 0, 0.4); a2 <- 1.3 * truth + rnorm(80, 0, 0.4)
-d <- a2 - a1; ccc <- 2 * cov(a1, a2) / (var(a1) + var(a2) + (mean(a1) - mean(a2))^2)
-show_plot("agreement", function() {
-  par(mfrow = c(1, 2))
-  plot(a1, a2, pch = 19, col = COL["blue"], xlab = "assay 1", ylab = "assay 2", main = sprintf("r = %.3f, Lin's CCC = %.2f", cor(a1, a2), ccc))
-  abline(0, 1, lty = 2)
-  plot((a1 + a2) / 2, d, pch = 19, col = COL["purple"], xlab = "mean of the two assays", ylab = "assay 2 - assay 1",
-       main = "Bland-Altman: the difference grows with the level")
-  abline(h = mean(d) + c(0, -1.96, 1.96) * sd(d), lty = c(1, 2, 2), col = "grey40"); abline(h = 0)
-}, width = 11, height = 3.8)
+#+ agreement_functions
+# Saved in the course library as biostat/association.R
+# Bland-Altman (eq. (10.8)): the mean difference b - a (the bias) and the
+# limits bias +/- 1.96 SD of the differences. Returns a list.
+limits_of_agreement <- function(a, b) {
+  difference <- b - a
+  bias <- mean(difference)
+  sd_difference <- stats::sd(difference)
+  list(bias = bias, lower = bias - 1.96 * sd_difference, upper = bias + 1.96 * sd_difference)
+}
 
-#' **What you see.** $r \approx 0.99$ yet the assays disagree by 30%: Lin's CCC
-#' is much lower, and the Bland-Altman plot shows a proportional [bias](../../../glossary.md#bias).
+# Lin's concordance correlation (eq. (10.9)): like r, but any shift or change
+# of scale away from the line y = x lowers it.
+concordance_correlation <- function(a, b) {
+  covariance <- mean((a - mean(a)) * (b - mean(b)))
+  2 * covariance / (mean((a - mean(a))^2) + mean((b - mean(b))^2) + (mean(a) - mean(b))^2)
+}
+
+#+ bland_altman_function
+# Saved in the course library as biostat/plots.R
+# Bland-Altman plot: the difference of two methods against their mean, with
+# the bias and the limits of agreement (from limits_of_agreement).
+bland_altman <- function(a, b, limits, main = "", xlab = "mean of the two methods",
+                         ylab = "difference (second - first)") {
+  graphics::plot((a + b) / 2, b - a, pch = 19, cex = 0.7, col = "#762a83", xlab = xlab, ylab = ylab, main = main)
+  graphics::abline(h = 0, lwd = 0.8)
+  graphics::abline(h = limits$bias, col = "#b2182b", lwd = 2)
+  graphics::abline(h = c(limits$lower, limits$upper), col = "#e08214", lty = 2, lwd = 2)
+  graphics::legend("topleft", bty = "n", cex = 0.8, lty = c(1, 2), lwd = 2, col = c("#b2182b", "#e08214"),
+                   legend = c(sprintf("bias %.2f", limits$bias),
+                              sprintf("limits %.2f to %.2f", limits$lower, limits$upper)))
+}
+
+#+ fig_agreement
+truth <- stats::runif(80, 5, 15)
+reference <- truth + stats::rnorm(80, 0, 0.4)
+new_assay <- 1.3 * truth + stats::rnorm(80, 0, 0.4)
+limits <- limits_of_agreement(reference, new_assay)
+
+course$show_plot("agreement", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::plot(reference, new_assay, pch = 19, cex = 0.6, col = plots$PALETTE[["blue"]],
+                 xlab = "reference assay", ylab = "new assay",
+                 main = sprintf("r = %.3f, but Lin's CCC = %.2f", pearson(reference, new_assay),
+                                concordance_correlation(reference, new_assay)))
+  graphics::abline(0, 1, lty = 2)
+  graphics::legend("topleft", bty = "n", lty = 2, legend = "y = x (perfect agreement)")
+  plots$bland_altman(reference, new_assay, limits, main = "The disagreement grows with the level")
+}, width = 11, height = 3.9)
+
+#' **What you see.** $r$ is about 0.99 while the new assay reads 30% high:
+#' Lin's CCC is much lower, and the Bland-Altman plot shows the problem
+#' directly. The differences average about 3 units and grow with the level (a
+#' proportional bias), so the limits of agreement are wide and a single bias
+#' correction would not fix it.
 #'
-#' ## 6. Shrinking a correlation matrix
+
+#+ watch_6
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.8", "10.9")
+
+#' ## 7. Many genes at once
 #'
-#' With more features than samples the sample correlation matrix is noisy and
-#' singular. Shrink it toward a simple target (eq. (10.10)):
+#' With 30 genes there are 435 correlations. A heatmap shows them all, and
+#' reordering its rows and columns by hierarchical [clustering](../../../glossary.md#clustering) (Topic 18)
+#' makes groups of co-expressed genes appear as blocks. The library function
+#' below computes the clustering with `stats::hclust`, draws the tree of
+#' merges (a dendrogram) on top, and the reordered heatmap under it, using
+#' the library's `heatmap` from Module 03.
+
+#+ heatmap_alias
+heatmap <- plots$heatmap      # the library heatmap, so the function below can use it by name
+
+#+ clustered_heatmap_function
+# Saved in the course library as biostat/plots.R
+# A similarity matrix (e.g. correlations) with rows and columns reordered by
+# average-linkage hierarchical clustering on 1 - matrix, and the dendrogram
+# above it. Draws two panels, so call it on its own figure. Returns the order.
+clustered_heatmap <- function(matrix, labels = rownames(matrix), main = "", zlim = c(-1, 1),
+                              colours = c("#2166ac", "#f7f7f7", "#b2182b"), key_label = "correlation") {
+  tree <- stats::hclust(stats::as.dist(1 - matrix), method = "average")
+  order <- tree$order
+  n <- nrow(matrix)
+  graphics::layout(base::matrix(1:2, nrow = 2), heights = c(1, 4))
+  graphics::par(mar = c(0, 7, 2.5, 2))
+  graphics::plot(stats::as.dendrogram(tree), leaflab = "none", axes = FALSE, xlim = c(0.5, n + 1.6),
+                 xaxs = "i", main = main)
+  graphics::par(mar = c(5, 7, 0.5, 2))
+  heatmap(matrix[order, order], row_labels = labels[order], column_labels = labels[order],
+          colours = colours, zlim = zlim, key_label = key_label)
+  invisible(order)
+}
+
+#' `stats::as.dist(1 - matrix)` turns correlations into distances (genes that
+#' move together are close); `tree$order` is the order of the genes along the
+#' tree. `base::matrix` is written in full because the argument of the
+#' function is also called `matrix`.
+#'
+#' Thirty genes in 20 samples: three modules of 8 genes, each driven by its
+#' own hidden factor, and 6 unrelated genes, listed in a shuffled order.
+
+#+ fig_coexpression_heatmap
+samples <- 20
+columns <- list()
+gene_names <- character(0)
+for (module in c("A", "B", "C")) {
+  driver <- stats::rnorm(samples)
+  for (g in 1:8) {
+    columns[[length(columns) + 1]] <- driver + stats::rnorm(samples, 0, 0.7)
+    gene_names <- c(gene_names, paste0(module, g))
+  }
+}
+for (g in 1:6) {
+  columns[[length(columns) + 1]] <- stats::rnorm(samples)
+  gene_names <- c(gene_names, paste0("x", g))
+}
+shuffle <- sample(length(columns))
+expression <- do.call(cbind, columns)[, shuffle]
+gene_names <- gene_names[shuffle]
+correlations <- stats::cor(expression)
+
+course$show_plot("coexpression_measured_order", function() {
+  graphics::par(mar = c(5, 7, 3, 2))
+  plots$heatmap(correlations, row_labels = gene_names, column_labels = gene_names,
+                colours = correlation_colours, zlim = c(-1, 1), main = "In the order measured",
+                key_label = "correlation")
+}, width = 6.5, height = 6.5)
+course$show_plot("coexpression_clustered", function() {
+  clustered_heatmap(correlations, gene_names, main = "Clustered: three modules appear")
+}, width = 6.5, height = 7.5)
+
+#' **What you see.** In the measured order the matrix looks like noise. After
+#' clustering, three red blocks of strongly correlated genes stand out (the
+#' modules A, B and C), and the unrelated genes x1-x6 sit apart. With only 20
+#' samples, though, even unrelated genes reach correlations of $\pm 0.4$ by
+#' chance, which is the next problem.
+#'
+#' **Too few samples for the genes.** When there are more genes than samples
+#' the sample correlation matrix is noisy, and it cannot even be inverted
+#' (some [eigenvalues](../../../glossary.md#eigenvalue-and-singular-value) are exactly 0), so the partial correlations of section 4
+#' are out of reach. Shrinking it toward a simple target helps (eq. (10.10)):
 #'
 #' $$\hat{\boldsymbol\Sigma}_{\text{shrunk}} = (1-\lambda)\mathbf{S} + \lambda \mathbf{T}$$
 #'
-#' where $\mathbf S$ is the sample matrix, $\mathbf T$ a target (here the identity)
-#' and $\lambda \in [0,1]$ the [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) intensity.
-#'
-#' **What this cell does.** 50 truly independent genes, 10 samples: plots the
-#' distribution of sample correlations and the smallest [eigenvalue](../../../glossary.md#eigenvalue-and-singular-value) before and
-#' after shrinkage with $\lambda = 0.5$.
+#' where $\mathbf{S}$ is the sample correlation matrix, $\mathbf{T}$ the
+#' target (here the identity: no correlation) and $\lambda$ between 0 and 1
+#' the [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes)
+#' intensity. Every correlation is pulled toward 0 by the factor
+#' $1 - \lambda$.
 
-#+ shrink
-Xg <- matrix(rnorm(10 * 50), nrow = 10); S <- cor(Xg); off <- S[upper.tri(S)]
-Ssh <- 0.5 * S + 0.5 * diag(50)
-cat(sprintf("smallest eigenvalue: sample %.2e, shrunk %.2f\n", min(eigen(S, only.values = TRUE)$values), min(eigen(Ssh, only.values = TRUE)$values)))
-show_plot("shrinkage", function() {
-  br <- seq(-1, 1, length.out = 50)
-  hist(off, breaks = br, col = "grey70", border = NA, xlab = "correlation between two independent genes (n = 10)",
-       main = "With 10 samples, |r| > 0.6 happens by chance")
-  hist(0.5 * off, breaks = br, col = adjustcolor(COL["blue"], 0.6), border = NA, add = TRUE)
-  legend("topright", c("sample (truth is 0)", "shrunk, lambda = 0.5"), fill = c("grey70", adjustcolor(COL["blue"], 0.6)), border = NA, bty = "n")
-}, width = 6.5, height = 3.5)
+#+ shrink_function
+# Saved in the course library as biostat/association.R
+# Shrink a correlation matrix toward the identity (eq. (10.10)):
+# (1 - lam) * matrix + lam * identity.
+shrink_correlation <- function(matrix, lam) {
+  (1 - lam) * matrix + lam * diag(nrow(matrix))
+}
 
-#' **What you see.** Among 1,225 truly independent pairs many have $|r| > 0.6$
-#' with 10 samples. The sample matrix is singular (eigenvalue 0); the shrunk one is
-#' invertible, which network methods need.
+#+ fig_shrinkage
+independent <- base::matrix(stats::rnorm(10 * 50), nrow = 10)     # 10 samples, 50 unrelated genes
+sample_matrix <- stats::cor(independent)
+shrunk <- shrink_correlation(sample_matrix, 0.5)
+upper <- upper.tri(sample_matrix)
+cat(sprintf("smallest eigenvalue: sample %.1e, shrunk %.2f\n",
+            min(eigen(sample_matrix, symmetric = TRUE, only.values = TRUE)$values),
+            min(eigen(shrunk, symmetric = TRUE, only.values = TRUE)$values)))
+cat(sprintf("pairs with |r| > 0.6: %d of %d\n", sum(abs(sample_matrix[upper]) > 0.6), sum(upper)))
+
+course$show_plot("shrinkage", function() {
+  breaks <- seq(-1, 1, length.out = 41)
+  graphics::hist(sample_matrix[upper], breaks = breaks, col = grDevices::adjustcolor(plots$PALETTE[["grey"]], 0.7),
+                 border = "white", xlab = "correlation between two unrelated genes (n = 10)", ylab = "pairs",
+                 main = "With 10 samples, large correlations happen by chance")
+  graphics::hist(shrunk[upper], breaks = breaks, col = grDevices::adjustcolor(plots$PALETTE[["blue"]], 0.6),
+                 border = "white", add = TRUE)
+  graphics::legend("topright", bty = "n", fill = c(plots$PALETTE[["grey"]], plots$PALETTE[["blue"]]),
+                   legend = c("sample (truth is 0)", "shrunk, lambda = 0.5"))
+}, width = 6.5, height = 3.4)
+
+#' **What you see.** All 1,225 pairs are truly unrelated, yet dozens of them
+#' have $|r| > 0.6$. The sample matrix has eigenvalues of essentially 0 (it
+#' cannot be inverted); the shrunk one's smallest eigenvalue is 0.5, so
+#' network methods can use it. Topic 33 shows how to choose $\lambda$ from
+#' the data. `upper.tri` picks the entries above the diagonal, each pair once.
 #'
-#' # Problems
+
+#+ watch_7
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("10.10")
+
+#' ## Problems
 #'
 #' ## Problem 1: Is r = 0.6 with n = 10 convincing?
 #'
-#' **Your task.** Compute the Fisher-z 95% CI for $r = 0.6$ with $n = 10$ and with
+#' **Your task.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
 #' $n = 100$.
 #'
-#' **What you should see.** About (-0.04, 0.89) for $n = 10$: compatible with no
-#' correlation at all.
+#' **What you should see.** About $-0.04$ to $0.89$ for $n = 10$, which
+#' includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
 
-#+ problem1
+#+ problem_1
 exercise({
-  for (n in c(10, 100)) cat(sprintf("n = %d: 95%% CI (%.2f, %.2f)\n", n, fisher_ci(0.6, .___)[1], fisher_ci(0.6, n)[2]))
+  for (n in c(10, 100)) {
+    cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, .___))))
+  }
 })
 ## SOLUTION (uncomment to check)
-# for (n in c(10, 100)) cat(sprintf("n = %d: 95%% CI (%.2f, %.2f)\n", n, fisher_ci(0.6, n)[1], fisher_ci(0.6, n)[2]))
+# for (n in c(10, 100)) {
+#   cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, n))))
+# }
 
-#' **Explanation.** Correlations from small samples are very imprecise; report the
-#' interval.
+#' **Explanation.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
+#' pairs, 0.10 for 100. Correlations from small samples are very imprecise,
+#' so always report the interval.
 #'
-#' ## Problem 2: Remove the confounder
+#' ## Problem 2: Partial correlation as leftovers
 #'
-#' **Your task.** Using `X`, `Y`, `Z` from section 3, regress `X` on `Z` and `Y`
-#' on `Z`, correlate the [residuals](../../../glossary.md#residual), and check it equals the partial correlation.
+#' **Your task.** Using `gene_x`, `gene_y` and `regulator` from section 4,
+#' remove the regulator from each gene with a straight-line fit and correlate
+#' the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
 #'
-#' **Hint.** Residuals of a straight-line fit: `resid(lm(X ~ Z))`.
+#' **Hint.** The residuals of a straight-line fit of `y` on `z` are
+#' `stats::residuals(stats::lm(y ~ z))`.
 #'
-#' **What you should see.** Two identical numbers: the correlation of the residuals equals the partial correlation.
+#' **What you should see.** The same number twice.
 
-#+ problem2
+#+ problem_2
 exercise({
-  rx <- resid(lm(X ~ Z)); ry <- resid(lm(.___ ~ Z))
-  cat(sprintf("correlation of residuals %.4f;  partial r %.4f\n", cor(rx, ry), r_xy_z))
+  left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
+  left_y <- stats::residuals(stats::lm(.___ ~ regulator))
+  cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
+              partial_correlation(gene_x, gene_y, regulator)))
 })
 ## SOLUTION (uncomment to check)
-# rx <- resid(lm(X ~ Z)); ry <- resid(lm(Y ~ Z))
-# cat(sprintf("correlation of residuals %.4f;  partial r %.4f\n", cor(rx, ry), r_xy_z))
+# left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
+# left_y <- stats::residuals(stats::lm(gene_y ~ regulator))
+# cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
+#             partial_correlation(gene_x, gene_y, regulator)))
 
-#' **Explanation.** A partial correlation is the correlation of what is left after
-#' removing $Z$ from both: the same "holding fixed" idea as regression (F6).
+#' **Explanation.** A partial correlation is the correlation of what is left
+#' after removing $Z$ from both variables: the same "holding fixed" idea as
+#' adjusting for a variable in a regression (F6, Module 11).
+#'
+#' ## Problem 3: Perfect correlation, poor agreement
+#'
+#' **Your task.** A second reader always scores 2 units higher than the first.
+#' Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
+#' using `truth` from section 6.
+#'
+#' **What you should see.** $r = 1$ exactly, but a CCC clearly below 1.
+
+#+ problem_3
+exercise({
+  first <- truth
+  second <- truth + .___
+  cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, .___)))
+})
+## SOLUTION (uncomment to check)
+# first <- truth
+# second <- truth + 2
+# cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, second)))
+
+#' **Explanation.** Shifting every value by the same amount leaves the
+#' straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
+#' CCC's denominator is what notices the shift.
 #'
 #' ## What to take away
 #'
-#' 1. $r$ measures straight-line association only; plot, and use Spearman against
-#'    outliers.
-#' 2. Use Fisher's z for intervals; small-$n$ correlations are imprecise.
-#' 3. Partial correlation separates direct from indirect links.
-#' 4. Do not pool repeated measures; do not use $r$ for agreement.
-#' 5. Shrink correlation matrices when features outnumber samples.
+#' 1. $r$ measures how well a straight line fits; plot first, and use
+#'    Spearman or Kendall for curved or outlier-prone data.
+#' 2. Report $r$ with its Fisher-z interval; small samples give wide ones.
+#' 3. Partial correlation separates direct links from links through a third
+#'    variable; the precision matrix gives them all at once.
+#' 4. Do not pool repeated measures (Simpson's paradox), and do not use $r$
+#'    to judge agreement: use Bland-Altman and Lin's CCC.
+#' 5. With many genes, cluster the correlation heatmap to see modules, and
+#'    shrink the matrix when genes outnumber samples.
 #'
-#' **Next:** [Module 11](11_linear_models.nb.html).
+#' **Next:** [Module 11 Linear models](11_linear_models.nb.html).

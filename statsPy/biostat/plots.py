@@ -356,3 +356,101 @@ def mean_variance_plot(ax, means, variances, dispersion=None, color="#636363", t
     ax.set_ylabel("feature variance")
     ax.set_title(title)
     return ax
+
+
+# ---- built in 08_multiple_testing, section 2. Error rates and the procedures ----
+def bh_plot(ax, pvalues, alpha=0.05, show_first=None, title="BH rejects up to the last p-value under the line"):
+    """Sorted p-values against rank, with the BH line j * alpha / G."""
+    sorted_p = np.sort(np.asarray(pvalues, dtype=float))
+    m = len(sorted_p)
+    show_first = show_first or m
+    ranks = np.arange(1, m + 1)
+    under = np.nonzero(sorted_p <= ranks * alpha / m)[0]
+    k = under[-1] + 1 if len(under) else 0
+    ax.plot(ranks[:show_first], sorted_p[:show_first], ".", markersize=3, color="#2166ac",
+            label="sorted p-values")
+    ax.plot(ranks[:show_first], ranks[:show_first] * alpha / m, color="#b2182b",
+            label=f"BH line j x {alpha} / G")
+    ax.axvline(k, color="black", linestyle=":", label=f"k = {k} rejected")
+    ax.set_xlabel("rank j")
+    ax.set_ylabel("p-value")
+    ax.set_title(title)
+    ax.legend(fontsize=8)
+    return k
+
+
+# ---- built in 08_multiple_testing, section 3. The volcano plot ----
+def volcano(ax, effects, pvalues, significant, effect_threshold=None, labels=None, n_labels=0,
+            colors=("#bdbdbd", "#2166ac", "#b2182b"), title="Volcano plot", xlabel="effect"):
+    """Volcano plot: effect against -log10 p.
+
+    significant       True/False per gene (e.g. BH-adjusted p <= 0.05)
+    effect_threshold  optional |effect| a significant gene must also exceed
+    labels            optional gene names; the n_labels most significant
+                      genes are labelled
+    Down-regulated significant genes are drawn blue, up-regulated red.
+    """
+    effects = np.asarray(effects, dtype=float)
+    height = -np.log10(np.asarray(pvalues, dtype=float))
+    significant = np.asarray(significant, dtype=bool)
+    if effect_threshold is not None:
+        significant = significant & (np.abs(effects) >= effect_threshold)
+        for side in (-1, 1):
+            ax.axvline(side * effect_threshold, color="black", linestyle=":", linewidth=0.8)
+    down = significant & (effects < 0)
+    up = significant & (effects > 0)
+    ax.scatter(effects[~significant], height[~significant], s=4, color=colors[0], label="not significant")
+    ax.scatter(effects[down], height[down], s=6, color=colors[1], label=f"down ({np.sum(down)})")
+    ax.scatter(effects[up], height[up], s=6, color=colors[2], label=f"up ({np.sum(up)})")
+    if np.any(significant):
+        ax.axhline(np.min(height[significant]), color="black", linestyle="--", linewidth=0.8)
+    if labels is not None and n_labels > 0:
+        for i in np.argsort(-height)[:n_labels]:
+            ax.annotate(str(labels[i]), (effects[i], height[i]), fontsize=7,
+                        xytext=(3, 3), textcoords="offset points")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("-log10 p")
+    ax.set_title(title)
+    ax.legend(fontsize=7, loc="upper left", markerscale=2)
+    return ax
+
+
+# ---- built in 10_correlation_and_dependence, section 6. Correlation is not agreement ----
+def bland_altman(ax, a, b, limits, title="", xlabel="mean of the two methods",
+                 ylabel="difference (second - first)"):
+    """Bland-Altman plot: the difference of two methods against their mean,
+    with the bias and the limits of agreement (from limits_of_agreement)."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    ax.scatter((a + b) / 2, b - a, s=14, color="#762a83")
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.axhline(limits["bias"], color="#b2182b", label=f"bias {limits['bias']:.2f}")
+    for end in ("lower", "upper"):
+        ax.axhline(limits[end], color="#e08214", linestyle="--")
+    ax.plot([], [], color="#e08214", linestyle="--",
+            label=f"limits {limits['lower']:.2f} to {limits['upper']:.2f}")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.legend(fontsize=8)
+    return ax
+
+
+# ---- built in 10_correlation_and_dependence, section 7. Many genes at once ----
+def clustered_heatmap(fig, matrix, labels, title="", vmin=-1, vmax=1, cmap="coolwarm",
+                      colorbar_label="correlation"):
+    """A similarity matrix (e.g. correlations) with rows and columns reordered
+    by average-linkage hierarchical clustering on 1 - matrix, and the
+    dendrogram above it. `fig` is a matplotlib figure (or subfigure)."""
+    from scipy.cluster import hierarchy
+    matrix = np.asarray(matrix, dtype=float)
+    distances = (1 - matrix)[np.triu_indices(len(matrix), k=1)]
+    tree = hierarchy.linkage(distances, method="average")
+    order = hierarchy.leaves_list(tree)
+    top, bottom = fig.subplots(2, 1, gridspec_kw={"height_ratios": [1, 4]})
+    hierarchy.dendrogram(tree, ax=top, no_labels=True, color_threshold=0, above_threshold_color="#636363")
+    top.axis("off")
+    top.set_title(title)
+    ordered = [labels[i] for i in order]
+    heatmap(bottom, matrix[np.ix_(order, order)], ordered, ordered, cmap=cmap, vmin=vmin, vmax=vmax,
+            colorbar_label=colorbar_label)
+    return order

@@ -20,272 +20,499 @@
 # **Assumes:** `06`, `07`.
 #
 # **Next:** [Module 09 Power and sample size](09_power_and_sample_size.ipynb).
+
+# %% [markdown]
+# ## Where we are
 #
+# Module 07 tested one gene. A genomics experiment tests 20,000. F5 showed
+# that with that many tests "at least one false positive" is certain; Module
+# 06 showed that a [p-value](../../../glossary.md#p-value) says nothing about how often a significant result
+# is real. Put together, a list of genes with $p < 0.05$ can be mostly noise.
+# This module measures that problem with a screen whose truth we know, and
+# controls it two ways: the family-wise error rate and the false discovery
+# rate. Along the way we meet the most common figure in genomics, the
+# **volcano plot**.
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [FWER](../../../glossary.md#family-wise-error-rate) and [FDR](../../../glossary.md#false-discovery-rate), eqs. (8.1)-(8.2) | |
-# | [Bonferroni](../../../glossary.md#bonferroni-correction), Holm, [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg), BY, eqs. (8.3)-(8.8) | `multipletests(p, method=...)` |
-# | Storey's $\hat\pi_0$ and [q-values](../../../glossary.md#q-value), eqs. (8.9)-(8.10) | sorting and cumulative minima |
+# | [FWER](../../../glossary.md#family-wise-error-rate) and [FDR](../../../glossary.md#false-discovery-rate), eqs. (8.1)-(8.2) | a gene-screen simulator for the library |
+# | [Bonferroni](../../../glossary.md#bonferroni-correction), Holm, [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg), BY, eqs. (8.3)-(8.8) | BH and Holm written from their formulas; `multipletests` to check |
+# | the volcano plot | a volcano plot function for the library |
+# | Storey's $\hat\pi_0$ and [q-values](../../../glossary.md#q-value), eqs. (8.9)-(8.10) | sorting and running minima |
 # | local fdr, eq. (8.11) | |
 # | [independent filtering](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (8.11a) | |
-#
-# **Where this fits.** Running Module 07's test on 20,000 genes produces
-# hundreds of false positives by chance alone. This module controls them with
-# the family-wise error rate and the false discovery rate. Module 09 asks the
-# earlier question: how many samples are needed to find anything?
-#
+
+# %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-from statsmodels.stats.multitest import multipletests
+import sys
+import pathlib
 
-OUT = setup("08_multiple_testing")
+course_root = pathlib.Path.cwd()
+while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                                     # numpy: arrays, maths, random numbers
+import pandas as pd                                    # pandas: tables
+import matplotlib.pyplot as plt                        # matplotlib: figures
+from scipy import stats                                # scipy.stats: distributions and tests
+from statsmodels.stats.multitest import multipletests  # statsmodels: reference multiple testing
+import course                                          # course helpers: course.show(), course.check()
+from course import ___, exercise                       # the blank and the problem wrapper
+from biostat import plots                              # course library
+
+course.setup("08_multiple_testing")
 rng = np.random.default_rng(8)
 
 # %% [markdown]
 # ## 1. A screen with known truth
 #
-# **What this cell does.** Simulates 10,000 genes, 10% truly changed, each tested
-# with a [t-test](../../../glossary.md#t-test) (4 vs 4 samples). Because we know which genes are real, we can
-# count true and false discoveries. **Output:** a [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram).
+# To judge a procedure we need to know which discoveries are real, and in
+# real data we never do. So we simulate a screen: 10,000 genes, 10% truly
+# changed (by 1.5 to 3 SD, up or down), each measured in 8 control and 8
+# treated samples and tested with a [t-test](../../../glossary.md#t-test). The library function returns one
+# row per gene: whether it is truly changed, its true effect, the observed
+# difference in means and the p-value. Module 36 reuses it.
 
 # %%
-G, n = 10_000, 4
-real = rng.random(G) < 0.10
-effect = np.where(real, rng.choice([-1, 1], G) * rng.uniform(1.5, 3.0, G), 0.0)
-A = rng.normal(0, 1, (G, n)); B = rng.normal(effect[:, None], 1, (G, n))
-p = st.ttest_ind(A, B, axis=1).pvalue
+# Saved in the course library as biostat/simulate.py
+def gene_screen(n_genes, n_per_group, fraction_real, rng, effect_range=(1.5, 3.0)):
+    """A simulated two-group screen with known truth.
+
+    Each gene is Normal(0, 1) in controls and Normal(effect, 1) in treated
+    samples; a fraction of genes has a non-zero effect, of random sign and
+    size within effect_range. Each gene is tested with a pooled t-test.
+    Returns a table: real, true_effect, difference (treated - control), p.
+    """
+    real = rng.random(n_genes) < fraction_real
+    size = rng.uniform(effect_range[0], effect_range[1], n_genes)
+    true_effect = np.where(real, rng.choice([-1, 1], n_genes) * size, 0.0)
+    control = rng.normal(0, 1, (n_genes, n_per_group))
+    treated = rng.normal(true_effect[:, None], 1, (n_genes, n_per_group))
+    test = stats.ttest_ind(treated, control, axis=1)
+    return pd.DataFrame({"real": real, "true_effect": true_effect,
+                         "difference": np.mean(treated, axis=1) - np.mean(control, axis=1),
+                         "p": test.pvalue})
+
+# %%
+screen = gene_screen(10_000, 8, 0.10, rng)
+p = screen["p"].to_numpy()
+real = screen["real"].to_numpy()
+G = len(p)
+
 fig, ax = plt.subplots()
-ax.hist(p[~real], bins=40, color=COLORS["grey"], alpha=0.8, label="null genes (flat)")
-ax.hist(p[real], bins=40, color=COLORS["red"], alpha=0.7, label="real effects (spike)")
-ax.set_xlabel("p-value"); ax.set_ylabel("genes"); ax.legend()
-ax.set_title(f"{G:,} genes, {real.sum()} truly changed; {np.sum(p < 0.05)} have p < 0.05")
-show(fig, "screen")
+bins = np.linspace(0, 1, 41)
+ax.hist(p[~real], bins=bins, color=plots.PALETTE["grey"], alpha=0.8, label="null genes (flat)")
+ax.hist(p[real], bins=bins, color=plots.PALETTE["red"], alpha=0.7, label="real effects (spike)")
+ax.set_xlabel("p-value")
+ax.set_ylabel("genes")
+ax.set_title(f"{G:,} genes, {np.sum(real)} truly changed; {np.sum(p < 0.05)} have p < 0.05")
+ax.legend()
+course.show(fig, "screen")
 
 # %% [markdown]
-# **What you see.** About 450 null genes have $p < 0.05$ by chance (5% of 9,000),
-# so "p < 0.05" alone would give a list that is roughly half false.
-#
+# **What you see.** About 450 null genes have $p < 0.05$ by chance (5% of
+# 9,000), next to roughly twice as many real ones: "p < 0.05" alone gives a
+# list in which about a third is false.
+
+# %% [markdown]
 # ## 2. Error rates and the procedures
 #
-# With $V$ false rejections and $R$ total rejections (eqs. (8.1)-(8.2)):
+# Two ways to define "too many false positives". With $V$ false rejections
+# and $R$ rejections in total (eqs. (8.1)-(8.2)):
 #
 # $$\mathrm{FWER} = \Pr(V \ge 1), \qquad \mathrm{FDR} = \mathbb{E}\!\left[\frac{V}{\max(R,1)}\right]$$
 #
-# Bonferroni rejects $p_g \le \alpha/G$ (eq. (8.3)); Holm steps down, comparing
-# the $j$-th smallest p-value with $\alpha/(G-j+1)$ (eq. (8.4)); BH finds the
-# largest $j$ with $p_{(j)} \le j\alpha/G$ and rejects the $j$ smallest
-# (eqs. (8.5)-(8.7)):
+# The FWER is the chance of *any* false positive; the FDR is the expected
+# *share* of false positives on the list. Bonferroni controls the FWER by
+# rejecting $p_g \le \alpha/G$ (eq. (8.3)); Holm does the same more
+# efficiently, comparing the $j$-th smallest p-value with $\alpha/(G-j+1)$
+# (eq. (8.4)). Benjamini-Hochberg (BH) controls the FDR: find the largest
+# $j$ with $p_{(j)} \le j\alpha/G$ and reject the $j$ smallest (eqs.
+# (8.5)-(8.7)):
 #
 # $$k = \max\Big\{ j : p_{(j)} \le \frac{j}{G}\alpha \Big\}, \qquad \tilde{p}_{(j)} = \min_{m \ge j}\min\Big( \frac{G}{m} p_{(m)},\ 1 \Big)$$
 #
-# where $p_{(j)}$ is the $j$-th smallest p-value and $\tilde p$ the BH-adjusted
-# p-value. BY divides the BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to
-# allow any dependence.
+# where $p_{(j)}$ is the $j$-th smallest p-value and $\tilde p$ the
+# BH-adjusted p-value: reject a gene when $\tilde p \le \alpha$. BY divides the
+# BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to allow any dependence
+# between tests.
 #
-# **What this cell does.** Implements BH from eq. (8.7), checks it against the
-# library, applies all four procedures at 5%, and counts true and false
-# discoveries. **Output:** a table and a BH plot.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `np.argsort(p)` | `order(p)` | positions that sort the p-values |
-# | `np.minimum.accumulate(x[::-1])[::-1]` | `rev(cummin(rev(x)))` | running minimum from the end |
+# The adjusted p-values are computed on the sorted p-values and put back in
+# the original order. Two numpy steps do the work: `np.argsort(p)` gives the
+# positions that sort `p`, and a **running minimum** taken from the end,
+# `np.minimum.accumulate(x[::-1])[::-1]`, enforces the "$\min_{m \ge j}$"
+# (`x[::-1]` reverses an array).
 
 # %%
-def bh_adjust(p):
-    o = np.argsort(p); m = len(p)
-    adj = np.minimum.accumulate((p[o] * m / np.arange(1, m + 1))[::-1])[::-1]
-    out = np.empty(m); out[o] = np.minimum(adj, 1); return out
-print("matches statsmodels:", np.allclose(bh_adjust(p), multipletests(p, method="fdr_bh")[1]))
-rows = []
-for name, method in [("none (p < 0.05)", None), ("Bonferroni", "bonferroni"), ("Holm", "holm"), ("BH", "fdr_bh"), ("BY", "fdr_by")]:
-    rej = p < 0.05 if method is None else multipletests(p, 0.05, method=method)[0]
-    V = np.sum(rej & ~real); R = rej.sum()
-    rows.append({"procedure": name, "rejections R": R, "false V": V, "false share V/R": V / max(R, 1),
-                 "power": np.sum(rej & real) / real.sum()})
-show_table(pd.DataFrame(rows))
-ps = np.sort(p)[:1500]; j = np.arange(1, 1501)
-fig, ax = plt.subplots()
-ax.plot(j, ps, ".", ms=3, color=COLORS["blue"], label="sorted p-values")
-ax.plot(j, j / G * 0.05, color=COLORS["red"], label="BH line j * 0.05 / G")
-k = np.max(np.where(ps <= j / G * 0.05)[0]) + 1
-ax.axvline(k, color="black", ls=":", label=f"k = {k} rejected")
-ax.set_xlabel("rank j"); ax.set_ylabel("p-value"); ax.set_ylim(0, 0.02); ax.legend()
-ax.set_title("BH rejects everything up to the last p-value under the line")
-show(fig, "bh")
+# Saved in the course library as biostat/testing.py
+def bh_adjust(pvalues):
+    """Benjamini-Hochberg adjusted p-values (eq. (8.7)); reject where <= alpha."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    m = len(pvalues)
+    order = np.argsort(pvalues)
+    scaled = pvalues[order] * m / np.arange(1, m + 1)
+    running_min = np.minimum.accumulate(scaled[::-1])[::-1]
+    adjusted = np.empty(m)
+    adjusted[order] = np.minimum(running_min, 1)
+    return adjusted
+
+
+def holm_adjust(pvalues):
+    """Holm step-down adjusted p-values (eq. (8.4)); controls the FWER."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    m = len(pvalues)
+    order = np.argsort(pvalues)
+    scaled = pvalues[order] * (m - np.arange(m))
+    running_max = np.maximum.accumulate(scaled)
+    adjusted = np.empty(m)
+    adjusted[order] = np.minimum(running_max, 1)
+    return adjusted
 
 # %% [markdown]
-# **What you see.** No correction: many false positives. Bonferroni and Holm:
-# almost no false positives but low [power](../../../glossary.md#power) (they control the chance of *any*
-# error). BH: the false share stays below 5% while keeping far more power. BY is
-# safer and weaker. For discovery screens, control the FDR.
+# Holm uses a running *maximum* from the start, because its thresholds get
+# looser as $j$ grows. We check both against statsmodels, then apply every
+# procedure at 5% and count true and false discoveries.
+
+# %%
+print("BH matches statsmodels:  ", np.allclose(bh_adjust(p), multipletests(p, method="fdr_bh")[1]))
+print("Holm matches statsmodels:", np.allclose(holm_adjust(p), multipletests(p, method="holm")[1]))
+
+rejections = {"none (p < 0.05)": p < 0.05,
+              "Bonferroni": p <= 0.05 / G,
+              "Holm": holm_adjust(p) <= 0.05,
+              "BH": bh_adjust(p) <= 0.05,
+              "BY": multipletests(p, 0.05, method="fdr_by")[0]}
+rows = []
+for name, rejected in rejections.items():
+    false = np.sum(rejected & ~real)
+    rows.append({"procedure": name, "rejections R": np.sum(rejected), "false V": false,
+                 "false share V/R": false / max(np.sum(rejected), 1),
+                 "power": np.sum(rejected & real) / np.sum(real)})
+course.show_table(pd.DataFrame(rows))
+
+# %% [markdown]
+# The BH rule has a picture: sort the p-values, draw the line
+# $j\alpha/G$, and reject everything up to the last point under the line. It
+# returns in Module 36, so the plot goes into the library.
+
+# %%
+# Saved in the course library as biostat/plots.py
+def bh_plot(ax, pvalues, alpha=0.05, show_first=None, title="BH rejects up to the last p-value under the line"):
+    """Sorted p-values against rank, with the BH line j * alpha / G."""
+    sorted_p = np.sort(np.asarray(pvalues, dtype=float))
+    m = len(sorted_p)
+    show_first = show_first or m
+    ranks = np.arange(1, m + 1)
+    under = np.nonzero(sorted_p <= ranks * alpha / m)[0]
+    k = under[-1] + 1 if len(under) else 0
+    ax.plot(ranks[:show_first], sorted_p[:show_first], ".", markersize=3, color="#2166ac",
+            label="sorted p-values")
+    ax.plot(ranks[:show_first], ranks[:show_first] * alpha / m, color="#b2182b",
+            label=f"BH line j x {alpha} / G")
+    ax.axvline(k, color="black", linestyle=":", label=f"k = {k} rejected")
+    ax.set_xlabel("rank j")
+    ax.set_ylabel("p-value")
+    ax.set_title(title)
+    ax.legend(fontsize=8)
+    return k
+
+# %%
+fig, ax = plt.subplots()
+bh_plot(ax, p, show_first=1500)
+ax.set_ylim(0, 0.02)
+course.show(fig, "bh")
+
+# %% [markdown]
+# **What you see.** No correction: hundreds of false positives. Bonferroni
+# and Holm: almost no false positives but low
+# [power](../../../glossary.md#power), because they guard against *any*
+# error. BH: the false share stays below 5% while keeping far more power. BY
+# is safer and weaker. For discovery screens, control the FDR.
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("8.1", "8.2", "8.3", "8.4", "8.5", "8.7", "8.8")
+
+# %% [markdown]
+# ## 3. The volcano plot
 #
-# ## 3. Storey's $\hat\pi_0$ and q-values
+# A list of significant genes hides two things a reader needs: how big each
+# effect is, and how close each gene came to the threshold. The **volcano
+# plot** shows both. Each gene is a point: its effect (here the difference in
+# means; in RNA-seq the [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change)) on the x-axis, and $-\log_{10} p$
+# on the y-axis (Module 06), so small p-values sit high. Significant genes
+# with large effects fly out at the top left and right, like ash from a
+# volcano.
 #
-# BH controls the FDR at $\pi_0\alpha$, where $\pi_0$ is the fraction of nulls
-# (eq. (8.6)); if $\pi_0 < 1$, estimate it from the flat part of the histogram
-# (eqs. (8.9)-(8.10)):
+# Two details make a volcano honest. The significance line should come from
+# the multiple-testing procedure, not from $p = 0.05$: with BH, a gene is
+# significant when its adjusted p is at most $\alpha$, which corresponds to
+# the largest raw p-value on the BH list. And labelling a few top genes helps
+# the reader find them. The library function takes the effects, the p-values,
+# a True/False array of which genes are significant, and optional labels.
+
+# %%
+# Saved in the course library as biostat/plots.py
+def volcano(ax, effects, pvalues, significant, effect_threshold=None, labels=None, n_labels=0,
+            colors=("#bdbdbd", "#2166ac", "#b2182b"), title="Volcano plot", xlabel="effect"):
+    """Volcano plot: effect against -log10 p.
+
+    significant       True/False per gene (e.g. BH-adjusted p <= 0.05)
+    effect_threshold  optional |effect| a significant gene must also exceed
+    labels            optional gene names; the n_labels most significant
+                      genes are labelled
+    Down-regulated significant genes are drawn blue, up-regulated red.
+    """
+    effects = np.asarray(effects, dtype=float)
+    height = -np.log10(np.asarray(pvalues, dtype=float))
+    significant = np.asarray(significant, dtype=bool)
+    if effect_threshold is not None:
+        significant = significant & (np.abs(effects) >= effect_threshold)
+        for side in (-1, 1):
+            ax.axvline(side * effect_threshold, color="black", linestyle=":", linewidth=0.8)
+    down = significant & (effects < 0)
+    up = significant & (effects > 0)
+    ax.scatter(effects[~significant], height[~significant], s=4, color=colors[0], label="not significant")
+    ax.scatter(effects[down], height[down], s=6, color=colors[1], label=f"down ({np.sum(down)})")
+    ax.scatter(effects[up], height[up], s=6, color=colors[2], label=f"up ({np.sum(up)})")
+    if np.any(significant):
+        ax.axhline(np.min(height[significant]), color="black", linestyle="--", linewidth=0.8)
+    if labels is not None and n_labels > 0:
+        for i in np.argsort(-height)[:n_labels]:
+            ax.annotate(str(labels[i]), (effects[i], height[i]), fontsize=7,
+                        xytext=(3, 3), textcoords="offset points")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("-log10 p")
+    ax.set_title(title)
+    ax.legend(fontsize=7, loc="upper left", markerscale=2)
+    return ax
+
+# %% [markdown]
+# Two volcanoes of the same screen. Left: significance by BH, as a reader
+# would see it. Right: the same plot coloured by the truth we know, which a
+# reader never sees: red points are real discoveries, black points false
+# ones. `np.where` builds the gene names.
+
+# %%
+gene_names = np.array([f"g{i}" for i in range(G)])
+bh_significant = bh_adjust(p) <= 0.05
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+volcano(axes[0], screen["difference"], p, bh_significant, labels=gene_names, n_labels=5,
+        title="Volcano plot, BH 5%", xlabel="difference in means (treated - control)")
+height = -np.log10(p)
+truth_colour = np.where(bh_significant & real, plots.PALETTE["red"],
+                        np.where(bh_significant & ~real, "black", plots.PALETTE["light"]))
+axes[1].scatter(screen["difference"], height, s=4, c=truth_colour)
+axes[1].axhline(np.min(height[bh_significant]), color="black", linestyle="--", linewidth=0.8)
+axes[1].set_xlabel("difference in means (treated - control)")
+axes[1].set_ylabel("-log10 p")
+axes[1].set_title(f"The same, coloured by truth: {np.sum(bh_significant & ~real)} false discoveries (black)")
+course.show(fig, "volcano")
+
+# %% [markdown]
+# **What you see.** Left: two arms of significant genes, down in blue and up
+# in red, above the dashed BH line; the line sits far above $p = 0.05$
+# ($-\log_{10} 0.05 = 1.3$). Right: the black false discoveries crowd just
+# above the line, with modest effects. The genes high up and far out are
+# almost all real. A volcano shows at a glance both the size of the effects
+# and how near the edge the weakest hits are.
+
+# %% [markdown]
+# ## 4. Storey's $\hat\pi_0$ and q-values
+#
+# BH is slightly conservative: it controls the FDR at $\pi_0\alpha$, where
+# $\pi_0$ is the fraction of genes that are truly null (eq. (8.6)), and it
+# assumes the worst case $\pi_0 = 1$. If many genes change, we can estimate
+# $\pi_0$ from the flat part of the p-value [histogram](../../../glossary.md#histogram), where only nulls live,
+# and gain power (eqs. (8.9)-(8.10)):
 #
 # $$\hat\pi_0(\lambda) = \frac{\#\{p_g > \lambda\}}{G(1-\lambda)}, \qquad \hat{q}(p_{(j)}) = \min_{t \ge p_{(j)}} \frac{\hat\pi_0 \, G \, t}{\#\{p_m \le t\}}$$
 #
-# where $\lambda \approx 0.5$ and $\hat q$ is the q-value.
-#
-# **What this cell does.** Estimates $\pi_0$ and computes q-values as
-# $\hat\pi_0 \times$ BH-adjusted p-values. **Output:** counts at 5%.
+# where $\lambda \approx 0.5$ and $\hat q$ is the
+# [q-value](../../../glossary.md#q-value), the smallest FDR at which a gene
+# would be called. The q-value is $\hat\pi_0$ times the BH-adjusted p-value.
 
 # %%
-pi0 = np.mean(p > 0.5) / 0.5
-q = np.minimum(pi0 * bh_adjust(p), 1)
-print(f"estimated pi0 = {pi0:.3f} (truth {1 - real.mean():.3f})")
-print(f"BH rejections: {np.sum(bh_adjust(p) <= 0.05)};  q-value rejections: {np.sum(q <= 0.05)};  false share {np.mean(~real[q <= 0.05]):.3f}")
+# Saved in the course library as biostat/testing.py
+def storey_pi0(pvalues, lam=0.5):
+    """Storey's estimate of the fraction of true nulls (eq. (8.9))."""
+    pvalues = np.asarray(pvalues, dtype=float)
+    return min(1.0, np.mean(pvalues > lam) / (1 - lam))
 
-# %% [markdown]
-# **What you see.** $\hat\pi_0 \approx 0.9$; q-values reject a few more genes
-# while the false share stays near 5%. The gain is largest when many genes are
-# truly changed.
-#
-# %% [markdown]
-# **What this cell does.** Draws the p-value histogram with the flat level
-# expected from the true nulls, $\hat\pi_0 G/20$ per bin, estimated from the
-# p-values above 0.5. **Output:** a figure.
+
+def qvalues(pvalues, lam=0.5):
+    """Storey q-values: pi0-hat times the BH-adjusted p-values (eq. (8.10))."""
+    return np.minimum(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)
 
 # %%
+pi0 = storey_pi0(p)
+q = qvalues(p)
+print(f"estimated pi0 = {pi0:.3f} (truth {1 - np.mean(real):.3f})")
+print(f"BH rejections: {np.sum(bh_adjust(p) <= 0.05)};  q-value rejections: {np.sum(q <= 0.05)};  "
+      f"false share {np.mean(~real[q <= 0.05]):.3f}")
+
 fig, ax = plt.subplots(figsize=(6.5, 3.4))
-ax.hist(p, bins=20, range=(0, 1), color=COLORS["blue"])
-ax.axhline(pi0 * len(p) / 20, color=COLORS["red"], lw=2, label=f"pi0-hat x G / 20 (pi0-hat = {pi0:.2f})")
-ax.axvspan(0.5, 1, color=COLORS["grey"], alpha=0.15, label="region used to estimate pi0")
-ax.set_xlabel("p-value"); ax.set_ylabel("genes"); ax.legend(fontsize=8); ax.set_title("The flat floor is the true nulls")
-show(fig, "pi0")
+plots.pvalue_histogram(ax, p, title="The flat floor is the true nulls")
+ax.axhline(pi0 * G / 20, color=plots.PALETTE["red"], linewidth=2,
+           label=f"pi0-hat x G / 20 (pi0-hat = {pi0:.2f})")
+ax.axvspan(0.5, 1, color=plots.PALETTE["grey"], alpha=0.15, label="region used to estimate pi0")
+ax.legend(fontsize=8)
+course.show(fig, "pi0")
 
 # %% [markdown]
-# **What you see.** True nulls spread evenly from 0 to 1; real effects pile up
-# near 0. The height of the floor (red) estimates how many genes are null, and
-# q-values use it to be less conservative than BH.
+# **What you see.** $\hat\pi_0 \approx 0.9$: the red floor sits below the
+# dashed "all null" line of the library histogram. q-values reject a few more
+# genes while the false share stays near 5%. The gain is largest when many
+# genes truly change.
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("8.6", "8.9", "8.10")
+
+# %% [markdown]
+# ## 5. Local fdr: the gene at the threshold
 #
-# ## 4. Local fdr: the gene at the threshold
-#
-# (eq. (8.11)):
+# The FDR is an *average* over the list. The genes at the top of a volcano
+# are almost certainly real; those just above the line are not. The **local
+# fdr** is the probability that one particular gene is null (eq. (8.11)):
 #
 # $$\mathrm{fdr}(z) = \frac{\pi_0 f_0(z)}{f(z)}, \qquad f = \pi_0 f_0 + (1 - \pi_0) f_1$$
 #
-# where $z$ is the [test statistic](../../../glossary.md#test-statistic), $f_0$ its null density, $f_1$ its density
-# for real effects and $f$ the mixture. FDR is an *average* over the list; the
-# local fdr is the probability that one particular gene is null.
-#
-# **What this cell does.** For the genes on the BH list, bins them by p-value and
-# computes the observed fraction null in each bin. **Output:** a figure.
+# where $z$ is the [test statistic](../../../glossary.md#test-statistic), $f_0$
+# its density for null genes, $f_1$ for real ones and $f$ the mixture of the
+# two. Because we know the truth, we can measure it directly: split the genes
+# on the BH list into 8 groups by p-value and count the nulls in each.
 
 # %%
 on_list = bh_adjust(p) <= 0.05
 edges = np.quantile(p[on_list], np.linspace(0, 1, 9))
-mids, frac = [], []
-for lo, hi in zip(edges[:-1], edges[1:]):
-    m = on_list & (p >= lo) & (p <= hi); mids.append(np.median(p[m])); frac.append(np.mean(~real[m]))
+group_p = []
+group_null_share = []
+for low, high in zip(edges[:-1], edges[1:]):
+    in_group = on_list & (p >= low) & (p <= high)
+    group_p.append(np.median(p[in_group]))
+    group_null_share.append(np.mean(~real[in_group]))
+
 fig, ax = plt.subplots(figsize=(6.5, 3.4))
-ax.plot(mids, frac, "o-", color=COLORS["red"]); ax.axhline(np.mean(~real[on_list]), color="black", ls="--", label="average (the FDR)")
-ax.set_xscale("log"); ax.set_xlabel("p-value of genes on the BH list"); ax.set_ylabel("fraction null (local fdr)"); ax.legend()
+ax.plot(group_p, group_null_share, "o-", color=plots.PALETTE["red"])
+ax.axhline(np.mean(~real[on_list]), color="black", linestyle="--", label="average (the FDR)")
+ax.set_xscale("log")
+ax.set_xlabel("p-value of genes on the BH list")
+ax.set_ylabel("fraction null (local fdr)")
 ax.set_title("Genes near the threshold are far more likely false")
-show(fig, "local_fdr")
+ax.legend()
+course.show(fig, "local_fdr")
 
 # %% [markdown]
-# **What you see.** The list's average false share is below 5%, but the genes
-# just inside the cut-off are null far more often. Rank by [effect size](../../../glossary.md#effect-size) and
-# confidence, not by position on the list.
+# **What you see.** The list's average false share is below 5%, but the
+# genes just inside the cut-off are null far more often. Rank by
+# [effect size](../../../glossary.md#effect-size) and confidence, not by
+# position on the list.
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("8.11")
+
+# %% [markdown]
+# ## 6. Independent filtering
 #
-# ## 5. Independent filtering
-#
-# Removing low-information genes before BH raises power, provided the filter is
-# independent of the p-value under the null (eq. (8.11a)):
+# One more way to gain power: test fewer genes. Removing genes that cannot be
+# significant (for example, barely expressed ones) before BH shrinks the
+# family. It is valid only if the filter is independent of the p-value for
+# null genes (eq. (8.11a)):
 #
 # $$\Pr\big(p_g \le t \mid A_g > a,\ H_{0g}\big) = t \quad \text{for every } t$$
 #
-# where $A_g$ is the filter statistic (for example mean expression) and $a$ the
-# cut-off.
+# where $A_g$ is the filter statistic (for example mean expression) and $a$
+# the cut-off.
 #
-# **What this cell does.** Gives genes a mean expression that raises power but is
-# unrelated to the null p-values, filters out the lowest 40%, and compares BH
-# before and after. It also shows the wrong way: filtering on the observed fold
-# change. **Output:** a table.
+# Each gene gets a mean expression. A gene that is barely expressed carries
+# no information even if its effect is real: too few reads to see anything,
+# so its p-value behaves like a null one. Those are the genes worth removing.
+# We filter out the lowest 40% by expression and compare BH before and after.
+# We also show the wrong way: filtering on the observed difference, which
+# uses the outcome.
 
 # %%
-expr = rng.lognormal(2, 1, G)
-p2 = np.where(real, np.minimum(p * np.exp(-expr / 20), 1), p)          # real genes: more power at high expression
-keep = expr > np.quantile(expr, 0.4)
-fc = np.abs(B.mean(1) - A.mean(1)); keep_bad = fc > np.quantile(fc, 0.4)
+expression = rng.lognormal(2, 1, G)
+barely_expressed = expression < np.quantile(expression, 0.4)
+p_with_expression = np.where(real & barely_expressed, rng.uniform(size=G), p)
+
+filters = {"no filter": np.ones(G, dtype=bool),
+           "filter on expression": ~barely_expressed,
+           "filter on difference (wrong)": np.abs(screen["difference"]) > np.quantile(np.abs(screen["difference"]), 0.4)}
 rows = []
-for name, mask in [("no filter", np.ones(G, bool)), ("filter on expression", keep), ("filter on fold change (wrong)", keep_bad)]:
-    rej = np.zeros(G, bool); rej[mask] = bh_adjust(p2[mask]) <= 0.05
-    rows.append({"strategy": name, "discoveries": rej.sum(), "false share": np.mean(~real[rej]) if rej.any() else 0,
-                 "null p < 0.05 among kept": np.mean(p2[mask & ~real] < 0.05)})
-show_table(pd.DataFrame(rows))
+for name, kept in filters.items():
+    rejected = np.zeros(G, dtype=bool)
+    rejected[kept] = bh_adjust(p_with_expression[kept]) <= 0.05
+    rows.append({"strategy": name, "discoveries": np.sum(rejected),
+                 "false share": np.mean(~real[rejected]) if np.any(rejected) else 0.0,
+                 "null p < 0.05 among kept": np.mean(p_with_expression[kept & ~real] < 0.05)})
+filtering = pd.DataFrame(rows)
+course.show_table(filtering)
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.4))
+colours = [plots.PALETTE["grey"], plots.PALETTE["blue"], plots.PALETTE["red"]]
+axes[0].barh(filtering["strategy"], filtering["discoveries"], color=colours)
+axes[0].invert_yaxis()
+axes[0].set_xlabel("discoveries")
+axes[1].barh(filtering["strategy"], filtering["false share"], color=colours)
+axes[1].invert_yaxis()
+axes[1].axvline(0.05, linestyle="--", color="black")
+axes[1].set_xlabel("share of discoveries that are false")
+axes[1].set_yticks([])
+course.show(fig, "filtering")
 
 # %% [markdown]
-# **What you see.** Filtering on expression keeps null p-values [uniform](../../../glossary.md#uniform-distribution) (5% below
-# 0.05) and adds discoveries. Filtering on the observed [fold change](../../../glossary.md#fold-change-and-log-fold-change) keeps the null
-# genes with small p-values (far more than 5% below 0.05), breaking the FDR
-# guarantee.
+# **What you see.** Filtering on expression keeps the null p-values
+# [uniform](../../../glossary.md#uniform-distribution) (5% below 0.05) and
+# adds discoveries. Filtering on the observed difference keeps exactly the
+# null genes that happened to have small p-values (far more than 5% below
+# 0.05), which breaks the FDR guarantee.
 #
-# %% [markdown]
-# **What this cell does.** Draws, for each strategy, the number of discoveries
-# and the share of them that are false. **Output:** a two-panel figure.
-
-# %%
-ftab = pd.DataFrame(rows)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.4))
-cols_ = [COLORS["grey"], COLORS["blue"], COLORS["red"]]
-ax1.barh(ftab.strategy, ftab.discoveries, color=cols_); ax1.invert_yaxis(); ax1.set_xlabel("discoveries")
-ax2.barh(ftab.strategy, ftab["false share"], color=cols_); ax2.invert_yaxis(); ax2.axvline(0.05, ls="--", color="black")
-ax2.set_xlabel("share of discoveries that are false"); ax2.set_yticks([])
-show(fig, "filtering")
-
-# %% [markdown]
-# **What you see.** Filtering on expression (decided without looking at the
-# groups) adds discoveries and keeps the false share near 5%. Filtering on the
-# fold change uses the outcome, keeps many null genes with small p-values, and
-# breaks the error control.
+# [Module 09](09_power_and_sample_size.ipynb) asks the question that comes
+# before all of this: how many samples does a study need to find anything?
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("8.11a")
+
+# %% [markdown]
 # ## Problem 1: Bonferroni by hand
 #
-# **Your task.** Count the genes with $p \le 0.05/G$, and check against the
-# library's Bonferroni rejections.
+# **Your task.** Count the genes with $p \le 0.05/G$, and check against
+# statsmodels' Bonferroni rejections.
 #
-# **What you should see.** The same count by hand and from the library function.
+# **What you should see.** The same count by hand and from statsmodels.
 
 # %%
 with exercise():
-    n_bonf = np.sum(p <= 0.05 / ___)
-    print(f"by hand: {n_bonf};  library: {multipletests(p, 0.05, method='bonferroni')[0].sum()}")
+    n_bonferroni = np.sum(p <= 0.05 / ___)
+    print(f"by hand: {n_bonferroni};  statsmodels: {np.sum(multipletests(p, 0.05, method='bonferroni')[0])}")
 ## SOLUTION (uncomment to check)
-# n_bonf = np.sum(p <= 0.05 / G)
-# print(f"by hand: {n_bonf};  library: {multipletests(p, 0.05, method='bonferroni')[0].sum()}")
+# n_bonferroni = np.sum(p <= 0.05 / G)
+# print(f"by hand: {n_bonferroni};  statsmodels: {np.sum(multipletests(p, 0.05, method='bonferroni')[0])}")
 
 # %% [markdown]
-# **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$, which
-# four samples per group can rarely reach.
-#
+# **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
+# which four samples per group can rarely reach.
+
+# %% [markdown]
 # ## Problem 2: How big is the family?
 #
-# A study tests 20,000 genes in 8 cell types for 3 [contrasts](../../../glossary.md#contrast).
+# A study tests 20,000 genes in 8 cell types for 3
+# [contrasts](../../../glossary.md#contrast).
 #
-# **Your task.** Compute the number of hypotheses and the Bonferroni threshold,
+# **Your task.** Compute the number of hypotheses, the Bonferroni threshold,
 # and the BY penalty $H_G$ for that many tests.
 #
 # **What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
@@ -293,26 +520,32 @@ with exercise():
 
 # %%
 with exercise():
-    G_family = 20_000 * 8 * ___
-    H = np.sum(1 / np.arange(1, G_family + 1))
-    print(f"hypotheses {G_family:,};  Bonferroni threshold {0.05 / G_family:.2e};  H_G = {H:.2f} (ln G + 0.5772 = {np.log(G_family) + 0.5772:.2f})")
+    family_size = 20_000 * 8 * ___
+    harmonic = np.sum(1 / np.arange(1, family_size + 1))
+    print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2e};  "
+          f"H_G = {harmonic:.2f} (ln G + 0.5772 = {np.log(family_size) + 0.5772:.2f})")
 ## SOLUTION (uncomment to check)
-# G_family = 20_000 * 8 * 3
-# H = np.sum(1 / np.arange(1, G_family + 1))
-# print(f"hypotheses {G_family:,};  Bonferroni threshold {0.05 / G_family:.2e};  H_G = {H:.2f} (ln G + 0.5772 = {np.log(G_family) + 0.5772:.2f})")
+# family_size = 20_000 * 8 * 3
+# harmonic = np.sum(1 / np.arange(1, family_size + 1))
+# print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2e};  "
+#       f"H_G = {harmonic:.2f} (ln G + 0.5772 = {np.log(family_size) + 0.5772:.2f})")
 
 # %% [markdown]
-# **Explanation.** Defining the family is a scientific choice: adjusting within
-# each cell type answers a different question from adjusting globally. State
-# which you did.
-#
+# **Explanation.** Defining the family is a scientific choice: adjusting
+# within each cell type answers a different question from adjusting
+# globally. State which you did.
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Without correction, a list of "p < 0.05" genes can be mostly false.
-# 2. FWER methods (Bonferroni, Holm) guard against any error; FDR methods (BH)
-#    control the false share and keep power.
-# 3. $\hat\pi_0$ and q-values recover power when many genes change.
-# 4. Genes near the threshold are much more likely false than the FDR suggests.
-# 5. Filter only on statistics independent of the null p-values.
+# 2. FWER methods (Bonferroni, Holm) guard against any error; FDR methods
+#    (BH) control the false share and keep power.
+# 3. A volcano plot shows effect size and significance together; draw its
+#    line at the adjusted threshold.
+# 4. $\hat\pi_0$ and q-values recover power when many genes change.
+# 5. Genes near the threshold are much more likely false than the FDR
+#    suggests.
+# 6. Filter only on statistics independent of the null p-values.
 #
 # **Next:** [Module 09](09_power_and_sample_size.ipynb).

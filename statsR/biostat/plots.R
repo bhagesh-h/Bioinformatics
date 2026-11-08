@@ -352,3 +352,89 @@ mean_variance_plot <- function(means, variances, dispersion = NULL, col = "#6363
   }
   invisible(NULL)
 }
+
+
+# ---- built in 08_multiple_testing, section 2. Error rates and the procedures ----
+# Sorted p-values against rank, with the BH line j * alpha / G. Returns k,
+# the number of rejections.
+bh_plot <- function(pvalues, alpha = 0.05, show_first = length(pvalues), ylim = NULL,
+                    main = "BH rejects up to the last p-value under the line") {
+  sorted_p <- sort(pvalues)
+  m <- length(sorted_p)
+  ranks <- seq_len(m)
+  under <- which(sorted_p <= ranks * alpha / m)
+  k <- if (length(under)) max(under) else 0
+  shown <- seq_len(show_first)
+  graphics::plot(ranks[shown], sorted_p[shown], pch = 19, cex = 0.3, col = "#2166ac", ylim = ylim,
+                 xlab = "rank j", ylab = "p-value", main = main)
+  graphics::lines(ranks[shown], ranks[shown] * alpha / m, col = "#b2182b", lwd = 2)
+  graphics::abline(v = k, lty = 3)
+  graphics::legend("topleft", bty = "n", cex = 0.8, pch = c(19, NA, NA), lty = c(NA, 1, 3),
+                   col = c("#2166ac", "#b2182b", "black"),
+                   legend = c("sorted p-values", sprintf("BH line j x %g / G", alpha), sprintf("k = %d rejected", k)))
+  invisible(k)
+}
+
+
+# ---- built in 08_multiple_testing, section 3. The volcano plot ----
+# Volcano plot: effect against -log10 p.
+#   significant       TRUE/FALSE per gene (e.g. BH-adjusted p <= 0.05)
+#   effect_threshold  optional |effect| a significant gene must also exceed
+#   labels            optional gene names; the n_labels most significant are labelled
+# Down-regulated significant genes are drawn blue, up-regulated red.
+volcano <- function(effects, pvalues, significant, effect_threshold = NULL, labels = NULL,
+                    n_labels = 0, cols = c("#bdbdbd", "#2166ac", "#b2182b"),
+                    main = "Volcano plot", xlab = "effect") {
+  height <- -log10(pvalues)
+  if (!is.null(effect_threshold)) significant <- significant & abs(effects) >= effect_threshold
+  down <- significant & effects < 0
+  up <- significant & effects > 0
+  colour <- ifelse(up, cols[3], ifelse(down, cols[2], cols[1]))
+  drawing_order <- order(significant)                # significant genes drawn last, on top
+  graphics::plot(effects[drawing_order], height[drawing_order], pch = 19, cex = 0.35,
+                 col = colour[drawing_order], xlab = xlab, ylab = "-log10 p", main = main)
+  if (any(significant)) graphics::abline(h = min(height[significant]), lty = 2, lwd = 0.8)
+  if (!is.null(effect_threshold)) graphics::abline(v = c(-1, 1) * effect_threshold, lty = 3)
+  if (!is.null(labels) && n_labels > 0) {
+    top <- order(-height)[seq_len(n_labels)]
+    graphics::text(effects[top], height[top], labels[top], pos = 4, cex = 0.6)
+  }
+  graphics::legend("topleft", bty = "n", cex = 0.75, pch = 19, col = cols,
+                   legend = c("not significant", sprintf("down (%d)", sum(down)), sprintf("up (%d)", sum(up))))
+  invisible(NULL)
+}
+
+
+# ---- built in 10_correlation_and_dependence, section 6. Correlation is not agreement ----
+# Bland-Altman plot: the difference of two methods against their mean, with
+# the bias and the limits of agreement (from limits_of_agreement).
+bland_altman <- function(a, b, limits, main = "", xlab = "mean of the two methods",
+                         ylab = "difference (second - first)") {
+  graphics::plot((a + b) / 2, b - a, pch = 19, cex = 0.7, col = "#762a83", xlab = xlab, ylab = ylab, main = main)
+  graphics::abline(h = 0, lwd = 0.8)
+  graphics::abline(h = limits$bias, col = "#b2182b", lwd = 2)
+  graphics::abline(h = c(limits$lower, limits$upper), col = "#e08214", lty = 2, lwd = 2)
+  graphics::legend("topleft", bty = "n", cex = 0.8, lty = c(1, 2), lwd = 2, col = c("#b2182b", "#e08214"),
+                   legend = c(sprintf("bias %.2f", limits$bias),
+                              sprintf("limits %.2f to %.2f", limits$lower, limits$upper)))
+}
+
+
+# ---- built in 10_correlation_and_dependence, section 7. Many genes at once ----
+# A similarity matrix (e.g. correlations) with rows and columns reordered by
+# average-linkage hierarchical clustering on 1 - matrix, and the dendrogram
+# above it. Draws two panels, so call it on its own figure. Returns the order.
+clustered_heatmap <- function(matrix, labels = rownames(matrix), main = "", zlim = c(-1, 1),
+                              colours = c("#2166ac", "#f7f7f7", "#b2182b"), key_label = "correlation") {
+  tree <- stats::hclust(stats::as.dist(1 - matrix), method = "average")
+  order <- tree$order
+  n <- nrow(matrix)
+  graphics::layout(base::matrix(1:2, nrow = 2), heights = c(1, 4))
+  graphics::par(mar = c(0, 7, 2.5, 2))
+  graphics::plot(stats::as.dendrogram(tree), leaflab = "none", axes = FALSE, xlim = c(0.5, n + 1.6),
+                 xaxs = "i", main = main)
+  graphics::par(mar = c(5, 7, 0.5, 2))
+  heatmap(matrix[order, order], row_labels = labels[order], column_labels = labels[order],
+          colours = colours, zlim = zlim, key_label = key_label)
+  invisible(order)
+}

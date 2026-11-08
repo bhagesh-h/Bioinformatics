@@ -44,3 +44,65 @@ design_rank <- function(condition, batch) {
   matrix <- cbind(intercept = 1, condition = condition, batch = batch)
   list(matrix = matrix, rank = qr(matrix)$rank)
 }
+
+
+# ---- built in 09_power_and_sample_size, section 1. Power is a rate you can simulate ----
+# Power by simulation (eq. (9.10)): the share of simulated experiments whose
+# p-value is below alpha.
+#   one_experiment  a function one_experiment(...) that simulates one dataset
+#                   with the effect built in, analyses it and returns its p-value
+#   ...             named arguments for one_experiment (n = 10, d = 0.8, ...)
+#   n_simulations   how many experiments to simulate (give it by its full name)
+# Returns c(power, mcse): the estimate and its Monte Carlo standard error.
+simulated_power <- function(one_experiment, ..., n_simulations = 1000, alpha = 0.05) {
+  pvalues <- vapply(seq_len(n_simulations), function(i) one_experiment(...), numeric(1))
+  power <- mean(pvalues < alpha)
+  c(power = power, mcse = sqrt(power * (1 - power) / n_simulations))
+}
+
+
+# ---- built in 09_power_and_sample_size, section 2. The same curve from a formula ----
+# Power of a two-sided, two-sample t-test with n per group and true
+# standardised difference d (eq. (9.4)): the share of the noncentral t beyond
+# the two critical values.
+power_two_groups <- function(d, n, alpha = 0.05) {
+  df <- 2 * n - 2
+  critical <- stats::qt(1 - alpha / 2, df)
+  centre <- d * sqrt(n / 2)
+  stats::pt(critical, df, ncp = centre, lower.tail = FALSE) + stats::pt(-critical, df, ncp = centre)
+}
+
+# The smallest n per group whose exact power (power_two_groups) reaches
+# `power`; the normal formula (9.2) gives the starting point.
+sample_size_two_groups <- function(d, power = 0.8, alpha = 0.05) {
+  guess <- 2 * (stats::qnorm(1 - alpha / 2) + stats::qnorm(power))^2 / d^2
+  n <- max(2, floor(guess) - 2)
+  while (power_two_groups(d, n, alpha) < power) n <- n + 1
+  n
+}
+
+
+# ---- built in 09_power_and_sample_size, section 5. More donors or more cells, on a budget ----
+# Cells per donor that make the variance of the mean smallest for a fixed
+# budget (eq. (9.7)).
+best_cells_per_donor <- function(var_between, var_within, cost_donor, cost_cell) {
+  sqrt(var_within / var_between * cost_donor / cost_cell)
+}
+
+
+# ---- built in 09_power_and_sample_size, section 6. Replicates or sequencing depth in RNA-seq ----
+# Approximate power to detect a fold change for a negative binomial gene
+# (eq. (9.8)): the log fold change over its standard error
+# sqrt((2 / n) (1 / mu + phi)), compared with the normal cut-off.
+rnaseq_power <- function(n_per_group, mean_count, dispersion, fold_change, alpha = 0.05) {
+  se <- sqrt(2 / n_per_group * (1 / mean_count + dispersion))
+  z <- stats::qnorm(1 - alpha / 2)
+  shift <- log(fold_change) / se
+  stats::pnorm(shift - z) + stats::pnorm(-shift - z)
+}
+
+# Replicates per group for the target power (eq. (9.9)), rounded up.
+rnaseq_sample_size <- function(mean_count, dispersion, fold_change, power = 0.8, alpha = 0.05) {
+  z_sum <- stats::qnorm(1 - alpha / 2) + stats::qnorm(power)
+  ceiling(2 * z_sum^2 * (1 / mean_count + dispersion) / log(fold_change)^2)
+}

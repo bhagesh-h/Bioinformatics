@@ -158,3 +158,37 @@ fisher_exact_2x2 <- function(table) {
   list(p = min(1, sum(probabilities[probabilities <= observed * (1 + 1e-7)])),
        possible = possible, probabilities = probabilities)
 }
+
+
+# ---- built in 08_multiple_testing, section 2. Error rates and the procedures ----
+# Benjamini-Hochberg adjusted p-values (eq. (8.7)); reject where <= alpha.
+bh_adjust <- function(pvalues) {
+  m <- length(pvalues)
+  sorting <- order(pvalues)
+  scaled <- pvalues[sorting] * m / seq_len(m)
+  adjusted <- numeric(m)
+  adjusted[sorting] <- pmin(rev(cummin(rev(scaled))), 1)
+  adjusted
+}
+
+# Holm step-down adjusted p-values (eq. (8.4)); controls the FWER.
+holm_adjust <- function(pvalues) {
+  m <- length(pvalues)
+  sorting <- order(pvalues)
+  scaled <- pvalues[sorting] * (m - seq_len(m) + 1)
+  adjusted <- numeric(m)
+  adjusted[sorting] <- pmin(cummax(scaled), 1)
+  adjusted
+}
+
+
+# ---- built in 08_multiple_testing, section 4. Storey's $\hat\pi_0$ and q-values ----
+# Storey's estimate of the fraction of true nulls (eq. (8.9)).
+storey_pi0 <- function(pvalues, lam = 0.5) {
+  min(1, mean(pvalues > lam) / (1 - lam))
+}
+
+# Storey q-values: pi0-hat times the BH-adjusted p-values (eq. (8.10)).
+qvalues <- function(pvalues, lam = 0.5) {
+  pmin(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)
+}

@@ -43,3 +43,64 @@ def design_rank(condition, batch):
     rank 2 means condition and batch cannot be told apart."""
     matrix = np.column_stack([np.ones(len(condition)), condition, batch])
     return matrix, int(np.linalg.matrix_rank(matrix))
+
+
+# ---- built in 09_power_and_sample_size, section 1. Power is a rate you can simulate ----
+def simulated_power(one_experiment, n_simulations, rng, alpha=0.05, **settings):
+    """Power by simulation (eq. (9.10)): the share of simulated experiments
+    whose p-value is below alpha.
+
+    one_experiment  a function one_experiment(rng, **settings) that simulates
+                    one dataset with the effect built in, analyses it and
+                    returns its p-value
+    settings        any named arguments for one_experiment (n=10, d=0.8, ...)
+    Returns the estimated power and its Monte Carlo standard error.
+    """
+    pvalues = np.array([one_experiment(rng, **settings) for _ in range(n_simulations)])
+    power = np.mean(pvalues < alpha)
+    return power, np.sqrt(power * (1 - power) / n_simulations)
+
+
+# ---- built in 09_power_and_sample_size, section 2. The same curve from a formula ----
+def power_two_groups(d, n, alpha=0.05):
+    """Power of a two-sided, two-sample t-test with n per group and true
+    standardised difference d (eq. (9.4)): the share of the noncentral t
+    beyond the two critical values."""
+    df = 2 * n - 2
+    critical = stats.t.ppf(1 - alpha / 2, df)
+    centre = d * np.sqrt(n / 2)
+    return stats.nct.sf(critical, df, centre) + stats.nct.cdf(-critical, df, centre)
+
+
+def sample_size_two_groups(d, power=0.8, alpha=0.05):
+    """The smallest n per group whose exact power (power_two_groups) reaches
+    `power`; the normal formula (9.2) gives the starting point."""
+    guess = 2 * (stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)) ** 2 / d ** 2
+    n = max(2, int(np.floor(guess)) - 2)
+    while power_two_groups(d, n, alpha) < power:
+        n += 1
+    return n
+
+
+# ---- built in 09_power_and_sample_size, section 5. More donors or more cells, on a budget ----
+def best_cells_per_donor(var_between, var_within, cost_donor, cost_cell):
+    """Cells per donor that make the variance of the mean smallest for a fixed
+    budget (eq. (9.7))."""
+    return np.sqrt(var_within / var_between * cost_donor / cost_cell)
+
+
+# ---- built in 09_power_and_sample_size, section 6. Replicates or sequencing depth in RNA-seq ----
+def rnaseq_power(n_per_group, mean_count, dispersion, fold_change, alpha=0.05):
+    """Approximate power to detect a fold change for a negative binomial gene
+    (eq. (9.8)): the log fold change over its standard error
+    sqrt((2 / n) (1 / mu + phi)), compared with the normal cut-off."""
+    se = np.sqrt(2 / n_per_group * (1 / mean_count + dispersion))
+    z = stats.norm.ppf(1 - alpha / 2)
+    shift = np.log(fold_change) / se
+    return stats.norm.cdf(shift - z) + stats.norm.cdf(-shift - z)
+
+
+def rnaseq_sample_size(mean_count, dispersion, fold_change, power=0.8, alpha=0.05):
+    """Replicates per group for the target power (eq. (9.9)), rounded up."""
+    z_sum = stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
+    return int(np.ceil(2 * z_sum ** 2 * (1 / mean_count + dispersion) / np.log(fold_change) ** 2))
