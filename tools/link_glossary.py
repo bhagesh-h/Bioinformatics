@@ -374,7 +374,8 @@ def modules_main(check):
     total = 0
     for path in sorted(glob.glob(os.path.join(ROOT, "statsPy", "*", "*.py")) +
                        glob.glob(os.path.join(ROOT, "statsR", "*", "*.R"))):
-        if "/renv/" in path or os.path.basename(path).startswith(("course", "_")):
+        if ("/renv/" in path or "/biostat/" in path
+                or os.path.basename(path).startswith(("course", "_"))):
             continue
         new, added = link_module(path, terms)
         total += len(added)

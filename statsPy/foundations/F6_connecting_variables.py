@@ -21,401 +21,573 @@
 #
 # **Next:** [Module 00 setup](../core/00_setup_and_environment.ipynb), then Topic 1.
 #
-# ## The last foundation
+# ## Where we are
 #
-# Most questions in biology are about how one [variable](../../../glossary.md#variable) depends on another: does
-# the drug lower the marker, does expression rise with age? Nearly every method
-# in this course is one equation (eq. (0.43)):
+# F1 to F5 looked at one variable at a time: a weight, a count, a difference
+# between two groups. Most questions in biology are about how one
+# [variable](../../../glossary.md#variable) depends on another. Does the drug
+# lower the marker? Does expression rise with age? Nearly every method in the
+# rest of the course is one equation (eq. (0.43)):
 #
 # $$Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \cdots + \beta_p X_p + \varepsilon$$
 #
-# where $Y$ is the [outcome](../../../glossary.md#outcome), $X_1, \dots, X_p$ the
-# [predictors](../../../glossary.md#predictor), $\beta_0$ the baseline (expected
-# $Y$ when every $X$ is 0), $\beta_j$ the change in expected $Y$ per unit of
-# $X_j$ with the others held fixed, and $\varepsilon$ what the predictors do not
-# explain. This module shows what "held fixed" does, and which variables should
-# and should not be put in.
+# where $Y$ is the [outcome](../../../glossary.md#outcome), $X_1, \dots, X_p$
+# the [predictors](../../../glossary.md#predictor), $\beta_0$ the baseline
+# (the expected $Y$ when every $X$ is 0), $\beta_j$ the change in expected $Y$
+# per unit of $X_j$ with the other predictors held fixed, and $\varepsilon$
+# what the predictors do not explain. This notebook shows what "held fixed"
+# does, and which variables should and should not be put in.
+#
+# On the code side, we meet our first large modelling package, statsmodels.
+# Fitting a [model](../../../glossary.md#model) there returns an **object**, exactly like the [distribution](../../../glossary.md#distribution)
+# objects of F3, and we first build the simplest fit ourselves so that the
+# package holds no mystery.
 #
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [linear regression](../../../glossary.md#linear-regression): slope, intercept, [residuals](../../../glossary.md#residual) | fitting a [model](../../../glossary.md#model) (`smf.ols("y ~ x", data)`) |
-# | a [t-test](../../../glossary.md#t-test) is a linear model | a formula like `y ~ group` |
-# | adjusting for a variable | reading [coefficients](../../../glossary.md#coefficient) (`fit.params`) |
-# | [confounders](../../../glossary.md#confounder), [mediators](../../../glossary.md#mediator), [colliders](../../../glossary.md#collider) | a [scatter plot](../../../glossary.md#scatter-plot) with a fitted line |
+# | [linear regression](../../../glossary.md#linear-regression): slope, intercept, [residuals](../../../glossary.md#residual) | least squares by hand, then `smf.ols("y ~ x", data).fit()` |
+# | a [t-test](../../../glossary.md#t-test) is a linear model | a model formula such as `"y ~ group"` |
+# | adjusting for a variable | a fitted model is an object: `.params`, `.bse`, `.pvalues` |
+# | [confounders](../../../glossary.md#confounder), [mediators](../../../glossary.md#mediator), [colliders](../../../glossary.md#collider), drawn as causal diagrams | a scatter-with-line function and a diagram function for the library |
 # | why [randomisation](../../../glossary.md#randomisation) beats any analysis | |
-#
-# **Where this fits.** F1-F5 dealt with one variable at a time. Biology is
-# about relationships: does expression change with dose, does a gene predict
-# survival? This module introduces [correlation](../../../glossary.md#correlation), regression and the roles a
-# third variable can play (confounder, mediator, collider), which the core
-# track, starting at Module 00, develops in full.
-#
+
+# %% [markdown]
 # ## 0. Setup
 #
-# **New code.** `statsmodels.formula.api` (as `smf`) fits models from formulas like `"y ~ x"`.
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
+# One new import. **statsmodels** fits statistical models;
+# `statsmodels.formula.api`, loaded as `smf`, fits them from formulas such as
+# `"weight ~ age"`.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-import statsmodels.formula.api as smf
+import sys
+import pathlib
 
-OUT = setup("F6_connecting_variables")
+course_root = pathlib.Path.cwd()
+while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, maths, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy.stats: distributions and tests
+import statsmodels.formula.api as smf    # statsmodels: fit models from formulas
+import course                            # course helpers: course.show(), course.check()
+from course import ___, exercise         # the blank and the problem wrapper
+from biostat import plots                # course library
+
+course.setup("F6_connecting_variables")
 rng = np.random.default_rng(5)
 
 # %% [markdown]
 # ## 1. Fitting a line
 #
-# With one predictor, $y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$. **Least
-# squares** chooses $\hat\beta_0, \hat\beta_1$ to make the sum of squared
-# residuals $\sum_i (y_i - \hat y_i)^2$ as small as possible, where
+# Start with one predictor: mouse weight against age,
+# $y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$. Which line fits best?
+# **[Least squares](../../../glossary.md#least-squares)** picks the
+# $\hat\beta_0, \hat\beta_1$ that make the sum of squared residuals
+# $\sum_i (y_i - \hat y_i)^2$ as small as possible, where
 # $\hat y_i = \hat\beta_0 + \hat\beta_1 x_i$ is the fitted value and
-# $y_i - \hat y_i$ the **residual** of point $i$.
+# $y_i - \hat y_i$ the **residual** of point $i$: how far it sits above or
+# below the line. For one predictor the answer has a closed form:
 #
-# **What this cell does.** Simulates 60 mice whose weight rises 0.6 g per week of
-# age (true $\beta_0 = 14$, $\beta_1 = 0.6$), fits the line and prints the
-# [estimates](../../../glossary.md#estimate) with their [standard errors](../../../glossary.md#standard-error), then draws the data, the line and the
-# residuals. **Output:** a table and a figure.
+# $$\hat\beta_1 = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x$$
 #
-# **New code.**
+# where $\bar x$ and $\bar y$ are the means. The slope is how $x$ and $y$
+# move together (their [covariance](../../../glossary.md#covariance)) divided
+# by how much $x$ moves on its own (its variance); the line always passes
+# through the point $(\bar x, \bar y)$.
 #
-# | Python | R | Meaning |
-# |---|---|---|
-# | `smf.ols("weight ~ age", data=d).fit()` | `lm(weight ~ age, data = d)` | fit weight = b0 + b1 * age by [least squares](../../../glossary.md#least-squares) |
-# | `fit.params`, `fit.bse` | `coef(summary(fit))` | estimates and their standard errors |
-# | `fit.fittedvalues` | `fitted(fit)` | the $\hat y_i$ |
+# Two library functions. `least_squares_line` is the formula above, typed
+# out. `scatter_with_line` draws points, a fitted line and, if asked, the
+# residuals as short vertical lines; it will draw every [scatter plot](../../../glossary.md#scatter-plot) with a
+# line in the course.
 
 # %%
-d = pd.DataFrame({"age": rng.uniform(4, 20, 60)})
-d["weight"] = 14 + 0.6 * d["age"] + rng.normal(0, 1.4, 60)
-fit = smf.ols("weight ~ age", data=d).fit()
-show_table(pd.DataFrame({"estimate": fit.params, "SE": fit.bse, "p": fit.pvalues}))
-fig, ax = plt.subplots()
-ax.vlines(d["age"], fit.fittedvalues, d["weight"], color=COLORS["orange"], lw=1, label="residuals")
-ax.scatter(d["age"], d["weight"], color=COLORS["blue"], s=18, zorder=3, label="mice")
-g = np.linspace(4, 20, 50)
-ax.plot(g, fit.params["Intercept"] + fit.params["age"] * g, color=COLORS["red"], lw=2,
-        label=f"fitted: {fit.params['Intercept']:.1f} + {fit.params['age']:.2f} x age")
-ax.set_xlabel("age (weeks)"); ax.set_ylabel("weight (g)"); ax.legend()
-ax.set_title("Least squares: the line with the smallest sum of squared residuals")
-show(fig, "regression")
+# Saved in the course library as biostat/models.py
+def least_squares_line(x, y):
+    """Intercept and slope of the least-squares line y = b0 + b1 * x."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    slope = np.sum((x - np.mean(x)) * (y - np.mean(y))) / np.sum((x - np.mean(x)) ** 2)
+    intercept = np.mean(y) - slope * np.mean(x)
+    return {"intercept": float(intercept), "slope": float(slope)}
+
+# %%
+# Saved in the course library as biostat/plots.py
+def scatter_with_line(ax, x, y, intercept, slope, residuals=False, color="#2166ac",
+                      line_label=None, title="", xlabel="x", ylabel="y"):
+    """Points, the line intercept + slope * x, and (optionally) the residuals."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    if residuals:
+        fitted = intercept + slope * x
+        ax.vlines(x, fitted, y, color="#e08214", linewidth=1, label="residuals")
+    ax.scatter(x, y, color=color, s=18, zorder=3)
+    x_grid = np.linspace(np.min(x), np.max(x), 50)
+    label = line_label or f"{intercept:.2f} + {slope:.2f} x"
+    ax.plot(x_grid, intercept + slope * x_grid, color="#b2182b", linewidth=2, label=label)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.legend(fontsize=8)
+    return ax
 
 # %% [markdown]
-# **What you see.** The estimates are close to the truth (14 and 0.6) and each
-# comes with an SE and a [p-value](../../../glossary.md#p-value). The slope reads "each extra week adds about 0.6
-# g on average". The orange lines are the residuals least squares makes small.
+# Sixty mice aged 4 to 20 weeks, with true intercept 14 g and true slope
+# 0.6 g per week. We fit the line by hand, then with statsmodels.
+#
+# | Python | Meaning |
+# |---|---|
+# | `smf.ols("weight ~ age", data=mice)` | describe the model: weight explained by age, using the columns of `mice`; "ols" is ordinary least squares |
+# | `.fit()` | fit it; returns a **results object** |
+# | `fit.params`, `fit.bse`, `fit.pvalues` | the [estimates](../../../glossary.md#estimate), their [standard errors](../../../glossary.md#standard-error), their p-values |
+# | `fit.fittedvalues` | the $\hat y_i$ |
+
+# %%
+age = rng.uniform(4, 20, 60)
+mice = pd.DataFrame({"age": age, "weight": 14 + 0.6 * age + rng.normal(0, 1.4, 60)})
+
+by_hand = least_squares_line(mice["age"], mice["weight"])
+fit = smf.ols("weight ~ age", data=mice).fit()
+
+print("by hand:    ", {name: round(value, 4) for name, value in by_hand.items()})
+print("statsmodels:", fit.params.round(4).to_dict())
+print("the fit is an object of class", type(fit).__name__)
+course.show_table(pd.DataFrame({"estimate": fit.params, "SE": fit.bse, "p": fit.pvalues}))
+
+fig, ax = plt.subplots()
+plots.scatter_with_line(ax, mice["age"], mice["weight"], by_hand["intercept"], by_hand["slope"],
+                        residuals=True, xlabel="age (weeks)", ylabel="weight (g)",
+                        title="Least squares: the line with the smallest sum of squared residuals")
+course.show(fig, "regression")
+
+# %% [markdown]
+# **What you see.** The hand formula and statsmodels give the same line,
+# close to the truth (14 and 0.6). statsmodels adds a standard error and a
+# [p-value](../../../glossary.md#p-value) for each [coefficient](../../../glossary.md#coefficient), using the
+# ideas of F4 and F5. The slope reads "each extra week adds about 0.6 g on
+# average". The orange lines are the residuals that least squares keeps
+# small.
+#
+# Like the F3 distributions, the fit is an object: its class bundles the
+# numbers (`params`, `bse`) with methods (`summary()`, `predict()`), and
+# every model in the course works this way.
 #
 # ## 2. A t-test is a linear model
 #
-# Code the group as $x = 0$ (control) or $x = 1$ (treated). Then $\beta_0$ is the
-# control [mean](../../../glossary.md#mean) and $\beta_1$ the difference between groups, so testing
-# $\beta_1 = 0$ *is* the two-sample t-test.
-#
-# **What this cell does.** Two groups of 10; runs a t-test and a regression on a
-# 0/1 variable. **Output:** both results side by side.
+# A straight line on a numeric predictor is one use of the model. The same
+# model compares groups. Code the group as $x = 0$ (control) or $x = 1$
+# (treated). Then $\beta_0$ is the control [mean](../../../glossary.md#mean)
+# and $\beta_1$ the difference between the groups, so testing $\beta_1 = 0$
+# *is* the two-sample t-test of F5. We check that claim directly.
 
 # %%
-g2 = pd.DataFrame({"treated": np.repeat([0, 1], 10)})
-g2["y"] = 10 + 2 * g2["treated"] + rng.normal(0, 2, 20)
-tt = st.ttest_ind(g2.y[g2.treated == 1], g2.y[g2.treated == 0])
-lm_fit = smf.ols("y ~ treated", data=g2).fit()
-show_table(pd.DataFrame({"method": ["t-test", "linear model"],
-                         "difference": [g2.y[g2.treated == 1].mean() - g2.y[g2.treated == 0].mean(), lm_fit.params["treated"]],
-                         "t": [tt.statistic, lm_fit.tvalues["treated"]],
-                         "p": [tt.pvalue, lm_fit.pvalues["treated"]]}), digits=4)
+groups = pd.DataFrame({"treated": np.repeat([0, 1], 10)})
+groups["y"] = 10 + 2 * groups["treated"] + rng.normal(0, 2, 20)
 
-# %% [markdown]
-# **What you see.** Identical difference, t and p. [ANOVA](../../../glossary.md#anova), [covariate](../../../glossary.md#covariate) adjustment
-# and limma are all this same model with more columns (Topic 11).
-#
-# %% [markdown]
-# **What this cell does.** Plots the 20 values against treatment (0 or 1) with
-# the fitted regression line through the two group means. **Output:** a
-# figure.
+treated_values = groups["y"][groups["treated"] == 1]
+control_values = groups["y"][groups["treated"] == 0]
+t_test = stats.ttest_ind(treated_values, control_values)
+group_fit = smf.ols("y ~ treated", data=groups).fit()
 
-# %%
+course.show_table(pd.DataFrame({
+    "method": ["t-test", "linear model"],
+    "difference": [np.mean(treated_values) - np.mean(control_values), group_fit.params["treated"]],
+    "t": [t_test.statistic, group_fit.tvalues["treated"]],
+    "p": [t_test.pvalue, group_fit.pvalues["treated"]],
+}), digits=4)
+
 fig, ax = plt.subplots(figsize=(5.5, 3.6))
-ax.scatter(g2.treated + rng.uniform(-0.05, 0.05, 20), g2.y, color=COLORS["blue"], s=20)
-b0_, b1_ = lm_fit.params["Intercept"], lm_fit.params["treated"]
-ax.plot([0, 1], [b0_, b0_ + b1_], color=COLORS["red"], lw=2, label=f"intercept {b0_:.2f} (control mean), slope {b1_:.2f}")
-ax.set_xticks([0, 1], ["control (0)", "treated (1)"]); ax.set_ylabel("y"); ax.legend(fontsize=8); ax.set_title("The t-test is a regression on a 0/1 variable")
-show(fig, "ttest_lm_f6")
+jittered = groups["treated"] + rng.uniform(-0.05, 0.05, 20)
+plots.scatter_with_line(ax, jittered, groups["y"], group_fit.params["Intercept"],
+                        group_fit.params["treated"],
+                        line_label=f"intercept {group_fit.params['Intercept']:.2f} (control mean), "
+                                   f"slope {group_fit.params['treated']:.2f}",
+                        title="The t-test is a regression on a 0/1 variable", xlabel="", ylabel="y")
+ax.set_xticks([0, 1], ["control (0)", "treated (1)"])
+course.show(fig, "ttest_lm_f6")
 
 # %% [markdown]
-# **What you see.** The intercept is the control mean and the slope is the
-# difference between the groups, so testing the slope is the same as the
-# t-test.
+# **What you see.** The difference, t and p are identical. The line joins
+# the two group means: its intercept is the control mean and its slope is the
+# difference. [ANOVA](../../../glossary.md#anova),
+# [covariate](../../../glossary.md#covariate) adjustment and limma are all
+# this same model with more columns (Topic 11).
 #
 # ## 3. What "adjusting for" does: confounding
 #
-# A **confounder** $C$ causes both the exposure $X$ and the outcome $Y$. If you
-# leave it out, its effect leaks into the coefficient of $X$ (eq. (0.41)):
+# Once the model has two predictors, each coefficient means "the effect of
+# this one, holding the other fixed". That is what "adjusting for" a variable
+# means, and it matters most when a third variable drives both the exposure
+# and the outcome.
+#
+# Such a variable is a **confounder**. If you leave it out, its effect leaks
+# into the coefficient of the exposure $X$ (eq. (0.41)):
 #
 # $$\hat\beta_{X,\ \text{unadjusted}} \approx \beta_X + \beta_C\,\gamma$$
 #
-# where $\beta_X$ is the true effect of $X$, $\beta_C$ the effect of $C$ on $Y$,
-# and $\gamma$ the slope of $C$ on $X$ (how much $C$ changes per unit of $X$).
-# The extra term is pure [bias](../../../glossary.md#bias).
+# where $\beta_X$ is the true effect of $X$, $\beta_C$ the effect of the
+# confounder $C$ on $Y$, and $\gamma$ the slope of $C$ on $X$ (how much $C$
+# changes per unit of $X$). The extra term is pure
+# [bias](../../../glossary.md#bias).
 #
-# **What this cell does.** Simulates 300 patients: sicker patients (severity)
-# get more drug and have higher marker values; the drug itself does **nothing**.
-# It fits the model without and with severity, and draws the data coloured by
-# severity. **Output:** a table and a figure.
+# The example: sicker patients get more drug and also have higher marker
+# values, and the drug itself does **nothing**. We fit the model without and
+# with severity. In a formula, `+` adds a predictor: `"marker ~ dose +
+# severity"`.
 
 # %%
-n = 300
-sev = rng.normal(0, 1, n)
-dose = sev + rng.normal(0, 0.7, n)            # sicker patients get more drug
-marker = 2 * sev + 0 * dose + rng.normal(0, 1, n)   # the drug does nothing
-cd = pd.DataFrame({"sev": sev, "dose": dose, "marker": marker})
-unadj = smf.ols("marker ~ dose", cd).fit(); adj = smf.ols("marker ~ dose + sev", cd).fit()
-show_table(pd.DataFrame({"model": ["marker ~ dose", "marker ~ dose + severity"],
-                         "dose coefficient": [unadj.params["dose"], adj.params["dose"]],
-                         "p": [unadj.pvalues["dose"], adj.pvalues["dose"]]}), digits=4)
+severity = rng.normal(0, 1, 300)
+dose = severity + rng.normal(0, 0.7, 300)                # sicker patients get more drug
+marker = 2 * severity + 0 * dose + rng.normal(0, 1, 300)  # the drug does nothing
+patients = pd.DataFrame({"severity": severity, "dose": dose, "marker": marker})
+
+unadjusted = smf.ols("marker ~ dose", data=patients).fit()
+adjusted = smf.ols("marker ~ dose + severity", data=patients).fit()
+course.show_table(pd.DataFrame({
+    "model": ["marker ~ dose", "marker ~ dose + severity"],
+    "dose coefficient": [unadjusted.params["dose"], adjusted.params["dose"]],
+    "p": [unadjusted.pvalues["dose"], adjusted.pvalues["dose"]],
+}), digits=4)
+
 fig, ax = plt.subplots()
-sc = ax.scatter(dose, marker, c=sev, cmap="coolwarm", s=12)
-gg = np.linspace(dose.min(), dose.max(), 20)
-ax.plot(gg, unadj.params["Intercept"] + unadj.params["dose"] * gg, color="black", lw=2,
-        label=f"ignoring severity: slope {unadj.params['dose']:.2f}")
-plt.colorbar(sc, ax=ax, label="severity")
-ax.set_xlabel("drug dose"); ax.set_ylabel("marker"); ax.legend(loc="upper left")
+points = ax.scatter(dose, marker, c=severity, cmap="coolwarm", s=12)
+plt.colorbar(points, ax=ax, label="severity")
+dose_grid = np.linspace(np.min(dose), np.max(dose), 20)
+ax.plot(dose_grid, unadjusted.params["Intercept"] + unadjusted.params["dose"] * dose_grid,
+        color="black", linewidth=2,
+        label=f"ignoring severity: slope {unadjusted.params['dose']:.2f}")
+ax.set_xlabel("drug dose")
+ax.set_ylabel("marker")
 ax.set_title("A drug that does nothing looks effective")
-show(fig, "confounding")
+ax.legend(loc="upper left")
+course.show(fig, "confounding")
 
 # %% [markdown]
-# **What you see.** Ignoring severity the drug "raises" the marker by about 1.4
-# per unit dose, with a tiny p-value. Adjusting for severity the coefficient drops
-# to about 0: the colours show why, since high-dose patients are the red, sick
-# ones. "Adjusting" compares patients *at the same severity*.
+# **What you see.** Ignoring severity, the drug "raises" the marker by about
+# 1.4 per unit of dose, with a tiny p-value. Adjusting for severity, the
+# coefficient drops to about 0. The colours show why: the high-dose patients
+# are the red, sick ones. "Adjusting" compares patients *at the same
+# severity*.
 #
 # ## 4. The four roles, and why "adjust for everything" is wrong
 #
+# Section 3 makes adjusting look like a safe habit. It is not. A third
+# variable $Z$ can play four roles, and the right decision depends on which.
+# The roles are easiest to see as **causal diagrams**: each variable is a
+# circle and each arrow says "this causes that".
+#
 # | Role of the third variable | Path | Adjust? |
 # |---|---|---|
-# | confounder $C$ | $X \leftarrow C \rightarrow Y$ | **yes**: removes bias |
-# | mediator $M$ | $X \rightarrow M \rightarrow Y$ | **no** (for the total effect): removes real signal |
-# | collider $S$ | $X \rightarrow S \leftarrow Y$ | **never**: creates bias |
-# | precision variable $P$ | $P \rightarrow Y$ only | yes: no bias, smaller SE |
+# | confounder $Z$ | $X \leftarrow Z \rightarrow Y$ | **yes**: removes bias |
+# | mediator $Z$ | $X \rightarrow Z \rightarrow Y$ | **no** (for the total effect): removes real signal |
+# | collider $Z$ | $X \rightarrow Z \leftarrow Y$ | **never**: creates bias |
+# | precision variable $Z$ | $Z \rightarrow Y$ only | yes: no bias, smaller SE |
 #
-# For a mediator, the total effect splits into a direct part and a part through
-# the mediator (eq. (0.42)):
+# For a mediator, the total effect splits into a direct part and a part that
+# goes through the mediator (eq. (0.42)):
 #
 # $$\text{total effect} = \beta_X + \alpha_M\,\beta_M$$
 #
-# where $\beta_X$ is the direct effect, $\alpha_M$ the effect of $X$ on $M$ and
-# $\beta_M$ the effect of $M$ on $Y$.
+# where $\beta_X$ is the direct effect, $\alpha_M$ the effect of $X$ on the
+# mediator and $\beta_M$ the effect of the mediator on $Y$.
 #
-# **What this cell does.** Simulates each structure with a true total effect of
-# $X$ on $Y$ of 1 (0 for the collider case) and fits $Y \sim X$ and
-# $Y \sim X + Z$. **Output:** a table and a bar chart of the estimates.
+# First, a library function that draws such a diagram. It takes a
+# dictionary of node positions and a list of arrows; Topics 1, 32 and 45 use
+# it again.
 
 # %%
-def estimates(structure, n=2000):
-    x = rng.normal(0, 1, n)
-    if structure == "confounder":
-        z = rng.normal(0, 1, n); x = x + z; y = 1 * x + 2 * z + rng.normal(0, 1, n); truth = 1
-    elif structure == "mediator":
-        z = x + rng.normal(0, 1, n); y = 0.5 * x + 0.5 * z + rng.normal(0, 1, n); truth = 1
-    elif structure == "collider":
-        y = rng.normal(0, 1, n); z = x + y + rng.normal(0, 0.5, n); truth = 0
-    else:  # precision variable
-        z = rng.normal(0, 1, n); y = 1 * x + 3 * z + rng.normal(0, 1, n); truth = 1
-    df = pd.DataFrame({"x": x, "y": y, "z": z})
-    return truth, smf.ols("y ~ x", df).fit(), smf.ols("y ~ x + z", df).fit()
+# Saved in the course library as biostat/plots.py
+def causal_diagram(ax, positions, arrows, highlight=None, title=""):
+    """Draw a causal diagram (a DAG): circles for variables, arrows for causes.
 
-rows = []
-for s_ in ["confounder", "mediator", "collider", "precision"]:
-    truth, m0, m1 = estimates(s_)
-    rows.append({"third variable is a": s_, "truth (total effect)": truth,
-                 "y ~ x": m0.params["x"], "y ~ x + z": m1.params["x"],
-                 "SE (y ~ x)": m0.bse["x"], "SE (y ~ x + z)": m1.bse["x"]})
-roles = pd.DataFrame(rows)
-show_table(roles)
-fig, ax = plt.subplots(figsize=(8, 3.6))
-xx = np.arange(4)
-ax.bar(xx - 0.2, roles["y ~ x"], 0.4, color=COLORS["grey"], label="y ~ x")
-ax.bar(xx + 0.2, roles["y ~ x + z"], 0.4, color=COLORS["blue"], label="y ~ x + z")
-ax.scatter(xx, roles["truth (total effect)"], color=COLORS["red"], marker="_", s=900, lw=3, zorder=3, label="truth")
-ax.set_xticks(xx, roles["third variable is a"]); ax.set_ylabel("estimated effect of x"); ax.legend()
-ax.set_title("Adjusting helps for a confounder, hurts for a mediator or collider")
-show(fig, "four_roles")
+    positions  {"X": (x, y), ...}: where each variable sits
+    arrows     [("X", "Y"), ...]: X causes Y
+    highlight  a variable to fill in orange (the one being discussed)
+    """
+    for start, end in arrows:
+        (x0, y0), (x1, y1) = positions[start], positions[end]
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                    arrowprops={"arrowstyle": "-|>", "color": "#333333", "linewidth": 1.5,
+                                "shrinkA": 16, "shrinkB": 16})
+    for name, (x, y) in positions.items():
+        face = "#fdb863" if name == highlight else "white"
+        ax.scatter(x, y, s=900, color=face, edgecolor="#333333", zorder=3)
+        ax.text(x, y, name, ha="center", va="center", fontsize=11, zorder=4)
+    ax.set_xlim(-0.5, 2.5)
+    ax.set_ylim(-0.6, 1.5)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(title)
+    return ax
 
 # %% [markdown]
-# **What you see.** Confounder: only the adjusted model is right. Mediator: the
-# adjusted model shows only the direct part (0.5), hiding half the effect.
-# Collider: $x$ has no effect, but adjusting creates a strongly negative one.
-# Precision variable: both are right, and the adjusted SE is much smaller. Which
-# variables to adjust for is decided by the **causal structure**, not by the
-# data (Topic 32).
+# Next, a simulator for the four roles. In each, $X$ has a total effect of 1
+# on $Y$ (0 in the collider case), and we fit $Y \sim X$ and $Y \sim X + Z$.
+# An `if` / `elif` / `else` chain picks the lines to run for each role.
+
+# %%
+ROLE_ARROWS = {"confounder": [("Z", "X"), ("Z", "Y"), ("X", "Y")],
+               "mediator": [("X", "Z"), ("Z", "Y"), ("X", "Y")],
+               "collider": [("X", "Z"), ("Y", "Z")],
+               "precision": [("Z", "Y"), ("X", "Y")]}
+ROLE_POSITIONS = {"X": (0, 0), "Y": (2, 0), "Z": (1, 1)}
+
+
+def simulate_third_variable(role, rng, n=2000):
+    """Data with a third variable Z in the given role, plus the true total effect."""
+    x = rng.normal(0, 1, n)
+    if role == "confounder":
+        z = rng.normal(0, 1, n)
+        x = x + z
+        y = 1 * x + 2 * z + rng.normal(0, 1, n)
+        truth = 1
+    elif role == "mediator":
+        z = x + rng.normal(0, 1, n)
+        y = 0.5 * x + 0.5 * z + rng.normal(0, 1, n)
+        truth = 1
+    elif role == "collider":
+        y = rng.normal(0, 1, n)
+        z = x + y + rng.normal(0, 0.5, n)
+        truth = 0
+    else:                                   # precision variable
+        z = rng.normal(0, 1, n)
+        y = 1 * x + 3 * z + rng.normal(0, 1, n)
+        truth = 1
+    return pd.DataFrame({"x": x, "y": y, "z": z}), truth
+
+
+rows = []
+for role in ROLE_ARROWS:
+    data, truth = simulate_third_variable(role, rng)
+    without_z = smf.ols("y ~ x", data=data).fit()
+    with_z = smf.ols("y ~ x + z", data=data).fit()
+    rows.append({"third variable is a": role, "truth (total effect)": truth,
+                 "y ~ x": without_z.params["x"], "y ~ x + z": with_z.params["x"],
+                 "SE (y ~ x)": without_z.bse["x"], "SE (y ~ x + z)": with_z.bse["x"]})
+roles = pd.DataFrame(rows)
+course.show_table(roles)
+
+# %%
+fig = plt.figure(figsize=(12, 5.2))
+for i, role in enumerate(ROLE_ARROWS):
+    ax = fig.add_subplot(2, 4, i + 1)
+    causal_diagram(ax, ROLE_POSITIONS, ROLE_ARROWS[role], highlight="Z", title=role)
+bars = fig.add_subplot(2, 1, 2)
+positions = np.arange(4)
+bars.bar(positions - 0.2, roles["y ~ x"], 0.4, color=plots.PALETTE["light"], label="y ~ x")
+bars.bar(positions + 0.2, roles["y ~ x + z"], 0.4, color=plots.PALETTE["blue"], label="y ~ x + z")
+bars.scatter(positions, roles["truth (total effect)"], color=plots.PALETTE["red"], marker="_",
+             s=900, linewidth=3, zorder=3, label="truth")
+bars.set_xticks(positions, roles["third variable is a"])
+bars.set_ylabel("estimated effect of x")
+bars.set_title("Adjusting helps for a confounder, hurts for a mediator or collider")
+bars.legend(fontsize=8)
+course.show(fig, "four_roles")
+
+# %% [markdown]
+# `fig.add_subplot(rows, columns, index)` adds one panel at a time, which
+# lets the diagrams sit in a row of four above one wide bar chart.
+#
+# **What you see.** Confounder: only the adjusted model is right. Mediator:
+# the adjusted model shows only the direct part (0.5) and hides half the
+# effect. Collider: $x$ has no effect at all, but adjusting creates a strongly
+# negative one. Precision variable: both are right, and the adjusted SE is
+# much smaller. Which variables to adjust for is decided by the **causal
+# diagram**, not by the data (Topic 32).
 #
 # ## 5. Why randomisation beats any analysis
 #
-# If the experimenter assigns treatment at random, no variable, measured or not,
-# can cause both treatment and outcome, so there is nothing to adjust for.
+# Section 4 assumed we had measured $Z$. What if the confounder is something
+# nobody measured? Then no amount of adjusting helps. The only fix is to
+# break the arrow from the confounder into the treatment. If the experimenter
+# assigns treatment at random (a coin flip), nothing, measured or not, can
+# cause both treatment and outcome.
 #
-# **What this cell does.** 2,000 simulated observational studies (treatment
-# depends on an *unmeasured* frailty) and 2,000 randomised ones, all with a true
-# effect of 1. **Output:** a [histogram](../../../glossary.md#histogram) of the estimates.
+# The function below runs one study either way. Treatment has a true effect
+# of 1. An unmeasured "frailty" raises the outcome and, in the observational
+# version, also makes treatment more likely.
 
 # %%
-obs_est, rand_est = [], []
-for _ in range(2000):
-    frail = rng.normal(0, 1, 100)
-    t_obs = (frail + rng.normal(0, 1, 100) > 0).astype(float)      # frail patients get treated more
-    t_rand = rng.integers(0, 2, 100).astype(float)                   # coin-flip assignment
-    for t_, store in [(t_obs, obs_est), (t_rand, rand_est)]:
-        y = 1 * t_ + 2 * frail + rng.normal(0, 1, 100)
-        store.append(y[t_ == 1].mean() - y[t_ == 0].mean())
+def one_study(randomised, rng, n=100):
+    """Estimated treatment effect (difference in means) in one study."""
+    frailty = rng.normal(0, 1, n)                                   # never measured
+    if randomised:
+        treated = rng.integers(0, 2, n).astype(float)               # coin-flip assignment
+    else:
+        treated = (frailty + rng.normal(0, 1, n) > 0).astype(float)  # frail patients treated more
+    outcome = 1 * treated + 2 * frailty + rng.normal(0, 1, n)
+    return np.mean(outcome[treated == 1]) - np.mean(outcome[treated == 0])
+
+
+observational = [one_study(False, rng) for _ in range(2000)]
+randomised = [one_study(True, rng) for _ in range(2000)]
+
 fig, ax = plt.subplots()
-ax.hist(obs_est, bins=50, color=COLORS["red"], alpha=0.6, label=f"observational: mean {np.mean(obs_est):.2f}")
-ax.hist(rand_est, bins=50, color=COLORS["blue"], alpha=0.6, label=f"randomised: mean {np.mean(rand_est):.2f}")
-ax.axvline(1, color="black", lw=2, label="truth = 1")
-ax.set_xlabel("estimated treatment effect"); ax.set_ylabel("studies"); ax.legend()
+ax.hist(observational, bins=50, color=plots.PALETTE["red"], alpha=0.6,
+        label=f"observational: mean {np.mean(observational):.2f}")
+ax.hist(randomised, bins=50, color=plots.PALETTE["blue"], alpha=0.6,
+        label=f"randomised: mean {np.mean(randomised):.2f}")
+ax.axvline(1, color="black", linewidth=2, label="truth = 1")
+ax.set_xlabel("estimated treatment effect")
+ax.set_ylabel("studies")
 ax.set_title("An unmeasured confounder biases every observational study")
-show(fig, "randomisation")
+ax.legend()
+course.show(fig, "randomisation")
 
 # %% [markdown]
 # **What you see.** The randomised studies centre on the truth; the
 # observational ones centre far away, and more data would only make them more
-# precisely wrong. No analysis can adjust for a confounder nobody measured;
-# randomisation removes it by design.
+# precisely wrong (F1, Problem 1). No analysis can adjust for a confounder
+# nobody measured; randomisation removes it by design.
 #
 # # Problems
 #
 # ## Problem 1: Correlation, slope and $R^2$ are different numbers
 #
-# Two datasets share a slope of 1 but differ in noise:
-#
-# **What this cell does.** Builds two datasets with the same $x$ values and
-# the same slope ($y = x + \text{noise}$) but noise SD 0.3 and 2.0, and plots
-# them side by side. **Output:** a two-panel figure.
+# Two datasets share a slope of 1 but differ in noise.
 
 # %%
-x1 = rng.normal(0, 1, 200)
-low = pd.DataFrame({"x": x1, "y": x1 + rng.normal(0, 0.3, 200)})
-high = pd.DataFrame({"x": x1, "y": x1 + rng.normal(0, 2.0, 200)})
-fig, ax = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
-for a, dd, t in zip(ax, [low, high], ["low noise", "high noise"]):
-    a.scatter(dd.x, dd.y, s=8, color=COLORS["blue"]); a.set_title(t); a.set_xlabel("x")
-ax[0].set_ylabel("y")
-show(fig, "noise_levels")
+x = rng.normal(0, 1, 200)
+low_noise = pd.DataFrame({"x": x, "y": x + rng.normal(0, 0.3, 200)})
+high_noise = pd.DataFrame({"x": x, "y": x + rng.normal(0, 2.0, 200)})
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
+for ax, data, name in zip(axes, [low_noise, high_noise], ["low noise", "high noise"]):
+    line = least_squares_line(data["x"], data["y"])
+    plots.scatter_with_line(ax, data["x"], data["y"], line["intercept"], line["slope"], title=name)
+course.show(fig, "noise_levels")
 
 # %% [markdown]
-# **Your task.** For each dataset report the fitted slope, the correlation $r$
-# and $R^2$ (the fraction of the [variance](../../../glossary.md#variance) of $y$ explained).
+# **Your task.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
+# $r$ and $R^2$ (the fraction of the [variance](../../../glossary.md#variance)
+# of $y$ that the line explains).
 #
-# **Hints.** `np.corrcoef(x, y)[0, 1]`; `fit.rsquared`.
+# **Hints.** `np.corrcoef(x, y)[0, 1]` is the correlation; a fitted model has
+# `.rsquared`.
 #
-# **What you should see.** Both slopes about 1; $r$ about 0.96 vs 0.45; $R^2 = r^2$.
+# **What you should see.** Both slopes about 1; $r$ about 0.96 versus 0.45;
+# and $R^2 = r^2$.
 
 # %%
 with exercise():
     rows = []
-    for name, dd in [("low noise", low), ("high noise", high)]:
-        f = smf.ols("y ~ x", dd).fit()
-        rows.append({"data": name, "slope": f.params["x"], "r": np.corrcoef(dd.x, ___)[0, 1], "R^2": ___})
-    show_table(pd.DataFrame(rows))
+    for name, data in [("low noise", low_noise), ("high noise", high_noise)]:
+        fitted = smf.ols("y ~ x", data=data).fit()
+        rows.append({"data": name, "slope": fitted.params["x"],
+                     "r": np.corrcoef(data["x"], ___)[0, 1], "R^2": ___})
+    course.show_table(pd.DataFrame(rows))
 ## SOLUTION (uncomment to check)
 # rows = []
-# for name, dd in [("low noise", low), ("high noise", high)]:
-#     f = smf.ols("y ~ x", dd).fit()
-#     rows.append({"data": name, "slope": f.params["x"], "r": np.corrcoef(dd.x, dd.y)[0, 1], "R^2": f.rsquared})
-# show_table(pd.DataFrame(rows))
+# for name, data in [("low noise", low_noise), ("high noise", high_noise)]:
+#     fitted = smf.ols("y ~ x", data=data).fit()
+#     rows.append({"data": name, "slope": fitted.params["x"],
+#                  "r": np.corrcoef(data["x"], data["y"])[0, 1], "R^2": fitted.rsquared})
+# course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** The slope measures *how much* $y$ changes per unit $x$; $r$
-# and $R^2$ measure *how tightly* the points follow the line. A strong effect can
-# have a low $r$ (noisy data), and a tiny effect a high $r$.
+# **Explanation.** The slope measures *how much* $y$ changes per unit of
+# $x$; $r$ and $R^2$ measure *how tightly* the points follow the line. A strong
+# effect can have a low $r$ (noisy data), and a tiny effect a high $r$.
 #
 # ## Problem 2: Simpson's paradox
 #
-# Three batches; within each batch $y$ *falls* with $x$, but the batches with
+# Three batches. Within each batch $y$ *falls* with $x$, but the batches with
 # high $x$ also have high $y$.
-#
-# **What this cell does.** Simulates three batches whose centres rise together
-# while, inside each batch, $y$ falls with $x$ (slope $-0.8$), and plots them
-# coloured by batch. **Output:** a figure.
 
 # %%
 parts = []
-for b, (cx, cy) in enumerate([(0, 0), (3, 4), (6, 8)]):
-    xb = rng.normal(cx, 0.8, 40)
-    parts.append(pd.DataFrame({"x": xb, "y": cy - 0.8 * (xb - cx) + rng.normal(0, 0.5, 40), "batch": f"b{b}"}))
-simp = pd.concat(parts, ignore_index=True)
+for batch, (centre_x, centre_y) in enumerate([(0, 0), (3, 4), (6, 8)]):
+    batch_x = rng.normal(centre_x, 0.8, 40)
+    batch_y = centre_y - 0.8 * (batch_x - centre_x) + rng.normal(0, 0.5, 40)
+    parts.append(pd.DataFrame({"x": batch_x, "y": batch_y, "batch": f"b{batch}"}))
+simpson = pd.concat(parts, ignore_index=True)
+
 fig, ax = plt.subplots()
-for (b, dd), c in zip(simp.groupby("batch"), ["blue", "orange", "green"]):
-    ax.scatter(dd.x, dd.y, s=12, color=COLORS[c], label=b)
-ax.set_xlabel("x"); ax.set_ylabel("y"); ax.legend(); ax.set_title("Three batches")
-show(fig, "simpson")
+for (batch, data), colour in zip(simpson.groupby("batch"), ["blue", "orange", "green"]):
+    ax.scatter(data["x"], data["y"], s=12, color=plots.PALETTE[colour], label=batch)
+ax.set_xlabel("x")
+ax.set_ylabel("y")
+ax.set_title("Three batches")
+ax.legend()
+course.show(fig, "simpson")
 
 # %% [markdown]
+# `pd.concat(list_of_tables)` stacks tables on top of each other.
+#
 # **Your task.** Fit $y \sim x$ and $y \sim x + \text{batch}$ and compare the
-# $x$ coefficients.
+# $x$ coefficients. A text column such as `batch` can go straight into a
+# formula; statsmodels turns it into one 0/1 column per batch (Topic 11).
 #
 # **What you should see.** About +1.2 without batch and about -0.8 with it.
 
 # %%
 with exercise():
-    f0 = smf.ols("y ~ x", simp).fit()
-    f1 = smf.ols(___, simp).fit()
-    print(f"ignoring batch: slope {f0.params['x']:+.2f};  within batch: slope {f1.params['x']:+.2f}")
+    ignoring_batch = smf.ols("y ~ x", data=simpson).fit()
+    within_batch = smf.ols(___, data=simpson).fit()
+    print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
+          f"within batch: slope {within_batch.params['x']:+.2f}")
 ## SOLUTION (uncomment to check)
-# f0 = smf.ols("y ~ x", simp).fit()
-# f1 = smf.ols("y ~ x + batch", simp).fit()
-# print(f"ignoring batch: slope {f0.params['x']:+.2f};  within batch: slope {f1.params['x']:+.2f}")
+# ignoring_batch = smf.ols("y ~ x", data=simpson).fit()
+# within_batch = smf.ols("y ~ x + batch", data=simpson).fit()
+# print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
+#       f"within batch: slope {within_batch.params['x']:+.2f}")
 
 # %% [markdown]
-# **Explanation.** The sign flips. Which answer is right depends on the question
-# and on whether batch is a confounder: if batch drives both $x$ and $y$, the
-# within-batch slope is the one to report (Topic 19).
+# **Explanation.** The sign flips. Which answer is right depends on the
+# question and on whether batch is a confounder: if batch drives both $x$ and
+# $y$, the within-batch slope is the one to report (Topic 19).
 #
 # ## Problem 3: Build a collider
 #
 # Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../glossary.md#sample) are kept
-# only if $x + y$ is large (for example, a quality filter that depends on both).
+# only if $x + y$ is large, for example by a quality filter that depends on
+# both.
 #
-# **Your task.** Simulate 5,000 samples, keep those with $x + y > 1$, and compare
-# the correlation of $x$ and $y$ before and after selection.
+# **Your task.** Simulate 5,000 samples, keep those with $x + y > 1$, and
+# compare the correlation of $x$ and $y$ before and after selection.
 #
 # **What you should see.** About 0 in all samples and clearly negative in the
 # kept ones.
 
 # %%
 with exercise():
-    xs = rng.normal(0, 1, 5000); ys = rng.normal(0, 1, 5000)
+    xs = rng.normal(0, 1, 5000)
+    ys = rng.normal(0, 1, 5000)
     keep = (xs + ys) > ___
     print(f"all samples: r = {np.corrcoef(xs, ys)[0, 1]:+.2f}")
-    print(f"kept samples: r = {np.corrcoef(xs[keep], ___)[0, 1]:+.2f}  ({keep.sum()} kept)")
+    print(f"kept samples: r = {np.corrcoef(xs[keep], ___)[0, 1]:+.2f}  ({np.sum(keep)} kept)")
 ## SOLUTION (uncomment to check)
-# xs = rng.normal(0, 1, 5000); ys = rng.normal(0, 1, 5000)
+# xs = rng.normal(0, 1, 5000)
+# ys = rng.normal(0, 1, 5000)
 # keep = (xs + ys) > 1
 # print(f"all samples: r = {np.corrcoef(xs, ys)[0, 1]:+.2f}")
-# print(f"kept samples: r = {np.corrcoef(xs[keep], ys[keep])[0, 1]:+.2f}  ({keep.sum()} kept)")
+# print(f"kept samples: r = {np.corrcoef(xs[keep], ys[keep])[0, 1]:+.2f}  ({np.sum(keep)} kept)")
 
 # %% [markdown]
-# **Explanation.** Among kept samples, a low $x$ must be compensated by a high
-# $y$ to pass the filter, so a negative association appears from nothing.
-# Selecting on (or adjusting for) a common effect creates bias (Topic 32).
+# **Explanation.** Among the kept samples, a low $x$ must be made up for by a
+# high $y$ to pass the filter, so a negative association appears from
+# nothing. Selecting on (or adjusting for) a common effect creates bias
+# (Topic 32).
 #
 # ## What to take away
 #
 # 1. Nearly every method is $Y = \beta_0 + \sum \beta_j X_j + \varepsilon$; a
 #    t-test is the one-predictor case.
 # 2. A coefficient is an effect **holding the other predictors fixed**.
-# 3. Adjust for **confounders**, not for **mediators** (total effect) and never
-#    for **colliders**; precision variables shrink the SE.
+# 3. Adjust for **confounders**, not for **mediators** (total effect) and
+#    never for **colliders**; precision variables shrink the SE. Draw the
+#    causal diagram first.
 # 4. Slope, $r$ and $R^2$ answer different questions.
 # 5. **Randomisation** removes confounding by design.
+# 6. In Python: a package such as statsmodels hands back result objects with
+#    attributes and methods, the same idea as our own classes.
 #
-# You have finished the foundations. Continue with
+# You have finished the foundations: variables, [probability](../../../glossary.md#probability), distributions,
+# standard errors, intervals and p-values, and models. In code you have met
+# names and types, functions, classes, and packages, and you have a library
+# of your own. Continue with
 # [Module 00](../core/00_setup_and_environment.ipynb) and then Topic 1.

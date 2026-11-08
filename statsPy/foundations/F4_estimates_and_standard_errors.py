@@ -15,376 +15,591 @@
 # %% [markdown]
 # # Foundations 4: Estimates, standard errors, and the central limit theorem
 #
-# **Curriculum link:** `stats.md` -> Part 0, §0.6, equations (0.12), (0.27)-(0.33)
-# ([0.6 Estimates, standard errors, and why averaging works](../../../stats.md#06-estimates-standard-errors-and-why-averaging-works))
-# **Assumes:** `F1`, `F2`, `F3`.
+# **Curriculum link:** `stats.md` -> Part 0, §0.6, equations (0.27)-(0.33)
+# ([0.6 Estimates, standard errors](../../../stats.md#06-estimates-standard-errors-and-why-averaging-works))
+# **Assumes:** `F1`-`F3`.
 #
 # **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.ipynb).
 #
-# ## The question this module answers
+# ## Where we are
 #
-# You computed an average. **How much should you trust it?** Imagine running the
-# whole experiment again: how different would the answer be? That spread is the
-# **[standard error](../../../glossary.md#standard-error)**, and it can be
-# estimated from the single [sample](../../../glossary.md#sample) you have.
+# F1 showed that a sample [mean](../../../glossary.md#mean) changes from experiment to experiment. F2 gave
+# the rule behind it, $\sigma/\sqrt{n}$. F3 named the shapes data come in.
+# Now we can ask the question every result in a paper should answer: **how
+# much should you trust this number?** If you ran the whole experiment again,
+# how different would the answer be? That spread is the
+# **[standard error](../../../glossary.md#standard-error)**. The surprise of
+# this notebook is that you can estimate it from the one
+# [sample](../../../glossary.md#sample) you have.
+#
+# On the code side, the last three notebooks quietly built a small library of
+# our own functions and classes. This notebook opens it up: what a **module**
+# and a **package** are, how `import` finds them, and how to add to them.
 #
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [estimator](../../../glossary.md#estimator) vs [estimate](../../../glossary.md#estimate) | a function you write yourself (`def f(x):`) |
-# | the [sampling distribution](../../../glossary.md#sampling-distribution) and the SE | many experiments at once with a matrix |
-# | SD vs SE vs 95% CI, and what an error bar shows | error bars (`ax.errorbar`) |
-# | the [central limit theorem](../../../glossary.md#central-limit-theorem) | skewness |
-# | [bootstrap](../../../glossary.md#bootstrap) SEs for [statistics](../../../glossary.md#statistic) with no formula | resampling (`rng.choice(x, n, replace=True)`) |
-#
-# **Where this fits.** With [distributions](../../../glossary.md#distribution) in hand (F3) we can ask how much an
-# estimate, such as a sample [mean](../../../glossary.md#mean), would change from one sample to the next:
-# its sampling distribution, summarised by the standard error. F5 turns
-# standard errors into [confidence intervals](../../../glossary.md#confidence-interval) and [p-values](../../../glossary.md#p-value).
-#
+# | [estimator](../../../glossary.md#estimator) vs [estimate](../../../glossary.md#estimate) | modules, packages and the three forms of `import` |
+# | the [sampling distribution](../../../glossary.md#sampling-distribution) and the SE | how Python finds files (`sys.path`); reading a docstring with `help` |
+# | SD vs SE vs 95% CI, and what an error bar shows | adding a child class to the library's `Distribution` |
+# | the [central limit theorem](../../../glossary.md#central-limit-theorem) | many experiments at once with a matrix |
+# | [bootstrap](../../../glossary.md#bootstrap) SEs for [statistics](../../../glossary.md#statistic) with no formula | passing a function as an argument |
+
+# %% [markdown]
 # ## 0. Setup
 #
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
+# The usual lines. This time the imports load four parts of the course
+# library at once; Section 1 explains what that line does.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+import sys
+import pathlib
 
-OUT = setup("F4_estimates_and_standard_errors")
+course_root = pathlib.Path.cwd()
+while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                  # numpy: arrays, maths, random numbers
+import pandas as pd                 # pandas: tables
+import matplotlib.pyplot as plt     # matplotlib: figures
+from scipy import stats             # scipy.stats: distributions and tests
+import course                       # course helpers: course.show(), course.check()
+from course import ___, exercise    # the blank and the problem wrapper
+from biostat import distributions, plots, simulate   # course library (Section 1)
+
+course.setup("F4_estimates_and_standard_errors")
 rng = np.random.default_rng(3)
-TRUE_MU, TRUE_SIGMA, N = 20.0, 4.0, 12
 
 # %% [markdown]
-# ## 1. Estimator vs estimate
+# ## 1. The course library: modules and packages
 #
-# An **estimator** is a recipe ("take the average of the sample"); an
-# **estimate** is the number it produced this time. Properties such as "unbiased"
-# or "has standard error $\sigma/\sqrt n$" belong to the **recipe**, i.e. to its
-# behaviour across all the experiments you might have run.
+# Before the statistics, a look at the tools we have been building.
 #
-# **What this cell does.** Draws one sample of 12 from a [population](../../../glossary.md#population) with
-# $\mu = 20$, $\sigma = 4$ and prints the estimate next to the truth.
+# A **module** is a Python file full of definitions. `biostat/plots.py` is a
+# module: it holds `PALETTE`, `hist_with_lines`, `pvalue_histogram` and
+# `qq_normal`. A **package** is a folder of modules with a file called
+# `__init__.py` in it, which tells Python "this folder is a package".
+# `statsPy/biostat/` is our package. numpy, pandas and scipy are packages too,
+# just much bigger ones written by other people.
+#
+# There are three common ways to import, and this course uses all three:
+#
+# | Form | Example | Then you write |
+# |---|---|---|
+# | `import package as nickname` | `import numpy as np` | `np.mean(x)` |
+# | `from package import module` | `from scipy import stats` | `stats.norm.cdf(1.96)` |
+# | `from package import module` | `from biostat import plots` | `plots.hist_with_lines(...)` |
+#
+# In every form the name in front of the dot tells you where a tool lives.
+# That is the point: when two packages have a function with the same name
+# (numpy and the statistics module of Python both have a `mean`), the prefix
+# says which one you are using.
+#
+# **How does Python find a package?** It looks through a list of folders
+# called `sys.path`. Installed packages such as numpy live in a folder that is
+# already on that list. Our package is not installed; it sits in the course
+# folder. That is what the first lines of every notebook do: walk up from the
+# current folder until they find the course folder (the one with `stats.md`),
+# then put `statsPy/` at the front of `sys.path` with `sys.path.insert(0,
+# ...)`. After that, `import course` finds `statsPy/course.py` and
+# `from biostat import plots` finds `statsPy/biostat/plots.py`.
+#
+# Let us look inside.
 
 # %%
-sample = rng.normal(TRUE_MU, TRUE_SIGMA, N)
+library_folder = course_root / "statsPy" / "biostat"
+for path in sorted(library_folder.glob("*.py")):
+    print(path.name)
+
+print()
+print("where Python looks first:", sys.path[0])
+print()
+help(plots.hist_with_lines)
+
+# %% [markdown]
+# **What you see.** One file per topic, and `help()` prints the docstring we
+# wrote in F2. That is why every function in the course has one.
+#
+# **Where the library files come from.** Each function is written and
+# explained in the notebook where it first matters. A cell whose first line
+# says `# Saved in the course library as biostat/<file>.py` holds only
+# definitions, and the course tool `tools/build_library.py` copies every such
+# cell into that file. You never edit the library by hand: change the notebook
+# and rebuild. The top of each library file names the notebook and section
+# each function came from.
+#
+# **Adding to the library.** A class from the library can be extended like
+# any other class. The central limit theorem in Section 6 needs two shapes
+# that F3 did not cover: the flat [uniform](../../../glossary.md#uniform-distribution)
+# and the skewed exponential (waiting times, such as time to the next cell
+# division). They become two new children of the library's
+# `distributions.Distribution`. The exponential with rate $\lambda$ has mean
+# $1/\lambda$, [variance](../../../glossary.md#variance) $1/\lambda^2$ and density $\lambda e^{-\lambda y}$;
+# the uniform on $[a, b]$ has mean $(a + b)/2$ and variance $(b - a)^2/12$.
+
+# %% [markdown]
+# Inside the library file, `Distribution` is defined a few lines above the new
+# classes. In this notebook it lives in the module we imported, as
+# `distributions.Distribution`. One line gives it its short name here, so the
+# class definitions below read exactly as they will in the library file.
+
+# %%
+Distribution = distributions.Distribution     # the parent class, from the library
+
+# %%
+# Saved in the course library as biostat/distributions.py
+class Uniform(Distribution):
+    """Every value between low and high equally likely (eq. (0.23))."""
+
+    def __init__(self, low, high):
+        self.low = low
+        self.high = high
+
+    def __repr__(self):
+        return f"Uniform(low={self.low}, high={self.high})"
+
+    def sample(self, n, rng):
+        return rng.uniform(self.low, self.high, n)
+
+    def formula(self, values):
+        values = np.asarray(values, dtype=float)
+        inside = (values >= self.low) & (values <= self.high)
+        return np.where(inside, 1 / (self.high - self.low), 0.0)
+
+    def mean(self):
+        return (self.low + self.high) / 2
+
+    def variance(self):
+        return (self.high - self.low) ** 2 / 12
+
+
+class Exponential(Distribution):
+    """Waiting times between independent events at `rate` per unit time."""
+
+    def __init__(self, rate):
+        self.rate = rate
+
+    def __repr__(self):
+        return f"Exponential(rate={self.rate})"
+
+    def sample(self, n, rng):
+        return rng.exponential(1 / self.rate, n)
+
+    def formula(self, values):
+        values = np.asarray(values, dtype=float)
+        return np.where(values >= 0, self.rate * np.exp(-self.rate * values), 0.0)
+
+    def mean(self):
+        return 1 / self.rate
+
+    def variance(self):
+        return 1 / self.rate ** 2
+
+# %%
+waiting = Exponential(rate=0.5)
+print(waiting, "mean", waiting.mean(), "SD", waiting.sd())
+course.show_table(waiting.compare_with_simulation(rng))
+
+# %% [markdown]
+# **What you see.** The new class works at once with the methods it
+# inherited: `sd()` and `compare_with_simulation()` were written in F3 for
+# every [distribution](../../../glossary.md#distribution), and they work for one invented today.
+#
+# ## 2. Estimator vs estimate
+#
+# Now the statistics. In every notebook so far we computed a sample mean and
+# compared it with the truth. Two words keep that comparison precise. An
+# **estimator** is a recipe ("take the average of the sample"). An
+# **estimate** is the number the recipe produced this time. Properties such
+# as "unbiased" or "has standard error $\sigma/\sqrt n$" belong to the
+# **recipe**: they describe how it behaves across all the experiments you
+# might have run.
+#
+# Our running example: a measurement with true mean $\mu = 20$ and SD
+# $\sigma = 4$, and an experiment that measures 12 mice. With the library,
+# the [population](../../../glossary.md#population) is one object.
+
+# %%
+population = distributions.Normal(20, 4)
+N = 12
+
+one_sample = population.sample(N, rng)
 print("estimator: take the average of the sample")
-print(f"estimate : {sample.mean():.3f}   (this sample)")
-print(f"truth mu : {TRUE_MU:.3f}   (unknown in real life)")
+print(f"estimate : {np.mean(one_sample):.3f}   (this sample)")
+print(f"truth mu : {population.mean():.3f}   (unknown in real life)")
 
-# %% [markdown]
-# **What this cell does.** Draws the one sample as dots with its mean (the
-# estimate) and the true $\mu$. **Output:** a figure.
-
-# %%
 fig, ax = plt.subplots(figsize=(7, 2))
-ax.plot(sample, np.zeros(len(sample)), "o", color=COLORS["blue"], alpha=0.6)
-ax.axvline(sample.mean(), color=COLORS["red"], lw=2, label=f"estimate (sample mean) {sample.mean():.2f}")
-ax.axvline(TRUE_MU, color="black", ls="--", label=f"truth mu {TRUE_MU:.2f}")
-ax.set_yticks([]); ax.set_xlabel("value"); ax.legend(fontsize=8, loc="upper left"); ax.set_title("The estimator is the rule; the estimate is its result")
-show(fig, "one_estimate")
+ax.plot(one_sample, np.zeros(N), "o", color=plots.PALETTE["blue"], alpha=0.6)
+ax.axvline(np.mean(one_sample), color=plots.PALETTE["red"], linewidth=2,
+           label=f"estimate (sample mean) {np.mean(one_sample):.2f}")
+ax.axvline(population.mean(), color="black", linestyle="--",
+           label=f"truth mu {population.mean():.2f}")
+ax.set_yticks([])
+ax.set_xlabel("value")
+ax.legend(fontsize=8, loc="upper left")
+ax.set_title("The estimator is the rule; the estimate is its result")
+course.show(fig, "one_estimate")
 
 # %% [markdown]
 # **What you see.** The red line (this sample's estimate) sits near, but not
-# on, the dashed truth. A different sample would put it somewhere else;
-# section 2 shows where it can land.
+# on, the dashed truth. A different sample would put it somewhere else. Where
+# can it land?
 #
-
-# %% [markdown]
-# ## 2. The sampling distribution; its spread is the standard error
+# ## 3. The sampling distribution; its spread is the standard error
 #
 # Repeat the experiment many times and the estimates form a distribution, the
 # **sampling distribution**. Its SD is the standard error. For a mean of $n$
-# independent values it follows from the [variance](../../../glossary.md#variance) rules of F2 (eqs.
+# independent values it follows from the variance rules of F2 (eqs.
 # (0.27)-(0.28)):
 #
 # $$\operatorname{Var}(\bar Y) = \frac{1}{n^2}\big(\sigma^2 + \dots + \sigma^2\big) = \frac{\sigma^2}{n}, \qquad \mathrm{SE}(\bar y) = \frac{\sigma}{\sqrt{n}}$$
 #
-# where $\bar Y$ is the sample mean as a random quantity, $\sigma$ the SD of one
-# observation and $n$ the sample size.
+# where $\bar Y$ is the sample mean as a random quantity, $\sigma$ the SD of
+# one observation and $n$ the sample size.
 #
-# **What this cell does.** Runs the 12-mouse experiment 50,000 times at once:
-# a matrix with 50,000 rows (experiments) and 12 columns (mice); the mean of each
-# row is one experiment's estimate. It compares their spread with
-# $\sigma/\sqrt{n}$ and plots the [histogram](../../../glossary.md#histogram).
-# **Output:** a table and a figure.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `rng.normal(mu, s, (50000, 12))` | `matrix(rnorm(50000 * 12, mu, s), ncol = 12)` | a matrix: 50,000 rows x 12 columns |
-# | `m.mean(axis=1)` | `rowMeans(m)` | the mean of each row |
+# To repeat an experiment 50,000 times quickly, we draw all the values at
+# once into a **matrix**: one row per experiment, one column per mouse. The
+# library function below does that for any distribution object; `np.mean(...,
+# axis=1)` then gives one mean per row. `.reshape(rows, columns)` turns a long
+# array into a matrix of that shape.
 
 # %%
-estimates = rng.normal(TRUE_MU, TRUE_SIGMA, (50_000, N)).mean(axis=1)
-true_se = TRUE_SIGMA / np.sqrt(N)
-show_table(pd.DataFrame({"quantity": ["centre of the 50,000 estimates", "SD of the estimates",
-                                      "sigma / sqrt(n)  (0.28)",
-                                      "fraction within 1 SE of mu", "fraction within 2 SE of mu"],
-                         "value": [estimates.mean(), estimates.std(), true_se,
-                                   np.mean(np.abs(estimates - TRUE_MU) < true_se),
-                                   np.mean(np.abs(estimates - TRUE_MU) < 2 * true_se)]}), digits=4)
+# Saved in the course library as biostat/simulate.py
+def many_samples(distribution, n, n_experiments, rng):
+    """Draw n values from `distribution`, n_experiments times.
+
+    Returns a matrix with one row per experiment and n columns, so
+    np.mean(result, axis=1) gives one estimate per experiment.
+    """
+    draws = distribution.sample(n * n_experiments, rng)
+    return np.asarray(draws).reshape(n_experiments, n)
+
+# %%
+experiments = many_samples(population, N, 50_000, rng)
+estimates = np.mean(experiments, axis=1)
+true_se = population.sd() / np.sqrt(N)
+
+course.show_table(pd.DataFrame({
+    "quantity": ["centre of the 50,000 estimates", "SD of the estimates",
+                 "sigma / sqrt(n)  (0.28)",
+                 "fraction within 1 SE of mu", "fraction within 2 SE of mu"],
+    "value": [np.mean(estimates), np.std(estimates), true_se,
+              np.mean(np.abs(estimates - 20) < true_se),
+              np.mean(np.abs(estimates - 20) < 2 * true_se)],
+}), digits=4)
+
 fig, ax = plt.subplots()
-ax.hist(estimates, bins=80, color=COLORS["blue"], alpha=0.7)
-ax.axvline(TRUE_MU, color=COLORS["red"], lw=2, label="truth mu")
-for s_ in (-1, 1):
-    ax.axvline(TRUE_MU + s_ * true_se, color="black", ls="--", lw=1)
-ax.text(TRUE_MU + true_se + 0.1, ax.get_ylim()[1] * 0.8, "mu +/- 1 SE", fontsize=9)
-ax.set_xlabel("sample mean of one experiment (n = 12)"); ax.set_ylabel("experiments")
-ax.set_title("The sampling distribution of the mean"); ax.legend(loc="upper left")
-show(fig, "sampling_distribution")
+plots.hist_with_lines(ax, estimates, bins=80,
+                      lines={"truth mu": 20, "mu - 1 SE": 20 - true_se, "mu + 1 SE": 20 + true_se},
+                      title="The sampling distribution of the mean",
+                      xlabel="sample mean of one experiment (n = 12)", ylabel="experiments")
+course.show(fig, "sampling_distribution")
 
 # %% [markdown]
-# **What you see.** The estimates centre on 20 (no [bias](../../../glossary.md#bias)) and their SD equals
-# $4/\sqrt{12} = 1.155$. About 68% land within 1 SE and 95% within 2 SE of the
-# truth. **The spread of this histogram is the standard error**; everything else
-# is machinery for estimating it without repeating the experiment.
+# **What you see.** The estimates centre on 20 (no [bias](../../../glossary.md#bias))
+# and their SD equals $4/\sqrt{12} = 1.155$. About 68% land within 1 SE and
+# 95% within 2 SE of the truth. **The spread of this [histogram](../../../glossary.md#histogram) is the
+# standard error.** Everything else in this notebook is about estimating it
+# without repeating the experiment.
 #
-# ## 3. SD, SE and confidence interval: three different error bars
+# ## 4. SD, SE and confidence interval: three different error bars
 #
-# The **SD** describes how much individual observations vary; the **SE**
-# describes how precisely you know the mean. The sample SD (eqs. (0.12)-(0.13))
-# and the estimated SE (eq. (0.29)) are
+# The SE and the SD are easy to confuse, and papers confuse them all the
+# time. The **SD** describes how much individual observations vary. The
+# **SE** describes how precisely you know the mean. Their estimates from one
+# sample are (eqs. (0.12)-(0.13) and (0.29)):
 #
 # $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mathrm{SE}}(\bar y) = \frac{s}{\sqrt n}$$
 #
-# where $y_i$ are the $n$ observations and $\bar y$ their mean (F4 problem 1
-# explains the $n - 1$). A 95% confidence interval (F5) is about
-# $\bar y \pm 2.26\,\widehat{\mathrm{SE}}$ for $n = 10$.
+# where $y_i$ are the $n$ observations and $\bar y$ their mean (Problem 1
+# explains the $n - 1$). A 95% [confidence interval](../../../glossary.md#confidence-interval) (F5) reaches about
+# $t_{0.975,\,n-1} \times \widehat{\mathrm{SE}}$ either side of the mean, where
+# $t_{0.975,\,n-1}$ is the t cut-off of F3 (2.26 for $n = 10$).
 #
-# **What this cell does.** Simulates one small experiment (10 control and 10
-# treated mice) and draws the same data four ways: the raw points, then bars with
-# SD, SE and 95% CI error bars.
-# **Output:** a four-panel figure.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `ax.bar(x, heights, yerr=e, capsize=5)` | `barplot(...)` then `arrows(x, lo, x, hi, angle = 90, code = 3)` | bars with error bars from `height - e` to `height + e` |
-# | `st.t.ppf(0.975, n - 1)` | `qt(0.975, n - 1)` | the t cut-off for a 95% interval (2.26 for n = 10) |
+# Two functions for the library. `describe_sample` computes all three numbers
+# for one group. `mean_with_error_bars` draws groups as raw points plus a mean
+# and an error bar, whichever kind you ask for. Showing the raw points next
+# to the bar is the modern advice (Weissgerber et al. 2015): a bar alone hides
+# how much data there is and what shape it has.
 
 # %%
-ctrl = rng.normal(22, 5, 10); trt = rng.normal(25, 3, 10)
-groups = {"control": ctrl, "treated": trt}
-means = [g.mean() for g in groups.values()]
-sds = [g.std(ddof=1) for g in groups.values()]
-ses = [s_ / np.sqrt(10) for s_ in sds]
-cis = [st.t.ppf(0.975, 9) * se_ for se_ in ses]
-fig, ax = plt.subplots(1, 4, figsize=(13, 3.4), sharey=True)
-for i, (name, g) in enumerate(groups.items()):
-    ax[0].plot(np.full(10, i) + rng.uniform(-0.1, 0.1, 10), g, "o", color=[COLORS["blue"], COLORS["red"]][i])
-ax[0].set_xticks([0, 1], list(groups)); ax[0].set_title("raw data"); ax[0].set_ylabel("measurement")
-for a, err, title in zip(ax[1:], [sds, ses, cis], ["mean +/- SD", "mean +/- SE", "mean +/- 95% CI"]):
-    a.bar([0, 1], means, yerr=err, capsize=6, color=[COLORS["blue"], COLORS["red"]], alpha=0.35)
-    for x_, m_, e_ in zip([0, 1], means, err):
-        a.text(x_, m_ + e_ + 0.5, f"+/-{e_:.1f}", ha="center", fontsize=9)
-    a.set_xticks([0, 1], list(groups)); a.set_title(title)
+# Saved in the course library as biostat/estimation.py
+def describe_sample(values, level=0.95):
+    """n, mean, SD, SE and the half-width of a t confidence interval."""
+    values = np.asarray(values, dtype=float)
+    n = len(values)
+    sd = np.std(values, ddof=1)
+    se = sd / np.sqrt(n)
+    t_cutoff = stats.t.ppf(1 - (1 - level) / 2, n - 1)
+    return {"n": n, "mean": np.mean(values), "sd": sd, "se": se, "ci_half_width": t_cutoff * se}
+
+# %%
+# Saved in the course library as biostat/plots.py
+def mean_with_error_bars(ax, groups, error="se", colors=None, title=None):
+    """Raw points for each group, plus its mean and an error bar.
+
+    groups  a dictionary {group name: array of values}
+    error   "sd", "se" or "ci" (95% t interval): what the bar shows
+    """
+    colors = colors or ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83"]
+    key = {"sd": "sd", "se": "se", "ci": "ci_half_width"}[error]
+    rng = np.random.default_rng(0)                       # fixed jitter, same picture each time
+    for i, (name, values) in enumerate(groups.items()):
+        summary = estimation.describe_sample(values)
+        colour = colors[i % len(colors)]
+        jitter = rng.uniform(-0.12, 0.12, len(values))
+        ax.plot(i + jitter, values, "o", color=colour, alpha=0.35)
+        ax.errorbar(i + 0.3, summary["mean"], yerr=summary[key], fmt="s", color=colour,
+                    capsize=6, markersize=7, linewidth=2)
+        ax.text(i + 0.38, summary["mean"], f"+/- {summary[key]:.1f}", va="center", fontsize=8)
+    ax.set_xticks(range(len(groups)), list(groups))
+    ax.set_xlim(-0.5, len(groups) - 0.2)
+    ax.set_title(title or {"sd": "mean +/- SD", "se": "mean +/- SE", "ci": "mean +/- 95% CI"}[error])
+    return ax
+
+# %% [markdown]
+# `mean_with_error_bars` belongs in `plots`, but it calls `describe_sample`,
+# which lives in `estimation`. A library file can use another one, just like a
+# notebook can: the library tool adds `from biostat import estimation` to the
+# top of `plots.py`, and here we import it before the first call.
+#
+# One small experiment, 10 control and 10 treated mice, drawn three ways:
+
+# %%
+from biostat import estimation
+
+groups = {"control": distributions.Normal(22, 5).sample(10, rng),
+          "treated": distributions.Normal(25, 3).sample(10, rng)}
+course.show_table(pd.DataFrame({name: estimation.describe_sample(values)
+                                for name, values in groups.items()}).T)
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), sharey=True)
+for ax, kind in zip(axes, ["sd", "se", "ci"]):
+    mean_with_error_bars(ax, groups, error=kind)
+axes[0].set_ylabel("measurement")
 fig.suptitle("The same data, three different error bars", y=1.03)
-show(fig, "error_bars")
+course.show(fig, "error_bars")
 
 # %% [markdown]
-# **What you see.** The same two groups look very different depending on the
-# bar. SD bars (panel 2) show how much individual mice vary: they overlap
-# heavily, because mice differ a lot. SE bars (panel 3) are $\sqrt{10} \approx 3.2$
-# times shorter because they describe the precision of the *mean*, which is why
-# they make differences look more convincing. The 95% CI bars (panel 4) are
-# about 2.3 SE wide on each side and are the ones that answer "how precisely do
-# we know each mean?". A caption must say which bar is shown, or the figure
-# cannot be read.
+# **What you see.** The same two groups look different depending on the bar.
+# SD bars show how much individual mice vary; they are long because mice
+# differ a lot. SE bars are $\sqrt{10} \approx 3.2$ times shorter, because
+# they describe the precision of the *mean*, which is why they make
+# differences look more convincing. The 95% CI bars are about 2.26 SE on each
+# side and answer "how precisely do we know each mean?". A caption must say
+# which bar is shown, or the figure cannot be read.
 #
-# **What this cell does.** Shows how SD and SE behave as $n$ grows: for each $n$
-# it simulates 4,000 experiments and averages their SD and computes the spread of
-# their means. **Output:** a table and a figure.
+# The SD and the SE also behave differently as the sample grows. The loop
+# below runs 4,000 experiments at each $n$ and records the average SD of the
+# data and the spread of the means.
 
 # %%
-ns = [5, 20, 100, 500]
 rows = []
-for n in ns:
-    m = rng.normal(TRUE_MU, TRUE_SIGMA, (4000, n))
-    rows.append({"n": n, "average SD of the data (s)": m.std(axis=1, ddof=1).mean(),
-                 "SE of the mean": m.mean(axis=1).std(), "sigma / sqrt(n)": TRUE_SIGMA / np.sqrt(n)})
-sdse = pd.DataFrame(rows)
-show_table(sdse)
+for n in [5, 20, 100, 500]:
+    matrix = many_samples(population, n, 4000, rng)
+    rows.append({"n": n,
+                 "average SD of the data (s)": np.mean(np.std(matrix, axis=1, ddof=1)),
+                 "SE of the mean": np.std(np.mean(matrix, axis=1)),
+                 "sigma / sqrt(n)": population.sd() / np.sqrt(n)})
+sd_versus_se = pd.DataFrame(rows)
+course.show_table(sd_versus_se)
+
 fig, ax = plt.subplots(figsize=(6.5, 3.5))
-ax.plot(ns, sdse["average SD of the data (s)"], "o-", color=COLORS["orange"], label="SD of the data")
-ax.plot(ns, sdse["SE of the mean"], "o-", color=COLORS["blue"], label="SE of the mean")
-ax.set_xscale("log"); ax.set_xlabel("n"); ax.set_ylabel("value"); ax.legend()
+ax.plot(sd_versus_se["n"], sd_versus_se["average SD of the data (s)"], "o-",
+        color=plots.PALETTE["orange"], label="SD of the data")
+ax.plot(sd_versus_se["n"], sd_versus_se["SE of the mean"], "o-",
+        color=plots.PALETTE["blue"], label="SE of the mean")
+ax.set_xscale("log")
+ax.set_xlabel("n")
+ax.set_ylabel("value")
 ax.set_title("SD stays at sigma = 4; SE shrinks as 1/sqrt(n)")
-show(fig, "sd_vs_se")
+ax.legend()
+course.show(fig, "sd_vs_se")
 
 # %% [markdown]
-# **What you see.** The SD column does not move: it estimates $\sigma = 4$, a
-# fact about mice that no amount of data changes. The SE column shrinks with
-# $\sqrt n$ because it describes your knowledge of the mean. Use the SD to
-# **describe** data and the SE (or a CI) to say how **precisely** you know
-# something.
+# **What you see.** The SD does not move: it estimates $\sigma = 4$, a fact
+# about mice that no amount of data changes. The SE shrinks with $\sqrt n$
+# because it describes your knowledge of the mean. Use the SD to **describe**
+# data and the SE (or a CI) to say how **precisely** you know something.
 #
-# ## 4. Estimating the SE from one sample
+# ## 5. Estimating the SE from one sample
 #
-# **What this cell does.** Six separate experiments of 12 mice; for each it
-# computes the mean, $s$, and $s/\sqrt{12}$, next to the true SE.
+# Section 3 found the SE by running 50,000 experiments, which no lab can do.
+# The formula $s/\sqrt{n}$ needs only one. Does it work? Six separate
+# experiments, each with its own estimate:
 
 # %%
 rows = []
-for trial in range(1, 7):
-    s_ = rng.normal(TRUE_MU, TRUE_SIGMA, N)
-    rows.append({"experiment": trial, "mean": s_.mean(), "s": s_.std(ddof=1),
-                 "estimated SE s/sqrt(n)": s_.std(ddof=1) / np.sqrt(N), "true SE": true_se})
-show_table(pd.DataFrame(rows))
+for experiment in range(1, 7):
+    summary = estimation.describe_sample(population.sample(N, rng))
+    rows.append({"experiment": experiment, "mean": summary["mean"], "s": summary["sd"],
+                 "estimated SE s/sqrt(n)": summary["se"], "true SE": true_se})
+se_table = pd.DataFrame(rows)
+course.show_table(se_table)
 
-# %% [markdown]
-# **What you see.** Each experiment's estimated SE is close to 1.155 without
-# repeating anything: the variability *within* one sample tells you how much the
-# estimate would vary *between* samples. This works because variances of
-# independent values add (F2). If the values are not independent, $s/\sqrt n$
-# estimates the wrong thing (problem 2).
-#
-# %% [markdown]
-# **What this cell does.** Plots the SE estimated from each of the six
-# experiments against the true SE. **Output:** a figure.
-
-# %%
-se_tab = pd.DataFrame(rows)
 fig, ax = plt.subplots(figsize=(6, 3.2))
-ax.plot(se_tab.experiment, se_tab["estimated SE s/sqrt(n)"], "o", color=COLORS["blue"], ms=9, label="s / sqrt(n) from one experiment")
-ax.axhline(true_se, color=COLORS["red"], ls="--", label="true SE"); ax.set_xlabel("experiment"); ax.set_ylabel("SE")
-ax.set_ylim(0, true_se * 1.8); ax.legend(fontsize=8); ax.set_title("One sample is enough to estimate the SE")
-show(fig, "se_estimates")
+ax.plot(se_table["experiment"], se_table["estimated SE s/sqrt(n)"], "o",
+        color=plots.PALETTE["blue"], markersize=9, label="s / sqrt(n) from one experiment")
+ax.axhline(true_se, color=plots.PALETTE["red"], linestyle="--", label="true SE")
+ax.set_xlabel("experiment")
+ax.set_ylabel("SE")
+ax.set_ylim(0, true_se * 1.8)
+ax.set_title("One sample is enough to estimate the SE")
+ax.legend(fontsize=8)
+course.show(fig, "se_estimates")
 
 # %% [markdown]
-# **What you see.** Each experiment's $s/\sqrt n$ lands close to the true SE
-# (dashed): you do not need to repeat an experiment to know roughly how
-# precise its mean is.
+# **What you see.** Each experiment's estimated SE lands close to 1.155
+# without repeating anything. The variation *within* one sample tells you how
+# much the estimate would vary *between* samples. This works because the
+# variances of independent values add (F2). If the values are not
+# independent, $s/\sqrt n$ estimates the wrong thing (Problem 2).
 #
-# ## 5. The central limit theorem
+# ## 6. The central limit theorem
 #
-# Whatever the shape of the data, the mean of $n$ independent values becomes
-# normal as $n$ grows (eqs. (0.30)-(0.31)):
+# Every sampling distribution so far has been a bell, even in F2 where the
+# data were skewed. That is not luck. Whatever the shape of the data, the mean
+# of $n$ independent values becomes normal as $n$ grows (eqs. (0.30)-(0.31)):
 #
 # $$\bar{Y}_n \longrightarrow \mu, \qquad \frac{\bar{Y} - \mu}{\sigma / \sqrt{n}} \ \xrightarrow{\ d\ }\ \mathcal{N}(0, 1)$$
 #
 # where the first is the [law of large numbers](../../../glossary.md#law-of-large-numbers)
-# (the mean settles on $\mu$) and the second the CLT ($\xrightarrow{d}$ means "its
-# distribution approaches"). The **[skewness](../../../glossary.md#skewness)**
-# $g = \frac{1}{n}\sum (y_i - \bar y)^3 / s^3$ measures asymmetry (0 =
-# symmetric).
+# (the mean settles on $\mu$) and the second the central limit theorem (CLT;
+# $\xrightarrow{d}$ means "its distribution approaches"). The
+# **[skewness](../../../glossary.md#skewness)**
+# $g = \frac{1}{n}\sum (y_i - \bar y)^3 / \hat\sigma^3$ measures asymmetry (0
+# for a symmetric shape), where $\hat\sigma$ divides by $n$.
 #
-# **What this cell does.** For four very different sources it averages $k$
-# values 30,000 times and reports the skewness of the averages; then it plots
-# standardised averages of a skewed (exponential) source against the normal
-# curve. **Output:** a table and a figure.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `st.skew(x)` | `mean((x - mean(x))^3) / sd(x)^3` | skewness |
-# | `def draw(k): ...` | `draw <- function(k) {...}` | define your own function |
+# We test the theorem on four very different sources, all distribution
+# objects: flat, skewed, coin flips (a [binomial](../../../glossary.md#binomial-distribution) with one trial), and very
+# skewed. For each, `skewness_of_averages` averages $k$ values 30,000 times
+# and returns the skewness of those averages.
 
 # %%
-sources = {"uniform (flat)": lambda k: rng.uniform(0, 1, (30_000, k)),
-           "exponential (skewed)": lambda k: rng.exponential(1, (30_000, k)),
-           "coin flips (0/1)": lambda k: rng.integers(0, 2, (30_000, k)).astype(float),
-           "log-normal (very skewed)": lambda k: rng.lognormal(0, 1.5, (30_000, k))}
+# Saved in the course library as biostat/estimation.py
+def skewness(values):
+    """Average cubed distance from the mean over the SD cubed (0 = symmetric)."""
+    values = np.asarray(values, dtype=float)
+    distance = values - np.mean(values)
+    return np.mean(distance ** 3) / np.mean(distance ** 2) ** 1.5
+
+# %%
+def skewness_of_averages(distribution, k, rng, n_experiments=30_000):
+    """Skewness of the means of k draws, over n_experiments experiments."""
+    averages = np.mean(many_samples(distribution, k, n_experiments, rng), axis=1)
+    return skewness(averages)
+
+
+sources = {"uniform (flat)": Uniform(0, 1),
+           "exponential (skewed)": Exponential(1),
+           "coin flips (0/1)": distributions.Binomial(1, 0.5),
+           "log-normal (very skewed)": distributions.LogNormal(1, 1.5)}
 ks = [1, 2, 5, 30, 200]
-show_table(pd.DataFrame({name: [st.skew(draw(k).mean(axis=1)) for k in ks] for name, draw in sources.items()},
-                        index=[f"n = {k}" for k in ks]), digits=2)
+clt_table = pd.DataFrame({name: [skewness_of_averages(model, k, rng) for k in ks]
+                          for name, model in sources.items()},
+                         index=[f"n = {k}" for k in ks])
+course.show_table(clt_table, digits=2)
+
+# %% [markdown]
+# Now the picture for the exponential source: averages of 1, 2 and 30
+# values, each rescaled to mean 0 and SD 1 so they share an axis, against the
+# [standard normal](../../../glossary.md#standard-normal-and-z-score) curve from the library class.
+
+# %%
+z_grid = np.linspace(-4, 4, 200)
 fig, ax = plt.subplots()
-g = np.linspace(-4, 4, 200)
-for k, c in [(1, "red"), (2, "orange"), (30, "blue")]:
-    v = rng.exponential(1, (40_000, k)).mean(axis=1)
-    ax.hist((v - v.mean()) / v.std(), bins=80, range=(-4, 4), density=True, alpha=0.45,
-            color=COLORS[c], label=f"average of {k}")
-ax.plot(g, st.norm.pdf(g), "k--", lw=1.5, label="normal curve")
-ax.set_xlabel("standardised average"); ax.set_ylabel("density"); ax.legend()
+for k, colour in [(1, "red"), (2, "orange"), (30, "blue")]:
+    averages = np.mean(many_samples(Exponential(1), k, 40_000, rng), axis=1)
+    standardised = (averages - np.mean(averages)) / np.std(averages)
+    ax.hist(standardised, bins=80, range=(-4, 4), density=True, alpha=0.45,
+            color=plots.PALETTE[colour], label=f"average of {k}")
+ax.plot(z_grid, distributions.Normal(0, 1).formula(z_grid), "k--", linewidth=1.5,
+        label="normal curve")
+ax.set_xlabel("standardised average")
+ax.set_ylabel("density")
 ax.set_title("Averages of a skewed (exponential) variable become normal")
-show(fig, "clt")
+ax.legend()
+course.show(fig, "clt")
 
 # %% [markdown]
-# **What you see.** Every column marches toward 0: flat, skewed and 0/1 data all
-# give bell-shaped averages. That is why methods built on the normal work far
-# more often than the data look normal: they need the *estimate* to be normal,
-# not the data. But the [log-normal](../../../glossary.md#log-normal-distribution) column is still skewed at $n = 30$: "$n = 30$
-# is enough" is folklore.
+# **What you see.** Every column heads towards 0 as $n$ grows (the very
+# skewed column jumps about, because one enormous draw can dominate a whole
+# average): flat, skewed and 0/1 data all give bell-shaped averages. That is why methods built
+# on the normal work far more often than the data look normal. They need the
+# *estimate* to be normal, not the data. But the
+# [log-normal](../../../glossary.md#log-normal-distribution) column is still
+# skewed at $n = 30$: "$n = 30$ is enough" is folklore.
 #
-# ## 6. Precision is expensive
+# ## 7. Precision is expensive
 #
-# Because $\mathrm{SE} = \sigma/\sqrt n$, halving the SE needs four times the
-# data. **What this cell does.** Tabulates the SE for $n$ = 10, 40, 160, 640.
+# The CLT tells us the shape of the sampling distribution; $\sigma/\sqrt{n}$
+# tells us its width. The square root has a price. Halving the SE needs four
+# times the data.
 
 # %%
-show_table(pd.DataFrame({"n": [10, 40, 160, 640], "SE = 4/sqrt(n)": [TRUE_SIGMA / np.sqrt(n) for n in [10, 40, 160, 640]]}))
+sizes = np.array([10, 40, 160, 640])
+course.show_table(pd.DataFrame({"n": sizes, "SE = 4/sqrt(n)": 4 / np.sqrt(sizes)}))
 
-# %% [markdown]
-# **What you see.** Each row costs 4 times the previous one and halves the SE.
-# **Better design beats more data**: pairing, blocking or a better assay reduce
-# $\sigma$ itself instead of fighting the square root (Topic 9).
-#
-# %% [markdown]
-# **What this cell does.** Plots the standard error $\sigma/\sqrt n$ against
-# $n$, marking the four sample sizes in the table. **Output:** a figure.
-
-# %%
-nn = np.linspace(5, 700, 200)
+n_grid = np.linspace(5, 700, 200)
 fig, ax = plt.subplots(figsize=(6.5, 3.4))
-ax.plot(nn, TRUE_SIGMA / np.sqrt(nn), color=COLORS["blue"])
-for n_ in [10, 40, 160, 640]:
-    ax.plot(n_, TRUE_SIGMA / np.sqrt(n_), "o", color=COLORS["red"]); ax.annotate(f"n = {n_}", (n_, TRUE_SIGMA / np.sqrt(n_)), (n_ + 15, TRUE_SIGMA / np.sqrt(n_) + 0.05), fontsize=8)
-ax.set_xlabel("sample size n"); ax.set_ylabel("SE of the mean"); ax.set_title("Each halving of the SE costs 4 times the samples")
-show(fig, "se_cost")
+ax.plot(n_grid, 4 / np.sqrt(n_grid), color=plots.PALETTE["blue"])
+for n in sizes:
+    ax.plot(n, 4 / np.sqrt(n), "o", color=plots.PALETTE["red"])
+    ax.annotate(f"n = {n}", (n, 4 / np.sqrt(n)), (n + 15, 4 / np.sqrt(n) + 0.05), fontsize=8)
+ax.set_xlabel("sample size n")
+ax.set_ylabel("SE of the mean")
+ax.set_title("Each halving of the SE costs 4 times the samples")
+course.show(fig, "se_cost")
 
 # %% [markdown]
 # **What you see.** The curve falls steeply at first and then flattens: going
 # from 10 to 40 samples halves the SE, but so does going from 160 to 640.
+# **Better design beats more data**: pairing, blocking or a better assay
+# shrink $\sigma$ itself instead of fighting the square root (Topic 9).
+#
+# F5 turns the SE into the two tools every paper uses: the confidence
+# interval and the [p-value](../../../glossary.md#p-value).
 #
 # # Problems
 #
 # ## Problem 1: Why divide by $n - 1$?
 #
-# The sample variance divides by $n - 1$. The reason: the deviations are
-# measured from $\bar y$, which is fitted to the same data and so sits closer to
-# the data than the true $\mu$ does.
+# The sample variance divides by $n - 1$, not $n$. The reason: the distances
+# are measured from $\bar y$, which is computed from the same data and so sits
+# closer to the data than the true $\mu$ does.
 #
 # **Your task.** For each $n$, simulate 100,000 samples from
 # $\mathcal{N}(20, 4^2)$ (true variance 16) and average the variance computed
 # both ways.
 #
-# **Hints.** `m.var(axis=1, ddof=0)`
-# divides by $n$; `ddof=1` divides by $n - 1$.
+# **Hints.** `np.var(matrix, axis=1, ddof=0)` divides by $n$; `ddof=1`
+# divides by $n - 1$.
 #
-# **What you should see.** Dividing by $n$ is too small by the factor $(n-1)/n$
-# (8 instead of 16 at $n = 2$); dividing by $n - 1$ is right at every $n$.
-#
-# **What this cell does.** For [intraclass correlations](../../../glossary.md#intraclass-correlation) $\rho$ = 0, 0.1, 0.3
-# and 0.6, simulates 4,000 studies of 5 [units](../../../glossary.md#unit) x 10 measurements and compares
-# the true SE of the mean, the naive $s/\sqrt{50}$ and eq. (0.33). **Fill
-# in:** the within-unit variance $1-\rho$ and the $\rho$ in the design effect.
-# **Output:** a table.
+# **What you should see.** Dividing by $n$ is too small by the factor
+# $(n-1)/n$ (8 instead of 16 at $n = 2$); dividing by $n - 1$ is right at every
+# $n$.
 
 # %%
 with exercise():
     rows = []
     for n in [2, 3, 5, 10, 50]:
-        m = rng.normal(TRUE_MU, TRUE_SIGMA, (100_000, n))
-        rows.append({"n": n, "divide by n": m.var(axis=1, ddof=___).mean(),
-                     "divide by n - 1": m.var(axis=1, ddof=___).mean(), "truth": 16.0})
-    show_table(pd.DataFrame(rows))
+        matrix = many_samples(population, n, 100_000, rng)
+        rows.append({"n": n,
+                     "divide by n": np.mean(np.var(matrix, axis=1, ddof=___)),
+                     "divide by n - 1": np.mean(np.var(matrix, axis=1, ddof=___)),
+                     "truth": 16.0})
+    course.show_table(pd.DataFrame(rows))
 ## SOLUTION (uncomment to check)
 # rows = []
 # for n in [2, 3, 5, 10, 50]:
-#     m = rng.normal(TRUE_MU, TRUE_SIGMA, (100_000, n))
-#     rows.append({"n": n, "divide by n": m.var(axis=1, ddof=0).mean(),
-#                  "divide by n - 1": m.var(axis=1, ddof=1).mean(), "truth": 16.0})
-# show_table(pd.DataFrame(rows))
+#     matrix = many_samples(population, n, 100_000, rng)
+#     rows.append({"n": n,
+#                  "divide by n": np.mean(np.var(matrix, axis=1, ddof=0)),
+#                  "divide by n - 1": np.mean(np.var(matrix, axis=1, ddof=1)),
+#                  "truth": 16.0})
+# course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
 # **Explanation.** Measuring distances from $\bar y$ uses up one piece of
@@ -394,117 +609,146 @@ with exercise():
 #
 # ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
 #
-# **Your task.** 50 measurements come as 5 units x 10 sub-samples. Vary the intraclass correlation
-# $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with the
-# formula (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
+# Section 5 relied on independence. The library's `simulate.clustered_sample`
+# (F2) makes data without it.
 #
-# **Hints.** With total variance 1, the unit effect has SD $\sqrt\rho$ and the
-# within-unit noise SD $\sqrt{1 - \rho}$.
+# **Your task.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
+# [intraclass correlation](../../../glossary.md#intraclass-correlation)
+# $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with eq.
+# (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 #
-# **What you should see.** At $\rho = 0$ all agree; at $\rho = 0.6$ the naive
-# value is about 2.5 times too small.
+# **Hints.** With total variance 1, the between-unit SD is $\sqrt\rho$ and
+# the within-unit SD is $\sqrt{1 - \rho}$.
 #
-# **What this cell does.** For intraclass correlations $\rho$ = 0, 0.1, 0.3
-# and 0.6, simulates 4,000 studies of 5 units x 10 measurements and compares
-# the true SE of the mean, the naive $s/\sqrt{50}$ and eq. (0.33). **Fill
-# in:** the within-unit variance $1-\rho$ and the $\rho$ in the design effect.
-# **Output:** a table.
+# **What you should see.** At $\rho = 0$ all three agree; at $\rho = 0.6$ the
+# naive value is about 2.5 times too small.
 
 # %%
 with exercise():
     rows = []
     for rho in [0.0, 0.1, 0.3, 0.6]:
-        means, naive = [], []
-        for _ in range(4000):
-            unit = rng.normal(0, np.sqrt(rho), 5)
-            y = np.repeat(unit, 10) + rng.normal(0, np.sqrt(___), 50)
-            means.append(y.mean()); naive.append(y.std(ddof=1) / np.sqrt(50))
+        means = np.zeros(4000)
+        naive = np.zeros(4000)
+        for r in range(4000):
+            values, _ = simulate.clustered_sample(5, 10, np.sqrt(rho), np.sqrt(___), rng)
+            means[r] = np.mean(values)
+            naive[r] = np.std(values, ddof=1) / np.sqrt(50)
         rows.append({"rho": rho, "true SE": np.std(means), "s/sqrt(50)": np.mean(naive),
                      "eq. (0.33)": np.sqrt((1 + (10 - 1) * ___) / 50)})
-    show_table(pd.DataFrame(rows))
+    course.show_table(pd.DataFrame(rows))
 ## SOLUTION (uncomment to check)
 # rows = []
 # for rho in [0.0, 0.1, 0.3, 0.6]:
-#     means, naive = [], []
-#     for _ in range(4000):
-#         unit = rng.normal(0, np.sqrt(rho), 5)
-#         y = np.repeat(unit, 10) + rng.normal(0, np.sqrt(1 - rho), 50)
-#         means.append(y.mean()); naive.append(y.std(ddof=1) / np.sqrt(50))
+#     means = np.zeros(4000)
+#     naive = np.zeros(4000)
+#     for r in range(4000):
+#         values, _ = simulate.clustered_sample(5, 10, np.sqrt(rho), np.sqrt(1 - rho), rng)
+#         means[r] = np.mean(values)
+#         naive[r] = np.std(values, ddof=1) / np.sqrt(50)
 #     rows.append({"rho": rho, "true SE": np.std(means), "s/sqrt(50)": np.mean(naive),
 #                  "eq. (0.33)": np.sqrt((1 + (10 - 1) * rho) / 50)})
-# show_table(pd.DataFrame(rows))
+# course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units the
-# data carry far less information. Eq. (0.33) gets it right because it includes
-# the [design effect](../../../glossary.md#design-effect) $1 + (m - 1)\rho$.
+# **Explanation.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
+# the data carry far less information. Eq. (0.33) gets it right because it
+# includes the [design effect](../../../glossary.md#design-effect)
+# $1 + (m - 1)\rho$.
 #
 # ## Problem 3: A standard error with no formula: the bootstrap
 #
-# $s/\sqrt n$ is the SE of a *mean*. The [median](../../../glossary.md#median) has no simple formula. The
-# **bootstrap** estimates any SE by resampling your own data *with replacement*
-# many times and taking the SD of the statistic across resamples. Here is the one
-# skewed sample we have:
+# $s/\sqrt n$ is the SE of a *mean*. The [median](../../../glossary.md#median)
+# has no simple formula. The **bootstrap** estimates any SE by resampling
+# your own data *with replacement* many times and taking the SD of the
+# statistic across the resamples.
 #
-# **What this cell does.** Draws one sample of 60 values from a skewed (log-
-# normal) distribution, the only data the bootstrap below is allowed to see,
-# and marks its median. **Output:** a figure.
+# The function below takes the statistic as an argument. In Python a
+# function is a value like any other, so you can pass `np.mean` or
+# `np.median` in (without brackets: you pass the function, not its result).
+# It goes into the library because Topic 5 and many later modules use it.
 
 # %%
-data = rng.lognormal(3, 0.8, 60)
-fig, ax = plt.subplots(figsize=(7, 3))
-ax.hist(data, bins=20, color=COLORS["purple"])
-ax.axvline(np.median(data), color=COLORS["orange"], lw=2, label=f"median {np.median(data):.1f}")
-ax.set_xlabel("value"); ax.legend(); ax.set_title("One sample of 60 skewed values")
-show(fig, "bootstrap_data")
+# Saved in the course library as biostat/estimation.py
+def bootstrap_se(values, statistic, rng, n_resamples=4000):
+    """Bootstrap standard error of `statistic` (a function such as np.median).
+
+    Draws n_resamples resamples of `values` with replacement, applies the
+    statistic to each, and returns the SD of the results. Resample the
+    independent units (mice, donors), never sub-samples such as cells.
+    """
+    values = np.asarray(values)
+    results = np.zeros(n_resamples)
+    for b in range(n_resamples):
+        resample = rng.choice(values, len(values), replace=True)
+        results[b] = statistic(resample)
+    return np.std(results)
 
 # %% [markdown]
-# **Your task.** Write a function that returns the bootstrap SE of any statistic,
-# apply it to the mean and the median, and compare with the true SEs (from
-# repeating the whole experiment, which only a simulation can do).
+# Here is the one skewed sample we have.
+
+# %%
+skewed_population = distributions.LogNormal(median=np.exp(3), sigma_log=0.8)
+data = skewed_population.sample(60, rng)
+
+fig, ax = plt.subplots(figsize=(7, 3))
+plots.hist_with_lines(ax, data, bins=20, color=plots.PALETTE["purple"],
+                      lines={f"median {np.median(data):.1f}": np.median(data)},
+                      title="One sample of 60 skewed values", xlabel="value")
+course.show(fig, "bootstrap_data")
+
+# %% [markdown]
+# **Your task.** Apply `bootstrap_se` to the mean and the median, and compare
+# with the true SEs (from repeating the whole experiment, which only a
+# simulation can do).
 #
-# **Hints.** One resample: `rng.choice(x, len(x), replace=True)`.
+# **Hint.** Pass the function itself: `bootstrap_se(data, np.median, rng)`.
 #
 # **What you should see.** For the mean, the bootstrap SE is close to
 # $s/\sqrt{60}$ and to the truth; for the median, the bootstrap is close to the
 # truth although no formula exists.
 
 # %%
-def bootstrap_se(x, statistic, B=4000):
-    """SD of `statistic` over B resamples of x drawn with replacement."""
-    return np.std([statistic(rng.choice(x, len(x), replace=True)) for _ in range(B)])
-
 with exercise():
-    truth_mean = np.std([np.mean(rng.lognormal(3, 0.8, 60)) for _ in range(4000)])
-    truth_median = np.std([np.median(rng.lognormal(3, 0.8, 60)) for _ in range(4000)])
-    show_table(pd.DataFrame({"statistic": ["mean", "median"],
-                             "formula SE": [data.std(ddof=1) / np.sqrt(60), np.nan],
-                             "bootstrap SE": [bootstrap_se(data, np.mean), bootstrap_se(data, ___)],
-                             "true SE": [truth_mean, ___]}))
+    repeats = many_samples(skewed_population, 60, 4000, rng)
+    truth_mean = np.std(np.mean(repeats, axis=1))
+    truth_median = np.std(np.median(repeats, axis=1))
+    course.show_table(pd.DataFrame({
+        "statistic": ["mean", "median"],
+        "formula SE": [np.std(data, ddof=1) / np.sqrt(60), np.nan],
+        "bootstrap SE": [bootstrap_se(data, np.mean, rng), bootstrap_se(data, ___, rng)],
+        "true SE": [truth_mean, ___],
+    }))
 ## SOLUTION (uncomment to check)
-# truth_mean = np.std([np.mean(rng.lognormal(3, 0.8, 60)) for _ in range(4000)])
-# truth_median = np.std([np.median(rng.lognormal(3, 0.8, 60)) for _ in range(4000)])
-# show_table(pd.DataFrame({"statistic": ["mean", "median"],
-#                          "formula SE": [data.std(ddof=1) / np.sqrt(60), np.nan],
-#                          "bootstrap SE": [bootstrap_se(data, np.mean), bootstrap_se(data, np.median)],
-#                          "true SE": [truth_mean, truth_median]}))
+# repeats = many_samples(skewed_population, 60, 4000, rng)
+# truth_mean = np.std(np.mean(repeats, axis=1))
+# truth_median = np.std(np.median(repeats, axis=1))
+# course.show_table(pd.DataFrame({
+#     "statistic": ["mean", "median"],
+#     "formula SE": [np.std(data, ddof=1) / np.sqrt(60), np.nan],
+#     "bootstrap SE": [bootstrap_se(data, np.mean, rng), bootstrap_se(data, np.median, rng)],
+#     "true SE": [truth_mean, truth_median],
+# }))
 
 # %% [markdown]
 # **Explanation.** Resampling the data mimics drawing new samples from the
-# population, because the sample is our best picture of the population. It works
-# for any statistic, but it inherits every flaw of the sample: resample the
-# **independent units** ([donors](../../../glossary.md#donor), not cells), or the bootstrap repeats the
+# population, because the sample is our best picture of the population. It
+# works for any statistic, but it inherits every flaw of the sample: resample
+# the **independent units** ([donors](../../../glossary.md#donor), not
+# cells), or the bootstrap repeats the
 # [pseudoreplication](../../../glossary.md#pseudoreplication) error (Topic 5).
 #
 # ## What to take away
 #
 # 1. Properties belong to the **estimator** (the recipe), not the estimate.
 # 2. The **standard error** is the spread of an estimate across repeat
-#    experiments, estimable from one sample as $s/\sqrt n$.
-# 3. **SD describes data; SE (and CI) describe your knowledge.** An error bar is
-#    uninterpretable unless the caption says which.
+#    experiments, and one sample estimates it as $s/\sqrt n$.
+# 3. **SD describes data; SE (and CI) describe your knowledge.** Show the raw
+#    points, and say which bar you drew.
 # 4. The **CLT** makes averages normal, but not instantly.
 # 5. Precision costs $n$ squared; better design beats more samples.
 # 6. All of it rests on **[independence](../../../glossary.md#independence-of-observations)**.
+# 7. In Python: a module is a file of definitions, a package a folder of
+#    modules; `import` finds them through `sys.path`, and the prefix before
+#    the dot always tells you where a tool lives.
 #
 # **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.ipynb).

@@ -1,31 +1,28 @@
-"""Helpers shared by every Python module and notebook in this course.
+"""Small helpers that every Python notebook in this course uses.
 
-Each module starts with the same three lines:
+A notebook loads this file with `import course` and then calls the helpers by
+their full name, so you can always see where a function comes from:
 
-    import sys, pathlib
-    ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-                if (p / "stats.md").exists())
-    sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+    course.setup("F1_variables_populations_samples")   # make the results folder
+    course.show(fig, "population")                     # show a figure and save it
+    course.show_table(table)                           # show a table
+    course.check(my_answer, 42)                        # check a problem answer
 
-The first two lines find the top folder of the repository (the one that holds
-stats.md) from wherever the file is run; the third makes this file importable
-and loads the names listed in __all__ below.
+Two names are imported on their own, because the problems use them bare:
 
-What you get
-------------
-setup(name)          create results/python/<name>/ and remember it; returns the path
-show(fig, name)      in a notebook: draw the figure right there, below the cell.
-                     Always: save a copy to results/python/<name>/<figure name>.png
-show_table(df)       a table: rendered in a notebook, printed as text otherwise
-___                  a blank for you to fill in (three underscores)
-exercise()           wraps a problem cell so an unfilled blank prints a hint
-                     instead of stopping the whole notebook
-check(got, want)     compares your answer with the expected value
-np, pd, plt, st      numpy, pandas, matplotlib.pyplot, scipy.stats
-COLORS               the course palette: blue data, red truth, grey background
+    from course import ___, exercise
 
-Plots, tables and blanks behave the same whether the file is run as a script
-(python F1_....py) or as a notebook; only the place the figure appears differs.
+    ___          a blank for you to fill in (three underscores)
+    exercise()   wraps a problem: if a ___ is still there you get a short
+                 reminder instead of an error that stops the notebook
+
+Everything else (numpy, pandas, matplotlib, scipy) each notebook imports
+itself, at the top, so every package call is written with its package name:
+np.mean(...), pd.DataFrame(...), plt.subplots(...), stats.norm.cdf(...).
+
+The functions the course builds and reuses (sampling, plots, tests, models)
+are not here: they live in the course library, statsPy/biostat/, and are
+loaded with `from biostat import plots` and so on (see Foundations 4).
 """
 import os
 import pathlib
@@ -33,10 +30,6 @@ import pathlib
 import numpy as np
 import pandas as pd
 import matplotlib
-
-__all__ = ["np", "pd", "plt", "st", "setup", "show", "show_table", "___",
-           "exercise", "check", "BlankNotFilled", "IN_NOTEBOOK", "ROOT", "OUT",
-           "COLORS"]
 
 
 def _in_notebook():
@@ -59,15 +52,11 @@ else:
     matplotlib.use("Agg")                      # scripts: draw to files only
 
 import matplotlib.pyplot as plt               # noqa: E402  (after the backend)
-import scipy.stats as st                      # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = None
 
-# One palette for the whole course, so a colour means the same thing everywhere:
-# blue = data / estimate, red = truth or the thing to notice, grey = background.
-COLORS = dict(blue="#2166ac", red="#b2182b", orange="#e08214", green="#1b7837",
-              purple="#762a83", grey="#636363")
+# One look for every figure in the course.
 plt.rcParams.update({
     "figure.figsize": (7.5, 3.8), "figure.dpi": 100, "savefig.dpi": 110,
     "font.size": 10, "axes.titlesize": 11, "axes.titleweight": "bold",
@@ -77,8 +66,11 @@ plt.rcParams.update({
 
 
 def setup(name):
-    """Make results/python/<name>/ (under $STATS_OUT instead of results/ if that
-    variable is set) and return the folder. Call once, at the top of a module."""
+    """Make the folder results/python/<name>/ for this notebook's figures.
+
+    If the environment variable STATS_OUT is set, the folder is made under it
+    instead of under results/. Returns the folder.
+    """
     global OUT
     base = pathlib.Path(os.environ.get("STATS_OUT", ROOT / "results"))
     OUT = base / "python" / name
@@ -89,10 +81,12 @@ def setup(name):
 def _label_overlaps(fig, min_px=1):
     """Pairs of text items (titles, axis and tick labels, annotations, legends)
     whose boxes overlap: used by the quality check STATS_CHECK_OVERLAP=1."""
-    fig.canvas.draw(); r = fig.canvas.get_renderer(); boxes = []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    boxes = []
     for t in fig.texts:
         if t.get_visible() and t.get_text().strip():
-            boxes.append((t.get_text(), t.get_window_extent(r)))
+            boxes.append((t.get_text(), t.get_window_extent(renderer)))
     for ax in fig.axes:
         texts = [ax.title, ax._left_title, ax._right_title] + list(ax.texts)
         if ax.axison:
@@ -102,21 +96,27 @@ def _label_overlaps(fig, min_px=1):
                     continue
                 for tick in axis._update_ticks():
                     texts += [lab for lab in (tick.label1, tick.label2) if lab.get_visible()]
-        boxes += [(t.get_text(), t.get_window_extent(r)) for t in texts if t.get_visible() and t.get_text().strip()]
+        boxes += [(t.get_text(), t.get_window_extent(renderer))
+                  for t in texts if t.get_visible() and t.get_text().strip()]
         leg = ax.get_legend()
         if leg is not None and leg.get_visible():
-            boxes.append(("<legend>", leg.get_window_extent(r)))
+            boxes.append(("<legend>", leg.get_window_extent(renderer)))
     found = []
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
             a, b = boxes[i][1], boxes[j][1]
-            if min(a.x1, b.x1) - max(a.x0, b.x0) > min_px and min(a.y1, b.y1) - max(a.y0, b.y0) > min_px:
+            if (min(a.x1, b.x1) - max(a.x0, b.x0) > min_px
+                    and min(a.y1, b.y1) - max(a.y0, b.y0) > min_px):
                 found.append((boxes[i][0][:30], boxes[j][0][:30]))
     return found
 
 
 def show(fig, name):
-    """Display a figure (notebook) and save it as results/python/<module>/<name>.png."""
+    """Show a figure under the cell (in a notebook) and save it as a PNG file.
+
+    fig   a matplotlib figure, for example from plt.subplots()
+    name  the file name, without .png; the file goes to the results folder
+    """
     path = (OUT or ROOT / "results") / f"{name}.png"
     fig.tight_layout()
     if os.environ.get("STATS_CHECK_OVERLAP"):
@@ -135,14 +135,15 @@ def show(fig, name):
     plt.close(fig)
 
 
-def show_table(df, digits=3):
-    """Show a pandas table: formatted in a notebook, plain text in a script."""
+def show_table(table, digits=3):
+    """Show a pandas table with numbers rounded to `digits` decimals."""
+    rounded = table.round(digits) if hasattr(table, "round") else table
     if IN_NOTEBOOK:
         from IPython.display import display
-        display(df.round(digits) if hasattr(df, "round") else df)
+        display(rounded)
     else:
         with pd.option_context("display.width", 120, "display.max_columns", 20):
-            print(df.round(digits).to_string() if hasattr(df, "round") else df)
+            print(rounded.to_string() if hasattr(rounded, "to_string") else rounded)
 
 
 # --------------------------------------------------------------------------
@@ -214,3 +215,13 @@ def check(got, want, tol=1e-6, what="your answer"):
     else:
         print(f"  Not quite: {what} = {got}, expected {want}")
     return ok
+
+
+# TRANSITION: names the not-yet-rewritten modules still take from
+# `from course import *`. Remove once every module imports explicitly.
+import scipy.stats as st  # noqa: E402
+COLORS = dict(blue="#2166ac", red="#b2182b", orange="#e08214", green="#1b7837",
+              purple="#762a83", grey="#636363")
+__all__ = ["np", "pd", "plt", "st", "setup", "show", "show_table", "___",
+           "exercise", "check", "BlankNotFilled", "IN_NOTEBOOK", "ROOT", "OUT",
+           "COLORS"]
