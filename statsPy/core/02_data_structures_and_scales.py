@@ -21,102 +21,253 @@
 #
 # **Next:** [Module 03 Exploratory data analysis](03_exploratory_data_analysis.ipynb).
 #
+# ## Where we are
+#
+# Module 01 decided what to estimate and from which units. This module looks
+# at the data the experiment then produces. Two questions come first, before
+# any plot or test. How are the numbers laid out, and can a label end up
+# attached to the wrong sample? And what *kind* of numbers are they: counts,
+# fractions, intensities, shares? The kind decides the scale to work on and,
+# later, the model.
+#
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | the assay triple (counts + sample table + feature table) and eq. (2.1) | tables with row/column names (`DataFrame.index`) |
-# | support (the set of possible values) decides the model | |
+# | the assay triple (counts + sample table + feature table) and eq. (2.1) | a class that checks its own data, and `raise` |
+# | wide and long tables | `pd.melt` and `pivot` |
+# | support (the set of possible values) decides the model | an annotation strip for heatmaps |
 # | [log transform](../../../glossary.md#log-transform) with a pseudocount and its [variance](../../../glossary.md#variance), eqs. (2.2)-(2.3) | the delta method checked by simulation |
-# | [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (2.4); arcsinh, eq. (2.5) | vectorised transforms |
+# | [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (2.4); arcsinh, eq. (2.5) | a `transforms` library file |
 # | [compositional](../../../glossary.md#compositional-data) closure, eqs. (2.6)-(2.7) | row sums and proportions |
-#
-# **Where this fits.** Module 01 defined what we want to estimate; here we
-# look at how the data arrive: scales of measurement, the assay and sample-
-# table layout of omics data, and transformations such as the log. Module 03
-# then explores those data before any test.
-#
+
+# %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+import sys
+import pathlib
 
-OUT = setup("02_data_structures_and_scales")
+course_root = pathlib.Path.cwd()
+while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                  # numpy: arrays, maths, random numbers
+import pandas as pd                 # pandas: tables
+import matplotlib.pyplot as plt     # matplotlib: figures
+import course                       # course helpers: course.show(), course.check()
+from course import ___, exercise    # the blank and the problem wrapper
+from biostat import distributions, plots   # course library
+
+course.setup("02_data_structures_and_scales")
 rng = np.random.default_rng(11)
 
 # %% [markdown]
 # ## 1. The assay triple and the alignment contract
 #
-# Omics data come as three tables: the **assay** $\mathbf Y$ (features x samples,
-# e.g. genes x samples of counts), the **sample table** $\mathbf C$ (one row per
-# sample: condition, batch, donor) and the **feature table** $\mathbf R$ (one row
-# per gene). They must line up (eq. (2.1)):
+# Omics data come as three tables that belong together: the **assay**
+# $\mathbf Y$ (features x samples, for example genes x samples of read
+# counts), the **sample table** $\mathbf C$ (one row per sample: condition,
+# batch, donor) and the **feature table** $\mathbf R$ (one row per gene).
+# They must line up (eq. (2.1)):
 #
 # $$\text{colnames}(\mathbf{Y}) = \text{rownames}(\mathbf{C}), \qquad \text{rownames}(\mathbf{Y}) = \text{rownames}(\mathbf{R})$$
 #
-# where colnames/rownames are the column and row names. If someone sorts the
-# sample table without reordering the assay, every label attaches to the wrong
-# sample and the code still runs.
+# where colnames and rownames are the column and row names. If someone sorts
+# the sample table without reordering the assay, every label attaches to the
+# wrong sample and the code still runs. First, the accident itself.
 #
-# **What this cell does.** Builds a 6-gene x 8-sample count table with its sample
-# table, checks the contract, then sorts the sample table the way a spreadsheet
-# user might and checks again. **Output:** the tables and TRUE/FALSE checks.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `pd.DataFrame(values, index=rows, columns=cols)` | `matrix(values, dimnames = list(rows, cols))` | a table with row and column names |
-# | `a.columns.equals(b.index)` | `identical(colnames(a), rownames(b))` | are the names identical and in the same order? |
-# | `df.sort_values("condition")` | `df[order(df$condition), ]` | reorder rows |
+# | Python | Meaning |
+# |---|---|
+# | `pd.DataFrame(values, index=rows, columns=cols)` | a table with row and column names |
+# | `a.columns.equals(b.index)` | are the names identical and in the same order? |
+# | `table.sort_values("batch")` | reorder the rows by a column |
+# | `table.loc[names]` | the rows with these names, in this order |
 
 # %%
-genes = [f"GENE{i}" for i in range(6)]; samples = [f"S{i}" for i in range(8)]
-Y = pd.DataFrame(rng.poisson(50, (6, 8)), index=genes, columns=samples)
-C = pd.DataFrame({"condition": ["ctrl"] * 4 + ["trt"] * 4, "batch": ["b1", "b1", "b2", "b2"] * 2}, index=samples)
-print(Y); print(C.T)
-print("\ncontract holds:", Y.columns.equals(C.index))
-C_sorted = C.sort_values("batch")                     # the classic spreadsheet accident
-print("after sorting the sample table by batch:", Y.columns.equals(C_sorted.index))
-print("the label now attached to S2:", C_sorted["condition"].iloc[2], " (true label:", C.loc["S2", "condition"], ")")
+genes = [f"GENE{i}" for i in range(6)]
+samples = [f"S{i}" for i in range(8)]
+counts = pd.DataFrame(rng.poisson(50, (6, 8)), index=genes, columns=samples)
+sample_table = pd.DataFrame({"condition": ["ctrl"] * 4 + ["trt"] * 4,
+                             "batch": ["b1", "b1", "b2", "b2"] * 2}, index=samples)
+
+print("contract holds:", counts.columns.equals(sample_table.index))
+sorted_table = sample_table.sort_values("batch")          # the classic spreadsheet accident
+print("after sorting the sample table by batch:", counts.columns.equals(sorted_table.index))
+print("label now in position 2:", sorted_table["condition"].iloc[2],
+      "  true label of S2:", sample_table.loc["S2", "condition"])
 
 # %% [markdown]
-# **What you see.** After sorting, the check fails and sample S2 would be
-# analysed with a wrong label. Always match by **name**, never by position
-# (`C.loc[Y.columns]`), and assert the contract after every
-# subset. Bioconductor's `SummarizedExperiment` does this for you.
+# **What you see.** After sorting, the check fails, and anything that pairs
+# columns with rows by *position* would analyse sample S2 with a wrong label.
 #
-# **What this cell does.** Draws the assay matrix (log2(count + 1), genes as
-# rows, samples as columns) as a heatmap, with the sample table's condition
-# drawn as a colour strip underneath, aligned sample by sample. **Input:** the
-# assay and sample table built above. **Output:** a figure.
+# The safe habit is to keep the three tables in one object that checks the
+# contract every time it is made, and to select samples **by name**. That is
+# what Bioconductor's `SummarizedExperiment` does in R. Our `Assay` class is a
+# small version of it, and the bioinformatics modules use it.
+#
+# Two new pieces of Python. `raise ValueError("...")` stops the program with
+# an error message: the right reaction when data break a rule, because a loud
+# failure is better than a silently wrong answer. And `@property` makes a
+# method readable like an attribute, so `assay.n_samples` needs no brackets.
 
 # %%
-fig, ax = plt.subplots(figsize=(7, 3.4), gridspec_kw={}, nrows=2, sharex=True, height_ratios=[4, 1])
-ax[0].imshow(np.log2(Y.values + 1), aspect="auto", cmap="viridis"); ax[0].set_yticks(range(6), genes)
-ax[0].set_title("assay Y (log2 counts): genes x samples"); ax[0].grid(False)
-ax[1].imshow([[0 if c == "ctrl" else 1 for c in C["condition"]]], aspect="auto", cmap="coolwarm")
-ax[1].set_yticks([0], ["condition"]); ax[1].set_xticks(range(8), samples); ax[1].grid(False)
-show(fig, "assay_triple")
+# Saved in the course library as biostat/assay.py
+class Assay:
+    """An assay (features x samples) with its sample and feature tables.
+
+    The contract of eq. (2.1) is checked when the object is made: the assay's
+    column names must equal the sample table's row names, and its row names
+    the feature table's row names, in the same order. Subsetting goes by
+    name, so the three tables can never drift apart.
+    """
+
+    def __init__(self, values, samples, features=None):
+        if features is None:
+            features = pd.DataFrame(index=values.index)
+        if not values.columns.equals(samples.index):
+            raise ValueError("assay columns and sample table rows differ: match them by name first")
+        if not values.index.equals(features.index):
+            raise ValueError("assay rows and feature table rows differ: match them by name first")
+        self.values = values
+        self.samples = samples
+        self.features = features
+
+    def __repr__(self):
+        return f"Assay: {self.n_features} features x {self.n_samples} samples"
+
+    @property
+    def n_samples(self):
+        return self.values.shape[1]
+
+    @property
+    def n_features(self):
+        return self.values.shape[0]
+
+    def select_samples(self, names):
+        """A new Assay with only these samples, in this order."""
+        names = list(names)
+        return Assay(self.values[names], self.samples.loc[names], self.features)
+
+    def select_features(self, names):
+        """A new Assay with only these features, in this order."""
+        names = list(names)
+        return Assay(self.values.loc[names], self.samples, self.features.loc[names])
 
 # %% [markdown]
-# **What you see.** The heatmap and the annotation strip share the sample axis:
-# that alignment is what eq. (2.1) guarantees.
+# The class refuses the scrambled table, and accepts it once it is matched
+# by name. `try` / `except` catches the error so we can print it instead of
+# stopping the notebook.
+
+# %%
+experiment = Assay(counts, sample_table)
+print(experiment)
+
+try:
+    Assay(counts, sorted_table)
+except ValueError as problem:
+    print("refused:", problem)
+
+fixed = Assay(counts, sorted_table.loc[counts.columns])
+print("matched by name:", fixed)
+treated_only = experiment.select_samples(experiment.samples.index[experiment.samples["condition"] == "trt"])
+print("treated samples only:", treated_only, list(treated_only.values.columns))
+
+# %% [markdown]
+# **What you see.** The scrambled table is refused with a clear message;
+# matched by name, it is accepted. Selecting the treated samples keeps the
+# assay and the sample table in step automatically.
 #
-# ## 2. Support decides the model
+# A heatmap of the assay is the usual first look at such data, with the
+# sample table drawn as coloured strips underneath, aligned sample by sample.
+# The strip is a small library function, used again under the clustered
+# heatmaps of Topics 18 and 20.
+
+# %%
+# Saved in the course library as biostat/plots.py
+def annotation_strip(ax, labels, colours=None, name=""):
+    """One row of coloured boxes, one per column of a heatmap, for a label
+    such as condition or batch. Returns the colour used for each label."""
+    levels = list(pd.unique(pd.Series(labels)))
+    colours = colours or ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363"]
+    lookup = {level: colours[i % len(colours)] for i, level in enumerate(levels)}
+    for column, label in enumerate(labels):
+        ax.add_patch(plt.Rectangle((column - 0.5, -0.5), 1, 1, color=lookup[label]))
+        ax.text(column, 0, str(label), ha="center", va="center", fontsize=7, color="white")
+    ax.set_xlim(-0.5, len(labels) - 0.5)
+    ax.set_ylim(-0.5, 0.5)
+    ax.set_yticks([0], [name])
+    ax.set_xticks([])
+    ax.grid(False)
+    for side in ["top", "right", "bottom", "left"]:
+        ax.spines[side].set_visible(False)
+    return lookup
+
+# %%
+fig, axes = plt.subplots(3, 1, figsize=(7.5, 4.6), sharex=True, height_ratios=[5, 1, 1])
+plots.heatmap(axes[0], np.log2(experiment.values + 1), genes, None, cmap="viridis",
+              colorbar_label="log2(count + 1)", title="assay Y: genes x samples")
+annotation_strip(axes[1], experiment.samples["condition"], name="condition")
+annotation_strip(axes[2], experiment.samples["batch"], colours=["#999999", "#444444"], name="batch")
+for ax in axes[1:]:
+    fig.colorbar(plt.cm.ScalarMappable(), ax=ax).remove()     # keep the strips as wide as the heatmap
+axes[2].set_xticks(range(experiment.n_samples), samples)
+course.show(fig, "assay_triple")
+
+# %% [markdown]
+# **What you see.** The heatmap and the strips share the sample axis. That
+# alignment is exactly what eq. (2.1) guarantees and what the `Assay` class
+# checks.
 #
-# The **support** is the set of values a variable can take, and it points to the
-# natural model:
+# ## 2. Wide and long tables
+#
+# The assay is a **wide** table: one row per gene, one column per sample.
+# Many analyses and almost every plot want a **long** table instead: one row
+# per *measurement*, with columns saying which gene, which sample, and the
+# value, plus any sample information copied alongside. The SuperPlot of
+# Module 01 needed exactly that shape. Both hold the same numbers.
+#
+# `pd.melt` turns wide into long; `pivot` turns long back into wide. After
+# melting, `merge` copies the sample table's columns onto every row of the
+# matching sample, again matching by name.
+
+# %%
+long_counts = (experiment.values
+               .reset_index(names="gene")
+               .melt(id_vars="gene", var_name="sample", value_name="count"))
+long_counts = long_counts.merge(experiment.samples, left_on="sample", right_index=True)
+print(f"wide: {experiment.values.shape[0]} x {experiment.values.shape[1]}   "
+      f"long: {long_counts.shape[0]} rows x {long_counts.shape[1]} columns")
+course.show_table(long_counts.head(6))
+
+back_to_wide = long_counts.pivot(index="gene", columns="sample", values="count")
+print("pivot gives back the assay:", back_to_wide.equals(experiment.values))
+
+# %% [markdown]
+# **What you see.** 6 genes x 8 samples become 48 rows. The long table
+# carries condition and batch on every row, so a plot or a model can use them
+# directly: here is one gene by condition, coloured by batch.
+
+# %%
+one_gene = long_counts[long_counts["gene"] == "GENE0"]
+fig, ax = plt.subplots(figsize=(5, 3.2))
+for batch, colour in [("b1", plots.PALETTE["blue"]), ("b2", plots.PALETTE["orange"])]:
+    rows = one_gene[one_gene["batch"] == batch]
+    x = (rows["condition"] == "trt").astype(int) + rng.uniform(-0.08, 0.08, len(rows))
+    ax.scatter(x, rows["count"], color=colour, s=40, label=batch)
+ax.set_xticks([0, 1], ["ctrl", "trt"])
+ax.set_ylabel("count")
+ax.set_title("GENE0 from the long table")
+ax.legend(title="batch", fontsize=8)
+course.show(fig, "long_table")
+
+# %% [markdown]
+# ## 3. Support decides the model
+#
+# With the layout settled, the next question is what kind of numbers fill the
+# table. The **support** is the set of values a variable can take, and it
+# points to the natural model:
 #
 # | Measurement | Support | Natural model |
 # |---|---|---|
@@ -126,213 +277,289 @@ show(fig, "assay_triple")
 # | proportion of a cell type | $(0, 1)$, summing to 1 | compositional (Topic 26) |
 # | time to event | $[0, \infty)$ with [censoring](../../../glossary.md#censoring) | survival (Topic 28) |
 #
-# A transformation moves data to a scale where a simpler model works; it also
-# changes what the numbers mean.
-#
-# %% [markdown]
-# **What this cell does.** Simulates one example of each kind of measurement
-# in the table and draws its distribution: counts, methylated reads out of a
-# total, log intensities, cell-type proportions, and times to an event with
-# censoring. **Output:** a five-panel figure.
+# The figure simulates one example of each. The counts come from the
+# library's `NegativeBinomial`; the methylation fractions from a binomial
+# count out of a random total; the cell-type shares from a Dirichlet
+# distribution (random proportions that sum to 1); the times from an
+# exponential, cut short (censored) when follow-up ends first.
 
 # %%
-fig, axs = plt.subplots(1, 5, figsize=(14, 2.8))
-cnt = rng.negative_binomial(2, 2 / (2 + 8), 2000); axs[0].hist(cnt, bins=range(0, 45), color=COLORS["blue"]); axs[0].set_title("counts: 0, 1, 2, ...")
-tot = rng.integers(5, 40, 2000); meth = rng.binomial(tot, rng.beta(6, 4, 2000))
-axs[1].hist(meth / tot, bins=30, color=COLORS["green"]); axs[1].set_title("methylated / total: 0 to 1")
-axs[2].hist(rng.normal(8, 1.5, 2000), bins=40, color=COLORS["orange"]); axs[2].set_title("log intensity: any real")
-props = rng.dirichlet([4, 3, 2], 12); b0 = np.zeros(12)
-for k, col in enumerate(["blue", "red", "green"]):
-    axs[3].bar(range(12), props[:, k], bottom=b0, color=COLORS[col]); b0 += props[:, k]
-axs[3].set_title("proportions: sum to 1")
-tt_ = rng.exponential(5, 400); cc_ = rng.uniform(0, 8, 400)
-axs[4].hist([np.minimum(tt_, cc_)[tt_ <= cc_], np.minimum(tt_, cc_)[tt_ > cc_]], bins=25, stacked=True, color=[COLORS["purple"], COLORS["grey"]], label=["event", "censored"])
-axs[4].set_title("time to event, censored"); axs[4].legend(fontsize=7)
-show(fig, "supports")
+fig, axes = plt.subplots(1, 5, figsize=(14, 2.8))
+read_counts = distributions.NegativeBinomial(8, 0.5).sample(2000, rng)
+axes[0].hist(read_counts, bins=range(0, 45), color=plots.PALETTE["blue"])
+axes[0].set_title("counts: 0, 1, 2, ...")
+
+total_reads = rng.integers(5, 40, 2000)
+methylated = rng.binomial(total_reads, rng.beta(6, 4, 2000))
+axes[1].hist(methylated / total_reads, bins=30, color=plots.PALETTE["green"])
+axes[1].set_title("methylated / total: 0 to 1")
+
+axes[2].hist(distributions.Normal(8, 1.5).sample(2000, rng), bins=40, color=plots.PALETTE["orange"])
+axes[2].set_title("log intensity: any real")
+
+shares = rng.dirichlet([4, 3, 2], 12)
+bottom = np.zeros(12)
+for k, colour in enumerate(["blue", "red", "green"]):
+    axes[3].bar(range(12), shares[:, k], bottom=bottom, color=plots.PALETTE[colour])
+    bottom += shares[:, k]
+axes[3].set_title("proportions: sum to 1")
+
+event_time = rng.exponential(5, 400)
+follow_up_ends = rng.uniform(0, 8, 400)
+observed_time = np.minimum(event_time, follow_up_ends)
+had_event = event_time <= follow_up_ends
+axes[4].hist([observed_time[had_event], observed_time[~had_event]], bins=25, stacked=True,
+             color=[plots.PALETTE["purple"], plots.PALETTE["light"]], label=["event", "censored"])
+axes[4].set_title("time to event, censored")
+axes[4].legend(fontsize=7)
+course.show(fig, "supports")
 
 # %% [markdown]
 # **What you see.** Each shape is fixed by its support: counts pile up at
-# small whole numbers with a long right tail; proportions live between 0 and
-# 1; log intensities are roughly bell-shaped; compositions always sum to 1;
-# and censored times stop early. Each needs the model in the table.
+# small whole numbers with a long right tail; fractions live between 0 and 1;
+# log intensities are roughly bell-shaped; compositions always reach 1; and
+# censored times stop early. A transformation can move data to a scale where
+# a simpler model works, but it also changes what the numbers mean. The rest
+# of this module looks at the four transformations biology uses most.
 #
-# ## 3. Log with a pseudocount
+# ## 4. Log with a pseudocount
 #
-# Counts are multiplicative and can be 0, so we use (eqs. (2.2)-(2.3))
+# Counts vary multiplicatively (F3) and can be 0, where the logarithm is not
+# defined. The usual fix is to add a small **pseudocount** $c$ first (eqs.
+# (2.2)-(2.3)):
 #
 # $$y \mapsto \log_2(y + c), \qquad \operatorname{Var}\big[\log_2(Y + c)\big] \approx \frac{1}{(\ln 2)^2}\cdot\frac{\mu + \phi\mu^2}{(\mu + c)^2}$$
 #
-# where $c > 0$ is the pseudocount, $\mu$ the mean count and $\phi$ the NB
-# [dispersion](../../../glossary.md#dispersion); the approximation is the **delta method** (Topic 5, eq. (5.9)):
-# variance of a transformed variable = (slope of the transform)$^2$ x variance.
+# where $\mu$ is the mean count and $\phi$ the NB
+# [dispersion](../../../glossary.md#dispersion). The approximation is the
+# **delta method** (Topic 5, eq. (5.9)): the variance of a transformed
+# variable is about (slope of the transform)$^2$ times the variance.
 #
-# **What this cell does.** For NB counts with $\phi = 0.1$ at several means, it
-# compares the simulated variance of $\log_2(Y + c)$ with eq. (2.3) for
-# $c = 1$ and $c = 0.1$, and plots the variance against the mean.
-# **Output:** a table and a figure.
+# The transformations of this module go into a `transforms` library file,
+# starting with this one and its delta-method variance.
 
 # %%
-phi = 0.1
-rows = []
-for mu in [1, 5, 20, 100, 1000]:
-    y = rng.poisson(rng.gamma(1 / phi, mu * phi, 200_000))
-    for c in [1, 0.1]:
-        rows.append({"mean mu": mu, "pseudocount c": c, "simulated Var": np.log2(y + c).var(),
-                     "eq. (2.3)": (mu + phi * mu ** 2) / ((mu + c) ** 2 * np.log(2) ** 2)})
-logvar = pd.DataFrame(rows)
-show_table(logvar)
-fig, ax = plt.subplots()
-for c, col in [(1, "blue"), (0.1, "red")]:
-    d_ = logvar[logvar["pseudocount c"] == c]
-    ax.plot(d_["mean mu"], d_["simulated Var"], "o-", color=COLORS[col], label=f"simulated, c = {c}")
-    ax.plot(d_["mean mu"], d_["eq. (2.3)"], "x--", color=COLORS[col], label=f"eq. (2.3), c = {c}")
-ax.axhline(phi / np.log(2) ** 2, color="black", ls=":", label="floor phi/(ln 2)^2")
-ax.set_xscale("log"); ax.set_xlabel("mean count"); ax.set_ylabel("variance of log2(y + c)"); ax.legend(fontsize=8)
-ax.set_title("Low counts are noisy on the log scale; c controls how noisy")
-show(fig, "log_variance")
+# Saved in the course library as biostat/transforms.py
+def log2_pseudocount(counts, pseudocount=1.0):
+    """log2(count + c): the log scale for counts that can be 0 (eq. (2.2))."""
+    return np.log2(np.asarray(counts, dtype=float) + pseudocount)
+
+
+def log2_variance_delta(mean, dispersion, pseudocount=1.0):
+    """Eq. (2.3): approximate variance of log2(Y + c) for NB counts."""
+    return (mean + dispersion * mean ** 2) / ((mean + pseudocount) ** 2 * np.log(2) ** 2)
 
 # %% [markdown]
-# **What you see.** At high counts both agree and settle at the biological floor
-# $\phi/(\ln 2)^2$. At low counts the delta method breaks down (it assumes the
-# transform is nearly straight over the spread of the data), and the variance
-# depends strongly on $c$: a small $c$ spreads zeros far below the ones. The
-# choice of $c$ is a modelling decision, which is one reason count models
-# (Topic 20) are preferred for testing.
-#
-# ## 4. Beta values and M-values
-#
-# A methylation beta value $\beta$ (fraction methylated) is bounded in $(0, 1)$;
-# its variance shrinks near 0 and 1. The M-value spreads the ends (eq. (2.4)):
-#
-# $$M = \log_2\!\left(\frac{\beta}{1-\beta}\right)$$
-#
-# where $\beta/(1-\beta)$ is the odds of a methylated copy.
-#
-# **What this cell does.** Simulates 3,000 [CpGs](../../../glossary.md#cpg) with the same noise on the M
-# scale, and plots the SD across 6 samples against the mean on each scale.
-# **Output:** a figure.
+# We check eq. (2.3) on negative binomial counts with $\phi = 0.1$ at several
+# means, for $c = 1$ and $c = 0.1$.
 
 # %%
-mM = rng.uniform(-6, 6, 3000)
-M = mM[:, None] + rng.normal(0, 0.6, (3000, 6))
-B = 2 ** M / (1 + 2 ** M)
-fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
-ax[0].scatter(B.mean(1), B.std(1, ddof=1), s=3, color=COLORS["red"], alpha=0.4)
-ax[0].set_xlabel("mean beta"); ax[0].set_ylabel("SD across samples"); ax[0].set_title("beta: spread depends on the mean")
-ax[1].scatter(M.mean(1), M.std(1, ddof=1), s=3, color=COLORS["blue"], alpha=0.4)
-ax[1].set_xlabel("mean M"); ax[1].set_title("M: roughly constant spread")
-show(fig, "beta_vs_m")
+PHI = 0.1
+rows = []
+for mean in [1, 5, 20, 100, 1000]:
+    counts_at_mean = distributions.NegativeBinomial(mean, PHI).sample(200_000, rng)
+    for pseudocount in [1, 0.1]:
+        rows.append({"mean mu": mean, "pseudocount c": pseudocount,
+                     "simulated Var": np.var(log2_pseudocount(counts_at_mean, pseudocount)),
+                     "eq. (2.3)": log2_variance_delta(mean, PHI, pseudocount)})
+log_variance = pd.DataFrame(rows)
+course.show_table(log_variance)
+
+fig, ax = plt.subplots()
+for pseudocount, colour in [(1, "blue"), (0.1, "red")]:
+    part = log_variance[log_variance["pseudocount c"] == pseudocount]
+    ax.plot(part["mean mu"], part["simulated Var"], "o-", color=plots.PALETTE[colour],
+            label=f"simulated, c = {pseudocount}")
+    ax.plot(part["mean mu"], part["eq. (2.3)"], "x--", color=plots.PALETTE[colour],
+            label=f"eq. (2.3), c = {pseudocount}")
+ax.axhline(PHI / np.log(2) ** 2, color="black", linestyle=":", label="floor phi/(ln 2)^2")
+ax.set_xscale("log")
+ax.set_xlabel("mean count")
+ax.set_ylabel("variance of log2(y + c)")
+ax.set_title("Low counts are noisy on the log scale; c controls how noisy")
+ax.legend(fontsize=8)
+course.show(fig, "log_variance")
+
+# %% [markdown]
+# **What you see.** At high counts simulation and formula agree and settle at
+# the biological floor $\phi/(\ln 2)^2$. At low counts the delta method breaks
+# down (it assumes the transform is nearly straight over the spread of the
+# data), and the variance depends strongly on $c$: a small $c$ spreads the
+# zeros far below the ones. The choice of $c$ is a modelling decision, which
+# is one reason count models (Topic 20) are preferred for testing.
+#
+# ## 5. Beta values and M-values
+#
+# Methylation data have the same problem in a different form. A methylation
+# beta value $\beta$ (the fraction of copies methylated at a CpG) is bounded
+# in $(0, 1)$, and its variance shrinks near 0 and 1. The M-value spreads the
+# ends (eq. (2.4)):
+#
+# $$M = \log_2\!\left(\frac{\beta}{1-\beta}\right), \qquad \beta = \frac{2^M}{1 + 2^M}$$
+#
+# where $\beta/(1-\beta)$ is the odds that a copy is methylated; the second
+# formula turns M back into beta.
+
+# %%
+# Saved in the course library as biostat/transforms.py
+def beta_to_m(beta):
+    """Methylation beta value -> M-value, eq. (2.4)."""
+    beta = np.asarray(beta, dtype=float)
+    return np.log2(beta / (1 - beta))
+
+
+def m_to_beta(m_value):
+    """M-value -> beta value (the inverse of eq. (2.4))."""
+    m_value = np.asarray(m_value, dtype=float)
+    return 2 ** m_value / (1 + 2 ** m_value)
+
+# %% [markdown]
+# We simulate 3,000 [CpGs](../../../glossary.md#cpg) in 6 samples with the
+# *same* noise on the M scale, convert to beta, and plot the SD across samples
+# against the mean on each scale.
+
+# %%
+cpg_level = rng.uniform(-6, 6, 3000)
+m_values = cpg_level[:, None] + rng.normal(0, 0.6, (3000, 6))
+beta_values = m_to_beta(m_values)
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.4))
+axes[0].scatter(np.mean(beta_values, axis=1), np.std(beta_values, axis=1, ddof=1), s=3,
+                color=plots.PALETTE["red"], alpha=0.4)
+axes[0].set_xlabel("mean beta")
+axes[0].set_ylabel("SD across samples")
+axes[0].set_title("beta: spread depends on the mean")
+axes[1].scatter(np.mean(m_values, axis=1), np.std(m_values, axis=1, ddof=1), s=3,
+                color=plots.PALETTE["blue"], alpha=0.4)
+axes[1].set_xlabel("mean M")
+axes[1].set_title("M: roughly constant spread")
+course.show(fig, "beta_vs_m")
 
 # %% [markdown]
 # **What you see.** On the beta scale the SD is a hump; on the M scale it is
 # flat. Linear models assume a constant variance, so **model on M, report on
 # beta** (Topic 23).
 #
-# ## 5. arcsinh for cytometry
+# ## 6. arcsinh for cytometry
 #
-# Cytometry intensities can be negative after compensation, so $\log$ fails.
-# The arcsinh is linear near 0 and logarithmic far out (eq. (2.5)):
+# Cytometry intensities break the log in a third way: after compensation they
+# can be negative. The arcsinh is linear near 0 and logarithmic far out (eq.
+# (2.5)):
 #
 # $$y \mapsto \operatorname{arcsinh}\!\left(\frac{y}{c}\right) = \ln\!\left(\frac{y}{c} + \sqrt{\frac{y^2}{c^2} + 1}\right)$$
 #
 # where $c$ is the cofactor (5 for mass cytometry, 150 for flow).
-#
-# **What this cell does.** Simulates a negative and a positive population of
-# cells and plots the raw values and their arcsinh with cofactor 5 and 150.
 
 # %%
-x = np.r_[rng.normal(0, 20, 3000), rng.lognormal(np.log(800), 0.5, 3000)]
-fig, ax = plt.subplots(1, 3, figsize=(12, 3.2))
-ax[0].hist(x, bins=80, color=COLORS["grey"]); ax[0].set_title("raw intensity")
-for a, c, col in [(ax[1], 5, "purple"), (ax[2], 150, "orange")]:
-    a.hist(np.arcsinh(x / c), bins=80, color=COLORS[col]); a.set_title(f"arcsinh(x / {c})")
-show(fig, "arcsinh")
+# Saved in the course library as biostat/transforms.py
+def arcsinh_transform(intensity, cofactor=5.0):
+    """Cytometry transform, eq. (2.5): linear near 0, log-like far out."""
+    return np.arcsinh(np.asarray(intensity, dtype=float) / cofactor)
 
 # %% [markdown]
-# **What you see.** Raw: the negative population is squashed against 0. After
+# A negative population (centred on 0) and a positive one (around 800), raw
+# and transformed with two cofactors:
+
+# %%
+intensity = np.concatenate([rng.normal(0, 20, 3000), rng.lognormal(np.log(800), 0.5, 3000)])
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.2))
+axes[0].hist(intensity, bins=80, color=plots.PALETTE["grey"])
+axes[0].set_title("raw intensity")
+for ax, cofactor, colour in [(axes[1], 5, "purple"), (axes[2], 150, "orange")]:
+    ax.hist(arcsinh_transform(intensity, cofactor), bins=80, color=plots.PALETTE[colour])
+    ax.set_title(f"arcsinh(x / {cofactor})")
+course.show(fig, "arcsinh")
+
+# %% [markdown]
+# **What you see.** Raw, the negative population is squashed against 0. After
 # arcsinh the two populations separate; the cofactor sets how much of the
-# low-intensity noise is stretched out, which changes the gates you would draw.
+# low-intensity noise is stretched out, which changes the gates you would
+# draw (Topic 22).
 #
-# ## 6. Compositional closure
+# ## 7. Compositional closure
 #
-# If only relative abundances are observed, each sample's shares add to 1 (eqs.
-# (2.6)-(2.7)):
+# The last kind of data is the most treacherous. Sequencing a microbiome or
+# counting cell types often tells you only *relative* abundance: each sample's
+# shares add to 1 (eqs. (2.6)-(2.7)):
 #
 # $$\sum_{d=1}^{D} x_d = 1, \qquad \sum_{d=1}^{D}\operatorname{Cov}(x_c, x_d) = 0 \ \text{ for every } c$$
 #
-# where $x_d$ is the share of part $d$ (a taxon, a cell type) and $D$ the number
-# of parts. Since $\operatorname{Cov}(x_c, x_c)$ is a positive variance, the
-# other [covariances](../../../glossary.md#covariance) of part $c$ must sum to a negative number: negative
-# [correlations](../../../glossary.md#correlation) are manufactured by arithmetic.
-#
-# **What this cell does.** Simulates 5 cell types with *independent* absolute
-# counts, converts them to shares, and compares the correlation matrices.
-# **Output:** a two-panel heatmap.
-#
-# **New code.**
-#
-# | Python | R | Meaning |
-# |---|---|---|
-# | `A / A.sum(axis=1, keepdims=True)` | `A / rowSums(A)` | divide each row by its total |
-# | `np.corrcoef(A.T)` | `cor(A)` | correlations between columns |
+# where $x_d$ is the share of part $d$ (a taxon, a cell type) and $D$ the
+# number of parts. Since $\operatorname{Cov}(x_c, x_c)$ is a positive variance,
+# the other [covariances](../../../glossary.md#covariance) of part $c$ must sum
+# to a negative number: negative
+# [correlations](../../../glossary.md#correlation) are manufactured by
+# arithmetic.
 
 # %%
-A = rng.lognormal(np.log([100, 80, 60, 40, 20]), 0.5, (500, 5))
-P = A / A.sum(axis=1, keepdims=True)
-fig, ax = plt.subplots(1, 2, figsize=(9, 3.8))
-for a, mat, title in [(ax[0], A, "absolute counts"), (ax[1], P, "shares (closed)")]:
-    r = np.corrcoef(mat.T); im = a.imshow(r, vmin=-1, vmax=1, cmap="coolwarm")
-    for i in range(5):
-        for j in range(5):
-            a.text(j, i, f"{r[i, j]:.2f}", ha="center", va="center", fontsize=8)
-    a.set_title(title); a.grid(False)
-show(fig, "closure")
-print("covariances of type 1 with every type (sum):", np.cov(P.T)[0].sum().round(6))
+# Saved in the course library as biostat/transforms.py
+def close_composition(counts):
+    """Divide each row by its total, so every row sums to 1 (eq. (2.6))."""
+    counts = np.asarray(counts, dtype=float)
+    return counts / np.sum(counts, axis=1, keepdims=True)
 
 # %% [markdown]
-# **What you see.** Independent counts give correlations near 0; the same data
-# as shares show negative correlations everywhere, and the covariances of each
-# part sum to 0 exactly. Correlation networks on relative abundances are
-# therefore misleading (Topics 10 and 26).
+# Five cell types with *independent* absolute counts in 500 samples, as
+# counts and as shares. `np.corrcoef(matrix.T)` gives the correlations between
+# the columns, drawn with the library heatmap.
+
+# %%
+absolute = rng.lognormal(np.log([100, 80, 60, 40, 20]), 0.5, (500, 5))
+shares = close_composition(absolute)
+type_names = [f"type {i + 1}" for i in range(5)]
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.9))
+for ax, matrix, title in [(axes[0], absolute, "absolute counts"), (axes[1], shares, "shares (closed)")]:
+    plots.heatmap(ax, np.corrcoef(matrix.T), type_names, type_names, vmin=-1, vmax=1,
+                  annotate=True, colorbar_label="correlation", title=title)
+course.show(fig, "closure")
+print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].sum(), 6))
+
+# %% [markdown]
+# **What you see.** Independent counts give correlations near 0; the same
+# data as shares show negative correlations everywhere, and the covariances of
+# each part sum to 0 exactly. Correlation networks built on relative
+# abundances are therefore misleading (Topics 10 and 26).
+#
+# With the data laid out and on a sensible scale,
+# [Module 03](03_exploratory_data_analysis.ipynb) looks at them: the plots
+# and summaries to make before any test.
 #
 # # Problems
 #
 # ## Problem 1: Match by name, not by position
 #
-# The sample table below arrived sorted by batch:
-#
-# **What this cell does.** Sorts the sample table by batch **without**
-# reordering the assay columns: the silent mistake this section is about.
-# **Output:** the re-sorted table; compare its sample order with the assay's
-# column order.
+# The sample table below arrived sorted by batch.
 
 # %%
-C_bad = C.sort_values("batch")
-show_table(C_bad)
+course.show_table(sorted_table)
 
 # %% [markdown]
-# **Your task.** Re-order `C_bad` to match the columns of `Y` and verify the
-# contract.
+# **Your task.** Reorder `sorted_table` to match the columns of `counts`, and
+# build an `Assay` from the two.
 #
-# **Hint.** Select rows by the names in `Y.columns`.
+# **Hint.** Select rows by the names in `counts.columns`.
 #
-# **What you should see.** `True` / `TRUE`, and S2 labelled ctrl again.
+# **What you should see.** The `Assay` is accepted, and S2 is labelled ctrl
+# again.
 
 # %%
 with exercise():
-    C_fixed = C_bad.loc[___]
-    print("contract holds:", Y.columns.equals(C_fixed.index), "; S2 is", C_fixed.loc["S2", "condition"])
+    matched = sorted_table.loc[___]
+    rebuilt = Assay(counts, matched)
+    print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
 ## SOLUTION (uncomment to check)
-# C_fixed = C_bad.loc[Y.columns]
-# print("contract holds:", Y.columns.equals(C_fixed.index), "; S2 is", C_fixed.loc["S2", "condition"])
+# matched = sorted_table.loc[counts.columns]
+# rebuilt = Assay(counts, matched)
+# print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
 
 # %% [markdown]
-# **Explanation.** Indexing by names cannot be scrambled by sorting; indexing by
-# position can.
+# **Explanation.** Indexing by names cannot be scrambled by sorting; indexing
+# by position can. The class makes the check impossible to forget.
 #
 # ## Problem 2: What the pseudocount does to zeros
 #
-# **Your task.** For counts 0, 1, 2, 10, 100 compute $\log_2(y + c)$ for
+# **Your task.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
 # $c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
 #
 # **What you should see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
@@ -340,27 +567,36 @@ with exercise():
 
 # %%
 with exercise():
-    y_ = np.array([0, 1, 2, 10, 100])
-    tab = pd.DataFrame({"count": y_, "c = 1": np.log2(y_ + 1), "c = 0.01": np.log2(y_ + ___)})
-    show_table(tab)
-    print("gap between 0 and 1:", tab["c = 1"][1] - tab["c = 1"][0], "vs", round(tab["c = 0.01"][1] - tab["c = 0.01"][___], 2))
+    small_counts = np.array([0, 1, 2, 10, 100])
+    table = pd.DataFrame({"count": small_counts,
+                          "c = 1": log2_pseudocount(small_counts, 1),
+                          "c = 0.01": log2_pseudocount(small_counts, ___)})
+    course.show_table(table)
+    print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
+          round(table["c = 0.01"][1] - table["c = 0.01"][___], 2))
 ## SOLUTION (uncomment to check)
-# y_ = np.array([0, 1, 2, 10, 100])
-# tab = pd.DataFrame({"count": y_, "c = 1": np.log2(y_ + 1), "c = 0.01": np.log2(y_ + 0.01)})
-# show_table(tab)
-# print("gap between 0 and 1:", tab["c = 1"][1] - tab["c = 1"][0], "vs", round(tab["c = 0.01"][1] - tab["c = 0.01"][0], 2))
+# small_counts = np.array([0, 1, 2, 10, 100])
+# table = pd.DataFrame({"count": small_counts,
+#                       "c = 1": log2_pseudocount(small_counts, 1),
+#                       "c = 0.01": log2_pseudocount(small_counts, 0.01)})
+# course.show_table(table)
+# print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
+#       round(table["c = 0.01"][1] - table["c = 0.01"][0], 2))
 
 # %% [markdown]
-# **Explanation.** With a tiny pseudocount, zeros become extreme [outliers](../../../glossary.md#outlier) on the
-# log scale and dominate distances and [PCA](../../../glossary.md#principal-component-analysis) (Topic 17). Report $c$ and check that
-# conclusions survive changing it.
+# **Explanation.** With a tiny pseudocount, zeros become extreme
+# [outliers](../../../glossary.md#outlier) on the log scale and dominate
+# distances and [PCA](../../../glossary.md#principal-component-analysis)
+# (Topic 17). Report $c$, and check that conclusions survive changing it.
 #
 # ## What to take away
 #
-# 1. Keep assay, sample and feature tables aligned **by name** (eq. (2.1)).
-# 2. The support of a measurement suggests its model.
-# 3. $\log_2(y + c)$: low counts stay noisy and $c$ matters (eq. (2.3)).
-# 4. Model methylation on M, report on beta; use arcsinh for cytometry.
-# 5. Shares that sum to 1 manufacture negative correlations (eq. (2.7)).
+# 1. Keep assay, sample and feature tables aligned **by name** (eq. (2.1)); a
+#    class that checks the contract makes mistakes loud.
+# 2. Wide tables suit matrices; long tables suit plots and models.
+# 3. The support of a measurement suggests its model.
+# 4. $\log_2(y + c)$: low counts stay noisy and $c$ matters (eq. (2.3)).
+# 5. Model methylation on M, report on beta; use arcsinh for cytometry.
+# 6. Shares that sum to 1 manufacture negative correlations (eq. (2.7)).
 #
 # **Next:** [Module 03](03_exploratory_data_analysis.ipynb).

@@ -42,3 +42,21 @@ def many_samples(distribution, n, n_experiments, rng):
     """
     draws = distribution.sample(n * n_experiments, rng)
     return np.asarray(draws).reshape(n_experiments, n)
+
+
+# ---- built in 03_exploratory_data_analysis, section 4. The mean-variance plot is the assay's fingerprint ----
+def negative_binomial_counts(means, dispersion, rng):
+    """NB counts with the given means (any shape) and dispersion phi.
+
+    Each count gets its own gamma-distributed rate (mean = means,
+    variance = phi * means^2), then a Poisson draw at that rate, so
+    Var = mean + phi * mean^2. `dispersion` may be one number or one value
+    per row of `means` (one per gene).
+    """
+    means = np.asarray(means, dtype=float)
+    dispersion = np.asarray(dispersion, dtype=float)
+    if dispersion.ndim == 1 and means.ndim == 2:
+        dispersion = dispersion[:, None]                 # one value per row (gene)
+    dispersion = np.broadcast_to(dispersion, means.shape)
+    rate = rng.gamma(shape=1 / dispersion, scale=means * dispersion)
+    return rng.poisson(rate)

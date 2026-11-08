@@ -27,3 +27,23 @@ permutation_test <- function(group_a, group_b, n_permutations = 20000) {
   p_value <- (as_extreme + 1) / (n_permutations + 1)
   list(observed = observed, p_value = p_value, null = shuffled_differences)
 }
+
+
+# ---- built in 01_study_design_and_estimands, section 4. The consequence: false positives from per-cell tests ----
+# Welch t-test treating every value as independent (the WRONG test for
+# clustered data, kept here to show the damage). Returns the p-value.
+naive_ttest <- function(values, groups) {
+  group_names <- unique(groups)
+  stats::t.test(values[groups == group_names[1]], values[groups == group_names[2]])$p.value
+}
+
+# Average the values of each unit, then Welch t-test on the unit means. This
+# is the pseudobulk test: n is the number of units, not of values. Returns
+# the p-value.
+unit_level_ttest <- function(values, units, groups) {
+  unit_means <- tapply(values, units, mean)
+  unit_groups <- tapply(groups, units, function(g) g[1])
+  group_names <- unique(groups)
+  stats::t.test(unit_means[unit_groups == group_names[1]],
+                unit_means[unit_groups == group_names[2]])$p.value
+}

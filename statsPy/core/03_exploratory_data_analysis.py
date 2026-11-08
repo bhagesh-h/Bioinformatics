@@ -21,44 +21,55 @@
 #
 # **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.ipynb).
 #
+# ## Where we are
+#
+# Module 02 laid the data out and put them on a sensible scale. Before any
+# test, the next step is always to *look*: at the shape of each variable, at
+# [outliers](../../../glossary.md#outlier) and failed samples, at how the spread changes with the level, and
+# at the large patterns across samples. What we see here decides the
+# probability model of Module 04 and every analysis after it.
+#
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | the empirical CDF and how far it can be from the truth, eqs. (3.1)-(3.2) | step plots |
-# | robust spread: the MAD and the single-cell QC rule, eqs. (3.3)-(3.5) | `np.median`, `np.abs` |
-# | the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../glossary.md#variance) |
-# | why "test for normality first" fails, eq. (3.7) | `st.shapiro` |
-# | the standard QC plots: [library size](../../../glossary.md#library-size), [correlation](../../../glossary.md#correlation) heatmap, [PCA](../../../glossary.md#principal-component-analysis) by batch | heatmaps, PCA |
-#
-# **Where this fits.** With the data organised (Module 02), the first step is
-# always to look: distributions, [outliers](../../../glossary.md#outlier), the mean-variance relationship and
-# quality control. What we see here motivates the probability models of Module
-# 04.
-#
+# | the empirical CDF and how far it can be from the truth, eqs. (3.1)-(3.2) | an ECDF plot with a confidence band |
+# | showing a whole distribution: kernel density, violin, raincloud, ridgeline | a `describe` library file and three plot functions |
+# | robust spread: the MAD and the single-cell QC rule, eqs. (3.3)-(3.5) | outlier flags as True/False arrays |
+# | the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../glossary.md#variance); NB count simulation |
+# | why "test for normality first" fails, eq. (3.7) | `stats.shapiro` |
+# | the standard QC plots: [library size](../../../glossary.md#library-size), [correlation](../../../glossary.md#correlation) heatmap, [PCA](../../../glossary.md#principal-component-analysis) by batch | log-CPM and principal components with `np.linalg.svd` |
+
+# %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+import sys
+import pathlib
 
-OUT = setup("03_exploratory_data_analysis")
+course_root = pathlib.Path.cwd()
+while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                  # numpy: arrays, maths, random numbers
+import pandas as pd                 # pandas: tables
+import matplotlib.pyplot as plt     # matplotlib: figures
+from scipy import stats             # scipy.stats: distributions and tests
+import course                       # course helpers: course.show(), course.check()
+from course import ___, exercise    # the blank and the problem wrapper
+from biostat import distributions, estimation, plots, transforms   # course library
+
+course.setup("03_exploratory_data_analysis")
 rng = np.random.default_rng(13)
 
 # %% [markdown]
 # ## 1. The empirical CDF, and how much a small sample can tell you
 #
-# The **empirical CDF** is the fraction of observations at or below each value;
-# the DKW inequality bounds how far it can be from the true CDF (eqs.
+# The most complete summary of a sample is the sample itself, sorted. The
+# **empirical CDF** (ECDF) draws exactly that: for each value $t$, the
+# fraction of observations at or below it. It needs no bins and no choices.
+# How far can it be from the true CDF? The DKW inequality gives a bound (eqs.
 # (3.1)-(3.2)):
 #
 # $$\hat{F}_n(t) = \frac{1}{n}\sum_{i=1}^{n}\mathbb{1}\{y_i \le t\}, \qquad \Pr\Big(\sup_t |\hat{F}_n(t) - F(t)| > \epsilon\Big) \le 2e^{-2n\epsilon^2}$$
@@ -68,223 +79,582 @@ rng = np.random.default_rng(13)
 # $\epsilon$ a tolerance. Setting the right side to 0.05 gives a 95% band of
 # half-width $\epsilon = \sqrt{\ln(2/0.05)/(2n)}$.
 #
-# **What this cell does.** Draws $n = 6$ and $n = 200$ values from a normal
-# distribution and plots each ECDF with its 95% DKW band and the true CDF.
-# **Output:** a figure and the two band half-widths.
-#
-# **New code.** `np.sort(y)` and `np.arange(1, n+1)/n` give the ECDF steps; `ax.step(x, y, where="post")` draws them.
+# A new library file, `describe.py`, collects the tools for describing data;
+# the ECDF is its first entry. The plot function draws the ECDF as steps
+# (`ax.step(..., where="post")`) with its band.
 
 # %%
-fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
-g = np.linspace(-3.5, 3.5, 200)
-for a, n in zip(ax, [6, 200]):
-    y = np.sort(rng.normal(0, 1, n)); F = np.arange(1, n + 1) / n
-    eps = np.sqrt(np.log(2 / 0.05) / (2 * n))
-    a.step(y, F, where="post", color=COLORS["blue"], label="ECDF (3.1)")
-    a.fill_between(y, np.clip(F - eps, 0, 1), np.clip(F + eps, 0, 1), step="post", color=COLORS["blue"], alpha=0.2,
-                   label=f"95% DKW band (+/- {eps:.2f})")
-    a.plot(g, st.norm.cdf(g), color=COLORS["red"], label="true CDF")
-    a.set_title(f"n = {n}"); a.set_xlabel("y"); a.legend(fontsize=8, loc="lower right")
-    print(f"n = {n}: band half-width {eps:.3f}")
-ax[0].set_ylabel("fraction <= y")
-show(fig, "ecdf_dkw")
+# Saved in the course library as biostat/describe.py
+def ecdf(values):
+    """Sorted values and the fraction of observations at or below each (eq. (3.1))."""
+    sorted_values = np.sort(np.asarray(values, dtype=float))
+    fractions = np.arange(1, len(sorted_values) + 1) / len(sorted_values)
+    return sorted_values, fractions
+
+
+def dkw_half_width(n, level=0.95):
+    """Half-width of the DKW confidence band around an ECDF (eq. (3.2))."""
+    return np.sqrt(np.log(2 / (1 - level)) / (2 * n))
+
+# %%
+# Saved in the course library as biostat/plots.py
+def ecdf_plot(ax, values, color="#2166ac", band=True, label="ECDF"):
+    """Step plot of the ECDF, with its 95% DKW band if `band` is True."""
+    from biostat import describe
+    sorted_values, fractions = describe.ecdf(values)
+    ax.step(sorted_values, fractions, where="post", color=color, label=label)
+    if band:
+        half = describe.dkw_half_width(len(sorted_values))
+        ax.fill_between(sorted_values, np.clip(fractions - half, 0, 1),
+                        np.clip(fractions + half, 0, 1), step="post", color=color, alpha=0.2,
+                        label=f"95% band (+/- {half:.2f})")
+    ax.set_ylabel("fraction <= value")
+    return ax
 
 # %% [markdown]
-# **What you see.** With 6 values the band is $\pm 0.52$: almost any
-# distribution is compatible, so "the data look non-normal" means little in small
-# samples. With 200 values the band is $\pm 0.10$.
+# `ecdf_plot` loads `describe` inside the function (`from biostat import
+# describe`), because in this notebook `describe` is being written right now;
+# in the library the two files simply import each other's tools.
 #
-# ## 2. Robust spread and the single-cell QC rule
+# Two samples from a standard normal, of size 6 and 200, against the true
+# CDF:
+
+# %%
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.4))
+t_grid = np.linspace(-3.5, 3.5, 200)
+for ax, n in zip(axes, [6, 200]):
+    ecdf_plot(ax, distributions.Normal(0, 1).sample(n, rng))
+    ax.plot(t_grid, stats.norm.cdf(t_grid), color=plots.PALETTE["red"], label="true CDF")
+    ax.set_title(f"n = {n}")
+    ax.set_xlabel("y")
+    ax.legend(fontsize=8, loc="lower right")
+    print(f"n = {n}: band half-width {dkw_half_width(n):.3f}")
+course.show(fig, "ecdf_dkw")
+
+# %% [markdown]
+# **What you see.** With 6 values the band is $\pm 0.55$: almost any
+# distribution is compatible, so "the data look non-normal" means little in
+# small samples. With 200 values the band is $\pm 0.10$.
 #
-# The **median absolute deviation** and the outlier rule used in single-cell QC
-# (eqs. (3.3)-(3.5)):
+# ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
+#
+# ECDFs are exact but hard to read at a glance. Most figures in biology show
+# a distribution as a bar (the mean) with an error bar, and that hides
+# almost everything: the number of points, the shape, a second peak. Modern
+# figures show the shape itself. Most of those pictures rest on one tool, the
+# **kernel density estimate** (KDE): a smooth version of a [histogram](../../../glossary.md#histogram). Put a
+# small bell curve (the kernel $K$, here a standard normal) on every data
+# point and add them up:
+#
+# $$\hat f(t) = \frac{1}{n h}\sum_{i=1}^{n} K\!\left(\frac{t - y_i}{h}\right), \qquad h = 0.9\,\min\!\left(s, \frac{\mathrm{IQR}}{1.34}\right) n^{-1/5}$$
+#
+# where $\hat f(t)$ is the estimated density at $t$, $y_i$ the $n$ data
+# points, $h$ the **bandwidth** (the width of each little bell), $s$ the sample
+# SD and IQR the [interquartile range](../../../glossary.md#range-and-interquartile-range)
+# (the spread of the middle half of the data). The second formula is
+# Silverman's rule of thumb for $h$: too small and the curve is spiky, too
+# large and real peaks are smoothed away.
+
+# %%
+# Saved in the course library as biostat/describe.py
+def silverman_bandwidth(values):
+    """Silverman's rule of thumb for the KDE bandwidth h."""
+    values = np.asarray(values, dtype=float)
+    q75, q25 = np.percentile(values, [75, 25])
+    spread = min(np.std(values, ddof=1), (q75 - q25) / 1.34)
+    return 0.9 * spread * len(values) ** (-1 / 5)
+
+
+def kernel_density(values, grid, bandwidth=None):
+    """Kernel density estimate at the points of `grid`, with a normal kernel."""
+    values = np.asarray(values, dtype=float)
+    grid = np.asarray(grid, dtype=float)
+    h = bandwidth or silverman_bandwidth(values)
+    distances = (grid[:, None] - values[None, :]) / h
+    kernel = np.exp(-distances ** 2 / 2) / np.sqrt(2 * np.pi)
+    return np.sum(kernel, axis=1) / (len(values) * h)
+
+# %% [markdown]
+# `grid[:, None] - values[None, :]` makes a table of every grid point minus
+# every data point (one row per grid point), so the whole sum is computed at
+# once.
+#
+# Our test data: an expression marker in four groups of 60 cells. Group B
+# contains two kinds of cells (responders and non-responders), so it has two
+# peaks, yet the same mean as the control. Group C is skewed. The first
+# picture shows the KDE of group B with three bandwidths, over its
+# histogram.
+
+# %%
+marker_groups = {
+    "control": distributions.Normal(10, 1.2).sample(60, rng),
+    "drug A": distributions.Normal(11.5, 1.2).sample(60, rng),
+    "drug B": np.concatenate([distributions.Normal(8, 0.7).sample(30, rng),
+                              distributions.Normal(12, 0.7).sample(30, rng)]),
+    "drug C": 8 + distributions.LogNormal(1.8, 0.6).sample(60, rng),
+}
+
+group_b = marker_groups["drug B"]
+grid = np.linspace(4, 16, 300)
+fig, ax = plt.subplots(figsize=(7, 3.4))
+ax.hist(group_b, bins=20, density=True, color=plots.PALETTE["light"], label="histogram")
+h_rule = silverman_bandwidth(group_b)
+for h, colour, name in [(0.15, "orange", "h = 0.15 (too small)"),
+                        (h_rule, "blue", f"h = {h_rule:.2f} (Silverman)"),
+                        (2.0, "red", "h = 2.0 (too large)")]:
+    ax.plot(grid, kernel_density(group_b, grid, h), color=plots.PALETTE[colour], linewidth=2, label=name)
+ax.set_xlabel("marker")
+ax.set_ylabel("density")
+ax.set_title("Kernel density of drug B: the bandwidth decides what you see")
+ax.legend(fontsize=8)
+course.show(fig, "kde_bandwidth")
+
+# %% [markdown]
+# **What you see.** A tiny bandwidth turns noise into peaks; a huge one
+# merges the two real groups into one hump. Silverman's rule keeps both
+# peaks. Always show the bandwidth, or at least the points.
+#
+# Now three plot functions built on the KDE, all for the library:
+#
+# - a **violin** is the KDE drawn sideways and mirrored, so groups sit side
+#   by side;
+# - a **raincloud** (Allen et al. 2019) is half a violin (the cloud), a box
+#   plot, and the raw points (the rain), so it shows shape, summary and data
+#   together;
+# - a **ridgeline** stacks the densities of many groups above each other,
+#   slightly overlapping; it suits many groups, such as cell types or time
+#   points.
+
+# %%
+# Saved in the course library as biostat/plots.py
+GROUP_COLOURS = ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363",
+                 "#1b9e77", "#e7298a"]
+
+
+def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
+    """Mirrored kernel density of each group, side by side, with the median.
+
+    groups  a dictionary {group name: array of values}
+    """
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    for i, (name, values) in enumerate(groups.items()):
+        grid = np.linspace(np.min(values), np.max(values), 200)
+        density = describe.kernel_density(values, grid)
+        half = width * density / np.max(density)
+        ax.fill_betweenx(grid, i - half, i + half, color=colors[i % len(colors)], alpha=0.6)
+        ax.plot([i - 0.15, i + 0.15], [np.median(values)] * 2, color="black", linewidth=2)
+    ax.set_xticks(range(len(groups)), list(groups))
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return ax
+
+
+def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
+    """Raincloud plot: half violin (cloud), box plot and jittered points (rain)."""
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    rng = rng or np.random.default_rng(0)
+    for i, (name, values) in enumerate(groups.items()):
+        colour = colors[i % len(colors)]
+        grid = np.linspace(np.min(values), np.max(values), 200)
+        density = describe.kernel_density(values, grid)
+        ax.fill_betweenx(grid, i, i + 0.4 * density / np.max(density), color=colour, alpha=0.6)
+        ax.boxplot(values, positions=[i - 0.08], widths=0.08, showfliers=False,
+                   medianprops={"color": "black"}, patch_artist=True,
+                   boxprops={"facecolor": "white"})
+        ax.scatter(i - 0.25 + rng.uniform(-0.06, 0.06, len(values)), values, s=6,
+                   color=colour, alpha=0.6)
+    ax.set_xticks(range(len(groups)), list(groups))
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return ax
+
+
+def ridgeline(ax, groups, colors=None, overlap=1.6, title="", xlabel="value"):
+    """Densities of many groups stacked above each other (a ridgeline plot)."""
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    all_values = np.concatenate([np.asarray(v, dtype=float) for v in groups.values()])
+    grid = np.linspace(np.min(all_values), np.max(all_values), 300)
+    names = list(groups)
+    for row, name in enumerate(reversed(names)):
+        density = describe.kernel_density(groups[name], grid)
+        scaled = overlap * density / np.max(density)
+        colour = colors[(len(names) - 1 - row) % len(colors)]
+        ax.fill_between(grid, row, row + scaled, color=colour, alpha=0.7, zorder=len(names) - row)
+        ax.plot(grid, row + scaled, color="black", linewidth=0.6, zorder=len(names) - row)
+    ax.set_yticks(range(len(names)), list(reversed(names)))
+    ax.set_xlabel(xlabel)
+    ax.set_title(title)
+    ax.grid(False)
+    return ax
+
+# %% [markdown]
+# The same four groups drawn five ways. The first panel is the bar chart of
+# means with SE bars, for comparison; the others use the library.
+
+# %%
+from biostat import describe       # the file this notebook is writing, now loaded
+
+fig, axes = plt.subplots(1, 5, figsize=(17, 3.6))
+means = [np.mean(v) for v in marker_groups.values()]
+errors = [estimation.describe_sample(v)["se"] for v in marker_groups.values()]
+axes[0].bar(list(marker_groups), means, yerr=errors, capsize=4, color=plots.GROUP_COLOURS[:4], alpha=0.7)
+axes[0].set_title("bar = mean, +/- SE")
+axes[1].boxplot(list(marker_groups.values()), tick_labels=list(marker_groups))
+axes[1].set_title("box plot")
+violin(axes[2], marker_groups, title="violin")
+raincloud(axes[3], marker_groups, title="raincloud")
+ridgeline(axes[4], marker_groups, title="ridgeline", xlabel="marker")
+for ax in axes[:4]:
+    ax.tick_params(axis="x", labelrotation=30)
+course.show(fig, "distribution_plots")
+
+# %% [markdown]
+# **What you see.** The bar chart says control and drug B are the same. Every
+# other panel shows that drug B splits the cells into two groups, one lower and
+# one higher than control, which is a different biological story. The box
+# plot shows that drug B is wider but not *why*; the violin, raincloud and
+# ridgeline show the two peaks, and the raincloud also shows every point and
+# how many there are. Use bars for counts, not for distributions.
+#
+# ## 3. Robust spread and the single-cell QC rule
+#
+# Looking at distributions also means finding the values that do not belong:
+# damaged cells, failed libraries, typing errors. A threshold of "mean
+# $\pm$ 3 SD" sounds natural, but the outliers themselves move the mean and
+# inflate the SD. The **median absolute deviation** (MAD) avoids that, and it
+# is the rule used in single-cell QC (eqs. (3.3)-(3.5)):
 #
 # $$\mathrm{MAD} = \operatorname{median}_i |y_i - \operatorname{median}(y)|, \qquad \hat\sigma_{\mathrm{MAD}} = 1.4826 \times \mathrm{MAD}, \qquad \text{flag } i \text{ if } |y_i - \operatorname{median}(y)| > k\,\hat\sigma_{\mathrm{MAD}}$$
 #
-# where 1.4826 makes $\hat\sigma_{\mathrm{MAD}}$ equal to the SD for normal data
-# (because the MAD of a [standard normal](../../../glossary.md#standard-normal-and-z-score) is 0.6745 = 1/1.4826), and $k$ is 3 or 5.
-# The MAD tolerates up to 50% bad values; the SD tolerates none.
-#
-# **What this cell does.** Simulates log total counts of 2,000 cells, 5% of
-# which are damaged (low counts), and applies the SD rule and the MAD rule with
-# $k = 3$. **Output:** a table and a [histogram](../../../glossary.md#histogram) with both thresholds.
+# where 1.4826 makes $\hat\sigma_{\mathrm{MAD}}$ equal to the SD for normal
+# data (the MAD of a [standard normal](../../../glossary.md#standard-normal-and-z-score)
+# is 0.6745 = 1/1.4826), and $k$ is 3 or 5. The MAD tolerates up to 50% bad
+# values; the SD tolerates none.
 
 # %%
-good = rng.normal(9, 0.4, 1900); bad = rng.normal(6.5, 0.6, 100)
-logc = np.r_[good, bad]; is_bad = np.r_[np.zeros(1900, bool), np.ones(100, bool)]
-med = np.median(logc); sd_mad = 1.4826 * np.median(np.abs(logc - med))
-flag_sd = np.abs(logc - logc.mean()) > 3 * logc.std(ddof=1)
-flag_mad = np.abs(logc - med) > 3 * sd_mad
-show_table(pd.DataFrame({"rule": ["mean +/- 3 SD", "median +/- 3 MAD"],
-                         "damaged cells caught (of 100)": [flag_sd[is_bad].sum(), flag_mad[is_bad].sum()],
-                         "good cells wrongly flagged": [flag_sd[~is_bad].sum(), flag_mad[~is_bad].sum()]}))
-fig, ax = plt.subplots()
-ax.hist(logc, bins=80, color=COLORS["grey"])
-ax.axvline(logc.mean() - 3 * logc.std(ddof=1), color=COLORS["red"], ls="--", label="mean - 3 SD")
-ax.axvline(med - 3 * sd_mad, color=COLORS["blue"], lw=2, label="median - 3 MAD")
-ax.set_xlabel("log total counts per cell"); ax.set_ylabel("cells"); ax.legend()
-ax.set_title("The damaged cells inflate the SD and hide themselves")
-show(fig, "mad_qc")
+# Saved in the course library as biostat/describe.py
+def mad_sigma(values):
+    """Robust SD: 1.4826 x the median absolute deviation (eqs. (3.3)-(3.4))."""
+    values = np.asarray(values, dtype=float)
+    return 1.4826 * np.median(np.abs(values - np.median(values)))
+
+
+def mad_outliers(values, k=3.0):
+    """True for values more than k robust SDs from the median (eq. (3.5))."""
+    values = np.asarray(values, dtype=float)
+    return np.abs(values - np.median(values)) > k * mad_sigma(values)
 
 # %% [markdown]
-# **What you see.** The damaged cells pull the mean down and inflate the SD, so
-# the SD threshold sits too low and misses many of them. The MAD threshold stays
-# anchored to the good cells and catches almost all.
+# The data: log total counts of 2,000 cells, of which 100 are damaged (far
+# fewer counts). We know which are damaged because we made them, so we can
+# score both rules.
+
+# %%
+good_cells = distributions.Normal(9, 0.4).sample(1900, rng)
+damaged_cells = distributions.Normal(6.5, 0.6).sample(100, rng)
+log_counts = np.concatenate([good_cells, damaged_cells])
+is_damaged = np.concatenate([np.zeros(1900, dtype=bool), np.ones(100, dtype=bool)])
+
+flag_sd = np.abs(log_counts - np.mean(log_counts)) > 3 * np.std(log_counts, ddof=1)
+flag_mad = mad_outliers(log_counts, k=3)
+course.show_table(pd.DataFrame({
+    "rule": ["mean +/- 3 SD", "median +/- 3 MAD"],
+    "damaged cells caught (of 100)": [np.sum(flag_sd & is_damaged), np.sum(flag_mad & is_damaged)],
+    "good cells wrongly flagged": [np.sum(flag_sd & ~is_damaged), np.sum(flag_mad & ~is_damaged)],
+}))
+
+fig, ax = plt.subplots()
+plots.hist_with_lines(ax, log_counts, bins=80, color=plots.PALETTE["grey"],
+                      lines={"mean - 3 SD": np.mean(log_counts) - 3 * np.std(log_counts, ddof=1),
+                             "median - 3 MAD": np.median(log_counts) - 3 * mad_sigma(log_counts)},
+                      title="The damaged cells inflate the SD and hide themselves",
+                      xlabel="log total counts per cell", ylabel="cells")
+course.show(fig, "mad_qc")
+
+# %% [markdown]
+# **What you see.** The damaged cells pull the mean down and inflate the SD,
+# so the SD threshold sits too low and misses many of them. The MAD threshold
+# stays anchored to the good cells and catches almost all.
 #
-# ## 3. The mean-variance plot is the assay's fingerprint
+# ## 4. The mean-variance plot is the assay's fingerprint
 #
-# For each feature $g$ plot its sample variance $s_g^2$ against its mean
+# One picture tells you which probability model an assay needs: for each
+# feature $g$, plot its sample variance $s_g^2$ against its mean
 # $\bar y_g$ (eq. (3.6)):
 #
 # $$s_g^2 \approx \bar{y}_g \Rightarrow \text{Poisson}; \qquad s_g^2 \approx \bar{y}_g + \phi \bar{y}_g^2 \Rightarrow \text{negative binomial}; \qquad s_g^2 \approx \text{const} \Rightarrow \text{normal}$$
 #
-# where $\phi$ is the [NB](../../../glossary.md#negative-binomial-distribution) [dispersion](../../../glossary.md#dispersion) (F3).
+# where $\phi$ is the
+# [NB](../../../glossary.md#negative-binomial-distribution)
+# [dispersion](../../../glossary.md#dispersion) (F3).
 #
-# **What this cell does.** Simulates 2,000 genes x 6 samples of NB counts and
-# 2,000 log-intensity features, computes each feature's mean and variance, and
-# plots both on log-log axes. **Output:** a two-panel figure.
+# To try it we need a whole matrix of counts, genes x samples, each gene with
+# its own mean. RNA-seq modules will need this again and again, so the
+# simulator goes into the library. It is the two-step NB recipe of F3 (a
+# gamma rate, then a [Poisson](../../../glossary.md#poisson-distribution) count) applied to a matrix of means at once.
 
 # %%
-mu = np.exp(rng.uniform(np.log(0.5), np.log(3000), 2000)); phi = 0.15
-counts = rng.poisson(rng.gamma(1 / phi, mu[:, None] * phi, (2000, 6)))
-intens = rng.normal(rng.uniform(8, 16, 2000)[:, None], 0.3, (2000, 6))
-fig, ax = plt.subplots(1, 2, figsize=(11, 3.6))
-m_, v_ = counts.mean(1), counts.var(1, ddof=1); ok = (m_ > 0) & (v_ > 0)
-ax[0].scatter(m_[ok], v_[ok], s=3, color=COLORS["grey"], alpha=0.5)
-gg = np.logspace(-0.5, 3.5, 50)
-ax[0].plot(gg, gg, color=COLORS["blue"], label="Poisson"); ax[0].plot(gg, gg + phi * gg ** 2, color=COLORS["red"], label="NB")
-ax[0].set_xscale("log"); ax[0].set_yscale("log"); ax[0].legend(); ax[0].set_title("RNA-seq counts: NB")
-ax[0].set_xlabel("feature mean"); ax[0].set_ylabel("feature variance")
-ax[1].scatter(intens.mean(1), intens.var(1, ddof=1), s=3, color=COLORS["green"], alpha=0.5)
-ax[1].set_yscale("log"); ax[1].set_title("log intensities: constant variance"); ax[1].set_xlabel("feature mean")
-show(fig, "mean_variance")
+# Saved in the course library as biostat/simulate.py
+def negative_binomial_counts(means, dispersion, rng):
+    """NB counts with the given means (any shape) and dispersion phi.
+
+    Each count gets its own gamma-distributed rate (mean = means,
+    variance = phi * means^2), then a Poisson draw at that rate, so
+    Var = mean + phi * mean^2. `dispersion` may be one number or one value
+    per row of `means` (one per gene).
+    """
+    means = np.asarray(means, dtype=float)
+    dispersion = np.asarray(dispersion, dtype=float)
+    if dispersion.ndim == 1 and means.ndim == 2:
+        dispersion = dispersion[:, None]                 # one value per row (gene)
+    dispersion = np.broadcast_to(dispersion, means.shape)
+    rate = rng.gamma(shape=1 / dispersion, scale=means * dispersion)
+    return rng.poisson(rate)
 
 # %% [markdown]
-# **What you see.** Counts follow the NB curve (variance grows like mean
-# squared); log intensities scatter around a constant variance. This plot tells
-# you which [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to use; `edgeR` and `DESeq2` fit exactly this curve.
+# The plot function takes the per-feature means and variances and, if given
+# a dispersion, adds the Poisson and NB curves.
+
+# %%
+# Saved in the course library as biostat/plots.py
+def mean_variance_plot(ax, means, variances, dispersion=None, color="#636363", title=""):
+    """Per-feature variance against mean on log-log axes, with the Poisson
+    line (variance = mean) and the NB curve (mean + phi mean^2) if phi is given."""
+    means = np.asarray(means, dtype=float)
+    variances = np.asarray(variances, dtype=float)
+    keep = (means > 0) & (variances > 0)
+    ax.scatter(means[keep], variances[keep], s=3, color=color, alpha=0.5)
+    if dispersion is not None:
+        grid = np.logspace(np.log10(np.min(means[keep])), np.log10(np.max(means[keep])), 50)
+        ax.plot(grid, grid, color="#2166ac", label="Poisson: var = mean")
+        ax.plot(grid, grid + dispersion * grid ** 2, color="#b2182b",
+                label=f"NB: var = mean + {dispersion} mean^2")
+        ax.legend(fontsize=8)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("feature mean")
+    ax.set_ylabel("feature variance")
+    ax.set_title(title)
+    return ax
+
+# %%
+gene_means = np.exp(rng.uniform(np.log(0.5), np.log(3000), 2000))
+counts = negative_binomial_counts(np.repeat(gene_means[:, None], 6, axis=1), 0.15, rng)
+intensities = rng.normal(rng.uniform(8, 16, 2000)[:, None], 0.3, (2000, 6))
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+mean_variance_plot(axes[0], np.mean(counts, axis=1), np.var(counts, axis=1, ddof=1),
+                   dispersion=0.15, title="RNA-seq counts: NB")
+axes[1].scatter(np.mean(intensities, axis=1), np.var(intensities, axis=1, ddof=1), s=3,
+                color=plots.PALETTE["green"], alpha=0.5)
+axes[1].set_yscale("log")
+axes[1].set_xlabel("feature mean")
+axes[1].set_title("log intensities: constant variance")
+course.show(fig, "mean_variance")
+
+# %% [markdown]
+# **What you see.** Counts follow the NB curve (the variance grows like the
+# mean squared); log intensities scatter around a constant variance. This
+# plot tells you which
+# [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
+# use; edgeR and DESeq2 fit exactly this curve (Topic 20).
 #
-# ## 4. Why "test for normality first, then choose the test" fails
+# ## 5. Why "test for normality first, then choose the test" fails
 #
-# Sample [skewness](../../../glossary.md#skewness) and excess kurtosis (eq. (3.7)):
+# A common habit is to run a normality test and pick the analysis from its
+# verdict. Section 1 already hinted at the problem: small samples say little
+# about shape. The usual shape summaries are the sample
+# [skewness](../../../glossary.md#skewness) and excess kurtosis (eq. (3.7)):
 #
 # $$g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} - 3, \qquad m_k = \frac{1}{n}\sum_i (y_i - \bar y)^k$$
 #
 # where $m_k$ is the $k$-th central moment; under normality
-# $\operatorname{Var}(g_1) \approx 6/n$.
-#
-# **What this cell does.** Runs the Shapiro-Wilk normality test 2,000 times on
-# skewed ([log-normal](../../../glossary.md#log-normal-distribution)) samples of several sizes and reports how often it detects
-# non-normality. **Output:** a table and a line plot.
+# $\operatorname{Var}(g_1) \approx 6/n$, so with small $n$ the skewness itself
+# is very noisy. We run the Shapiro-Wilk test (`stats.shapiro`) 2,000 times
+# on clearly skewed [log-normal](../../../glossary.md#log-normal-distribution) samples of several sizes.
 
 # %%
 rows = []
 for n in [5, 10, 20, 50, 200]:
-    rej = np.mean([st.shapiro(rng.lognormal(0, 0.5, n)).pvalue < 0.05 for _ in range(2000)])
-    rows.append({"n": n, "SE of skewness sqrt(6/n)": np.sqrt(6 / n), "Shapiro rejects (skewed data)": rej})
-sw = pd.DataFrame(rows)
-show_table(sw)
+    skewed_samples = [distributions.LogNormal(1, 0.5).sample(n, rng) for _ in range(2000)]
+    rejected = np.mean([stats.shapiro(sample).pvalue < 0.05 for sample in skewed_samples])
+    rows.append({"n": n, "SE of skewness sqrt(6/n)": np.sqrt(6 / n),
+                 "Shapiro rejects (skewed data)": rejected})
+pretest = pd.DataFrame(rows)
+course.show_table(pretest)
+
 fig, ax = plt.subplots(figsize=(6.5, 3.3))
-ax.plot(sw["n"], sw["Shapiro rejects (skewed data)"], "o-", color=COLORS["purple"])
-ax.set_xscale("log"); ax.set_xlabel("sample size n"); ax.set_ylabel("power to detect skew")
+ax.plot(pretest["n"], pretest["Shapiro rejects (skewed data)"], "o-", color=plots.PALETTE["purple"])
+ax.set_xscale("log")
+ax.set_xlabel("sample size n")
+ax.set_ylabel("power to detect skew")
 ax.set_title("The normality test is blind exactly when n is small")
-show(fig, "normality_pretest")
+course.show(fig, "normality_pretest")
 
 # %% [markdown]
-# **What you see.** With 5 or 10 values the test rarely notices clear skew (when
-# the [t-test](../../../glossary.md#t-test) would be most affected), and with 200 it flags skew so mild the
-# t-test does not care. Choose the method from knowledge of the measurement
-# (section 3), not from a pretest.
+# **What you see.** With 5 or 10 values the test rarely notices clear skew,
+# which is when the [t-test](../../../glossary.md#t-test) would be most
+# affected; with 200 it flags skew so mild that the t-test does not care.
+# Choose the method from knowledge of the measurement (Section 4), not from a
+# pretest.
 #
-# ## 5. The standard QC battery
+# ## 6. The standard QC battery
 #
-# **What this cell does.** Simulates a 12-sample RNA-seq experiment in two batches
-# with one failed library, then draws three standard QC plots: library size per
-# sample, the sample-sample correlation heatmap, and PCA coloured by batch.
+# The last look is at the samples as a whole. Before any test of a genomics
+# experiment, three plots catch most disasters: the **library size** of each
+# sample (total reads), the **sample-sample correlation** heatmap, and a
+# **PCA** of the samples, coloured by every variable in the sample table.
+#
+# Two more library helpers make them. `log_cpm` turns counts into log counts
+# per million (each sample scaled to the same total, then $\log_2$ with a
+# pseudocount; Topic 20 explains why). `principal_components` finds the
+# directions along which samples differ most, with the [singular value](../../../glossary.md#eigenvalue-and-singular-value)
+# decomposition (`np.linalg.svd`); Topic 17 explains PCA properly, and for now
+# it is enough that PC1 is the biggest pattern across samples.
 
 # %%
-n_s, G = 12, 1000
+# Saved in the course library as biostat/transforms.py
+def log_cpm(counts, pseudocount=1.0):
+    """log2 counts per million: each sample (column) scaled to 1e6 total reads."""
+    counts = np.asarray(counts, dtype=float)
+    return np.log2(counts / np.sum(counts, axis=0) * 1e6 + pseudocount)
+
+# %%
+# Saved in the course library as biostat/describe.py
+def principal_components(matrix, n_components=2):
+    """PCA of the COLUMNS of a features x samples matrix.
+
+    Centres each feature (row), then uses the singular value decomposition.
+    Returns (scores, share_of_variance): scores has one row per sample and
+    n_components columns; share_of_variance is the fraction of the total
+    variance each component explains.
+    """
+    matrix = np.asarray(matrix, dtype=float)
+    centred = matrix - np.mean(matrix, axis=1, keepdims=True)
+    _, singular_values, right_vectors = np.linalg.svd(centred, full_matrices=False)
+    scores = right_vectors[:n_components].T * singular_values[:n_components]
+    share = singular_values ** 2 / np.sum(singular_values ** 2)
+    return scores, share[:n_components]
+
+# %% [markdown]
+# A 12-sample RNA-seq experiment in two batches, simulated with the library's
+# NB counter. One library failed (sample 4 got a tenth of the reads), and the
+# batch shifts every gene by a random amount.
+
+# %%
+N_SAMPLES = 12
+N_GENES = 1000
 batch = np.repeat([0, 1], 6)
-base = np.exp(rng.normal(3, 1.5, G))
-lib = rng.uniform(0.8, 1.2, n_s) * 1e6 / base.sum(); lib[4] *= 0.1          # sample 4: a failed library
-batch_eff = rng.normal(0, 0.5, G)
-Mu = base[:, None] * lib[None, :] * np.exp(np.outer(batch_eff, batch))
-X = rng.poisson(rng.gamma(1 / 0.1, Mu * 0.1))
-logcpm = np.log2(X / X.sum(0) * 1e6 + 1)
-R = np.corrcoef(logcpm.T)
-Z = logcpm - logcpm.mean(1, keepdims=True)
-U, S, Vt = np.linalg.svd(Z, full_matrices=False)
-fig, ax = plt.subplots(1, 3, figsize=(13, 3.6))
-ax[0].bar(range(n_s), X.sum(0) / 1e6, color=[COLORS[["blue", "orange"][b]] for b in batch])
-ax[0].set_xlabel("sample"); ax[0].set_ylabel("million reads"); ax[0].set_title("library size (sample 4 failed)")
-im = ax[1].imshow(R, cmap="viridis"); ax[1].set_title("sample-sample correlation"); ax[1].grid(False)
-plt.colorbar(im, ax=ax[1])
-ax[2].scatter(Vt[0], Vt[1], c=[COLORS[["blue", "orange"][b]] for b in batch], s=40)
-ax[2].set_xlabel("PC1"); ax[2].set_ylabel("PC2"); ax[2].set_title("PCA: blue = batch 1, orange = batch 2")
-show(fig, "qc_battery")
+gene_baseline = np.exp(rng.normal(3, 1.5, N_GENES))
+library_factor = rng.uniform(0.8, 1.2, N_SAMPLES) * 1e6 / np.sum(gene_baseline)
+library_factor[4] *= 0.1                                             # sample 4: a failed library
+batch_effect = rng.normal(0, 0.5, N_GENES)
+expected = gene_baseline[:, None] * library_factor[None, :] * np.exp(np.outer(batch_effect, batch))
+qc_counts = negative_binomial_counts(expected, 0.1, rng)
+
+expression = log_cpm(qc_counts)
+scores, share = principal_components(expression)
+batch_colours = [plots.PALETTE["blue"] if b == 0 else plots.PALETTE["orange"] for b in batch]
+sample_names = [f"S{i}" for i in range(N_SAMPLES)]
+
+fig, axes = plt.subplots(1, 3, figsize=(14, 3.8))
+axes[0].bar(range(N_SAMPLES), np.sum(qc_counts, axis=0) / 1e6, color=batch_colours)
+axes[0].set_xticks(range(N_SAMPLES), sample_names, fontsize=7)
+axes[0].set_ylabel("million reads")
+axes[0].set_title("library size (S4 failed)")
+plots.heatmap(axes[1], np.corrcoef(expression.T), sample_names, sample_names, cmap="viridis",
+              colorbar_label="correlation", title="sample-sample correlation")
+axes[2].scatter(scores[:, 0], scores[:, 1], c=batch_colours, s=40)
+for i, name in enumerate(sample_names):
+    axes[2].annotate(name, scores[i], fontsize=7, xytext=(3, 3), textcoords="offset points")
+axes[2].set_xlabel(f"PC1 ({share[0]:.0%} of variance)")
+axes[2].set_ylabel(f"PC2 ({share[1]:.0%})")
+axes[2].set_title("PCA: blue = batch 1, orange = batch 2")
+course.show(fig, "qc_battery")
 
 # %% [markdown]
 # **What you see.** The failed library stands out in the bar chart and as a
-# darker row in the heatmap; PCA separates the two batches, telling you batch is
-# the largest source of variation (Topic 19). Run these plots before any test.
+# darker row and column in the heatmap; in the PCA it sits apart, and the two
+# batches separate along a main axis, telling you batch is a large source of
+# variation (Topic 19). Run these plots before any test.
+#
+# [Module 04](04_probability_and_sampling.ipynb) takes what we saw here, such
+# as counts that vary more than a Poisson allows, and builds probability
+# models for it.
 #
 # # Problems
 #
 # ## Problem 1: Build the MAD rule yourself
 #
-# **Your task.** Using `logc` from section 2, compute the MAD by its definition
-# (eq. (3.3)), rescale it (eq. (3.4)) and count cells flagged with $k = 5$.
+# **Your task.** Using `log_counts` from Section 3, compute the MAD by its
+# definition (eq. (3.3)), rescale it (eq. (3.4)) and count the cells flagged
+# with $k = 5$. Compare with the library function `mad_sigma`.
 #
-# **What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of the
-# good cells) and roughly 90 cells flagged.
+# **What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of
+# the good cells), the same as `mad_sigma`, and roughly 90 cells flagged.
 
 # %%
 with exercise():
-    mad_ = np.median(np.abs(logc - ___))
-    sigma_hat = ___ * mad_
-    n_flag = np.sum(np.abs(logc - med) > 5 * sigma_hat)
-    print(f"MAD = {mad_:.3f}, sigma_hat = {sigma_hat:.3f}, flagged with k = 5: {n_flag}")
+    centre = np.median(log_counts)
+    mad = np.median(np.abs(log_counts - ___))
+    sigma_hat = ___ * mad
+    n_flagged = np.sum(np.abs(log_counts - centre) > 5 * sigma_hat)
+    print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_counts):.3f}), "
+          f"flagged with k = 5: {n_flagged}")
 ## SOLUTION (uncomment to check)
-# mad_ = np.median(np.abs(logc - np.median(logc)))
-# sigma_hat = 1.4826 * mad_
-# n_flag = np.sum(np.abs(logc - med) > 5 * sigma_hat)
-# print(f"MAD = {mad_:.3f}, sigma_hat = {sigma_hat:.3f}, flagged with k = 5: {n_flag}")
+# centre = np.median(log_counts)
+# mad = np.median(np.abs(log_counts - centre))
+# sigma_hat = 1.4826 * mad
+# n_flagged = np.sum(np.abs(log_counts - centre) > 5 * sigma_hat)
+# print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_counts):.3f}), "
+#       f"flagged with k = 5: {n_flagged}")
 
 # %% [markdown]
-# **Explanation.** The median and MAD ignore the damaged tail, so the threshold
-# reflects the good cells. $k = 5$ is more lenient than 3; report which you used.
+# **Explanation.** The median and MAD ignore the damaged tail, so the
+# threshold reflects the good cells. $k = 5$ is more lenient than 3; report
+# which you used.
 #
 # ## Problem 2: Read the dispersion off the mean-variance plot
 #
-# **Your task.** From the simulated `counts` of section 3, estimate $\phi$ for
-# genes with mean above 100 by the moment formula $\hat\phi = (s^2 - \bar y)/\bar y^2$,
-# and take the median.
+# **Your task.** From the simulated `counts` of Section 4, estimate $\phi$ for
+# genes with mean above 100 by the moment formula
+# $\hat\phi = (s^2 - \bar y)/\bar y^2$, and take the median.
 #
 # **What you should see.** About 0.15, the value used to simulate.
 
 # %%
 with exercise():
-    m_, v_ = counts.mean(1), counts.var(1, ddof=1)
-    high = m_ > ___
-    phi_hat = np.median((v_[high] - m_[high]) / m_[high] ** ___)
+    gene_mean = np.mean(counts, axis=1)
+    gene_variance = np.var(counts, axis=1, ddof=1)
+    high = gene_mean > ___
+    phi_hat = np.median((gene_variance[high] - gene_mean[high]) / gene_mean[high] ** ___)
     print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
 ## SOLUTION (uncomment to check)
-# m_, v_ = counts.mean(1), counts.var(1, ddof=1)
-# high = m_ > 100
-# phi_hat = np.median((v_[high] - m_[high]) / m_[high] ** 2)
+# gene_mean = np.mean(counts, axis=1)
+# gene_variance = np.var(counts, axis=1, ddof=1)
+# high = gene_mean > 100
+# phi_hat = np.median((gene_variance[high] - gene_mean[high]) / gene_mean[high] ** 2)
 # print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
 
 # %% [markdown]
-# **Explanation.** With 6 samples each gene's estimate is noisy (the median is
-# slightly below the truth because the distribution of $s^2$ is skewed), which
-# is why DESeq2 and edgeR borrow strength across genes (Topic 20).
+# **Explanation.** With 6 samples each gene's estimate is noisy (the median
+# is slightly below the truth because the distribution of $s^2$ is skewed),
+# which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
 #
 # ## What to take away
 #
 # 1. With small $n$ the ECDF band is wide: shape tells you little.
-# 2. Use median/MAD for QC thresholds; the SD is dragged by the outliers.
-# 3. The mean-variance plot identifies the likelihood.
-# 4. Do not pretest normality; choose methods from the measurement process.
-# 5. Always plot library sizes, correlations and PCA by every [covariate](../../../glossary.md#covariate).
+# 2. Show distributions, not bars: violins, rainclouds and ridgelines reveal
+#    shapes a mean hides; state the bandwidth of any density.
+# 3. Use the median and MAD for QC thresholds; the SD is dragged by the
+#    outliers.
+# 4. The mean-variance plot identifies the likelihood.
+# 5. Do not pretest normality; choose methods from the measurement process.
+# 6. Always plot library sizes, correlations and PCA by every
+#    [covariate](../../../glossary.md#covariate).
 #
 # **Next:** [Module 04](04_probability_and_sampling.ipynb).

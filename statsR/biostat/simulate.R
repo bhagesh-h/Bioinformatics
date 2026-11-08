@@ -42,3 +42,14 @@ two_group_pvalues <- function(effect, n_per_group, n_tests, sd = 1) {
 many_samples <- function(distribution, n, n_experiments) {
   matrix(distribution$draw(n * n_experiments), nrow = n_experiments, ncol = n)
 }
+
+
+# ---- built in 03_exploratory_data_analysis, section 4. The mean-variance plot is the assay's fingerprint ----
+# NB counts with the given matrix of means and dispersion phi (one number, or
+# one value per row = per gene), so Var = mean + phi * mean^2.
+negative_binomial_counts <- function(means, dispersion) {
+  means <- as.matrix(means)
+  phi <- matrix(dispersion, nrow = nrow(means), ncol = ncol(means))   # recycled down the columns
+  counts <- stats::rnbinom(length(means), size = 1 / phi, mu = means)
+  matrix(counts, nrow = nrow(means), ncol = ncol(means), dimnames = dimnames(means))
+}

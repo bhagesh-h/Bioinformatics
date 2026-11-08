@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy import stats
+from biostat import describe
 from biostat import estimation
 
 
@@ -175,20 +176,22 @@ def causal_diagram(ax, positions, arrows, highlight=None, title=""):
 
 # ---- built in 00_setup_and_environment, section 2. Reproducible random numbers ----
 def heatmap(ax, matrix, row_labels=None, column_labels=None, cmap="coolwarm",
-            vmin=None, vmax=None, annotate=False, colorbar_label="", title=""):
+            vmin=None, vmax=None, annotate=False, number_format="{:.2f}",
+            colorbar_label="", title=""):
     """Draw a matrix as coloured squares, with an optional number on each.
 
     cmap        the colour scale: "coolwarm" (blue-white-red) suits values
                 around 0, "viridis" suits values from low to high
     vmin, vmax  the values at the two ends of the colour scale
-    annotate    True writes each value on its square
+    annotate    True writes each value on its square, using number_format
     """
     matrix = np.asarray(matrix, dtype=float)
     image = ax.imshow(matrix, cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto")
     if annotate:
         for i in range(matrix.shape[0]):
             for j in range(matrix.shape[1]):
-                ax.text(j, i, f"{matrix[i, j]:.2f}", ha="center", va="center", fontsize=8)
+                ax.text(j, i, number_format.format(matrix[i, j]), ha="center",
+                        va="center", fontsize=8)
     if row_labels is not None:
         ax.set_yticks(range(len(row_labels)), row_labels)
     if column_labels is not None:
@@ -196,4 +199,160 @@ def heatmap(ax, matrix, row_labels=None, column_labels=None, cmap="coolwarm",
     ax.grid(False)
     ax.set_title(title)
     plt.colorbar(image, ax=ax, label=colorbar_label)
+    return ax
+
+
+# ---- built in 01_study_design_and_estimands, section 1. The two-level model behind almost every experiment ----
+UNIT_COLOURS = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
+                "#e6ab02", "#a6761d", "#666666", "#1f78b4", "#b15928"]
+
+
+def superplot(ax, values, units, groups=None, rng=None, point_size=6, title="", ylabel="value"):
+    """SuperPlot (Lord et al. 2020): every measurement as a small dot coloured
+    by its unit, and each unit's mean as a large outlined dot.
+
+    values  one number per measurement (e.g. per cell)
+    units   which unit (mouse, donor) each measurement belongs to
+    groups  optional: the group of each measurement; units are placed side by
+            side within their group. Without groups each unit gets its own column.
+    """
+    rng = rng or np.random.default_rng(0)
+    data = pd.DataFrame({"value": values, "unit": units,
+                         "group": groups if groups is not None else units})
+    group_names = list(pd.unique(data["group"]))
+    for u, (unit, one_unit) in enumerate(data.groupby("unit", sort=False)):
+        group_index = group_names.index(one_unit["group"].iloc[0])
+        units_in_group = list(pd.unique(data.loc[data["group"] == one_unit["group"].iloc[0], "unit"]))
+        offset = 0.0 if groups is None else (units_in_group.index(unit) - (len(units_in_group) - 1) / 2) * 0.12
+        colour = UNIT_COLOURS[u % len(UNIT_COLOURS)]
+        x = group_index + offset + rng.uniform(-0.05, 0.05, len(one_unit))
+        ax.scatter(x, one_unit["value"], s=point_size, alpha=0.35, color=colour)
+        ax.scatter(group_index + offset, np.mean(one_unit["value"]), s=110, color=colour,
+                   edgecolor="black", zorder=3)
+    ax.set_xticks(range(len(group_names)), [str(g) for g in group_names])
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return ax
+
+
+# ---- built in 02_data_structures_and_scales, section 1. The assay triple and the alignment contract ----
+def annotation_strip(ax, labels, colours=None, name=""):
+    """One row of coloured boxes, one per column of a heatmap, for a label
+    such as condition or batch. Returns the colour used for each label."""
+    levels = list(pd.unique(pd.Series(labels)))
+    colours = colours or ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363"]
+    lookup = {level: colours[i % len(colours)] for i, level in enumerate(levels)}
+    for column, label in enumerate(labels):
+        ax.add_patch(plt.Rectangle((column - 0.5, -0.5), 1, 1, color=lookup[label]))
+        ax.text(column, 0, str(label), ha="center", va="center", fontsize=7, color="white")
+    ax.set_xlim(-0.5, len(labels) - 0.5)
+    ax.set_ylim(-0.5, 0.5)
+    ax.set_yticks([0], [name])
+    ax.set_xticks([])
+    ax.grid(False)
+    for side in ["top", "right", "bottom", "left"]:
+        ax.spines[side].set_visible(False)
+    return lookup
+
+
+# ---- built in 03_exploratory_data_analysis, section 1. The empirical CDF, and how much a small sample can tell you ----
+def ecdf_plot(ax, values, color="#2166ac", band=True, label="ECDF"):
+    """Step plot of the ECDF, with its 95% DKW band if `band` is True."""
+    from biostat import describe
+    sorted_values, fractions = describe.ecdf(values)
+    ax.step(sorted_values, fractions, where="post", color=color, label=label)
+    if band:
+        half = describe.dkw_half_width(len(sorted_values))
+        ax.fill_between(sorted_values, np.clip(fractions - half, 0, 1),
+                        np.clip(fractions + half, 0, 1), step="post", color=color, alpha=0.2,
+                        label=f"95% band (+/- {half:.2f})")
+    ax.set_ylabel("fraction <= value")
+    return ax
+
+
+# ---- built in 03_exploratory_data_analysis, section 2. Showing a whole distribution: density, violin, raincloud, ridgeline ----
+GROUP_COLOURS = ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363",
+                 "#1b9e77", "#e7298a"]
+
+
+def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
+    """Mirrored kernel density of each group, side by side, with the median.
+
+    groups  a dictionary {group name: array of values}
+    """
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    for i, (name, values) in enumerate(groups.items()):
+        grid = np.linspace(np.min(values), np.max(values), 200)
+        density = describe.kernel_density(values, grid)
+        half = width * density / np.max(density)
+        ax.fill_betweenx(grid, i - half, i + half, color=colors[i % len(colors)], alpha=0.6)
+        ax.plot([i - 0.15, i + 0.15], [np.median(values)] * 2, color="black", linewidth=2)
+    ax.set_xticks(range(len(groups)), list(groups))
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return ax
+
+
+def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
+    """Raincloud plot: half violin (cloud), box plot and jittered points (rain)."""
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    rng = rng or np.random.default_rng(0)
+    for i, (name, values) in enumerate(groups.items()):
+        colour = colors[i % len(colors)]
+        grid = np.linspace(np.min(values), np.max(values), 200)
+        density = describe.kernel_density(values, grid)
+        ax.fill_betweenx(grid, i, i + 0.4 * density / np.max(density), color=colour, alpha=0.6)
+        ax.boxplot(values, positions=[i - 0.08], widths=0.08, showfliers=False,
+                   medianprops={"color": "black"}, patch_artist=True,
+                   boxprops={"facecolor": "white"})
+        ax.scatter(i - 0.25 + rng.uniform(-0.06, 0.06, len(values)), values, s=6,
+                   color=colour, alpha=0.6)
+    ax.set_xticks(range(len(groups)), list(groups))
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    return ax
+
+
+def ridgeline(ax, groups, colors=None, overlap=1.6, title="", xlabel="value"):
+    """Densities of many groups stacked above each other (a ridgeline plot)."""
+    from biostat import describe
+    colors = colors or GROUP_COLOURS
+    all_values = np.concatenate([np.asarray(v, dtype=float) for v in groups.values()])
+    grid = np.linspace(np.min(all_values), np.max(all_values), 300)
+    names = list(groups)
+    for row, name in enumerate(reversed(names)):
+        density = describe.kernel_density(groups[name], grid)
+        scaled = overlap * density / np.max(density)
+        colour = colors[(len(names) - 1 - row) % len(colors)]
+        ax.fill_between(grid, row, row + scaled, color=colour, alpha=0.7, zorder=len(names) - row)
+        ax.plot(grid, row + scaled, color="black", linewidth=0.6, zorder=len(names) - row)
+    ax.set_yticks(range(len(names)), list(reversed(names)))
+    ax.set_xlabel(xlabel)
+    ax.set_title(title)
+    ax.grid(False)
+    return ax
+
+
+# ---- built in 03_exploratory_data_analysis, section 4. The mean-variance plot is the assay's fingerprint ----
+def mean_variance_plot(ax, means, variances, dispersion=None, color="#636363", title=""):
+    """Per-feature variance against mean on log-log axes, with the Poisson
+    line (variance = mean) and the NB curve (mean + phi mean^2) if phi is given."""
+    means = np.asarray(means, dtype=float)
+    variances = np.asarray(variances, dtype=float)
+    keep = (means > 0) & (variances > 0)
+    ax.scatter(means[keep], variances[keep], s=3, color=color, alpha=0.5)
+    if dispersion is not None:
+        grid = np.logspace(np.log10(np.min(means[keep])), np.log10(np.max(means[keep])), 50)
+        ax.plot(grid, grid, color="#2166ac", label="Poisson: var = mean")
+        ax.plot(grid, grid + dispersion * grid ** 2, color="#b2182b",
+                label=f"NB: var = mean + {dispersion} mean^2")
+        ax.legend(fontsize=8)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("feature mean")
+    ax.set_ylabel("feature variance")
+    ax.set_title(title)
     return ax

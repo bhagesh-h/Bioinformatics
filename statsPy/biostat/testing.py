@@ -31,3 +31,27 @@ def permutation_test(group_a, group_b, rng, n_permutations=20_000):
     as_extreme = np.sum(np.abs(shuffled_differences) >= abs(observed))
     p_value = (as_extreme + 1) / (n_permutations + 1)
     return {"observed": observed, "p_value": p_value, "null": shuffled_differences}
+
+
+# ---- built in 01_study_design_and_estimands, section 4. The consequence: false positives from per-cell tests ----
+def naive_ttest(values, groups):
+    """Welch t-test treating every value as independent (the WRONG test for
+    clustered data, kept here to show the damage). Returns the p-value."""
+    values = np.asarray(values)
+    groups = np.asarray(groups)
+    first, second = pd.unique(groups)[:2]
+    return stats.ttest_ind(values[groups == first], values[groups == second], equal_var=False).pvalue
+
+
+def unit_level_ttest(values, units, groups):
+    """Average the values of each unit, then Welch t-test on the unit means.
+
+    This is the pseudobulk test: n is the number of units, not of values.
+    Returns the p-value.
+    """
+    table = pd.DataFrame({"value": values, "unit": units, "group": groups})
+    unit_means = table.groupby("unit").agg(value=("value", "mean"), group=("group", "first"))
+    first, second = pd.unique(unit_means["group"])[:2]
+    return stats.ttest_ind(unit_means.loc[unit_means["group"] == first, "value"],
+                           unit_means.loc[unit_means["group"] == second, "value"],
+                           equal_var=False).pvalue

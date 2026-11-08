@@ -149,20 +149,22 @@ print("identical  :", np.array_equal(first, second))
 # %%
 # Saved in the course library as biostat/plots.py
 def heatmap(ax, matrix, row_labels=None, column_labels=None, cmap="coolwarm",
-            vmin=None, vmax=None, annotate=False, colorbar_label="", title=""):
+            vmin=None, vmax=None, annotate=False, number_format="{:.2f}",
+            colorbar_label="", title=""):
     """Draw a matrix as coloured squares, with an optional number on each.
 
     cmap        the colour scale: "coolwarm" (blue-white-red) suits values
                 around 0, "viridis" suits values from low to high
     vmin, vmax  the values at the two ends of the colour scale
-    annotate    True writes each value on its square
+    annotate    True writes each value on its square, using number_format
     """
     matrix = np.asarray(matrix, dtype=float)
     image = ax.imshow(matrix, cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto")
     if annotate:
         for i in range(matrix.shape[0]):
             for j in range(matrix.shape[1]):
-                ax.text(j, i, f"{matrix[i, j]:.2f}", ha="center", va="center", fontsize=8)
+                ax.text(j, i, number_format.format(matrix[i, j]), ha="center",
+                        va="center", fontsize=8)
     if row_labels is not None:
         ax.set_yticks(range(len(row_labels)), row_labels)
     if column_labels is not None:

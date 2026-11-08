@@ -6,7 +6,7 @@
 #     python3 tools/build_library.py
 #
 # Load it with  plots <- course$library("plots")  and call  plots$fun(...).
-# needs: estimation
+# needs: describe, estimation
 
 
 # ---- built in F2_probability_basics, section 2. A function that draws a figure ----
@@ -172,10 +172,10 @@ causal_diagram <- function(positions, arrows, highlight = NULL, main = "") {
 #   colours    the colour scale, low to high (blue-white-red suits values
 #              around 0)
 #   zlim       the values at the two ends of the colour scale
-#   annotate   TRUE writes each value on its square
+#   annotate   TRUE writes each value on its square, using number_format
 heatmap <- function(matrix, row_labels = rownames(matrix), column_labels = colnames(matrix),
                     colours = c("#2166ac", "#f7f7f7", "#b2182b"), zlim = NULL,
-                    annotate = FALSE, main = "", key_label = "") {
+                    annotate = FALSE, number_format = "%.2f", main = "", key_label = "") {
   n_row <- nrow(matrix)
   n_col <- ncol(matrix)
   if (is.null(zlim)) zlim <- range(matrix, na.rm = TRUE)
@@ -189,7 +189,7 @@ heatmap <- function(matrix, row_labels = rownames(matrix), column_labels = colna
                                            cex.axis = 0.75, tick = FALSE)
   if (annotate) {
     graphics::text(rep(1:n_col, each = n_row), rep(n_row:1, times = n_col),
-                   sprintf("%.2f", matrix), cex = 0.75)
+                   sprintf(number_format, matrix), cex = 0.75)
   }
   key_steps <- seq(0.5, n_row + 0.5, length.out = 101)       # the colour key
   graphics::rect(n_col + 0.9, key_steps[-101], n_col + 1.2, key_steps[-1],
@@ -197,5 +197,158 @@ heatmap <- function(matrix, row_labels = rownames(matrix), column_labels = colna
   graphics::text(n_col + 1.25, c(0.5, n_row + 0.5), sprintf("%.2g", zlim), pos = 4,
                  cex = 0.7, xpd = TRUE)
   graphics::text(n_col + 1.8, (n_row + 1) / 2, key_label, srt = 90, cex = 0.7, xpd = TRUE)
+  invisible(NULL)
+}
+
+
+# ---- built in 01_study_design_and_estimands, section 1. The two-level model behind almost every experiment ----
+UNIT_COLOURS <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
+                  "#e6ab02", "#a6761d", "#666666", "#1f78b4", "#b15928")
+
+# SuperPlot (Lord et al. 2020): every measurement as a small dot coloured by
+# its unit, and each unit's mean as a large outlined dot.
+#   values  one number per measurement (e.g. per cell)
+#   units   which unit (mouse, donor) each measurement belongs to
+#   groups  optional: the group of each measurement; units sit side by side
+#           within their group. Without groups each unit gets its own column.
+superplot <- function(values, units, groups = NULL, point_cex = 0.4, main = "",
+                      ylab = "value", xlab = "") {
+  if (is.null(groups)) groups <- units
+  group_names <- unique(groups)
+  unit_names <- unique(units)
+  graphics::plot(NA, xlim = c(0.5, length(group_names) + 0.5), ylim = range(values),
+                 xaxt = "n", xlab = xlab, ylab = ylab, main = main)
+  graphics::axis(1, at = seq_along(group_names), labels = group_names)
+  for (u in seq_along(unit_names)) {
+    in_unit <- units == unit_names[u]
+    group_of_unit <- groups[in_unit][1]
+    units_in_group <- unique(units[groups == group_of_unit])
+    position <- match(group_of_unit, group_names)
+    if (length(group_names) < length(unit_names)) {
+      position <- position + (match(unit_names[u], units_in_group) - (length(units_in_group) + 1) / 2) * 0.12
+    }
+    colour <- UNIT_COLOURS[(u - 1) %% length(UNIT_COLOURS) + 1]
+    jitter <- stats::runif(sum(in_unit), -0.05, 0.05)
+    graphics::points(position + jitter, values[in_unit], pch = 19, cex = point_cex,
+                     col = grDevices::adjustcolor(colour, 0.35))
+    graphics::points(position, mean(values[in_unit]), pch = 21, cex = 2, bg = colour, col = "black")
+  }
+  invisible(NULL)
+}
+
+
+# ---- built in 02_data_structures_and_scales, section 1. The assay triple and the alignment contract ----
+# One row of coloured boxes, one per heatmap column, for a label such as
+# condition or batch. Returns the colour used for each label.
+annotation_strip <- function(labels, colours = NULL, name = "", key_space = 1.1) {
+  levels <- unique(labels)
+  if (is.null(colours)) colours <- c("#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363")
+  lookup <- stats::setNames(colours[(seq_along(levels) - 1) %% length(colours) + 1], levels)
+  n <- length(labels)
+  graphics::plot(NA, xlim = c(0.5, n + 0.5 + key_space), ylim = c(0, 1), axes = FALSE,
+                 xlab = "", ylab = "", xaxs = "i")
+  graphics::rect((1:n) - 0.5, 0, (1:n) + 0.5, 1, col = lookup[labels], border = NA)
+  graphics::text(1:n, 0.5, labels, col = "white", cex = 0.7)
+  graphics::mtext(name, side = 2, las = 1, line = 0.5, cex = 0.75)
+  invisible(lookup)
+}
+
+
+# ---- built in 03_exploratory_data_analysis, section 1. The empirical CDF, and how much a small sample can tell you ----
+# Step plot of the ECDF, with its 95% DKW band if `band` is TRUE.
+ecdf_plot <- function(values, col = "#2166ac", band = TRUE, main = "", xlab = "value",
+                      add = FALSE) {
+  steps <- describe$ecdf_values(values)
+  if (!add) {
+    graphics::plot(steps$values, steps$fractions, type = "n", ylim = c(0, 1), main = main,
+                   xlab = xlab, ylab = "fraction <= value")
+  }
+  if (band) {
+    half <- describe$dkw_half_width(length(values))
+    graphics::polygon(c(steps$values, rev(steps$values)),
+                      c(pmax(steps$fractions - half, 0), rev(pmin(steps$fractions + half, 1))),
+                      col = grDevices::adjustcolor(col, 0.2), border = NA)
+  }
+  graphics::lines(steps$values, steps$fractions, type = "s", col = col, lwd = 1.5)
+  invisible(NULL)
+}
+
+
+# ---- built in 03_exploratory_data_analysis, section 2. Showing a whole distribution: density, violin, raincloud, ridgeline ----
+GROUP_COLOURS <- c("#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363",
+                   "#1b9e77", "#e7298a")
+
+# Mirrored kernel density of each group, side by side, with the median.
+#   groups  a named list: list(control = values, drug = values, ...)
+violin <- function(groups, cols = GROUP_COLOURS, width = 0.4, main = "", ylab = "value") {
+  graphics::plot(NA, xlim = c(0.5, length(groups) + 0.5), ylim = range(unlist(groups)),
+                 xaxt = "n", xlab = "", ylab = ylab, main = main)
+  graphics::axis(1, at = seq_along(groups), labels = names(groups), las = 2)
+  for (i in seq_along(groups)) {
+    values <- groups[[i]]
+    grid <- seq(min(values), max(values), length.out = 200)
+    half <- width * describe$kernel_density(values, grid)
+    half <- half / max(half) * width
+    graphics::polygon(c(i - half, rev(i + half)), c(grid, rev(grid)), border = NA,
+                      col = grDevices::adjustcolor(cols[(i - 1) %% length(cols) + 1], 0.6))
+    graphics::segments(i - 0.15, stats::median(values), i + 0.15, stats::median(values), lwd = 2)
+  }
+  invisible(NULL)
+}
+
+# Raincloud plot: half violin (cloud), box plot and jittered points (rain).
+raincloud <- function(groups, cols = GROUP_COLOURS, main = "", ylab = "value") {
+  graphics::plot(NA, xlim = c(0.4, length(groups) + 0.6), ylim = range(unlist(groups)),
+                 xaxt = "n", xlab = "", ylab = ylab, main = main)
+  graphics::axis(1, at = seq_along(groups), labels = names(groups), las = 2)
+  for (i in seq_along(groups)) {
+    values <- groups[[i]]
+    colour <- cols[(i - 1) %% length(cols) + 1]
+    grid <- seq(min(values), max(values), length.out = 200)
+    density <- describe$kernel_density(values, grid)
+    graphics::polygon(c(i, i + 0.4 * density / max(density), i), c(min(grid), grid, max(grid)),
+                      border = NA, col = grDevices::adjustcolor(colour, 0.6))
+    graphics::boxplot(values, at = i - 0.08, boxwex = 0.12, add = TRUE, axes = FALSE,
+                      outline = FALSE, col = "white")
+    graphics::points(i - 0.25 + stats::runif(length(values), -0.06, 0.06), values, pch = 19,
+                     cex = 0.4, col = grDevices::adjustcolor(colour, 0.6))
+  }
+  invisible(NULL)
+}
+
+# Densities of many groups stacked above each other (a ridgeline plot).
+ridgeline <- function(groups, cols = GROUP_COLOURS, overlap = 1.6, main = "", xlab = "value") {
+  all_values <- unlist(groups)
+  grid <- seq(min(all_values), max(all_values), length.out = 300)
+  n <- length(groups)
+  graphics::plot(NA, xlim = range(grid), ylim = c(0, n + overlap - 0.4), yaxt = "n",
+                 xlab = xlab, ylab = "", main = main)
+  graphics::axis(2, at = (n:1) - 1, labels = names(groups), las = 1, tick = FALSE)
+  for (i in seq_len(n)) {                        # draw the top row first, so lower ones overlap it
+    row <- n - i
+    density <- describe$kernel_density(groups[[i]], grid)
+    top <- row + overlap * density / max(density)
+    graphics::polygon(c(grid, rev(grid)), c(top, rep(row, length(grid))), border = "black",
+                      lwd = 0.6, col = grDevices::adjustcolor(cols[(i - 1) %% length(cols) + 1], 0.7))
+  }
+  invisible(NULL)
+}
+
+
+# ---- built in 03_exploratory_data_analysis, section 4. The mean-variance plot is the assay's fingerprint ----
+# Per-feature variance against mean on log-log axes, with the Poisson line
+# (variance = mean) and the NB curve (mean + phi mean^2) if phi is given.
+mean_variance_plot <- function(means, variances, dispersion = NULL, col = "#636363", main = "") {
+  keep <- means > 0 & variances > 0
+  graphics::plot(means[keep], variances[keep], log = "xy", pch = 19, cex = 0.3,
+                 col = grDevices::adjustcolor(col, 0.5), xlab = "feature mean",
+                 ylab = "feature variance", main = main)
+  if (!is.null(dispersion)) {
+    grid <- 10^seq(log10(min(means[keep])), log10(max(means[keep])), length.out = 50)
+    graphics::lines(grid, grid, col = "#2166ac", lwd = 2)
+    graphics::lines(grid, grid + dispersion * grid^2, col = "#b2182b", lwd = 2)
+    graphics::legend("topleft", bty = "n", cex = 0.8, lwd = 2, col = c("#2166ac", "#b2182b"),
+                     legend = c("Poisson: var = mean", sprintf("NB: var = mean + %g mean^2", dispersion)))
+  }
   invisible(NULL)
 }

@@ -127,10 +127,10 @@ cat("identical  :", identical(first, second), "\n")
 #   colours    the colour scale, low to high (blue-white-red suits values
 #              around 0)
 #   zlim       the values at the two ends of the colour scale
-#   annotate   TRUE writes each value on its square
+#   annotate   TRUE writes each value on its square, using number_format
 heatmap <- function(matrix, row_labels = rownames(matrix), column_labels = colnames(matrix),
                     colours = c("#2166ac", "#f7f7f7", "#b2182b"), zlim = NULL,
-                    annotate = FALSE, main = "", key_label = "") {
+                    annotate = FALSE, number_format = "%.2f", main = "", key_label = "") {
   n_row <- nrow(matrix)
   n_col <- ncol(matrix)
   if (is.null(zlim)) zlim <- range(matrix, na.rm = TRUE)
@@ -144,7 +144,7 @@ heatmap <- function(matrix, row_labels = rownames(matrix), column_labels = colna
                                            cex.axis = 0.75, tick = FALSE)
   if (annotate) {
     graphics::text(rep(1:n_col, each = n_row), rep(n_row:1, times = n_col),
-                   sprintf("%.2f", matrix), cex = 0.75)
+                   sprintf(number_format, matrix), cex = 0.75)
   }
   key_steps <- seq(0.5, n_row + 0.5, length.out = 101)       # the colour key
   graphics::rect(n_col + 0.9, key_steps[-101], n_col + 1.2, key_steps[-1],
