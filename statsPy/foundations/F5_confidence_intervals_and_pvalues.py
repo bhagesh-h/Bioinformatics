@@ -21,7 +21,8 @@
 # **Assumes:** `F1`-`F4`.
 #
 # **Next:** [F6 Connecting variables](F6_connecting_variables.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # F4 ended with a number that says how precise an [estimate](../../../glossary.md#estimate) is, the standard
@@ -36,7 +37,8 @@
 #
 # On the code side, we write a small class for intervals using a shortcut
 # called a **dataclass**, and add a permutation test to the library.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -99,7 +101,8 @@ rng = np.random.default_rng(4)
 #   and so on) and writes `__init__` and `__repr__` for us.
 # - `level: float = 0.95` gives the field a default value, like a function
 #   argument.
-# - The methods are written as usual.
+# - The methods are written as usual. One has a special name: `__str__` is
+#   what `print` uses, so an interval prints as one readable line.
 #
 # `t_interval` then builds an `Interval` from data with the formula above,
 # using `estimation.describe_sample` from F4 for the mean and SE.
@@ -123,6 +126,10 @@ class Interval:
 
     def width(self):
         return self.high - self.low
+
+    def __str__(self):
+        """How print() shows it, e.g. 50.88 (95% CI 44.81 to 56.95)."""
+        return f"{self.estimate:.2f} ({100 * self.level:g}% CI {self.low:.2f} to {self.high:.2f})"
 
 
 def t_interval(values, level=0.95):
@@ -155,9 +162,9 @@ print(interval)
 print(f"width {interval.width():.2f};  contains the truth 50? {interval.contains(50)}")
 
 # %% [markdown]
-# **What you see.** `print(interval)` shows all the fields, thanks to the
-# dataclass. Because $s$ comes from only 16 values, the t cut-off (2.13) is a
-# little larger than 1.96.
+# **What you see.** `print(interval)` shows the estimate and its interval on
+# one line, through `__str__`. Because $s$ comes from only 16 values, the t
+# cut-off (2.13) is a little larger than 1.96.
 #
 # Many later figures show several intervals side by side: repeat experiments
 # here, studies in a [meta-analysis](../../../glossary.md#meta-analysis) (Topic 38), genes or [hazard ratios](../../../glossary.md#hazard-and-hazard-ratio) later
@@ -217,7 +224,12 @@ course.show(fig, "build_ci")
 # the truth inside it. Bottom: why the interval uses 2.13 rather than 1.96.
 # The t [distribution](../../../glossary.md#distribution) with 15 degrees of freedom has heavier tails, so its
 # 97.5% point (purple dotted line) sits a little further out.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.34", "0.36")
+
+# %% [markdown]
 # ## 2. What "95% confident" means
 #
 # The interval above contains the truth. Was that luck? A confidence level is
@@ -255,7 +267,8 @@ course.show(fig, "coverage")
 # interval", is wrong: your interval is now fixed, and $\mu$ either is in it
 # or is not. (That second statement is what a Bayesian
 # [credible interval](../../../glossary.md#credible-interval) gives, Topic 33.)
-#
+
+# %% [markdown]
 # ## 3. Read the width, not just whether it excludes zero
 #
 # Because an interval is a range of compatible values, its width carries
@@ -286,7 +299,8 @@ course.show(fig, "width")
 # is compatible with 0, with 2 and with 5: absence of evidence, not evidence
 # of absence. Writing both as "no significant difference" throws away what
 # tells them apart.
-#
+
+# %% [markdown]
 # ## 4. What a p-value is
 #
 # An interval asks "which values fit the data?". A p-value asks one narrower
@@ -357,7 +371,12 @@ course.show(fig, "permutation")
 # [t-test](../../../glossary.md#t-test) agrees. Read the definition off the
 # picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
 # $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.37", "0.38")
+
+# %% [markdown]
 # ## 5. Several kinds of p-value for one comparison
 #
 # The permutation test is one way to get a p-value. There are many, and they
@@ -413,7 +432,8 @@ course.show(fig, "p_kinds")
 # structure in the data). A permutation must shuffle **within** the design's
 # structure (within batches, within pairs), or it builds the wrong null
 # (exercise E2).
-#
+
+# %% [markdown]
 # ## 6. One-sided tests and p-hacking
 #
 # Having several methods to choose from creates a temptation. A one-sided
@@ -454,7 +474,8 @@ course.show(fig, "p_hacking")
 # four roughly doubles it. A p-value describes the procedure that produced it,
 # and "try things until one works" does not have a 5% error rate. Decide the
 # analysis before seeing the [outcome](../../../glossary.md#outcome).
-#
+
+# %% [markdown]
 # ## 7. Two kinds of error, and many tests at once
 #
 # A test can go wrong in two directions, and there is a third problem when
@@ -513,7 +534,12 @@ course.show(fig, "errors")
 # between two.
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.39", "0.40")
+
+# %% [markdown]
 # ## Problem 1: Does the interval still work on ugly data?
 #
 # The t-interval assumes the sample mean is roughly normal. Here is a
@@ -567,7 +593,8 @@ with exercise():
 # skewed, so the symmetric interval misses too often, mostly on one side.
 # Remedies: analyse on the log scale, or use a
 # [bootstrap](../../../glossary.md#bootstrap) interval (Topic 5).
-#
+
+# %% [markdown]
 # ## Problem 2: The p-value is not the probability you are wrong
 #
 # Suppose only 10% of the hypotheses a lab tests are true, and its
@@ -605,7 +632,8 @@ with exercise():
 # $P(H_0 \mid \text{significant})$. With low prior plausibility and modest
 # power, nearly half of significant findings are false: the screening-test
 # result of F2 again, with the same function doing the work.
-#
+
+# %% [markdown]
 # ## Problem 3: Optional stopping
 #
 # A common practice: test after every 5 new samples per group and stop as
@@ -651,7 +679,8 @@ with exercise():
 # looks push the error rate to about 20%, and unlimited looks guarantee
 # significance eventually. Fix the sample size in advance, or use a design
 # built for interim looks.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. A 95% CI is a **procedure** that captures the truth 95% of the time.

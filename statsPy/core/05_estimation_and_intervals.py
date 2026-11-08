@@ -20,7 +20,8 @@
 # **Assumes:** `04`, `F4`, `F5`.
 #
 # **Next:** [Module 06 Hypothesis tests and p-values](06_hypothesis_tests_and_pvalues.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 04 ended with the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood): a model gives an estimate, and the
@@ -29,7 +30,8 @@
 # scale people can compare? How do you get an interval when there is no
 # formula, or when the formula's assumptions fail? And how do you show that
 # two things are *the same*, which a non-significant test never does?
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -118,7 +120,12 @@ course.show(fig, "bias_variance")
 # are so noisy. With more data the best $w$ moves towards 1. (In real data we
 # do not know the truth, so shrinkage methods estimate how much to shrink;
 # Topic 33.)
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.1")
+
+# %% [markdown]
 # ## 2. The CI/test duality
 #
 # F5 built intervals and p-values as two separate tools. They are the same
@@ -159,7 +166,12 @@ course.show(fig, "p_value_function")
 # **What you see.** The two intervals agree (up to the grid). A CI carries
 # strictly more information than one p-value: it is the p-value for every
 # null at once.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.3", "5.4")
+
+# %% [markdown]
 # ## 3. Standardised effect sizes
 #
 # A difference of 2 units means little until you know the units. To compare
@@ -218,7 +230,12 @@ course.show(fig, "hedges")
 # $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8. Notice also the enormous spread: with
 # $n = 4$ any single $d$ is very uncertain. Always report the raw difference
 # too.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.5", "5.6")
+
+# %% [markdown]
 # ## 4. Ratio measures and the delta method
 #
 # For yes/no outcomes the natural effect is a ratio: how much more likely is
@@ -285,7 +302,12 @@ course.show(fig, "odds_ratio")
 # [skewed](../../../glossary.md#skewness); its log is symmetric, which is why
 # intervals are computed on the log scale. Note that the interval for the
 # typical study is not symmetric around 2.43.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.7", "5.9")
+
+# %% [markdown]
 # ## 5. Bootstrap intervals, and resampling the unit
 #
 # Odds ratios had a formula. Many statistics do not: a median, a ratio of
@@ -364,7 +386,12 @@ course.show(fig, "boot_unit")
 # donors comes much closer to 95% (with only 5 donors the percentile interval
 # is still a bit narrow). Always resample the
 # **[experimental unit](../../../glossary.md#unit-of-replication)**.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.12", "5.13")
+
+# %% [markdown]
 # ## 6. Robust (sandwich) standard errors
 #
 # The bootstrap repairs an interval when the data are clustered. A second
@@ -453,7 +480,12 @@ print(f"coverage: usual {covered_usual / 2000:.3f}, sandwich {covered_sandwich /
 # out to the right; the usual SE assumes constant noise and gives intervals
 # that are too short, while the sandwich SE estimates the variance from the
 # residuals themselves and brings coverage close to 95%.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.14")
+
+# %% [markdown]
 # ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #
 # Sections 2 to 6 all built intervals. The last use of an interval is the
@@ -508,7 +540,12 @@ course.show(fig, "tost")
 # can and cannot tell you.
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("5.15")
+
+# %% [markdown]
 # ## Problem 1: Hedges' J for different sample sizes
 #
 # **Your task.** Compute $J(\nu)$ with `hedges_j` and with the approximation
@@ -536,7 +573,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes
 # common in biology.
-#
+
+# %% [markdown]
 # ## Problem 2: A bootstrap interval for a median ratio
 #
 # Two groups of 15 skewed measurements. The effect of interest is the ratio
@@ -579,7 +617,8 @@ with exercise():
 # **Explanation.** Each group is resampled on its own, because the groups
 # were sampled independently and each must keep its size. The interval is
 # asymmetric, like the odds ratio's, because ratios are skewed.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. MSE = bias$^2$ + variance: shrinkage trades a little bias for less

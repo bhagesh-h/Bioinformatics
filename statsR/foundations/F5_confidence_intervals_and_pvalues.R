@@ -191,6 +191,11 @@ course$show_plot("build_ci", function() {
 #' distribution with 15 degrees of freedom has heavier tails, so its 97.5%
 #' point (purple dotted line) sits a little further out.
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.34", "0.36")
+
 #' ## 2. What "95% confident" means
 #'
 #' The interval above contains the truth. Was that luck? A confidence level
@@ -334,6 +339,11 @@ course$show_plot("permutation", function() {
 #' picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
 #' $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.37", "0.38")
+
 #' ## 5. Several kinds of p-value for one comparison
 #'
 #' The permutation test is one way to get a p-value. There are many, and they
@@ -478,6 +488,11 @@ course$show_plot("errors", function() {
 #'
 #' # Problems
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.39", "0.40")
+
 #' ## Problem 1: Does the interval still work on ugly data?
 #'
 #' The t-interval assumes the sample mean is roughly normal. Here is a
@@ -536,6 +551,7 @@ exercise({
 #' Remedies: analyse on the log scale, or use a
 #' [bootstrap](../../../glossary.md#bootstrap) interval (Topic 5).
 #'
+
 #' ## Problem 2: The p-value is not the probability you are wrong
 #'
 #' Suppose only 10% of the hypotheses a lab tests are true, and its

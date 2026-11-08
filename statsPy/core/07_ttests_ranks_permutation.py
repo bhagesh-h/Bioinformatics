@@ -20,7 +20,8 @@
 # **Assumes:** `06`.
 #
 # **Next:** [Module 08 Multiple testing](08_multiple_testing.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 06 set out what any test can and cannot tell you. This module opens
@@ -30,7 +31,8 @@
 # its promised 5% error rate. Then we stretch the toolbox to more than two
 # groups and to yes/no outcomes. Omics runs thousands of these tests at once,
 # which is the problem of Module 08.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -158,7 +160,12 @@ course.show(fig, "welch_calibration")
 # **What you see.** When the small group is the noisier one, the pooled
 # t-test and Mann-Whitney reject far more than 5%; Welch stays at 5%. Welch
 # costs almost nothing when the variances are equal, so use it by default.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.1", "7.2", "7.3", "7.4")
+
+# %% [markdown]
 # ## 2. A t-test is a linear model
 #
 # F6 showed that a regression on a 0/1 group code reproduces the pooled
@@ -182,7 +189,12 @@ course.show_table(pd.DataFrame({"method": ["regression slope", "pooled t-test"],
 
 # %% [markdown]
 # **What you see.** Identical to machine precision.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.5")
+
+# %% [markdown]
 # ## 3. What Mann-Whitney actually tests
 #
 # The t-tests compare means. The rank test most people reach for when data
@@ -239,7 +251,12 @@ course.show(fig, "mann_whitney")
 # *distribution*, not in medians. Report it as a probability of superiority
 # (an [AUC](../../../glossary.md#auc)), not as "the medians differ". The
 # raincloud from Module 03 shows why.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.6", "7.7")
+
+# %% [markdown]
 # ## 4. Exact permutation for paired data
 #
 # F5's permutation test shuffled group labels. With paired data the labels
@@ -292,7 +309,12 @@ course.show(fig, "sign_flip")
 # the +1 of Module 04 is built in.)
 # Permutation is exact only when the permuted units
 # are exchangeable under $H_0$: never shuffle cells across donors.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.7a")
+
+# %% [markdown]
 # ## 5. More than two groups: Kruskal-Wallis
 #
 # Experiments often have three or more groups: several doses, several cell
@@ -349,7 +371,12 @@ course.show(fig, "kruskal_wallis")
 # ties the tie correction changes nothing). A significant H says that at least
 # one group tends to differ; which ones need follow-up comparisons, with the
 # multiplicity care of Module 08 and the [contrasts](../../../glossary.md#contrast) of Topic 12.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.8")
+
+# %% [markdown]
 # ## 6. Yes/no outcomes: chi-squared and Fisher's exact test
 #
 # So far the outcome was a measurement. Often it is yes or no: responded or
@@ -444,7 +471,12 @@ course.show(fig, "fisher_exact")
 # these tests on 20,000 genes at once.
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("7.9", "7.10")
+
+# %% [markdown]
 # ## Problem 1: Welch degrees of freedom
 #
 # **Your task.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10
@@ -467,7 +499,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** When one group dominates the SE, its degrees of freedom
 # dominate $\nu$, and the critical value widens accordingly.
-#
+
+# %% [markdown]
 # ## Problem 2: When does chi-squared go wrong?
 #
 # **Your task.** For the table [[3, 0], [1, 6]] (tiny counts), compute the
@@ -495,7 +528,8 @@ with exercise():
 # **Explanation.** With expected counts this small the chi-squared
 # distribution is a poor approximation; Fisher's test uses the exact
 # hypergeometric probabilities and stays valid at any size.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Paired t = one-sample t on differences; Welch is the safe two-sample

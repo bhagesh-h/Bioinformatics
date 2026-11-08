@@ -6,7 +6,7 @@
 
 #' # Module 06: Hypothesis tests and p-values
 #'
-#' **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.7)
+#' **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.8)
 #' ([Topic 6](../../../stats.md#topic-6-hypothesis-tests-and-p-values))
 #' **Assumes:** `05`, `F5`.
 #'
@@ -103,6 +103,11 @@ course$show_plot("four_histograms", function() {
 #' anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
 #' The shape of the histogram diagnoses the analysis.
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("6.1", "6.2")
+
 #' ## 2. False-positive risk
 #'
 #' Even a perfectly valid test answers only one question. $\alpha$ controls
@@ -139,6 +144,11 @@ course$show_plot("ppv", function() {
 #' evidence. Power (Module 09) and multiplicity (Module 08) are not
 #' bureaucracy.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("6.3", "6.4")
+
 #' ## 3. Type S and Type M errors: the winner's curse
 #'
 #' Low power does a second kind of damage. Among the results that do reach
@@ -184,6 +194,11 @@ course$show_plot("type_m", function() {
 #' them pointing the wrong way. Published effects from small studies shrink on
 #' replication for this reason alone.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("6.5")
+
 #' ## 4. One-sided vs two-sided
 #'
 #' The p-values so far were two-sided: "extreme" meant far from 0 in either
@@ -236,6 +251,11 @@ course$show_plot("one_two_sided", function() {
 #' is close to 1, so a one-sided test cannot detect the unexpected. Choose the
 #' side before seeing the data.
 #'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("6.5a")
+
 #' ## 5. Combining independent p-values, and p as surprise
 #'
 #' The last question: several small studies each give weak evidence. Is there
@@ -269,7 +289,7 @@ stouffer_combination <- function(pvalues, weights = rep(1, length(pvalues))) {
 #' Five studies with modest one-sided p-values. To compare p-values of very
 #' different sizes we plot $-\log_{10} p$, the scale of the Manhattan plots of
 #' Topic 24: 1.3 is p = 0.05, 2 is p = 0.01, 3 is p = 0.001. A related
-#' reading is the **S-value** (Greenland 2019), $s = -\log_2 p$: the number
+#' reading is the **S-value** (Greenland 2019), $s = -\log_2 p$ (eq. (6.8)): the number
 #' of heads in a row from a fair coin that would be as surprising as the
 #' result. $p = 0.05$ is about 4.3 coin flips, which helps keep a single
 #' p-value in proportion.
@@ -303,6 +323,11 @@ course$show_plot("combine_p", function() {
 #'
 #' # Problems
 #'
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("6.6", "6.7", "6.8")
+
 #' ## Problem 1: The false-positive risk by simulation
 #'
 #' **Your task.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power

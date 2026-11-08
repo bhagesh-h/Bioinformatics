@@ -20,7 +20,8 @@
 # **Assumes:** `F2`-`F4`, `03`.
 #
 # **Next:** [Module 05 Estimation and intervals](05_estimation_and_intervals.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 03 looked at data and saw patterns that need explaining: two
@@ -29,7 +30,8 @@
 # [Poisson](../../../glossary.md#poisson-distribution) allows. This module gives the probability rules behind each of
 # those, and ends with the idea that turns a probability model into an
 # estimate with a standard error: the **likelihood**. Module 05 builds on it.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -128,7 +130,12 @@ course.show(fig, "pairing")
 # **What you see.** At $r = 0.9$ the difference has one fifth of the variance
 # of a comparison between independent groups: pairing cancels the part of the
 # variation each mouse carries into both measurements.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.1", "4.3")
+
+# %% [markdown]
 # ## 2. The law of total variance
 #
 # The second pattern: cells from several donors have a spread that is partly
@@ -182,7 +189,12 @@ course.show(fig, "total_variance")
 # exactly to the total. Every variance component in a
 # [mixed model](../../../glossary.md#mixed-model) (Topic 14), and the NB
 # variance in Section 4, is this identity.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.4")
+
+# %% [markdown]
 # ## 3. How fast does the CLT work?
 #
 # F4 showed that averages become normal; Problem 2 of F3 showed it can be
@@ -228,7 +240,12 @@ course.show(fig, "berry_esseen")
 # [log-normal](../../../glossary.md#log-normal-distribution) line sits well
 # above: low-count genes and rare taxa need more data before normal
 # approximations hold.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.5", "4.6")
+
+# %% [markdown]
 # ## 4. The negative binomial as a gamma-Poisson mixture
 #
 # The third pattern: counts that vary more than a Poisson allows. F3 built the
@@ -264,7 +281,12 @@ course.show(fig, "gamma_poisson")
 # %% [markdown]
 # **What you see.** The simulation matches the NB formula, and it is far
 # wider than a Poisson of the same mean, with many more zeros.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.7", "4.9")
+
+# %% [markdown]
 # ## 5. Likelihood and Fisher information give the standard error
 #
 # The three models above describe data. To *learn* from data we turn a model
@@ -354,7 +376,12 @@ course.show(fig, "likelihood")
 # experiments. Every [GLM](../../../glossary.md#generalised-linear-model)
 # [standard error](../../../glossary.md#standard-error) in this course comes
 # from this curvature (Topic 13).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.10", "4.11")
+
+# %% [markdown]
 # ## 6. Permutation p-values and the +1
 #
 # Likelihood gives SEs from a model. The permutation test of F5 gives
@@ -409,7 +436,12 @@ course.show(fig, "plus_one")
 # uncertainty well?
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("4.12")
+
+# %% [markdown]
 # ## Problem 1: How much does pairing buy?
 #
 # **Your task.** With $\sigma = 2$ and $n = 10$ mice, compute the SE of the
@@ -440,7 +472,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** The variance ratio is $1 - r = 0.3$. The same logic is why
 # blocking by donor or batch is so powerful.
-#
+
+# %% [markdown]
 # ## Problem 2: Maximum likelihood for a proportion
 #
 # Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
@@ -474,7 +507,8 @@ with exercise():
 # **Explanation.** $1/\sqrt{\mathcal I}$ is the SE the logistic-regression
 # and Wald machinery uses (Topic 13). The same function fitted a Poisson rate
 # and a proportion: only the log-likelihood changed.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. $\operatorname{Var}(\text{difference}) = 2\sigma^2(1 - r)$: pairing and

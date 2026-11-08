@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILTER="${1:-}"
 cd "$ROOT"
 
-mapfile -t FILES < <(find statsPy \( -name '[0-9]*.py' -o -name 'E[0-9]*.py' -o -name 'F[0-9]*.py' \) | grep -v '/notebooks/' | sort)
+mapfile -t FILES < <(find statsPy \( -name '[0-9]*.py' -o -name 'E[0-9]*.py' -o -name 'F[0-9]*.py' \) | grep -v -e '/notebooks/' -e '/.ipynb_checkpoints/' | sort)
 if [[ -n "$FILTER" ]]; then
   mapfile -t FILES < <(printf '%s\n' "${FILES[@]}" | grep "/$FILTER/")
 fi

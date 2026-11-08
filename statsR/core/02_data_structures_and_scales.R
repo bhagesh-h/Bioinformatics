@@ -190,6 +190,11 @@ course$show_plot("assay_triple", function() {
 #' alignment is exactly what eq. (2.1) guarantees and what `new_assay`
 #' checks.
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("2.1")
+
 #' ## 2. Wide and long tables
 #'
 #' The assay is a **wide** table: one row per gene, one column per sample.
@@ -366,6 +371,11 @@ course$show_plot("log_variance", function() {
 #' decision, which is one reason count models (Topic 20) are preferred for
 #' testing.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("2.2", "2.3")
+
 #' ## 5. Beta values and M-values
 #'
 #' Methylation data have the same problem in a different form. A methylation
@@ -416,6 +426,11 @@ course$show_plot("beta_vs_m", function() {
 #' flat. Linear models assume a constant variance, so **model on M, report on
 #' beta** (Topic 23).
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("2.4")
+
 #' ## 6. arcsinh for cytometry
 #'
 #' Cytometry intensities break the log in a third way: after compensation
@@ -453,6 +468,11 @@ course$show_plot("arcsinh", function() {
 #' the low-intensity noise is stretched out, which changes the gates you would
 #' draw (Topic 22).
 #'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("2.5")
+
 #' ## 7. Compositional closure
 #'
 #' The last kind of data is the most treacherous. Sequencing a microbiome or
@@ -507,6 +527,11 @@ cat("covariances of type 1 with every type (sum):", round(sum(stats::cov(shares)
 #'
 #' # Problems
 #'
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("2.6", "2.7")
+
 #' ## Problem 1: Match by name, not by position
 #'
 #' The sample table below arrived sorted by batch.

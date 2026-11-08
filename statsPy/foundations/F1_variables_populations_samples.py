@@ -22,7 +22,8 @@
 # pieces of Python.
 #
 # **Next:** [F2 Probability basics](F2_probability_basics.ipynb).
-#
+
+# %% [markdown]
 # ## Where we start
 #
 # A lab weighs 8 mice. What it wants to know is not the weight of those 8 mice,
@@ -38,7 +39,8 @@
 #
 # Along the way you learn the first pieces of Python: how to store a value
 # under a name, what kinds of values there are, and how to repeat a step.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -48,7 +50,8 @@
 # | [population](../../../glossary.md#population) vs [sample](../../../glossary.md#sample); [parameter](../../../glossary.md#parameter) vs [statistic](../../../glossary.md#statistic) | random numbers (`rng.normal`, `rng.choice`) |
 # | [bias](../../../glossary.md#bias) vs precision; why the sample *size*, not the *fraction*, matters | `for` loops: repeating a step |
 # | many cells from one mouse are still one mouse (a SuperPlot) | your first figures with matplotlib |
-#
+
+# %% [markdown]
 # ## How to use this notebook
 #
 # Read it top to bottom; every result is already shown. To run a code cell,
@@ -190,7 +193,8 @@ print("in kilograms:  ", weights / 1000)     # maths on every value at once
 # **What you see.** The mean computed from the formula (sum divided by $n$)
 # and the mean from `np.mean` are the same number. Dividing the whole array by
 # 1000 divided every element: that is what makes arrays useful.
-#
+
+# %% [markdown]
 # ## 3. A table: one row per unit, one column per variable
 #
 # Real data has more than one measurement per mouse. We keep them together in
@@ -235,7 +239,8 @@ course.show_table(mice)
 #
 # Deciding what the unit is turns out to be one of the most important
 # decisions in an experiment. We come back to it in Section 8 with a picture.
-#
+
+# %% [markdown]
 # ## 4. The type of a variable decides what arithmetic makes sense
 #
 # Look at the columns again. Each one holds a different type of variable, and
@@ -319,7 +324,12 @@ course.show(fig, "variable_types")
 #
 # The line `for ax in axes:` is a **loop**: it runs the indented line once for
 # each panel. Loops are how we will repeat whole experiments below.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.1", "0.2")
+
+# %% [markdown]
 # ## 5. Inventing a population
 #
 # So far we have 8 mice. The lab's real question is about all mice of the
@@ -387,7 +397,8 @@ course.show(fig, "population")
 # than 30 g. This shape is the
 # [normal distribution](../../../glossary.md#normal-distribution), which F3
 # introduces properly.
-#
+
+# %% [markdown]
 # ## 6. One sample: a noisy glimpse of the truth
 #
 # Now we play the lab. A real experiment does not see the population; it
@@ -557,7 +568,16 @@ course.show(fig, "sampling_distributions")
 # but useless (centred on the truth, very wide), or precise but wrong (narrow,
 # centred somewhere else). Problem 1 builds the second case. It is the
 # dangerous one, because a narrow answer looks trustworthy.
-#
+
+# %%
+# Watch the sampling distribution build up, one experiment at a time.
+course.show_animation("sampling_distribution")
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.28")
+
+# %% [markdown]
 # ## 8. What is $n$? One mouse, many cells
 #
 # The SE formula says precision grows with $n$. That makes it tempting to make
@@ -629,7 +649,8 @@ course.show(fig, "superplot")
 # is the point: the variation that decides whether the drug did anything is
 # the variation *between mice*, and there are only 4 mice per group. 160 cells
 # make the plot look crowded with evidence, but the evidence is 8 large dots.
-#
+
+# %% [markdown]
 # ## 9. The size of the sample matters; the fraction sampled does not
 #
 # Having settled what $n$ counts, one more surprise about it. Almost
@@ -685,7 +706,12 @@ course.show(fig, "fraction_sampled")
 # depends on how many independent units you measure, not on what share of the
 # population they are. This is why a poll of 1,000 people works about as well
 # in a small country as in a huge one.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.32")
+
+# %% [markdown]
 # ## 10. Looking back: we kept repeating ourselves
 #
 # Count how often this notebook did the same three things: pick a random
@@ -703,7 +729,8 @@ course.show(fig, "fraction_sampled")
 # `___` and run the cell. If a blank is left, the cell prints a reminder
 # instead of an error. The solution is below each problem, commented out; to
 # use it, delete the `# ` at the start of each line.
-#
+
+# %% [markdown]
 # ## Problem 1: Does a bigger sample fix a biased one?
 #
 # Suppose your mice are not chosen at random. Without meaning to, you always
@@ -768,7 +795,8 @@ with exercise():
 # choose units matters more than how many you choose. That is why
 # [randomisation](../../../glossary.md#randomisation) is the most valuable
 # single step in an experiment (Topic 1).
-#
+
+# %% [markdown]
 # ## Problem 2: The median and a typo
 #
 # Here are 20 weights from the population as a dot plot. Now suppose one of
@@ -834,7 +862,8 @@ with exercise():
 # This is why you always plot data before analysing it (Topic 3). The median
 # is not "better" than the mean; it answers a different question (a typical
 # value rather than an average).
-#
+
+# %% [markdown]
 # ## Problem 3: What is the unit?
 #
 # For each study below, decide what one row of the analysis table should be,
@@ -885,7 +914,8 @@ with exercise():
 #
 # In D and E the big number is not $n$, and the two lead to different
 # problems with opposite fixes.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. A **unit** is the thing that varies independently. Counting sub-samples

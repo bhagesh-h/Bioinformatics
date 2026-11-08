@@ -1851,6 +1851,19 @@ Under normality $\operatorname{Var}(g_1) \approx 6/n$, so with $n = 10$ the
 entirely unremarkable noise. Do not "test for normality and then choose a test";
 the test has no [power](glossary.md#power) when you need it and excessive power when you do not.
 
+**Kernel density estimate.** A [histogram](glossary.md#histogram) depends on where the bins start; a
+kernel density estimate does not. Put a small bell (the kernel $K$, usually
+the [standard normal](glossary.md#standard-normal-and-z-score) density) on every data point and add them up:
+
+$$\hat f(t) = \frac{1}{nh}\sum_{i=1}^{n} K\!\left(\frac{t - y_i}{h}\right), \qquad h = 0.9\,\min\!\left(s, \frac{\mathrm{IQR}}{1.34}\right) n^{-1/5} \tag{3.8}$$
+
+where $\hat f(t)$ is the estimated density at $t$, $y_i$ the $n$ data points,
+$h$ the bandwidth (the width of each bell), $s$ the sample SD and [IQR](glossary.md#range-and-interquartile-range) the
+interquartile range. The second formula is Silverman's rule of thumb. A small
+$h$ turns noise into peaks; a large $h$ smooths real peaks away. Violin,
+raincloud and ridgeline plots are kernel density estimates drawn in different
+ways; always show the points or state $h$.
+
 ### Diagnostics worth running every time
 
 | Plot | Detects |
@@ -2345,6 +2358,18 @@ one-sided p-value back into a z-score: $\Phi^{-1}(1 - 0.025) = 1.96$), $w_k$ the
 weight of study $k$, $n_k$ its sample size, and $Z$ the combined z-score,
 compared with $\mathcal N(0,1)$.
 
+**p as surprise: the S-value.** A p-value is easier to keep in proportion on
+a log scale:
+
+$$s = -\log_2 p \tag{6.8}$$
+
+where $s$ is the number of heads in a row from a fair coin that would be as
+surprising as the result: $p = 0.05$ gives $s = 4.3$, $p = 0.005$ gives
+$s = 7.6$. Each halving of $p$ adds one coin flip, so a "significant" $p = 0.04$
+is only about one flip more surprising than a "non-significant" $p = 0.08$.
+The $-\log_{10} p$ axis of Manhattan and volcano plots (Topics 8, 24) is the
+same idea in base 10.
+
 ### Decision rules
 
 1. Report the exact p-value alongside the estimate and interval. Never report
@@ -2469,6 +2494,36 @@ which [batch effects](glossary.md#batch-effect) and clustering destroy. Permutin
 observations are cells is invalid for the same reason (1.5) is: it breaks the
 dependence structure that the null must preserve.
 
+**More than two groups: Kruskal-Wallis.** Rank all $N$ values together. If
+the groups do not differ, each group's average rank should be near the overall
+average $(N+1)/2$:
+
+$$H = \frac{12}{N(N+1)}\sum_{j=1}^{k}\frac{R_j^2}{n_j} - 3(N+1) \ \sim\ \chi^2_{k-1} \text{ under } H_0 \tag{7.8}$$
+
+where $k$ is the number of groups, $n_j$ the size and $R_j$ the rank sum of
+group $j$, and $\chi^2_{k-1}$ the [chi-squared distribution](glossary.md#chi-square-distribution) with $k - 1$ degrees
+of freedom (the approximation needs groups of about 5 or more; ties need a
+small correction). Like Mann-Whitney it detects groups that tend to give larger
+values; a significant $H$ says some group differs, not which.
+
+**Yes/no outcomes: chi-squared and Fisher's exact test.** Two groups and a
+yes/no outcome give a $2 \times 2$ table with cells $a, b$ (first row), $c, d$
+(second row) and $n = a + b + c + d$. The chi-squared test compares each observed
+count $O$ with the count $E$ expected if rows and columns were unrelated:
+
+$$X^2 = \sum_{\text{cells}} \frac{(O - E)^2}{E}, \qquad E = \frac{(\text{row total})(\text{column total})}{n}, \qquad X^2 \sim \chi^2_1 \text{ under } H_0 \tag{7.9}$$
+
+It is an approximation and needs every $E$ to be about 5 or more. Fisher's
+exact test needs none: with the row and column totals fixed, the top-left count
+follows the [hypergeometric distribution](glossary.md#hypergeometric-distribution)
+(drawing without replacement):
+
+$$P(a) = \frac{\binom{a+b}{a}\binom{c+d}{c}}{\binom{n}{a+c}}, \qquad p = \sum_{\text{tables with } P \le P(a_{\text{obs}})} P(a) \tag{7.10}$$
+
+where $\binom{n}{k}$ counts the ways to choose $k$ of $n$, and the two-sided
+$p$ adds the probabilities of every table at least as unlikely as the observed
+one. The same distribution drives gene-set over-representation tests (29.1).
+
 **Choosing among them.**
 
 | Situation | Use |
@@ -2479,6 +2534,9 @@ dependence structure that the null must preserve.
 | Heavy tails, ordinal outcome, estimand is $\Pr(Y_1>Y_2)$ | Mann-Whitney (7.7) |
 | Tiny $n$, randomised design | Permutation (4.12) |
 | Many features, small $n$ | Moderated t / [empirical Bayes](glossary.md#shrinkage-and-empirical-bayes) (Topic 33) |
+| Three or more groups, rank-based estimand | Kruskal-Wallis (7.8) |
+| Yes/no outcome in two groups, all expected counts about 5 or more | Chi-squared (7.9) |
+| Yes/no outcome, small counts | Fisher's exact test (7.10) |
 
 ### Decision rules
 

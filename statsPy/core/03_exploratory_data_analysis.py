@@ -15,12 +15,13 @@
 # %% [markdown]
 # # Module 03: Exploratory data analysis and QC
 #
-# **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.7)
+# **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.8)
 # ([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
 # **Assumes:** `02`, `F3`.
 #
 # **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 02 laid the data out and put them on a sensible scale. Before any
@@ -28,7 +29,8 @@
 # [outliers](../../../glossary.md#outlier) and failed samples, at how the spread changes with the level, and
 # at the large patterns across samples. What we see here decides the
 # probability model of Module 04 and every analysis after it.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -135,7 +137,12 @@ course.show(fig, "ecdf_dkw")
 # **What you see.** With 6 values the band is $\pm 0.55$: almost any
 # distribution is compatible, so "the data look non-normal" means little in
 # small samples. With 200 values the band is $\pm 0.10$.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("3.1", "3.2")
+
+# %% [markdown]
 # ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
 #
 # ECDFs are exact but hard to read at a glance. Most figures in biology show
@@ -144,7 +151,7 @@ course.show(fig, "ecdf_dkw")
 # figures show the shape itself. Most of those pictures rest on one tool, the
 # **kernel density estimate** (KDE): a smooth version of a [histogram](../../../glossary.md#histogram). Put a
 # small bell curve (the kernel $K$, here a standard normal) on every data
-# point and add them up:
+# point and add them up (eq. (3.8)):
 #
 # $$\hat f(t) = \frac{1}{n h}\sum_{i=1}^{n} K\!\left(\frac{t - y_i}{h}\right), \qquad h = 0.9\,\min\!\left(s, \frac{\mathrm{IQR}}{1.34}\right) n^{-1/5}$$
 #
@@ -319,7 +326,12 @@ course.show(fig, "distribution_plots")
 # plot shows that drug B is wider but not *why*; the violin, raincloud and
 # ridgeline show the two peaks, and the raincloud also shows every point and
 # how many there are. Use bars for counts, not for distributions.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("3.8")
+
+# %% [markdown]
 # ## 3. Robust spread and the single-cell QC rule
 #
 # Looking at distributions also means finding the values that do not belong:
@@ -379,7 +391,12 @@ course.show(fig, "mad_qc")
 # **What you see.** The damaged cells pull the mean down and inflate the SD,
 # so the SD threshold sits too low and misses many of them. The MAD threshold
 # stays anchored to the good cells and catches almost all.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("3.3", "3.5")
+
+# %% [markdown]
 # ## 4. The mean-variance plot is the assay's fingerprint
 #
 # One picture tells you which probability model an assay needs: for each
@@ -462,7 +479,12 @@ course.show(fig, "mean_variance")
 # plot tells you which
 # [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
 # use; edgeR and DESeq2 fit exactly this curve (Topic 20).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("3.6")
+
+# %% [markdown]
 # ## 5. Why "test for normality first, then choose the test" fails
 #
 # A common habit is to run a normality test and pick the analysis from its
@@ -501,7 +523,12 @@ course.show(fig, "normality_pretest")
 # affected; with 200 it flags skew so mild that the t-test does not care.
 # Choose the method from knowledge of the measurement (Section 4), not from a
 # pretest.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("3.7")
+
+# %% [markdown]
 # ## 6. The standard QC battery
 #
 # The last look is at the samples as a whole. Before any test of a genomics
@@ -587,7 +614,8 @@ course.show(fig, "qc_battery")
 # models for it.
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: Build the MAD rule yourself
 #
 # **Your task.** Using `log_counts` from Section 3, compute the MAD by its
@@ -617,7 +645,8 @@ with exercise():
 # **Explanation.** The median and MAD ignore the damaged tail, so the
 # threshold reflects the good cells. $k = 5$ is more lenient than 3; report
 # which you used.
-#
+
+# %% [markdown]
 # ## Problem 2: Read the dispersion off the mean-variance plot
 #
 # **Your task.** From the simulated `counts` of Section 4, estimate $\phi$ for
@@ -644,7 +673,8 @@ with exercise():
 # **Explanation.** With 6 samples each gene's estimate is noisy (the median
 # is slightly below the truth because the distribution of $s^2$ is skewed),
 # which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. With small $n$ the ECDF band is wide: shape tells you little.

@@ -20,7 +20,8 @@
 # **Assumes:** `01`, `F3`.
 #
 # **Next:** [Module 03 Exploratory data analysis](03_exploratory_data_analysis.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 01 decided what to estimate and from which units. This module looks
@@ -29,7 +30,8 @@
 # attached to the wrong sample? And what *kind* of numbers are they: counts,
 # fractions, intensities, shares? The kind decides the scale to work on and,
 # later, the model.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -219,7 +221,12 @@ course.show(fig, "assay_triple")
 # **What you see.** The heatmap and the strips share the sample axis. That
 # alignment is exactly what eq. (2.1) guarantees and what the `Assay` class
 # checks.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("2.1")
+
+# %% [markdown]
 # ## 2. Wide and long tables
 #
 # The assay is a **wide** table: one row per gene, one column per sample.
@@ -321,7 +328,8 @@ course.show(fig, "supports")
 # censored times stop early. A transformation can move data to a scale where
 # a simpler model works, but it also changes what the numbers mean. The rest
 # of this module looks at the four transformations biology uses most.
-#
+
+# %% [markdown]
 # ## 4. Log with a pseudocount
 #
 # Counts vary multiplicatively (F3) and can be 0, where the logarithm is not
@@ -387,7 +395,12 @@ course.show(fig, "log_variance")
 # data), and the variance depends strongly on $c$: a small $c$ spreads the
 # zeros far below the ones. The choice of $c$ is a modelling decision, which
 # is one reason count models (Topic 20) are preferred for testing.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("2.2", "2.3")
+
+# %% [markdown]
 # ## 5. Beta values and M-values
 #
 # Methylation data have the same problem in a different form. A methylation
@@ -439,7 +452,12 @@ course.show(fig, "beta_vs_m")
 # **What you see.** On the beta scale the SD is a hump; on the M scale it is
 # flat. Linear models assume a constant variance, so **model on M, report on
 # beta** (Topic 23).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("2.4")
+
+# %% [markdown]
 # ## 6. arcsinh for cytometry
 #
 # Cytometry intensities break the log in a third way: after compensation they
@@ -475,7 +493,12 @@ course.show(fig, "arcsinh")
 # arcsinh the two populations separate; the cofactor sets how much of the
 # low-intensity noise is stretched out, which changes the gates you would
 # draw (Topic 22).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("2.5")
+
+# %% [markdown]
 # ## 7. Compositional closure
 #
 # The last kind of data is the most treacherous. Sequencing a microbiome or
@@ -526,7 +549,12 @@ print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].
 # and summaries to make before any test.
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("2.6", "2.7")
+
+# %% [markdown]
 # ## Problem 1: Match by name, not by position
 #
 # The sample table below arrived sorted by batch.
@@ -556,7 +584,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** Indexing by names cannot be scrambled by sorting; indexing
 # by position can. The class makes the check impossible to forget.
-#
+
+# %% [markdown]
 # ## Problem 2: What the pseudocount does to zeros
 #
 # **Your task.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
@@ -588,7 +617,8 @@ with exercise():
 # [outliers](../../../glossary.md#outlier) on the log scale and dominate
 # distances and [PCA](../../../glossary.md#principal-component-analysis)
 # (Topic 17). Report $c$, and check that conclusions survive changing it.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Keep assay, sample and feature tables aligned **by name** (eq. (2.1)); a

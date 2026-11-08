@@ -194,6 +194,12 @@ truth inside it. Bottom: why the interval uses 2.13 rather than 1.96. The t
 distribution with 15 degrees of freedom has heavier tails, so its 97.5%
 point (purple dotted line) sits a little further out.
 
+
+```{r watch_1}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.34", "0.36")
+```
+
 ## 2. What "95% confident" means
 
 The interval above contains the truth. Was that luck? A confidence level
@@ -341,6 +347,12 @@ the observed one, so $p$ is small, and the
 picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
 $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
 
+
+```{r watch_2}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.37", "0.38")
+```
+
 ## 5. Several kinds of p-value for one comparison
 
 The permutation test is one way to get a p-value. There are many, and they
@@ -487,6 +499,12 @@ F6, the last foundation, moves from one [variable](../../../glossary.md#variable
 between two.
 
 # Problems
+
+
+```{r watch_3}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.39", "0.40")
+```
 
 ## Problem 1: Does the interval still work on ugly data?
 

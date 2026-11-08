@@ -283,6 +283,11 @@ course$show_plot("variable_types", function() {
 #' samples look like. Only the first panel has numbers along the bottom. The
 #' other three count labels.
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.1", "0.2")
+
 #' ## 5. Inventing a population
 #'
 #' So far we have 8 mice. The lab's real question is about all mice of the
@@ -513,6 +518,15 @@ course$show_plot("sampling_distributions", function() {
 #' (narrow, centred somewhere else). Problem 1 builds the second case. It is
 #' the dangerous one, because a narrow answer looks trustworthy.
 #'
+
+#+ watch_sampling
+# Watch the sampling distribution build up, one experiment at a time.
+course$show_animation("sampling_distribution")
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.28")
+
 #' ## 8. What is $n$? One mouse, many cells
 #'
 #' The SE formula says precision grows with $n$. That makes it tempting to
@@ -648,6 +662,11 @@ course$show_plot("fraction_sampled", function() {
 #' population they are. This is why a poll of 1,000 people works about as well
 #' in a small country as in a huge one.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.32")
+
 #' ## 10. Looking back: we kept repeating ourselves
 #'
 #' Count how often this notebook did the same three things: pick a random

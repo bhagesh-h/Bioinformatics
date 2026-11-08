@@ -64,6 +64,10 @@ class Interval:
     def width(self):
         return self.high - self.low
 
+    def __str__(self):
+        """How print() shows it, e.g. 50.88 (95% CI 44.81 to 56.95)."""
+        return f"{self.estimate:.2f} ({100 * self.level:g}% CI {self.low:.2f} to {self.high:.2f})"
+
 
 def t_interval(values, level=0.95):
     """t confidence interval for the mean of `values` (eq. (0.36))."""

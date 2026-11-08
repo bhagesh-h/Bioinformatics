@@ -20,7 +20,8 @@
 # **Assumes:** `F1`-`F5`.
 #
 # **Next:** [Module 00 setup](../core/00_setup_and_environment.ipynb), then Topic 1.
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # F1 to F5 looked at one variable at a time: a weight, a count, a difference
@@ -42,7 +43,8 @@
 # Fitting a [model](../../../glossary.md#model) there returns an **object**, exactly like the [distribution](../../../glossary.md#distribution)
 # objects of F3, and we first build the simplest fit ourselves so that the
 # package holds no mystery.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -175,7 +177,8 @@ course.show(fig, "regression")
 # Like the F3 distributions, the fit is an object: its class bundles the
 # numbers (`params`, `bse`) with methods (`summary()`, `predict()`), and
 # every model in the course works this way.
-#
+
+# %% [markdown]
 # ## 2. A t-test is a linear model
 #
 # A straight line on a numeric predictor is one use of the model. The same
@@ -216,7 +219,8 @@ course.show(fig, "ttest_lm_f6")
 # difference. [ANOVA](../../../glossary.md#anova),
 # [covariate](../../../glossary.md#covariate) adjustment and limma are all
 # this same model with more columns (Topic 11).
-#
+
+# %% [markdown]
 # ## 3. What "adjusting for" does: confounding
 #
 # Once the model has two predictors, each coefficient means "the effect of
@@ -272,7 +276,12 @@ course.show(fig, "confounding")
 # coefficient drops to about 0. The colours show why: the high-dose patients
 # are the red, sick ones. "Adjusting" compares patients *at the same
 # severity*.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.41")
+
+# %% [markdown]
 # ## 4. The four roles, and why "adjust for everything" is wrong
 #
 # Section 3 makes adjusting look like a safe habit. It is not. A third
@@ -398,7 +407,12 @@ course.show(fig, "four_roles")
 # negative one. Precision variable: both are right, and the adjusted SE is
 # much smaller. Which variables to adjust for is decided by the **causal
 # diagram**, not by the data (Topic 32).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.42", "0.5")
+
+# %% [markdown]
 # ## 5. Why randomisation beats any analysis
 #
 # Section 4 assumed we had measured $Z$. What if the confounder is something
@@ -445,7 +459,8 @@ course.show(fig, "randomisation")
 # nobody measured; randomisation removes it by design.
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: Correlation, slope and $R^2$ are different numbers
 #
 # Two datasets share a slope of 1 but differ in noise.
@@ -492,7 +507,8 @@ with exercise():
 # **Explanation.** The slope measures *how much* $y$ changes per unit of
 # $x$; $r$ and $R^2$ measure *how tightly* the points follow the line. A strong
 # effect can have a low $r$ (noisy data), and a tiny effect a high $r$.
-#
+
+# %% [markdown]
 # ## Problem 2: Simpson's paradox
 #
 # Three batches. Within each batch $y$ *falls* with $x$, but the batches with
@@ -540,7 +556,8 @@ with exercise():
 # **Explanation.** The sign flips. Which answer is right depends on the
 # question and on whether batch is a confounder: if batch drives both $x$ and
 # $y$, the within-batch slope is the one to report (Topic 19).
-#
+
+# %% [markdown]
 # ## Problem 3: Build a collider
 #
 # Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../glossary.md#sample) are kept
@@ -572,7 +589,8 @@ with exercise():
 # high $y$ to pass the filter, so a negative association appears from
 # nothing. Selecting on (or adjusting for) a common effect creates bias
 # (Topic 32).
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Nearly every method is $Y = \beta_0 + \sum \beta_j X_j + \varepsilon$; a

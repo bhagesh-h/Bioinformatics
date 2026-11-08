@@ -20,7 +20,8 @@
 # **Assumes:** `F1`.
 #
 # **Next:** [F3 Distributions](F3_distributions.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # F1 ended with two loose ends. The first was about the data: every [sample](../../../glossary.md#sample)
@@ -34,7 +35,8 @@
 # The second loose end was about code: we typed the same few lines again and
 # again. This notebook fixes that first, by writing **functions**, and then
 # uses those functions to learn the rules of probability.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -155,7 +157,8 @@ course.show_table(pd.DataFrame(rows))
 # follows $\sigma/\sqrt{n}$. The difference is in the code. The loop over
 # repeats now lives inside `sampling_distribution`, written once, and every
 # later notebook can use it.
-#
+
+# %% [markdown]
 # ## 2. A function that draws a figure
 #
 # F1 also drew many [histograms](../../../glossary.md#histogram), each followed by a vertical line for the true
@@ -223,7 +226,8 @@ course.show(fig, "sampling_distribution_n10")
 # %% [markdown]
 # **What you see.** The familiar bell of sample means, centred on the truth.
 # With the two functions written, we can turn to probability itself.
-#
+
+# %% [markdown]
 # ## 3. A probability is a long-run frequency
 #
 # Why does the histogram above have that shape, and how often does an
@@ -287,7 +291,12 @@ course.show(fig, "long_run_frequency")
 # about the *next* flip. A probability describes a repeated process, never a
 # single outcome, which is exactly what makes confidence intervals and
 # p-values easy to misread (F5).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.5")
+
+# %% [markdown]
 # ## 4. "Or" adds
 #
 # Once probabilities are long-run frequencies, the rules for combining them
@@ -333,7 +342,12 @@ course.show(fig, "die")
 # "1 or 2" is the two red bars together. The line
 # `[np.mean(die == face) for face in range(1, 7)]` is a **list
 # comprehension**: a one-line loop that builds a list, one element per face.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.6")
+
+# %% [markdown]
 # ## 5. "And" multiplies, but only for independent events
 #
 # The second rule is the one that matters most in biology, because it comes
@@ -389,7 +403,12 @@ course.show(fig, "independence")
 #
 # `coins.iterrows()` loops over the rows of a table, giving each row's number
 # and its values.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.7", "0.25")
+
+# %% [markdown]
 # ## 6. Independence at the scale of an experiment
 #
 # Welded coins look silly, but they are the F1 SuperPlot in disguise. Cells
@@ -490,7 +509,12 @@ course.show(fig, "pseudoreplication")
 # one (clustered data) is about three times wider. The arrow fits blue, not
 # red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
 # numbers. In exercise E1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.33")
+
+# %% [markdown]
 # ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
 #
 # So far every probability was about the whole population of outcomes. Often
@@ -589,7 +613,12 @@ course.show(fig, "screening")
 # $P(\text{data this extreme} \mid \text{no effect})$, but people read it as
 # $P(\text{no effect} \mid \text{data this extreme})$. Those two can be as
 # different as 0.99 and 0.17.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.8", "0.9")
+
+# %% [markdown]
 # ## 8. Expected value and variance
 #
 # The rules so far were about single events. A measurement like a weight is a
@@ -651,6 +680,10 @@ ax.set_ylabel("count")
 ax.set_title("mu = 10, sigma = 3")
 ax.legend()
 course.show(fig, "sd_bands")
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.10", "0.13")
 
 # %% [markdown]
 # ## 9. Variances add for independent things, so averaging works
@@ -730,7 +763,12 @@ course.show(fig, "se_vs_n")
 # Replace every `___` and run the cell; the solution is commented out below
 # each problem. Each problem reuses a function from above, so most of the work
 # is one well-chosen call.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.15", "0.16", "0.27", "0.28")
+
+# %% [markdown]
 # ## Problem 1: The same test in a different population
 #
 # The screening figure showed that most positives are false at 1% prevalence.
@@ -789,7 +827,8 @@ with exercise():
 # false, at 60% almost always real. That is Bayes' theorem, and it is why
 # $p = 0.04$ means something different for one planned hypothesis than for the
 # 500th gene you looked at (Topic 8).
-#
+
+# %% [markdown]
 # ## Problem 2: How much does dependence cost?
 #
 # Section 6 used one strength of mouse effect. Now vary it.
@@ -846,7 +885,8 @@ with exercise():
 # Even $\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the level
 # of the [unit](../../../glossary.md#unit) (F1, Problem 3) or to [model](../../../glossary.md#model) the
 # grouping with a [mixed model](../../../glossary.md#mixed-model) (Topic 14).
-#
+
+# %% [markdown]
 # ## Problem 3: Does the 68-95 rule survive skew?
 #
 # Gene expression and concentrations are usually right-skewed: most values are
@@ -903,7 +943,8 @@ with exercise():
 # variation, and the rule works again. This is why expression and
 # concentrations are analysed on a
 # [log scale](../../../glossary.md#log-transform) (Topic 2).
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. A probability is a **long-run frequency** of a repeated process.

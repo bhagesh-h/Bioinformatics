@@ -19,7 +19,8 @@
 # **Assumes:** the foundations `F1`-`F6`.
 #
 # **Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # The foundations built the ideas one at a time, with small simulations and a
@@ -32,7 +33,8 @@
 #
 # **Run this first.** If it ends with `ALL CHECKS PASSED`, every other module
 # will run.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Idea | Python |
@@ -110,7 +112,8 @@ course.show_table(versions)
 # with any result you report. `env/requirements.txt` (Python) and
 # `env/r-packages.R` (R) rebuild the same environment, and the Docker images
 # pin it.
-#
+
+# %% [markdown]
 # ## 2. Reproducible random numbers
 #
 # Every simulation in the course uses random numbers, and every notebook so
@@ -188,7 +191,8 @@ course.show(fig, "streams")
 # %% [markdown]
 # **What you see.** 1 on the diagonal (each stream with itself) and about 0
 # everywhere else: the streams are independent.
-#
+
+# %% [markdown]
 # ## 3. Where output goes
 #
 # Every notebook saves its figures to `results/python/<module name>/` at the
@@ -285,7 +289,8 @@ else:
 # estimate, before collecting a single number.
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: Does the seed really fix the answer?
 #
 # A simulation result depends on the seed only through noise. Here is the
@@ -330,7 +335,8 @@ with exercise():
 # **Explanation.** A seed fixes the numbers, not the truth. If a conclusion
 # changes when you change the seed, the simulation was too small: that is the
 # [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic 40.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Record package versions with every result (Topic 35).

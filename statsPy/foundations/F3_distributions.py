@@ -20,7 +20,8 @@
 # **Assumes:** `F1`, `F2`.
 #
 # **Next:** [F4 Estimates and standard errors](F4_estimates_and_standard_errors.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # In F2 we simulated mouse weights, coin flips and test results, and each time
@@ -38,7 +39,8 @@
 # its settings (the [mean](../../../glossary.md#mean), the spread), a way to draw random values, its
 # formula, its mean and [variance](../../../glossary.md#variance). Python keeps things that belong together in
 # a **class**, which is the new piece of Python in this notebook.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -103,7 +105,12 @@ rng = np.random.default_rng(2)
 # Every distribution in this notebook can do the same four things: draw
 # random values, evaluate its formula, report its mean and report its
 # variance. That shared list is the reason for the class below.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.17")
+
+# %% [markdown]
 # ## 2. A class: keeping a formula and its tools together
 #
 # A **class** is a recipe for making objects. An **object** bundles data
@@ -258,7 +265,12 @@ course.show(fig, "normal")
 # because measurements are bell-shaped (mostly they are not) but because
 # **averages** are, whatever the raw data look like. That is the central
 # limit theorem, F4's main result.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.18")
+
+# %% [markdown]
 # ## 3. Binomial: how many successes out of $n$ tries
 #
 # The normal describes measurements. The next three distributions describe
@@ -325,7 +337,12 @@ course.show(fig, "binomial")
 # near 0 or 1 varies less than one near a half. That is why proportions get
 # their own [model](../../../glossary.md#model) ([logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio),
 # Topic 13) rather than a [t-test](../../../glossary.md#t-test).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.19")
+
+# %% [markdown]
 # ## 4. Poisson: counting events at a constant rate
 #
 # The binomial needs a fixed number of trials. Many biological counts have no
@@ -389,7 +406,12 @@ course.show(fig, "poisson")
 # **What you see.** Variance divided by mean is 1 at every $\lambda$. That is
 # the Poisson's signature, and its weakness: once you know the mean, the
 # spread is fixed. As $\lambda$ grows the shape turns symmetric and bell-like.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.20")
+
+# %% [markdown]
 # ## 5. Negative binomial: counts in the real world
 #
 # The Poisson's fixed spread is exactly what fails with biological counts.
@@ -477,7 +499,12 @@ course.show(fig, "negative_binomial")
 # Analysing such data with a Poisson model understates the variance 21-fold,
 # and every p-value inherits the error (Problem 1). This is why RNA-seq tools
 # such as DESeq2 and edgeR are built on the NB (Topic 20).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.21", "0.22")
+
+# %% [markdown]
 # ## 6. Uniform: the p-value check
 #
 # The distributions so far describe things we measure. The next two describe
@@ -544,7 +571,12 @@ course.show(fig, "uniform_pvalues")
 # real effect the histogram piles up near 0. Plotting the histogram of all
 # your p-values is the cheapest check in genomics: if it is not "flat plus a
 # spike", something is wrong (Problem 3, Topic 8).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.23")
+
+# %% [markdown]
 # ## 7. The t distribution: when sigma must be estimated
 #
 # The t-tests above turned each experiment into a number, the
@@ -589,7 +621,12 @@ course.show(fig, "t_distribution")
 # 4.6%, and the 95% cut-off is 4.30 instead of 1.96. Small studies therefore
 # get wider intervals automatically. By df = 30 the difference is small, which
 # is where the "n = 30" folklore comes from.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.24")
+
+# %% [markdown]
 # ## 8. Skew, and why biology uses logs
 #
 # Back to measured values. F2 Problem 3 showed that skewed data break the
@@ -669,7 +706,12 @@ course.show(fig, "log_transform")
 # mislead. After $\log_2$ the mean and median coincide and the shape is
 # symmetric. This is why expression is analysed as
 # [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.25", "0.26")
+
+# %% [markdown]
 # ## 9. Checking a shape: the QQ plot
 #
 # We have now met several shapes. Given real data, how do you check which one
@@ -723,7 +765,8 @@ course.show(fig, "qq_plots")
 # back on the line. One picture tells you the scale on which to analyse.
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: How wrong is a Poisson test on NB counts?
 #
 # Section 5 showed that overdispersed counts vary far more than a Poisson
@@ -778,7 +821,8 @@ with exercise():
 # 5%). With even modest overdispersion it divides by an SE that is far too
 # small, and the false-positive rate climbs past 50%. This is why DESeq2 and
 # edgeR spend most of their effort estimating the dispersion.
-#
+
+# %% [markdown]
 # ## Problem 2: How fast do averages become normal?
 #
 # Here is a brutally skewed source: a log-normal with $\sigma = 1.8$ on the log
@@ -834,7 +878,8 @@ with exercise():
 # that does not rely on the approximation, such as a
 # [permutation test](../../../glossary.md#permutation-test) or the
 # [bootstrap](../../../glossary.md#bootstrap) (Topics 5 and 7).
-#
+
+# %% [markdown]
 # ## Problem 3: Reading p-value histograms
 #
 # Three analyses each produced 10,000 p-values. A has no real effects. B has
@@ -886,7 +931,8 @@ with exercise():
 # effect" is wrong (its SE is too small, as in Problem 1 or in
 # [pseudoreplication](../../../glossary.md#pseudoreplication)). The shape, not
 # the number of small p-values, tells these apart.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. A distribution says **which values and how often**; each shape belongs to

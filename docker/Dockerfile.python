@@ -11,7 +11,7 @@
 # Run JupyterLab: `bash start.sh` from the repository root does it for you
 # (local-only address, random token, opens the browser); see docs/GUIDE.md.
 # =============================================================================
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 # MPLBACKEND=Agg  -> matplotlib never tries to open a GUI window, so every
 #                    script is runnable head-less inside the container.

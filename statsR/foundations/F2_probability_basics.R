@@ -266,6 +266,11 @@ course$show_plot("long_run_frequency", function() {
 #' single outcome, which is exactly what makes confidence intervals and
 #' p-values easy to misread (F5).
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.5")
+
 #' ## 4. "Or" adds
 #'
 #' Once probabilities are long-run frequencies, the rules for combining them
@@ -310,6 +315,11 @@ course$show_plot("die", function() {
 #' `sapply(1:6, function(face) mean(die == face))` is a one-line loop: it runs
 #' a small unnamed function once for each face and collects the six answers.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.6")
+
 #' ## 5. "And" multiplies, but only for independent events
 #'
 #' The second rule is the one that matters most in biology, because it comes
@@ -363,6 +373,11 @@ course$show_plot("independence", function() {
 #' half the time, not a quarter: the rule is wrong by a factor of 2. The rule
 #' was never about the single coins; it was about their **independence**.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.7", "0.25")
+
 #' ## 6. Independence at the scale of an experiment
 #'
 #' Welded coins look silly, but they are the F1 SuperPlot in disguise. Cells
@@ -459,6 +474,11 @@ course$show_plot("pseudoreplication", function() {
 #' red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
 #' numbers. In exercise E1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
 #'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.33")
+
 #' ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
 #'
 #' So far every probability was about the whole population of outcomes. Often
@@ -560,6 +580,11 @@ course$show_plot("screening", function() {
 #' $P(\text{no effect} \mid \text{data this extreme})$. Those two can be as
 #' different as 0.99 and 0.17.
 #'
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.8", "0.9")
+
 #' ## 8. Expected value and variance
 #'
 #' The rules so far were about single events. A measurement like a weight is
@@ -621,6 +646,10 @@ course$show_plot("sd_bands", function() {
                    legend = c(sprintf("within 2 SD: %.1f%%", 100 * within_2),
                               sprintf("within 1 SD: %.1f%%", 100 * within_1)))
 })
+
+#+ watch_6
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.10", "0.13")
 
 #' ## 9. Variances add for independent things, so averaging works
 #'
@@ -696,6 +725,11 @@ course$show_plot("se_vs_n", function() {
 #' each problem. Each problem reuses a function from above, so most of the
 #' work is one well-chosen call.
 #'
+
+#+ watch_7
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.15", "0.16", "0.27", "0.28")
+
 #' ## Problem 1: The same test in a different population
 #'
 #' The screening figure showed that most positives are false at 1%

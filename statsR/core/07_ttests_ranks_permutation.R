@@ -135,6 +135,11 @@ course$show_plot("welch_calibration", function() {
 #' costs almost nothing when the variances are equal, so use it by default
 #' (R already does).
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.1", "7.2", "7.3", "7.4")
+
 #' ## 2. A t-test is a linear model
 #'
 #' F6 showed that a regression on a 0/1 group code reproduces the pooled
@@ -158,6 +163,11 @@ course$show_table(data.frame(method = c("regression slope", "pooled t-test"),
 
 #' **What you see.** Identical to machine precision.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.5")
+
 #' ## 3. What Mann-Whitney actually tests
 #'
 #' The t-tests compare means. The rank test most people reach for when data
@@ -212,6 +222,11 @@ course$show_plot("mann_whitney", function() {
 #' of superiority (an [AUC](../../../glossary.md#auc)), not as "the medians
 #' differ". The raincloud from Module 03 shows why.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.6", "7.7")
+
 #' ## 4. Exact permutation for paired data
 #'
 #' F5's permutation test shuffled group labels. With paired data the labels
@@ -262,6 +277,11 @@ course$show_plot("sign_flip", function() {
 #' Permutation is exact only when the permuted units are exchangeable under
 #' $H_0$: never shuffle cells across donors.
 #'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.7a")
+
 #' ## 5. More than two groups: Kruskal-Wallis
 #'
 #' Experiments often have three or more groups: several doses, several cell
@@ -318,6 +338,11 @@ course$show_plot("kruskal_wallis", function() {
 #' differ; which ones need follow-up comparisons, with the multiplicity care of
 #' Module 08 and the [contrasts](../../../glossary.md#contrast) of Topic 12.
 #'
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.8")
+
 #' ## 6. Yes/no outcomes: chi-squared and Fisher's exact test
 #'
 #' So far the outcome was a measurement. Often it is yes or no: responded or
@@ -415,6 +440,11 @@ course$show_plot("fisher_exact", function() {
 #'
 #' # Problems
 #'
+
+#+ watch_6
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("7.9", "7.10")
+
 #' ## Problem 1: Welch degrees of freedom
 #'
 #' **Your task.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10

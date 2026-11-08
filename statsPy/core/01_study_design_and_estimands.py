@@ -20,7 +20,8 @@
 # **Assumes:** `00`, `F1`-`F6`.
 #
 # **Next:** [Module 02 Data structures and scales](02_data_structures_and_scales.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # The foundations met the same warning three times: the SuperPlot of F1, the
@@ -34,7 +35,8 @@
 # Every later module assumes you know what $n$ is. This one shows that getting
 # it wrong turns a 5% false-positive rate into 60% or more. If you take one
 # module seriously, make it this one.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -141,7 +143,12 @@ course.show(fig, "hierarchy")
 # **What you see.** The donor means (large dots) differ far more than the
 # noise of 200 cells would allow. That spread is $\sigma_b$, and no number of
 # cells removes it.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("1.4")
+
+# %% [markdown]
 # ## 2. The pseudoreplication equation and its floor
 #
 # How much does that donor-to-donor spread cost? The variance of the overall
@@ -217,7 +224,12 @@ course.show(fig, "variance_floor")
 # you add; the naive line keeps falling towards 0, which is the lie. Only more
 # donors lower the floor. (The functions accept an array for `per_unit`, so one
 # call draws a whole curve.)
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("1.5", "1.6")
+
+# %% [markdown]
 # ## 3. ICC, design effect, effective sample size
 #
 # Section 2 compared variances. Three summary numbers make the same point
@@ -279,7 +291,12 @@ course.show(fig, "effective_n")
 # figure the dotted line is what a per-cell analysis believes it has; the
 # coloured curves flatten at $n/\rho$ (dashed). Past a few dozen cells per
 # donor, more cells add almost nothing.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("1.7", "1.9")
+
+# %% [markdown]
 # ## 4. The consequence: false positives from per-cell tests
 #
 # A [standard error](../../../glossary.md#standard-error) that is 5 times too small does not stay inside a table.
@@ -359,7 +376,8 @@ course.show(fig, "false_positives")
 # rejects in most null studies: it is not "slightly liberal", it is broken.
 # This is the mechanism behind the false discoveries of naive single-cell
 # differential expression (Topic 21).
-#
+
+# %% [markdown]
 # ## 5. Estimands and randomisation
 #
 # Getting $n$ right protects the standard error. A second decision protects
@@ -445,7 +463,12 @@ course.show(fig, "estimands")
 # arrow from severity into treatment. Adjusting for the measured
 # [confounder](../../../glossary.md#confounder) recovers the truth; an
 # unmeasured one could not be adjusted for (F6, Topic 32).
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("1.1", "1.3")
+
+# %% [markdown]
 # ## 6. Designs that cannot answer the question
 #
 # Randomisation fixes confounding by people's choices. A lab can create the
@@ -492,7 +515,8 @@ course.show(fig, "design_matrices")
 # the analysis.
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: How many cells, how many donors?
 #
 # Section 2 showed the variance floor. Suppose you can afford 1,200 cells in
@@ -525,7 +549,8 @@ with exercise():
 # **Explanation.** The between-donor term dominates, so spreading the same
 # cells across more donors is almost always better (Topic 9, eq. (9.7), and
 # Topic 44).
-#
+
+# %% [markdown]
 # ## Problem 2: Aggregate before testing
 #
 # Here is one null dataset of 4 versus 4 donors with 300 cells each, drawn
@@ -561,7 +586,8 @@ with exercise():
 # **Explanation.** The donors differ by chance; the per-cell test mistakes
 # that for a group effect because it thinks it has 2,400 independent values.
 # The donor-level test knows it has 8.
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. $n$ is the number of **independent units**; measurements within a unit

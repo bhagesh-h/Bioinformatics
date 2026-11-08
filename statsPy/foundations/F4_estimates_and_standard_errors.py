@@ -20,7 +20,8 @@
 # **Assumes:** `F1`-`F3`.
 #
 # **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # F1 showed that a sample [mean](../../../glossary.md#mean) changes from experiment to experiment. F2 gave
@@ -35,7 +36,8 @@
 # On the code side, the last three notebooks quietly built a small library of
 # our own functions and classes. This notebook opens it up: what a **module**
 # and a **package** are, how `import` finds them, and how to add to them.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -206,7 +208,8 @@ course.show_table(waiting.compare_with_simulation(rng))
 # **What you see.** The new class works at once with the methods it
 # inherited: `sd()` and `compare_with_simulation()` were written in F3 for
 # every [distribution](../../../glossary.md#distribution), and they work for one invented today.
-#
+
+# %% [markdown]
 # ## 2. Estimator vs estimate
 #
 # Now the statistics. In every notebook so far we computed a sample mean and
@@ -246,7 +249,8 @@ course.show(fig, "one_estimate")
 # **What you see.** The red line (this sample's estimate) sits near, but not
 # on, the dashed truth. A different sample would put it somewhere else. Where
 # can it land?
-#
+
+# %% [markdown]
 # ## 3. The sampling distribution; its spread is the standard error
 #
 # Repeat the experiment many times and the estimates form a distribution, the
@@ -303,7 +307,16 @@ course.show(fig, "sampling_distribution")
 # 95% within 2 SE of the truth. **The spread of this [histogram](../../../glossary.md#histogram) is the
 # standard error.** Everything else in this notebook is about estimating it
 # without repeating the experiment.
-#
+
+# %%
+# Watch the sampling distribution build up, one experiment at a time.
+course.show_animation("sampling_distribution")
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.27", "0.28")
+
+# %% [markdown]
 # ## 4. SD, SE and confidence interval: three different error bars
 #
 # The SE and the SD are easy to confuse, and papers confuse them all the
@@ -423,7 +436,12 @@ course.show(fig, "sd_vs_se")
 # about mice that no amount of data changes. The SE shrinks with $\sqrt n$
 # because it describes your knowledge of the mean. Use the SD to **describe**
 # data and the SE (or a CI) to say how **precisely** you know something.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.12", "0.13", "0.29")
+
+# %% [markdown]
 # ## 5. Estimating the SE from one sample
 #
 # Section 3 found the SE by running 50,000 experiments, which no lab can do.
@@ -456,7 +474,8 @@ course.show(fig, "se_estimates")
 # much the estimate would vary *between* samples. This works because the
 # variances of independent values add (F2). If the values are not
 # independent, $s/\sqrt n$ estimates the wrong thing (Problem 2).
-#
+
+# %% [markdown]
 # ## 6. The central limit theorem
 #
 # Every sampling distribution so far has been a bell, even in F2 where the
@@ -531,7 +550,12 @@ course.show(fig, "clt")
 # *estimate* to be normal, not the data. But the
 # [log-normal](../../../glossary.md#log-normal-distribution) column is still
 # skewed at $n = 30$: "$n = 30$ is enough" is folklore.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("0.30", "0.31")
+
+# %% [markdown]
 # ## 7. Precision is expensive
 #
 # The CLT tells us the shape of the sampling distribution; $\sigma/\sqrt{n}$
@@ -563,7 +587,8 @@ course.show(fig, "se_cost")
 # interval and the [p-value](../../../glossary.md#p-value).
 #
 # # Problems
-#
+
+# %% [markdown]
 # ## Problem 1: Why divide by $n - 1$?
 #
 # The sample variance divides by $n - 1$, not $n$. The reason: the distances
@@ -606,7 +631,8 @@ with exercise():
 # information (one [degree of freedom](../../../glossary.md#degrees-of-freedom)),
 # so the sum of squares is on average $(n - 1)\sigma^2$, not $n\sigma^2$. The
 # bias matters most in exactly the small samples biology uses.
-#
+
+# %% [markdown]
 # ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
 #
 # Section 5 relied on independence. The library's `simulate.clustered_sample`
@@ -654,7 +680,8 @@ with exercise():
 # the data carry far less information. Eq. (0.33) gets it right because it
 # includes the [design effect](../../../glossary.md#design-effect)
 # $1 + (m - 1)\rho$.
-#
+
+# %% [markdown]
 # ## Problem 3: A standard error with no formula: the bootstrap
 #
 # $s/\sqrt n$ is the SE of a *mean*. The [median](../../../glossary.md#median)
@@ -736,7 +763,8 @@ with exercise():
 # the **independent units** ([donors](../../../glossary.md#donor), not
 # cells), or the bootstrap repeats the
 # [pseudoreplication](../../../glossary.md#pseudoreplication) error (Topic 5).
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Properties belong to the **estimator** (the recipe), not the estimate.

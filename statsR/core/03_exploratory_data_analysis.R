@@ -6,7 +6,7 @@
 
 #' # Module 03: Exploratory data analysis and QC
 #'
-#' **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.7)
+#' **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.8)
 #' ([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
 #' **Assumes:** `02`, `F3`.
 #'
@@ -128,6 +128,11 @@ cat(sprintf("band half-width: n = 6: %.3f;  n = 200: %.3f\n", dkw_half_width(6),
 #' distribution is compatible, so "the data look non-normal" means little in
 #' small samples. With 200 values the band is $\pm 0.10$.
 #'
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("3.1", "3.2")
+
 #' ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
 #'
 #' ECDFs are exact but hard to read at a glance. Most figures in biology show
@@ -136,7 +141,7 @@ cat(sprintf("band half-width: n = 6: %.3f;  n = 200: %.3f\n", dkw_half_width(6),
 #' figures show the shape itself. Most of those pictures rest on one tool,
 #' the **kernel density estimate** (KDE): a smooth version of a [histogram](../../../glossary.md#histogram).
 #' Put a small bell curve (the kernel $K$, here a standard normal) on every
-#' data point and add them up:
+#' data point and add them up (eq. (3.8)):
 #'
 #' $$\hat f(t) = \frac{1}{n h}\sum_{i=1}^{n} K\!\left(\frac{t - y_i}{h}\right), \qquad h = 0.9\,\min\!\left(s, \frac{\mathrm{IQR}}{1.34}\right) n^{-1/5}$$
 #'
@@ -298,6 +303,11 @@ course$show_plot("distribution_plots", function() {
 #' every point and how many there are. Use bars for counts, not for
 #' distributions.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("3.8")
+
 #' ## 3. Robust spread and the single-cell QC rule
 #'
 #' Looking at distributions also means finding the values that do not
@@ -355,6 +365,11 @@ course$show_plot("mad_qc", function() {
 #' so the SD threshold sits too low and misses many of them. The MAD threshold
 #' stays anchored to the good cells and catches almost all.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("3.3", "3.5")
+
 #' ## 4. The mean-variance plot is the assay's fingerprint
 #'
 #' One picture tells you which probability model an assay needs: for each
@@ -424,6 +439,11 @@ course$show_plot("mean_variance", function() {
 #' [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
 #' use; edgeR and DESeq2 fit exactly this curve (Topic 20).
 #'
+
+#+ watch_4
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("3.6")
+
 #' ## 5. Why "test for normality first, then choose the test" fails
 #'
 #' A common habit is to run a normality test and pick the analysis from its
@@ -459,6 +479,11 @@ course$show_plot("normality_pretest", function() {
 #' Choose the method from knowledge of the measurement (Section 4), not from
 #' a pretest.
 #'
+
+#+ watch_5
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("3.7")
+
 #' ## 6. The standard QC battery
 #'
 #' The last look is at the samples as a whole. Before any test of a genomics
@@ -576,6 +601,7 @@ exercise({
 #' threshold reflects the good cells. $k = 5$ is more lenient than 3; report
 #' which you used.
 #'
+
 #' ## Problem 2: Read the dispersion off the mean-variance plot
 #'
 #' **Your task.** From the simulated `counts` of Section 4, estimate $\phi$

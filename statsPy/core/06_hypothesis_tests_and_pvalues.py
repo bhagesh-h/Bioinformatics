@@ -15,12 +15,13 @@
 # %% [markdown]
 # # Module 06: Hypothesis tests and p-values
 #
-# **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.7)
+# **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.8)
 # ([Topic 6](../../../stats.md#topic-6-hypothesis-tests-and-p-values))
 # **Assumes:** `05`, `F5`.
 #
 # **Next:** [Module 07 t-tests, rank tests and permutation](07_ttests_ranks_permutation.ipynb).
-#
+
+# %% [markdown]
 # ## Where we are
 #
 # Module 05 showed that a [confidence interval](../../../glossary.md#confidence-interval) and a test are two views of
@@ -31,7 +32,8 @@
 # like when the assumptions hold and when they fail; how often a
 # "significant" result is real; how much significant estimates exaggerate;
 # what one-sided means; and how to pool weak evidence from several studies.
-#
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -118,7 +120,12 @@ course.show(fig, "four_histograms")
 # loses [power](../../../glossary.md#power). D: too many small p-values everywhere; the test is
 # anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
 # The shape of the histogram diagnoses the analysis.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("6.1", "6.2")
+
+# %% [markdown]
 # ## 2. False-positive risk
 #
 # Even a perfectly valid test answers only one question. $\alpha$ controls
@@ -152,7 +159,12 @@ course.show(fig, "ppv")
 # **What you see.** With plausible [priors](../../../glossary.md#prior-and-posterior) and low power, significance is weak
 # evidence. Power (Module 09) and multiplicity (Module 08) are not
 # bureaucracy.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("6.3", "6.4")
+
+# %% [markdown]
 # ## 3. Type S and Type M errors: the winner's curse
 #
 # Low power does a second kind of damage. Among the results that do reach
@@ -198,7 +210,12 @@ course.show(fig, "type_m")
 # the significant estimates are about 9 times too large, with a quarter of
 # them pointing the wrong way. Published effects from small
 # studies shrink on replication for this reason alone.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("6.5")
+
+# %% [markdown]
 # ## 4. One-sided vs two-sided
 #
 # The p-values so far were two-sided: "extreme" meant far from 0 in either
@@ -246,7 +263,12 @@ course.show(fig, "one_two_sided")
 # two-sided one (one red tail instead of two); in the opposite direction it is
 # close to 1, so a one-sided test cannot detect the unexpected. Choose the
 # side before seeing the data.
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("6.5a")
+
+# %% [markdown]
 # ## 5. Combining independent p-values, and p as surprise
 #
 # The last question: several small studies each give weak evidence. Is there
@@ -282,7 +304,7 @@ def stouffer_combination(pvalues, weights=None):
 # Five studies with modest one-sided p-values. To compare p-values of very
 # different sizes we plot $-\log_{10} p$, the scale of the Manhattan plots of
 # Topic 24: 1.3 is p = 0.05, 2 is p = 0.01, 3 is p = 0.001. A related
-# reading is the **S-value** (Greenland 2019), $s = -\log_2 p$: the number of
+# reading is the **S-value** (Greenland 2019), $s = -\log_2 p$ (eq. (6.8)): the number of
 # heads in a row from a fair coin that would be as surprising as the result.
 # $p = 0.05$ is about 4.3 coin flips, which helps keep a single p-value in
 # proportion.
@@ -319,7 +341,12 @@ course.show(fig, "combine_p")
 # choose from.
 #
 # # Problems
-#
+
+# %%
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course.show_equations("6.6", "6.7", "6.8")
+
+# %% [markdown]
 # ## Problem 1: The false-positive risk by simulation
 #
 # **Your task.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
@@ -350,7 +377,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** The simulation and eq. (6.4) agree: with low power and a
 # low prior, $p < 0.05$ mostly flags noise.
-#
+
+# %% [markdown]
 # ## Problem 2: Diagnose a histogram
 #
 # Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Your task.** Compute the
@@ -371,7 +399,8 @@ with exercise():
 # %% [markdown]
 # **Explanation.** The whole histogram is tilted towards 0: a broken null,
 # not a discovery. The fix is to test donors, not cells (Module 01).
-#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Valid null p-values are uniform; the histogram diagnoses the analysis.

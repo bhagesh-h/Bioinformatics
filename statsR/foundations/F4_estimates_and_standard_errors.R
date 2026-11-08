@@ -247,6 +247,15 @@ course$show_plot("sampling_distribution", function() {
 #' Everything else in this notebook is about estimating it without repeating
 #' the experiment.
 #'
+
+#+ watch_sampling
+# Watch the sampling distribution build up, one experiment at a time.
+course$show_animation("sampling_distribution")
+
+#+ watch_1
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.27", "0.28")
+
 #' ## 4. SD, SE and confidence interval: three different error bars
 #'
 #' The SE and the SD are easy to confuse, and papers confuse them all the
@@ -378,6 +387,11 @@ course$show_plot("sd_vs_se", function() {
 #' **describe** data and the SE (or a CI) to say how **precisely** you know
 #' something.
 #'
+
+#+ watch_2
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.12", "0.13", "0.29")
+
 #' ## 5. Estimating the SE from one sample
 #'
 #' Section 3 found the SE by running 50,000 experiments, which no lab can do.
@@ -493,6 +507,11 @@ course$show_plot("clt", function() {
 #' [log-normal](../../../glossary.md#log-normal-distribution) column is still
 #' skewed at $n = 30$: "$n = 30$ is enough" is folklore.
 #'
+
+#+ watch_3
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.30", "0.31")
+
 #' ## 7. Precision is expensive
 #'
 #' The CLT tells us the shape of the sampling distribution; $\sigma/\sqrt{n}$
@@ -624,6 +643,7 @@ exercise({
 #' includes the [design effect](../../../glossary.md#design-effect)
 #' $1 + (m - 1)\rho$.
 #'
+
 #' ## Problem 3: A standard error with no formula: the bootstrap
 #'
 #' $s/\sqrt n$ is the SE of a *mean*. The

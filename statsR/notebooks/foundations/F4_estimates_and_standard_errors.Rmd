@@ -253,6 +253,17 @@ the truth. **The spread of this [histogram](../../../glossary.md#histogram) is t
 Everything else in this notebook is about estimating it without repeating
 the experiment.
 
+
+```{r watch_sampling}
+# Watch the sampling distribution build up, one experiment at a time.
+course$show_animation("sampling_distribution")
+
+```
+```{r watch_1}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.27", "0.28")
+```
+
 ## 4. SD, SE and confidence interval: three different error bars
 
 The SE and the SD are easy to confuse, and papers confuse them all the
@@ -388,6 +399,12 @@ because it describes your knowledge of the mean. Use the SD to
 **describe** data and the SE (or a CI) to say how **precisely** you know
 something.
 
+
+```{r watch_2}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.12", "0.13", "0.29")
+```
+
 ## 5. Estimating the SE from one sample
 
 Section 3 found the SE by running 50,000 experiments, which no lab can do.
@@ -506,6 +523,12 @@ on the normal work far more often than the data look normal. They need the
 *estimate* to be normal, not the data. But the
 [log-normal](../../../glossary.md#log-normal-distribution) column is still
 skewed at $n = 30$: "$n = 30$ is enough" is folklore.
+
+
+```{r watch_3}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.30", "0.31")
+```
 
 ## 7. Precision is expensive
 

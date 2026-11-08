@@ -97,6 +97,20 @@ def check_site():
     return []
 
 
+def check_animations():
+    """The equation list, the animation cells in the modules and the video
+    index are all generated; each tool's --check mode says if one is stale.
+    (Whether the videos themselves are up to date needs Docker; see
+    tools/build_animations.sh.)"""
+    problems = []
+    for tool in ("extract_equations.py", "insert_animations.py", "list_animations.py"):
+        result = subprocess.run([sys.executable, os.path.join(ROOT, "tools", tool), "--check"],
+                                capture_output=True, text=True)
+        if result.returncode:
+            problems += [line for line in result.stdout.splitlines() if line.strip()] or [f"tools/{tool} --check failed"]
+    return problems
+
+
 def check_crossref():
     """stats.md and docs/GUIDE.md tables must match tools/build_crossref.py output."""
     paths = [os.path.join(ROOT, p) for p in ("stats.md", "docs/GUIDE.md")]
@@ -169,7 +183,8 @@ for name, fn in [("python compiles", check_python),
                  ("glossary links", check_glossary_links),
                  ("equations explained", check_equation_symbols),
                  ("cheat sheet in sync", check_cheatsheet),
-                 ("site in sync", check_site)]:
+                 ("site in sync", check_site),
+                 ("animations in sync", check_animations)]:
     problems = fn()
     print(f"{'ok  ' if not problems else 'FAIL'}  {name}"
           f"{'' if not problems else f' ({len(problems)})'}")

@@ -250,6 +250,12 @@ coefficient drops to about 0. The colours show why: the high-dose patients
 are the red, sick ones. "Adjusting" compares patients *at the same
 severity*.
 
+
+```{r watch_1}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.41")
+```
+
 ## 4. The four roles, and why "adjust for everything" is wrong
 
 Section 3 makes adjusting look like a safe habit. It is not. A third
@@ -387,6 +393,12 @@ effect. Collider: $x$ has no effect at all, but adjusting creates a
 strongly negative one. Precision variable: both are right, and the adjusted
 SE is much smaller. Which variables to adjust for is decided by the
 **causal diagram**, not by the data (Topic 32).
+
+
+```{r watch_2}
+# Watch the equations of this section move (videos in animations/rendered/equations/).
+course$show_equations("0.42", "0.5")
+```
 
 ## 5. Why randomisation beats any analysis
 
