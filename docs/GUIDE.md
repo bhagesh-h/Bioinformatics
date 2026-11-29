@@ -16,8 +16,7 @@ rebuild things.
 8. [Rebuilding notebooks and web pages](#8-rebuilding-notebooks-and-web-pages)
 9. [The software environment](#9-the-software-environment)
 10. [Real data](#10-real-data)
-11. [The course as a Claude skill](#11-the-course-as-a-claude-skill)
-12. [Troubleshooting](#12-troubleshooting)
+11. [Troubleshooting](#11-troubleshooting)
 
 
 ## 1. What is in here
@@ -47,8 +46,7 @@ rebuild things.
 | `docs/` | The course map web page (`index.html`, generated) and the figures used in `stats.md` and the glossary |
 | `data/real/` | Two small real datasets used by case study C5 |
 | `docker/`, `env/` | The software images and their package lists |
-| `tools/` | Test runners and the generators for notebooks, the library, the map, tables and the skill |
-| `skills/`, `dist/`, `skill_src/` | The course packaged as a Claude skill |
+| `tools/` | Test runners and the generators for notebooks, the library, the map and tables |
 
 Each module exists twice, once in Python and once in R, with the same
 sections, the same story and the same figures. The scripts are the source;
@@ -238,22 +236,7 @@ be checked. Case study C5 works on two real public datasets in `data/real/`.
 public dataset it is modelled on and how to get it.
 
 
-## 11. The course as a Claude skill
-
-The course is also packaged as an Agent Skill, so Claude can answer
-statistics questions for bioinformatics from this material.
-
-```bash
-python3 tools/build_skill.py                          # rebuild skills/ and dist/
-cp -r skills/bioinformatics-statistics ~/.claude/skills/   # install for Claude Code
-```
-
-In the Claude apps, upload `dist/bioinformatics-statistics.skill` under
-Settings, Capabilities, Skills. The skill's hand-written parts are in
-`skill_src/`.
-
-
-## 12. Troubleshooting
+## 11. Troubleshooting
 
 **`start.sh` says Docker is not running**: open Docker Desktop and wait until
 it is running (on Linux: `sudo systemctl start docker`), then try again.
