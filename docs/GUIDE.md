@@ -201,6 +201,7 @@ bash tools/build_notebooks.sh python             # one language
 bash tools/build_notebooks.sh r 13_              # modules whose name contains "13_"
 bash tools/build_notebooks.sh all "" --no-execute   # convert only (fast)
 python3 tools/build_html.py                      # all notebooks as web pages, in html/
+bash tools/make_html.sh                          # both steps in one: notebooks, then html/
 ```
 
 Python notebooks (`.ipynb`) are committed with their results. The R notebook
