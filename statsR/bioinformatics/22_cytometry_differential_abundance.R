@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 23 Methylation](23_methylation_epigenomics.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -25,6 +26,7 @@
 #' population there are (differential abundance, DA), and does it change marker
 #' levels *within* a population (differential state, DS)?
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -40,11 +42,12 @@
 #' cells, few donors) with continuous marker intensities instead of counts, and
 #' adds the [compositional](../../../glossary.md#compositional-data) view of abundance that Applied 26 develops.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -110,6 +113,22 @@ show_plot("true_composition", function() {
 #' sample (S) than in its donor's reference sample (R): the abundance change
 #' the DA analysis of section 5 should find.
 #'
+
+#' ### Example 1: How many events does a rare population need?
+#'
+#' **Goal.** Using eq. (22.4), $\mathrm{RSE} \approx 1/\sqrt{Y}$, compute
+#' the relative SE for 25 and 100 events, and the events needed for 5%.
+
+#+ example_1
+for (y_ in c(25, 100)) cat(sprintf("%d events: RSE %.0f%%\n", y_, 100 / sqrt(y_)))
+cat(sprintf("events for 5%% RSE: %.0f\n", 1 / 0.05^2))
+
+#' **What you see.** 20%, 10%, and 400 events.
+#'
+#' **Why.** Halving the RSE needs four times the events; fix the
+#' minimum-event threshold before looking at results.
+#'
+
 #' ## 2. The arcsinh transformation
 #'
 #' Intensities span several decades and can be negative after compensation or
@@ -132,6 +151,22 @@ show_plot("arcsinh", function() {
 #' and everything else is a spike at 0. After arcsinh there are two clear
 #' peaks: CD19-negative and CD19-positive events.
 #'
+
+#' ### Example 2: The arcsinh transform
+#'
+#' **Goal.** Transform raw intensities $-10, 0, 5, 50, 500$ with cofactor 5.
+
+#+ example_2
+x2 <- c(-10, 0, 5, 50, 500)
+print(round(asinh(x2 / 5), 3))
+
+#' **What you see.** $-1.444, 0, 0.881, 2.998, 5.298$: linear near 0,
+#' logarithmic for large values.
+#'
+#' **Why.** From 50 to 500 (10-fold) adds $\ln 10 \approx 2.3$, as a log
+#' would; negative values stay defined.
+#'
+
 #' ## 3. Clustering on lineage markers only
 #'
 #' Clusters should be defined by **type** (lineage) markers. If the state
@@ -158,6 +193,22 @@ show_plot("clusters", function() {
 #' **What you see.** CD4 T, CD8 T and the double-negative populations
 #' separate; nearly every event lands in its true population.
 #'
+
+#' ### Example 3: The size of the multiplicity family
+#'
+#' **Goal.** A panel with 20 clusters, 15 state markers and 3 contrasts:
+#' how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
+
+#+ example_3
+m3 <- 20 * 15 * 3
+cat(sprintf("%d hypotheses;  Bonferroni threshold %.1e\n", m3, 0.05 / m3))
+
+#' **What you see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
+#'
+#' **Why.** State the family you adjusted over (clusters x markers x
+#' contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
+#'
+
 #' ## 4. From events to sample-level tables
 #'
 #' Eq. (22.1) reduces the events to two tables: counts $Y_{ci}$ (events of
@@ -184,6 +235,7 @@ show_plot("ps6_heatmap", function() {
 #' **What you see.** The B cell row is brighter in every stimulated (S)
 #' sample than in its paired reference (R): a DS signal visible by eye.
 #'
+
 #' ## 5. Differential abundance
 #'
 #' Eq. (22.2) models the counts with the total as an offset:
@@ -215,6 +267,7 @@ show_table(da)
 #' dilution of the total; the other populations dip a little as proportions,
 #' the compositional effect of Applied 21.
 #'
+
 #' ## 6. Differential state
 #'
 #' Eq. (22.3) fits a [linear model](../../../glossary.md#linear-regression) to the medians,
@@ -245,6 +298,7 @@ show_table(data.frame(pS6_change = est[, 1], pS6_padj = padj[, 1], pERK_change =
 #' rise in **every** population, which no biology in this simulation did.
 #' Something shared by all populations differs between the paired samples...
 #'
+
 #' ## 7. Acquisition day is a batch effect
 #'
 #' Six of the eight stimulated samples were run on day 2, and day 2 reads
@@ -277,65 +331,7 @@ show_plot("acquisition_day", function() {
 #' only 2 donors separate day from condition: balance acquisition days across
 #' conditions at the design stage, and run a bridging reference sample every day.
 #'
-#' # Problems
-#'
-#' ## Problem 1: How many events does a rare population need?
-#'
-#' **Your task.** Using eq. (22.4), $\mathrm{RSE} \approx 1/\sqrt{Y}$, compute
-#' the relative SE for 25 and 100 events, and the events needed for 5%.
-#'
-#' **What you should see.** 20%, 10%, and 400 events.
 
-#+ problem1
-exercise({
-  for (y_ in c(25, 100)) cat(sprintf("%d events: RSE %.0f%%\n", y_, 100 / sqrt(y_)))
-  cat(sprintf("events for 5%% RSE: %.0f\n", 1 / .___^2))
-})
-## SOLUTION (uncomment to check)
-# for (y_ in c(25, 100)) cat(sprintf("%d events: RSE %.0f%%\n", y_, 100 / sqrt(y_)))
-# cat(sprintf("events for 5%% RSE: %.0f\n", 1 / 0.05^2))
-
-#' **Explanation.** Halving the RSE needs four times the events; fix the
-#' minimum-event threshold before looking at results.
-#'
-#' ## Problem 2: The arcsinh transform
-#'
-#' **Your task.** Transform raw intensities $-10, 0, 5, 50, 500$ with cofactor 5.
-#'
-#' **What you should see.** $-1.444, 0, 0.881, 2.998, 5.298$: linear near 0,
-#' logarithmic for large values.
-
-#+ problem2
-exercise({
-  x2 <- c(-10, 0, 5, 50, 500)
-  print(round(asinh(x2 / .___), 3))
-})
-## SOLUTION (uncomment to check)
-# x2 <- c(-10, 0, 5, 50, 500)
-# print(round(asinh(x2 / 5), 3))
-
-#' **Explanation.** From 50 to 500 (10-fold) adds $\ln 10 \approx 2.3$, as a log
-#' would; negative values stay defined.
-#'
-#' ## Problem 3: The size of the multiplicity family
-#'
-#' **Your task.** A panel with 20 clusters, 15 state markers and 3 contrasts:
-#' how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
-#'
-#' **What you should see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
-
-#+ problem3
-exercise({
-  m3 <- 20 * 15 * .___
-  cat(sprintf("%d hypotheses;  Bonferroni threshold %.1e\n", m3, 0.05 / m3))
-})
-## SOLUTION (uncomment to check)
-# m3 <- 20 * 15 * 3
-# cat(sprintf("%d hypotheses;  Bonferroni threshold %.1e\n", m3, 0.05 / m3))
-
-#' **Explanation.** State the family you adjusted over (clusters x markers x
-#' contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
-#'
 #' ## What to take away
 #'
 #' 1. The specimen is $n$; events are measurements.

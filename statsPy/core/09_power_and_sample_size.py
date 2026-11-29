@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 09: Power, sample size, and design
 #
@@ -70,7 +69,6 @@ import matplotlib.pyplot as plt                        # matplotlib: figures
 from scipy import stats                                # scipy.stats: distributions and tests
 from statsmodels.stats.power import TTestIndPower      # statsmodels: reference power calculations
 import course                                          # course helpers: course.show(), course.check()
-from course import ___, exercise                       # the blank and the problem wrapper
 from biostat import plots, design, simulate, testing   # course library
 
 course.setup("09_power_and_sample_size")
@@ -125,7 +123,6 @@ def two_group_experiment(rng, n, d):
     control = rng.normal(0, 1, n)
     treated = rng.normal(d, 1, n)
     return stats.ttest_ind(treated, control).pvalue
-
 
 power, mcse = simulated_power(two_group_experiment, 2000, rng, n=10, d=0.8)
 print(f"n = 10 per group, d = 0.8: simulated power {power:.3f} (Monte Carlo SE {mcse:.3f})")
@@ -184,7 +181,6 @@ def power_two_groups(d, n, alpha=0.05):
     critical = stats.t.ppf(1 - alpha / 2, df)
     centre = d * np.sqrt(n / 2)
     return stats.nct.sf(critical, df, centre) + stats.nct.cdf(-critical, df, centre)
-
 
 def sample_size_two_groups(d, power=0.8, alpha=0.05):
     """The smallest n per group whose exact power (power_two_groups) reaches
@@ -339,7 +335,6 @@ def paired_experiment(rng, n_pairs, d, correlation):
     before, after = simulate.paired_measurements(n_pairs, 1.0, correlation, rng, effect=d)
     return stats.ttest_rel(after, before).pvalue
 
-
 for pairs in [5, 6, 7]:
     power, mcse = simulated_power(paired_experiment, 4000, rng, n_pairs=pairs, d=0.8, correlation=0.8)
     print(f"{pairs} pairs, r = 0.8: simulated power {power:.2f} (+/- {1.96 * mcse:.2f})")
@@ -426,7 +421,6 @@ def rnaseq_power(n_per_group, mean_count, dispersion, fold_change, alpha=0.05):
     shift = np.log(fold_change) / se
     return stats.norm.cdf(shift - z) + stats.norm.cdf(-shift - z)
 
-
 def rnaseq_sample_size(mean_count, dispersion, fold_change, power=0.8, alpha=0.05):
     """Replicates per group for the target power (eq. (9.9)), rounded up."""
     z_sum = stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
@@ -462,6 +456,26 @@ print("replicates for 80% power at mean count 100:", rnaseq_sample_size(100, 0.1
 # well-expressed genes, and eq. (9.9) asks for 11.
 
 # %% [markdown]
+# ### Example 1: The 16/d^2 rule
+#
+# **Goal.** Use the rule to find $n$ per group for $d = 1$ and $d = 2$,
+# then check the exact power at that $n$ with `power_two_groups`.
+
+# %%
+for d in [1.0, 2.0]:
+    n = int(np.ceil(16 / d ** 2))
+    print(f"d = {d}: n = {n} per group, exact power {power_two_groups(d, n):.3f}")
+
+# %% [markdown]
+# **What you see.** 16 and 4 per group. At 16 the exact power is
+# 78%, just short of 80%; at 4 it is only 66%.
+#
+# **Why.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution). With 4 per group
+# the t-test has only 6 degrees of freedom, and the t distribution's heavier
+# tails cost real power. For small $n$, add one or two, or let
+# `sample_size_two_groups` count up exactly (it says 6).
+
+# %% [markdown]
 # ## 7. Simulation for a design no formula covers
 #
 # Real designs are often messier than the formulas: cells nested in donors,
@@ -481,7 +495,6 @@ def single_cell_experiment(rng, donors, cells, shift, sd_between=0.45, sd_within
     units = np.concatenate([control_unit, treated_unit + donors])
     groups = np.repeat(["control", "treated"], donors * cells)
     return testing.unit_level_ttest(values, units, groups)
-
 
 donor_counts = [3, 4, 6, 10]
 cell_counts = [10, 50, 500]
@@ -503,80 +516,42 @@ course.show(fig, "single_cell_power")
 # to plan any design.
 
 # %% [markdown]
-# ## Problems
-
-# %% [markdown]
-# ## Problem 1: The 16/d^2 rule
+# ### Example 2: Cells or donors?
 #
-# **Your task.** Use the rule to find $n$ per group for $d = 1$ and $d = 2$,
-# then check the exact power at that $n$ with `power_two_groups`.
-#
-# **What you should see.** 16 and 4 per group. At 16 the exact power is
-# 78%, just short of 80%; at 4 it is only 66%.
-
-# %%
-with exercise():
-    for d in [1.0, 2.0]:
-        n = int(np.ceil(16 / d ** ___))
-        print(f"d = {d}: n = {n} per group, exact power {power_two_groups(d, ___):.3f}")
-## SOLUTION (uncomment to check)
-# for d in [1.0, 2.0]:
-#     n = int(np.ceil(16 / d ** 2))
-#     print(f"d = {d}: n = {n} per group, exact power {power_two_groups(d, n):.3f}")
-
-# %% [markdown]
-# **Explanation.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution). With 4 per group
-# the t-test has only 6 degrees of freedom, and the t distribution's heavier
-# tails cost real power. For small $n$, add one or two, or let
-# `sample_size_two_groups` count up exactly (it says 6).
-
-# %% [markdown]
-# ## Problem 2: Cells or donors?
-#
-# **Your task.** With 4 donors per group, simulate the power for 10, 50 and
+# **Goal.** With 4 donors per group, simulate the power for 10, 50 and
 # 500 cells per donor, using `single_cell_experiment` from section 7.
-#
-# **What you should see.** Power rises a little from 10 to 50 cells and not
-# at all from 50 to 500; with 4 donors it stays near 30%.
 
 # %%
-with exercise():
-    for m in [10, 50, 500]:
-        power, mcse = simulated_power(single_cell_experiment, 400, rng, donors=4, cells=___, shift=0.6)
-        print(f"{m} cells per donor: power {power:.2f}")
-## SOLUTION (uncomment to check)
-# for m in [10, 50, 500]:
-#     power, mcse = simulated_power(single_cell_experiment, 400, rng, donors=4, cells=m, shift=0.6)
-#     print(f"{m} cells per donor: power {power:.2f}")
+for m in [10, 50, 500]:
+    power, mcse = simulated_power(single_cell_experiment, 400, rng, donors=4, cells=m, shift=0.6)
+    print(f"{m} cells per donor: power {power:.2f}")
 
 # %% [markdown]
-# **Explanation.** As eq. (1.5) says, more cells shrink only the
+# **What you see.** Power rises a little from 10 to 50 cells and not
+# at all from 50 to 500; with 4 donors it stays near 30%.
+#
+# **Why.** As eq. (1.5) says, more cells shrink only the
 # within-donor term $\sigma_e^2/(nm)$. The between-donor term $\sigma_b^2/n$
 # stays, and only more donors reduce it.
 
 # %% [markdown]
-# ## Problem 3: How many pairs?
+# ### Example 3: How many pairs?
 #
-# **Your task.** A before/after measurement has $r = 0.6$. Use eq. (9.5),
+# **Goal.** A before/after measurement has $r = 0.6$. Use eq. (9.5),
 # with the unpaired $n$ from `sample_size_two_groups`, to find the pairs
 # needed for $d = 0.8$; then check the power by simulation with
 # `paired_experiment`.
-#
-# **What you should see.** 11 pairs, with simulated power of about 75%:
-# a little short of 80%.
 
 # %%
-with exercise():
-    pairs = int(np.ceil(sample_size_two_groups(0.8) * (1 - ___)))
-    power, mcse = simulated_power(paired_experiment, 4000, rng, n_pairs=pairs, d=0.8, correlation=___)
-    print(f"{pairs} pairs: simulated power {power:.2f}")
-## SOLUTION (uncomment to check)
-# pairs = int(np.ceil(sample_size_two_groups(0.8) * (1 - 0.6)))
-# power, mcse = simulated_power(paired_experiment, 4000, rng, n_pairs=pairs, d=0.8, correlation=0.6)
-# print(f"{pairs} pairs: simulated power {power:.2f}")
+pairs = int(np.ceil(sample_size_two_groups(0.8) * (1 - 0.6)))
+power, mcse = simulated_power(paired_experiment, 4000, rng, n_pairs=pairs, d=0.8, correlation=0.6)
+print(f"{pairs} pairs: simulated power {power:.2f}")
 
 # %% [markdown]
-# **Explanation.** Eq. (9.5) is a normal approximation; with 11 pairs the
+# **What you see.** 11 pairs, with simulated power of about 75%:
+# a little short of 80%.
+#
+# **Why.** Eq. (9.5) is a normal approximation; with 11 pairs the
 # t-test has 10 degrees of freedom, which still costs a little power, and
 # one more pair reaches 80%. Even so, pairing with $r = 0.6$ needs fewer
 # than half of the 26 mice per group.

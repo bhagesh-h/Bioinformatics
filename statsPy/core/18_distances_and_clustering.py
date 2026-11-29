@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 18: Distances, clustering, and embeddings
 #
@@ -19,8 +18,10 @@
 # ([Topic 18](../../../stats.md#topic-18-distances-clustering-and-embeddings))
 # **Assumes:** `16`, `17`.
 #
-# **Next:** [Module 19 Batch effects](19_batch_effects.ipynb).
+# **Next:** [Module 51 Mixtures, the EM algorithm, and information](51_mixtures_and_information.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # dipping). Module 19 handles structure that is technical rather than
 # biological.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -97,6 +100,42 @@ show(fig, "distances")
 # (same pattern) use correlation; for samples whose overall level matters,
 # Euclidean on log scale. On z-scored profiles the two are equivalent.
 #
+
+# %% [markdown]
+# ### Example 1: Correlation distance by hand
+#
+# **Goal.** Compute the correlation distance between B and C and explain the
+# value.
+
+# %%
+print(f"d_corr(B, C) = {1 - np.corrcoef(B, C)[0, 1]:.3f}")
+
+# %% [markdown]
+# **What you see.** About 2: perfectly opposite shapes ($r = -1$).
+#
+# **Why.** Correlation distance runs from 0 (same shape) to 2 (mirror
+# image), whatever the levels.
+#
+
+# %% [markdown]
+# ### Example 2: Bray-Curtis for abundances
+#
+# **Goal.** For two samples of 4 taxa, (10, 0, 5, 5) and (8, 2, 5, 0),
+# compute Bray-Curtis (eq. (18.4)).
+
+# %%
+s1 = np.array([10, 0, 5, 5]); s2 = np.array([8, 2, 5, 0])
+bc = np.sum(np.abs(s1 - s2)) / np.sum(s1 + s2)
+print(f"Bray-Curtis = {bc:.3f};  scipy: {pdist(np.vstack([s1, s2]), 'braycurtis')[0]:.3f}")
+
+# %% [markdown]
+# **What you see.** 9 / 35 = 0.257.
+#
+# **Why.** Bray-Curtis compares abundances relative to their total; it is
+# the standard beta-diversity distance (Topic 26).
+#
+
+# %% [markdown]
 # ## 2. The curse of dimensionality
 #
 # (eq. (18.7)):
@@ -123,6 +162,8 @@ show(fig, "curse")
 # **What you see.** In 2 dimensions the farthest point is many times farther than
 # the nearest; in thousands the ratio approaches 0.
 #
+
+# %% [markdown]
 # ## 3. Hierarchical clustering and linkage
 #
 # Merges are governed by a linkage rule (eqs. (18.8)-(18.9)); Ward's rule merges
@@ -155,6 +196,8 @@ show(fig, "linkage")
 # single linkage tends to chain, Ward prefers compact groups. The choice of
 # linkage is part of the analysis and must be reported.
 #
+
+# %% [markdown]
 # ## 4. k-means and choosing K with the silhouette
 #
 # (eqs. (18.10)-(18.11)):
@@ -186,6 +229,8 @@ show(fig, "kmeans_silhouette")
 # value; on pure noise it stays low for every $K$, yet k-means still returns the
 # requested number of clusters. Clustering always finds clusters.
 #
+
+# %% [markdown]
 # ## 5. Double dipping
 #
 # **What this cell does.** Clusters pure-noise cells into 2 groups on 50 genes,
@@ -206,46 +251,8 @@ show(fig, "double_dipping")
 # the clusters were defined by those same genes. Marker-gene p-values between
 # clusters found on the same data are not valid.
 #
-# # Problems
-#
-# ## Problem 1: Correlation distance by hand
-#
-# **Your task.** Compute the correlation distance between B and C and explain the
-# value.
-#
-# **What you should see.** About 2: perfectly opposite shapes ($r = -1$).
-
-# %%
-with exercise():
-    print(f"d_corr(B, C) = {1 - np.corrcoef(B, ___)[0, 1]:.3f}")
-## SOLUTION (uncomment to check)
-# print(f"d_corr(B, C) = {1 - np.corrcoef(B, C)[0, 1]:.3f}")
 
 # %% [markdown]
-# **Explanation.** Correlation distance runs from 0 (same shape) to 2 (mirror
-# image), whatever the levels.
-#
-# ## Problem 2: Bray-Curtis for abundances
-#
-# **Your task.** For two samples of 4 taxa, (10, 0, 5, 5) and (8, 2, 5, 0),
-# compute Bray-Curtis (eq. (18.4)).
-#
-# **What you should see.** 9 / 35 = 0.257.
-
-# %%
-with exercise():
-    s1 = np.array([10, 0, 5, 5]); s2 = np.array([8, 2, 5, 0])
-    bc = np.sum(np.abs(s1 - s2)) / np.sum(s1 + ___)
-    print(f"Bray-Curtis = {bc:.3f};  scipy: {pdist(np.vstack([s1, s2]), 'braycurtis')[0]:.3f}")
-## SOLUTION (uncomment to check)
-# s1 = np.array([10, 0, 5, 5]); s2 = np.array([8, 2, 5, 0])
-# bc = np.sum(np.abs(s1 - s2)) / np.sum(s1 + s2)
-# print(f"Bray-Curtis = {bc:.3f};  scipy: {pdist(np.vstack([s1, s2]), 'braycurtis')[0]:.3f}")
-
-# %% [markdown]
-# **Explanation.** Bray-Curtis compares abundances relative to their total; it is
-# the standard beta-diversity distance (Topic 26).
-#
 # ## What to take away
 #
 # 1. Choose the distance for the question: shape (correlation) or level
@@ -255,4 +262,4 @@ with exercise():
 # 4. Clustering always returns clusters; the silhouette helps judge them.
 # 5. Never test features that defined the clusters on the same data.
 #
-# **Next:** [Module 19](19_batch_effects.ipynb).
+# **Next:** [Module 51](51_mixtures_and_information.ipynb).

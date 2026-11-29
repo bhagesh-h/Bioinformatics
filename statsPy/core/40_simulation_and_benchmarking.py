@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 40: Designing a simulation study
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** the applied modules, starting with [Module 20 Bulk RNA-seq](../bioinformatics/20_bulk_rnaseq_differential_expression.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -35,12 +36,14 @@
 # simulation study is itself an experiment, with a design, an estimand and
 # sampling error, and it can be done well or badly.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -129,6 +132,8 @@ show(fig, "type1_mcse")
 # its CI covers much less than 95%, because the pooled variance is dominated by
 # the large, low-variance group. Welch is within Monte Carlo error of 0.05.
 #
+
+# %% [markdown]
 # ## 3. How many repetitions?
 #
 # Rearranging (40.3) gives the repetitions needed for a target MCSE
@@ -154,6 +159,25 @@ show(fig, "running_estimate")
 # about 0.01 and 0.09; it settles only after a few thousand. To tell 5% from 4%
 # you need an MCSE of about 0.005, i.e. $0.05 \times 0.95 / 0.005^2 = 1900$ runs.
 #
+
+# %% [markdown]
+# ### Example 1: Repetitions for a target precision
+#
+# **Goal.** How many repetitions give an MCSE of 0.005 for a type I error
+# near 0.05 (eq. (40.4))?
+
+# %%
+p1, target = 0.05, 0.005
+n_needed = p1 * (1 - p1) / target ** 2
+print(f"n_sim = {n_needed:.0f}")
+
+# %% [markdown]
+# **What you see.** 1900.
+#
+# **Why.** Halving the MCSE needs four times the repetitions.
+#
+
+# %% [markdown]
 # ## 4. Compare methods on the same data sets
 #
 # For the difference between methods $A$ and $B$ (eq. (40.4a)):
@@ -191,6 +215,45 @@ show(fig, "common_random_numbers")
 # noise cancels. On independent data sets each rate brings its own Monte Carlo
 # noise.
 #
+
+# %% [markdown]
+# ### Example 2: Is "4% from 100 runs" evidence of anything?
+#
+# **Goal.** A paper reports a false positive rate of 0.04 from 100
+# simulated data sets. Compute its MCSE and a 95% Monte Carlo interval.
+
+# %%
+p2, n2 = 0.04, 100
+se2 = np.sqrt(p2 * (1 - p2) / n2)
+print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se2:.3f}")
+
+# %% [markdown]
+# **What you see.** MCSE 0.0196; interval from about 0.002 to 0.078,
+# which includes 0.05.
+#
+# **Why.** 100 runs cannot distinguish 4% from 5% (or from 7%); the
+# reported number is mostly noise.
+#
+
+# %% [markdown]
+# ### Example 3: The Monte Carlo error of a bias
+#
+# **Goal.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
+# 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
+
+# %%
+bias3, empse3, n3 = 0.03, 0.5, 1000
+mc3 = empse3 / np.sqrt(n3)
+print(f"MCSE(bias) = {mc3:.4f};  bias / MCSE = {bias3 / mc3:.1f}")
+
+# %% [markdown]
+# **What you see.** MCSE 0.0158; bias / MCSE = 1.9, so not clearly.
+#
+# **Why.** A bias smaller than about two MCSEs cannot be separated
+# from simulation noise; run more data sets before claiming it.
+#
+
+# %% [markdown]
 # ## 5. A benchmark that everything passes is not a benchmark
 #
 # **What this cell does.** Runs both tests over four scenarios, from the easy
@@ -219,71 +282,8 @@ show_table(grid)
 # group is noisier and too conservative in the reverse case; Welch is fine
 # throughout. Always include the null, and scenarios where a method should fail.
 #
-# # Problems
-#
-# ## Problem 1: Repetitions for a target precision
-#
-# **Your task.** How many repetitions give an MCSE of 0.005 for a type I error
-# near 0.05 (eq. (40.4))?
-#
-# **What you should see.** 1900.
-
-# %%
-with exercise():
-    p1, target = 0.05, 0.005
-    n_needed = p1 * (1 - p1) / ___ ** 2
-    print(f"n_sim = {n_needed:.0f}")
-## SOLUTION (uncomment to check)
-# p1, target = 0.05, 0.005
-# n_needed = p1 * (1 - p1) / target ** 2
-# print(f"n_sim = {n_needed:.0f}")
 
 # %% [markdown]
-# **Explanation.** Halving the MCSE needs four times the repetitions.
-#
-# ## Problem 2: Is "4% from 100 runs" evidence of anything?
-#
-# **Your task.** A paper reports a false positive rate of 0.04 from 100
-# simulated data sets. Compute its MCSE and a 95% Monte Carlo interval.
-#
-# **What you should see.** MCSE 0.0196; interval from about 0.002 to 0.078,
-# which includes 0.05.
-
-# %%
-with exercise():
-    p2, n2 = 0.04, 100
-    se2 = np.sqrt(p2 * (1 - p2) / ___)
-    print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se2:.3f}")
-## SOLUTION (uncomment to check)
-# p2, n2 = 0.04, 100
-# se2 = np.sqrt(p2 * (1 - p2) / n2)
-# print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se2:.3f}")
-
-# %% [markdown]
-# **Explanation.** 100 runs cannot distinguish 4% from 5% (or from 7%); the
-# reported number is mostly noise.
-#
-# ## Problem 3: The Monte Carlo error of a bias
-#
-# **Your task.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
-# 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
-#
-# **What you should see.** MCSE 0.0158; bias / MCSE = 1.9, so not clearly.
-
-# %%
-with exercise():
-    bias3, empse3, n3 = 0.03, 0.5, 1000
-    mc3 = empse3 / np.sqrt(___)
-    print(f"MCSE(bias) = {mc3:.4f};  bias / MCSE = {bias3 / mc3:.1f}")
-## SOLUTION (uncomment to check)
-# bias3, empse3, n3 = 0.03, 0.5, 1000
-# mc3 = empse3 / np.sqrt(n3)
-# print(f"MCSE(bias) = {mc3:.4f};  bias / MCSE = {bias3 / mc3:.1f}")
-
-# %% [markdown]
-# **Explanation.** A bias smaller than about two MCSEs cannot be separated
-# from simulation noise; run more data sets before claiming it.
-#
 # ## What to take away
 #
 # 1. Write ADEMP before coding.

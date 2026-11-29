@@ -13,7 +13,7 @@
 
 
 # %% [markdown]
-# # Exercise 4: Answer a causal question from observational data
+# # Case study 4: Answer a causal question from observational data
 #
 # **Curriculum link:** `stats.md` -> Topics 11, 15, 32, 34
 # ([Topic 32](../../../stats.md#topic-32-causal-inference-for-observational-bioinformatics))
@@ -21,7 +21,7 @@
 #
 # **Next:** back to the [curriculum overview](../../../README.md), or revisit any module.
 #
-# **Where this fits.** E4 answers a causal question from observational data
+# **Where this fits.** C4 answers a causal question from observational data
 # with the tools of Module 32, and ends the course.
 #
 # ## The brief
@@ -50,7 +50,7 @@ ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
-OUT = setup("E4_causal_question")
+OUT = setup("C4_causal_question")
 rng = np.random.default_rng(404)
 n = 4000
 severity = rng.normal(0, 1, n); age = rng.normal(60, 10, n); frailty = rng.normal(0, 1, n)
@@ -65,27 +65,23 @@ ax.set_xlabel("baseline severity"); ax.set_ylabel("patients"); ax.legend(fontsiz
 show(fig, "severity_by_treatment")
 
 # %% [markdown]
-# ## Q1: The naive answer
+# ## Step 1: The naive answer
 #
-# **Your task.** Compute the difference in mean outcome, treated minus
+# **Goal.** Compute the difference in mean outcome, treated minus
 # untreated.
-#
-# **What you should see.** A negative number: the drug looks harmful, because
-# treated patients were sicker. The truth is +1.0.
 
 # %%
-with exercise():
-    naive = biomarker_1[treated == 1].mean() - biomarker_1[treated == ___].mean()
-    print(f"naive difference = {naive:.2f}")
-## SOLUTION (uncomment to check)
-# naive = biomarker_1[treated == 1].mean() - biomarker_1[treated == 0].mean()
-# print(f"naive difference = {naive:.2f}")
+naive = biomarker_1[treated == 1].mean() - biomarker_1[treated == 0].mean()
+print(f"naive difference = {naive:.2f}")
 
 # %% [markdown]
-# **Explanation.** Confounding by indication. With 4,000 patients the wrong
+# **What you see.** A negative number: the drug looks harmful, because
+# treated patients were sicker. The truth is +1.0.
+#
+# **Why.** Confounding by indication. With 4,000 patients the wrong
 # answer is precise: precision is not accuracy.
 #
-# ## Q2: Adjust for the confounders (and only them)
+# ## Step 2: Adjust for the confounders (and only them)
 #
 # **What this cell does.** Fits the outcome regression with the baseline
 # confounders, and an IPTW estimate from a propensity model (Module 32).
@@ -100,30 +96,23 @@ iptw = np.mean(w * (2 * treated - 1) * biomarker_1)
 show_table(pd.DataFrame({"estimate": {"regression on baseline confounders": reg, "IPTW (32.4)": iptw}}))
 
 # %% [markdown]
-# **Your task.** Check balance: the standardised mean difference of severity
+# **Goal.** Check balance: the standardised mean difference of severity
 # (Module 32, section 4) before and after weighting.
-#
-# **What you should see.** Large before (well above 0.1), near 0 after.
 
 # %%
-with exercise():
-    def smd(z, wt):
-        m1, m0 = np.average(z[treated == 1], weights=wt[treated == 1]), np.average(z[treated == 0], weights=wt[treated == 0])
-        v1 = np.average((z[treated == 1] - m1) ** 2, weights=wt[treated == 1]); v0 = np.average((z[treated == 0] - m0) ** 2, weights=wt[treated == 0])
-        return (m1 - m0) / np.sqrt((v1 + v0) / 2)
-    print(f"SMD of severity: before {smd(severity, np.ones(n)):.2f}, after weighting {smd(severity, ___):.2f}")
-## SOLUTION (uncomment to check)
-# def smd(z, wt):
-#     m1, m0 = np.average(z[treated == 1], weights=wt[treated == 1]), np.average(z[treated == 0], weights=wt[treated == 0])
-#     v1 = np.average((z[treated == 1] - m1) ** 2, weights=wt[treated == 1]); v0 = np.average((z[treated == 0] - m0) ** 2, weights=wt[treated == 0])
-#     return (m1 - m0) / np.sqrt((v1 + v0) / 2)
-# print(f"SMD of severity: before {smd(severity, np.ones(n)):.2f}, after weighting {smd(severity, w):.2f}")
+def smd(z, wt):
+    m1, m0 = np.average(z[treated == 1], weights=wt[treated == 1]), np.average(z[treated == 0], weights=wt[treated == 0])
+    v1 = np.average((z[treated == 1] - m1) ** 2, weights=wt[treated == 1]); v0 = np.average((z[treated == 0] - m0) ** 2, weights=wt[treated == 0])
+    return (m1 - m0) / np.sqrt((v1 + v0) / 2)
+print(f"SMD of severity: before {smd(severity, np.ones(n)):.2f}, after weighting {smd(severity, w):.2f}")
 
 # %% [markdown]
-# **Explanation.** Both [estimators](../../../glossary.md#estimator) are close to +1.0 because both rest on the
+# **What you see.** Large before (well above 0.1), near 0 after.
+#
+# **Why.** Both [estimators](../../../glossary.md#estimator) are close to +1.0 because both rest on the
 # same assumption: all confounders are measured and correctly modelled.
 #
-# ## Q3: What adjusting for toxicity does
+# ## Step 3: What adjusting for toxicity does
 #
 # **What this cell does.** Compares the estimates from four models, including
 # one that also adjusts for the post-treatment toxicity flag. **Output:** a
@@ -140,51 +129,43 @@ ax.set_title("Adjusting for a post-treatment collider biases the answer")
 show(fig, "estimates")
 
 # %% [markdown]
-# **Your task.** How far from the truth is the model with toxicity, compared
+# **Goal.** How far from the truth is the model with toxicity, compared
 # with the baseline-confounder model?
-#
-# **What you should see.** The toxicity model is off by several tenths; the
-# baseline model by a few hundredths.
 
 # %%
-with exercise():
-    print(f"bias with toxicity: {est['confounders + toxicity'] - 1.0:+.2f};  bias without: {est['baseline confounders'] - ___:+.2f}")
-## SOLUTION (uncomment to check)
-# print(f"bias with toxicity: {est['confounders + toxicity'] - 1.0:+.2f};  bias without: {est['baseline confounders'] - 1.0:+.2f}")
+print(f"bias with toxicity: {est['confounders + toxicity'] - 1.0:+.2f};  bias without: {est['baseline confounders'] - 1.0:+.2f}")
 
 # %% [markdown]
-# **Explanation.** Toxicity is caused by the drug and by frailty, which also
+# **What you see.** The toxicity model is off by several tenths; the
+# baseline model by a few hundredths.
+#
+# **Why.** Toxicity is caused by the drug and by frailty, which also
 # lowers the outcome. Conditioning on toxicity makes treatment and frailty
 # associated among patients with the same toxicity status (a collider,
 # Module 32), so the drug's coefficient absorbs part of frailty's effect.
 # Never adjust for variables measured after treatment that the treatment
 # affects.
 #
-# ## Q4: How robust is the answer to an unmeasured confounder?
+# ## Step 4: How robust is the answer to an unmeasured confounder?
 #
 # The [E-value](../../../glossary.md#e-value-sensitivity-analysis) (eq. (32.8)) is for risk ratios; for a continuous outcome a
 # common approximation converts the standardised effect $d$ (effect divided by
 # the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$.
 #
-# **Your task.** Compute $d$ for the baseline estimate, the approximate RR, and
+# **Goal.** Compute $d$ for the baseline estimate, the approximate RR, and
 # the E-value $\mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR}-1)}$.
-#
-# **What you should see.** $d$ roughly 0.4-0.5, RR about 1.5, E-value about
-# 2.3: an unmeasured confounder would need risk ratios above about 2 with both
-# treatment and outcome to explain the effect away.
 
 # %%
-with exercise():
-    d_std = est["baseline confounders"] / np.std(biomarker_1)
-    RR = np.exp(0.91 * d_std)
-    print(f"d = {d_std:.2f};  RR = {RR:.2f};  E-value = {RR + np.sqrt(RR * (RR - ___)):.2f}")
-## SOLUTION (uncomment to check)
-# d_std = est["baseline confounders"] / np.std(biomarker_1)
-# RR = np.exp(0.91 * d_std)
-# print(f"d = {d_std:.2f};  RR = {RR:.2f};  E-value = {RR + np.sqrt(RR * (RR - 1)):.2f}")
+d_std = est["baseline confounders"] / np.std(biomarker_1)
+RR = np.exp(0.91 * d_std)
+print(f"d = {d_std:.2f};  RR = {RR:.2f};  E-value = {RR + np.sqrt(RR * (RR - 1)):.2f}")
 
 # %% [markdown]
-# **Explanation.** Frailty here is unmeasured but does not confound the
+# **What you see.** $d$ roughly 0.4-0.5, RR about 1.5, E-value about
+# 2.3: an unmeasured confounder would need risk ratios above about 2 with both
+# treatment and outcome to explain the effect away.
+#
+# **Why.** Frailty here is unmeasured but does not confound the
 # treatment decision, so the baseline analysis is valid; in a real registry you
 # cannot know that, which is why the E-value is reported.
 #

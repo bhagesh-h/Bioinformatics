@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_crossref import READING_ORDER  # noqa: E402
 
-TRACKS = ["foundations", "core", "bioinformatics", "exercises"]
+TRACKS = ["foundations", "core", "bioinformatics", "case_studies"]
 def _valid_keys():
     """Module ids that a dependency line may legitimately name.
 
@@ -139,7 +139,7 @@ def collect():
     stages = []
     for name, keys, exercise in READING_ORDER:
         ids = [key_to_id[k] for k in keys if k in key_to_id]
-        ids += [key_to_id[k] for k in re.findall(r"\bE\d\b", exercise) if k in key_to_id]
+        ids += [key_to_id[k] for k in re.findall(r"\bC\d\b", exercise) if k in key_to_id]
         stages.append({"name": name, "ids": ids})
     placed = {i for st in stages for i in st["ids"]}
     missing = sorted(set(key_to_id.values()) - placed)

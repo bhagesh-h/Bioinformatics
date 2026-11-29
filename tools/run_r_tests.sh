@@ -5,7 +5,7 @@
 #   bash tools/run_r_tests.sh core       # only statsR/core
 #   bash tools/run_r_tests.sh bioinformatics
 #   bash tools/run_r_tests.sh foundations
-#   bash tools/run_r_tests.sh exercises
+#   bash tools/run_r_tests.sh case_studies
 # =============================================================================
 set -uo pipefail
 IMAGE="${IMAGE:-learn-stats-r:1.0}"
@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILTER="${1:-}"
 cd "$ROOT"
 
-mapfile -t FILES < <(find statsR \( -name '[0-9]*.R' -o -name 'E[0-9]*.R' -o -name 'F[0-9]*.R' \) | grep -v -e '/notebooks/' -e '/.ipynb_checkpoints/' \
+mapfile -t FILES < <(find statsR \( -name '[0-9]*.R' -o -name 'C[0-9]*.R' -o -name 'F[0-9]*.R' \) | grep -v -e '/notebooks/' -e '/.ipynb_checkpoints/' \
                      | grep -v '/renv/' | sort)
 if [[ -n "$FILTER" ]]; then
   mapfile -t FILES < <(printf '%s\n' "${FILES[@]}" | grep "/$FILTER/")

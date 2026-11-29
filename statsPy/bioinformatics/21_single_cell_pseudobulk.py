@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 21: Single-cell RNA-seq: replicated inference
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -33,6 +34,8 @@
 # **The biological question.** Which genes change with stimulation within
 # CD14 monocytes, and does the monocyte population itself expand?
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -48,12 +51,14 @@
 # of Module 01 and the mixed models of Module 14 in their commonest modern
 # form.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -116,6 +121,27 @@ show(fig, "cells_per_sample")
 # in stimulated samples. But there are only 8 donors: the replication that
 # matters for a claim about stimulation.
 #
+
+# %% [markdown]
+# ### Example 1: How much does pseudoreplication inflate t?
+#
+# **Goal.** With $m = 2000$ cells per donor and intraclass correlation
+# $\rho = 0.02$, compute the inflation factor $\sqrt{1+(m-1)\rho}$ and what a
+# true $t = 0.5$ becomes.
+
+# %%
+m1, rho1 = 2000, 0.02
+infl = np.sqrt(1 + (m1 - 1) * rho1)
+print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
+
+# %% [markdown]
+# **What you see.** 6.40; $t$ reported as 3.2.
+#
+# **Why.** A tiny [correlation](../../../glossary.md#correlation) among thousands of cells is enough to
+# turn noise into "significance".
+#
+
+# %% [markdown]
 # ## 2. The naive per-cell test
 #
 # Cells from the same sample share $u$ and $v$, so they are not independent.
@@ -140,6 +166,7 @@ print(f"{mono.sum()} monocytes; false positive rate among unchanged genes: {np.m
 # "significant": sample-to-sample variation is mistaken for a stimulation
 # effect because each sample contributes hundreds of correlated cells.
 #
+
 # %% [markdown]
 # **What this cell does.** Plots one unchanged gene in every monocyte, grouped
 # by sample (control samples blue, stimulated red), with each sample's mean as
@@ -163,6 +190,8 @@ show(fig, "cells_within_samples")
 # independent evidence, so these sample-level shifts look like a stimulation
 # effect.
 #
+
+# %% [markdown]
 # ## 3. Pseudobulk: sum the counts per sample and cell type
 #
 # Eq. (21.1): $K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}$,
@@ -193,6 +222,26 @@ show(fig, "naive_vs_pseudobulk")
 # averaging normalised values) keeps the count nature and lets samples with
 # more cells carry more information.
 #
+
+# %% [markdown]
+# ### Example 2: Build a pseudobulk by hand
+#
+# **Goal.** Five cells with counts for two genes belong to samples
+# A, A, B, B, B. Sum the counts per sample (eq. (21.1)).
+
+# %%
+cells_k = np.array([[1, 4], [2, 3], [0, 1], [5, 2], [1, 0]]); lab_k = np.array(["A", "A", "B", "B", "B"])
+for s_ in ("A", "B"):
+    print(s_, cells_k[lab_k == s_].sum(axis=0))
+
+# %% [markdown]
+# **What you see.** A: (3, 7); B: (6, 3).
+#
+# **Why.** Each sample now has one count per gene, and the analysis
+# has as many observations as samples. `np.add.at` or `pandas.groupby(...).sum()` does this for whole matrices.
+#
+
+# %% [markdown]
 # ## 4. Three analyses, side by side
 #
 # The mixed-model alternative (eq. (21.2)) keeps the cells and models the
@@ -234,6 +283,8 @@ show_table(rates)
 # cheaper and easier to audit; the mixed model helps when cell numbers are very
 # unbalanced or cell-level [covariates](../../../glossary.md#covariate) matter.
 #
+
+# %% [markdown]
 # ## 5. Differential abundance is compositional
 #
 # Eq. (21.3) separates three questions: marker genes between clusters (DE),
@@ -283,6 +334,26 @@ show(fig, "abundance")
 # shrank": state which quantity you mean, and never report every population
 # with a significant proportion change as independently affected.
 #
+
+# %% [markdown]
+# ### Example 3: Proportions move even when counts do not
+#
+# **Goal.** A sample has 500 T cells, 200 B cells and 300 monocytes. After
+# stimulation monocytes double to 600 and nothing else changes. Compute the T
+# cell proportion before and after.
+
+# %%
+before = np.array([500, 200, 300]); after = np.array([500, 200, 600])
+print(f"T cell proportion: before {before[0] / before.sum():.3f}, after {after[0] / after.sum():.3f}")
+
+# %% [markdown]
+# **What you see.** 0.500 before, 0.385 after.
+#
+# **Why.** The T cell proportion dropped by almost a quarter although
+# not a single T cell was lost: closure (eq. (2.7)).
+#
+
+# %% [markdown]
 # ## 6. How many cells does a pseudobulk need?
 #
 # **What this cell does.** Takes the monocytes of one control sample,
@@ -311,70 +382,8 @@ show(fig, "min_cells")
 # after that. Drop (sample x cell type) combinations with too few cells,
 # using a rule fixed before looking at the results.
 #
-# # Problems
-#
-# ## Problem 1: How much does pseudoreplication inflate t?
-#
-# **Your task.** With $m = 2000$ cells per donor and intraclass correlation
-# $\rho = 0.02$, compute the inflation factor $\sqrt{1+(m-1)\rho}$ and what a
-# true $t = 0.5$ becomes.
-#
-# **What you should see.** 6.40; $t$ reported as 3.2.
-
-# %%
-with exercise():
-    m1, rho1 = 2000, 0.02
-    infl = np.sqrt(1 + (m1 - 1) * ___)
-    print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
-## SOLUTION (uncomment to check)
-# m1, rho1 = 2000, 0.02
-# infl = np.sqrt(1 + (m1 - 1) * rho1)
-# print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
 
 # %% [markdown]
-# **Explanation.** A tiny [correlation](../../../glossary.md#correlation) among thousands of cells is enough to
-# turn noise into "significance".
-#
-# ## Problem 2: Build a pseudobulk by hand
-#
-# **Your task.** Five cells with counts for two genes belong to samples
-# A, A, B, B, B. Sum the counts per sample (eq. (21.1)).
-#
-# **What you should see.** A: (3, 7); B: (6, 3).
-
-# %%
-cells_k = np.array([[1, 4], [2, 3], [0, 1], [5, 2], [1, 0]]); lab_k = np.array(["A", "A", "B", "B", "B"])
-with exercise():
-    for s_ in ("A", "B"):
-        print(s_, cells_k[lab_k == ___].sum(axis=0))
-## SOLUTION (uncomment to check)
-# for s_ in ("A", "B"):
-#     print(s_, cells_k[lab_k == s_].sum(axis=0))
-
-# %% [markdown]
-# **Explanation.** Each sample now has one count per gene, and the analysis
-# has as many observations as samples. `np.add.at` or `pandas.groupby(...).sum()` does this for whole matrices.
-#
-# ## Problem 3: Proportions move even when counts do not
-#
-# **Your task.** A sample has 500 T cells, 200 B cells and 300 monocytes. After
-# stimulation monocytes double to 600 and nothing else changes. Compute the T
-# cell proportion before and after.
-#
-# **What you should see.** 0.500 before, 0.385 after.
-
-# %%
-with exercise():
-    before = np.array([500, 200, 300]); after = np.array([500, 200, ___])
-    print(f"T cell proportion: before {before[0] / before.sum():.3f}, after {after[0] / after.sum():.3f}")
-## SOLUTION (uncomment to check)
-# before = np.array([500, 200, 300]); after = np.array([500, 200, 600])
-# print(f"T cell proportion: before {before[0] / before.sum():.3f}, after {after[0] / after.sum():.3f}")
-
-# %% [markdown]
-# **Explanation.** The T cell proportion dropped by almost a quarter although
-# not a single T cell was lost: closure (eq. (2.7)).
-#
 # ## What to take away
 #
 # 1. Donors are replicates; cells are measurements.

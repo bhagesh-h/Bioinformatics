@@ -24,5 +24,12 @@ WORKDIR /work
 
 COPY env/r-packages.R /tmp/r-packages.R
 RUN Rscript /tmp/r-packages.R
+# Libraries that the Bioconductor packages (limma, DESeq2) compile against.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends zlib1g-dev libbz2-dev liblzma-dev \
+        libcurl4-openssl-dev libxml2-dev libpng-dev && \
+    rm -rf /var/lib/apt/lists/*
+COPY env/r-packages-extra.R /tmp/r-packages-extra.R
+RUN Rscript /tmp/r-packages-extra.R
 
 CMD ["R", "--version"]

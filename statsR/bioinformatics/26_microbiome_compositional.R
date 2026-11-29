@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 27 Spatial omics](27_spatial_omics.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -24,6 +25,7 @@
 #' **Why this module is different.** We simulate the absolute truth first, so
 #' we can see exactly what sequencing (which only measures shares) hides.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -39,11 +41,12 @@
 #' closure problem met briefly in Applied 21-22 becomes the central issue here,
 #' handled with log-ratios and distance-based tests.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -95,6 +98,22 @@ show_plot("composition", function() {
 #' **What you see.** In cases one taxon takes most of the reads, so every other
 #' taxon's share shrinks, including the 89 that did not change at all.
 #'
+
+#' ### Example 1: Chao1
+#'
+#' **Goal.** A sample shows 30 taxa, 8 of them seen once and 4 seen twice.
+#' Compute Chao1.
+
+#+ example_1
+S_obs <- 30; f1 <- 8; f2 <- 4
+cat(sprintf("Chao1 = %.0f\n", S_obs + f1^2 / (2 * f2)))
+
+#' **What you see.** 38.
+#'
+#' **Why.** Many singletons relative to doubletons signal many taxa not
+#' yet seen; Chao1 estimates that unseen part.
+#'
+
 #' ## 2. What closure does to an unchanged taxon
 #'
 #' **What this cell does.** Compares one unchanged taxon between groups on the
@@ -116,6 +135,7 @@ show_plot("closure", function() {
 #' call it "depleted". Relative data cannot say whether taxon 1 bloomed or
 #' everything else shrank.
 #'
+
 #' ## 3. Log-ratios, zeros, and spurious correlation
 #'
 #' The centred log-ratio (eq. (26.2)) and additive log-ratio (eq. (26.3)):
@@ -151,6 +171,23 @@ show_plot("spurious_correlation", function() {
 #' a correlation network on relative abundances; use log-ratio based methods
 #' (proportionality, SparCC, SPIEC-EASI).
 #'
+
+#' ### Example 2: clr by hand
+#'
+#' **Goal.** A sample has abundances 10, 20, 40. Compute the geometric
+#' mean and the clr (eq. (26.2)).
+
+#+ example_2
+x1 <- c(10, 20, 40)
+g1 <- exp(mean(log(x1)))
+cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / g1), 3), "\n")
+
+#' **What you see.** $g = 20$; clr $= (-0.693, 0, 0.693)$.
+#'
+#' **Why.** Multiplying every abundance by the same factor (a different
+#' depth) leaves the clr unchanged: that is why it suits relative data.
+#'
+
 #' ## 4. Differential abundance against the known truth
 #'
 #' ANCOM-BC's idea (eq. (26.4)):
@@ -188,6 +225,7 @@ show_table(res)
 #' taxa changed; the absolute anchor answers the absolute question directly.
 #' State whether your claim is about relative or absolute abundance.
 #'
+
 #' ## 5. Alpha diversity depends on depth
 #'
 #' Within-sample diversity (eq. (26.5)):
@@ -224,6 +262,22 @@ show_plot("rarefaction", function() {
 #' stabilises after a few thousand reads. Compare richness only at a common
 #' depth (rarefying is defensible here, not for differential abundance).
 #'
+
+#' ### Example 3: Shannon and Simpson
+#'
+#' **Goal.** Compute Shannon $H$ and Simpson's index for shares
+#' $(0.5, 0.25, 0.25)$ (eq. (26.5)).
+
+#+ example_3
+p2 <- c(0.5, 0.25, 0.25)
+cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^2)))
+
+#' **What you see.** $H = 1.040$; Simpson $= 0.625$.
+#'
+#' **Why.** Simpson is the chance that two random reads come from
+#' different taxa; Shannon weights rare taxa more.
+#'
+
 #' ## 6. PERMANOVA and the dispersion trap
 #'
 #' PERMANOVA (eq. (26.6)) tests group differences on a distance matrix:
@@ -274,67 +328,7 @@ show_plot("permanova_dispersion", function() {
 #' (right). A significant PERMANOVA alone does not mean "the communities
 #' differ in composition"; report both tests.
 #'
-#' # Problems
-#'
-#' ## Problem 1: clr by hand
-#'
-#' **Your task.** A sample has abundances 10, 20, 40. Compute the geometric
-#' mean and the clr (eq. (26.2)).
-#'
-#' **What you should see.** $g = 20$; clr $= (-0.693, 0, 0.693)$.
 
-#+ problem1
-exercise({
-  x1 <- c(10, 20, 40)
-  g1 <- exp(mean(log(x1)))
-  cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / .___), 3), "\n")
-})
-## SOLUTION (uncomment to check)
-# x1 <- c(10, 20, 40)
-# g1 <- exp(mean(log(x1)))
-# cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / g1), 3), "\n")
-
-#' **Explanation.** Multiplying every abundance by the same factor (a different
-#' depth) leaves the clr unchanged: that is why it suits relative data.
-#'
-#' ## Problem 2: Shannon and Simpson
-#'
-#' **Your task.** Compute Shannon $H$ and Simpson's index for shares
-#' $(0.5, 0.25, 0.25)$ (eq. (26.5)).
-#'
-#' **What you should see.** $H = 1.040$; Simpson $= 0.625$.
-
-#+ problem2
-exercise({
-  p2 <- c(0.5, 0.25, 0.25)
-  cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^.___)))
-})
-## SOLUTION (uncomment to check)
-# p2 <- c(0.5, 0.25, 0.25)
-# cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^2)))
-
-#' **Explanation.** Simpson is the chance that two random reads come from
-#' different taxa; Shannon weights rare taxa more.
-#'
-#' ## Problem 3: Chao1
-#'
-#' **Your task.** A sample shows 30 taxa, 8 of them seen once and 4 seen twice.
-#' Compute Chao1.
-#'
-#' **What you should see.** 38.
-
-#+ problem3
-exercise({
-  S_obs <- 30; f1 <- 8; f2 <- 4
-  cat(sprintf("Chao1 = %.0f\n", S_obs + f1^2 / (2 * .___)))
-})
-## SOLUTION (uncomment to check)
-# S_obs <- 30; f1 <- 8; f2 <- 4
-# cat(sprintf("Chao1 = %.0f\n", S_obs + f1^2 / (2 * f2)))
-
-#' **Explanation.** Many singletons relative to doubletons signal many taxa not
-#' yet seen; Chao1 estimates that unseen part.
-#'
 #' ## What to take away
 #'
 #' 1. Sequencing measures shares; state whether a claim is relative or absolute.

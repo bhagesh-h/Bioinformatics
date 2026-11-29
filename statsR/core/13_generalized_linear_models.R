@@ -10,8 +10,9 @@
 #' ([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
 #' **Assumes:** `F3`, `04`, `11`, `12`.
 #'
-#' **Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
+#' **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Modules 11 and 12 fitted linear models, and those assume that every
@@ -29,6 +30,7 @@
 #' squares we already have. The negative binomial GLM built here is the
 #' engine of RNA-seq analysis (Module 20).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -101,6 +103,7 @@ course$show_plot("variance_functions", function() {
 #' follows the Poisson line, at high counts it bends up along the negative
 #' binomial curve. A normal model, with its flat line, fits neither.
 #'
+
 #' ## 2. Fitting a GLM: a loop of weighted least squares
 #'
 #' There is no one-line formula for a GLM's coefficients, but Module 11's
@@ -255,6 +258,24 @@ course$show_plot("irls_path", function() {
 #' coefficient of 0.8 means that one more unit of dose multiplies the
 #' expected count by $e^{0.8} \approx 2.2$.
 #'
+
+#' ### Example 1: Pearson dispersion by hand
+#'
+#' **Goal.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
+#' eq. (13.9) and compare with the model's `pearson_dispersion`.
+
+#+ example_1
+mu_hat <- poisson_fit$fitted
+phi_hat <- sum((counts - mu_hat)^2 / mu_hat) / (n - 2)
+cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
+
+#' **What you see.** The same number twice, close to 1: those counts
+#' really are Poisson.
+#'
+#' **Why.** For the Poisson $V(\mu) = \mu$, and the model has 2
+#' coefficients. A value far above 1 would call for the negative binomial.
+#'
+
 #' ## 3. Yes/no outcomes: logistic regression
 #'
 #' For a yes/no outcome the mean is a probability $\pi_i$, and the logit
@@ -292,7 +313,7 @@ course$show_plot("logistic", function() {
 #' The odds ratio is about 3.4 per unit of marker (the true value is
 #' $e^{1.2} = 3.32$): each unit multiplies the *odds* of responding by 3.4,
 #' not the probability. Odds ratios and risk ratios agree only when the
-#' outcome is rare (Problem 1). Odds ratios have a second surprise: adding a
+#' outcome is rare (Example 2). Odds ratios have a second surprise: adding a
 #' [covariate](../../../glossary.md#covariate) changes them even when that covariate is unrelated to the
 #' marker (they are "non-collapsible"), so a shift in an odds ratio is not
 #' by itself a sign of [confounding](../../../glossary.md#confounder).
@@ -320,6 +341,27 @@ cat(sprintf("its standard error: %.3g\n", runaway$se[2]))
 #' (Topic 4). Separation is common with small samples and strong markers;
 #' Firth regression (package `logistf`) is the standard remedy.
 #'
+
+#' ### Example 2: Odds ratio versus risk ratio
+#'
+#' **Goal.** At a baseline risk of 40%, compute the risk after
+#' multiplying the odds by 2, and the resulting risk ratio.
+
+#+ example_2
+p0 <- 0.4
+odds0 <- p0 / (1 - p0)
+odds1 <- odds0 * 2
+p1 <- odds1 / (1 + odds1)
+cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
+
+#' **What you see.** A new risk of 0.571 and a risk ratio of 1.43: an
+#' odds ratio of 2 is not a doubling of risk.
+#'
+#' **Why.** Odds and probabilities agree only for rare outcomes: at
+#' a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
+#' doubling. At 40% it is far from one.
+#'
+
 #' ## 4. Counts per exposure: offsets
 #'
 #' A count depends on how hard you looked: reads on sequencing depth, events
@@ -362,6 +404,7 @@ course$show_plot("offset", function() {
 #' the counting noise right. (`get(fit_name)` fetches the object whose name
 #' is in `fit_name`.)
 #'
+
 #' ## 5. Overdispersion and the negative binomial
 #'
 #' Real biological counts vary more than the Poisson allows, because
@@ -424,6 +467,7 @@ course$show_plot("overdispersion", function() {
 #' the negative binomial alone usually explains the zeros (Topic 42), so
 #' check before reaching for it.
 #'
+
 #' ## 6. Testing a term, and the deviance
 #'
 #' Is the marker of section 3 related to the response at all? Three
@@ -486,84 +530,26 @@ course$show_plot("ratio_forest", function() {
 #' distance from 1, which is why ratios are always plotted that way. The
 #' offset model's interval sits on 1, the others well away from it.
 #'
-#' ## Problems
-#'
-#' ## Problem 1: Odds ratio versus risk ratio
-#'
-#' **Your task.** At a baseline risk of 40%, compute the risk after
-#' multiplying the odds by 2, and the resulting risk ratio.
-#'
-#' **Hint.** odds = p / (1 - p), and back: p = odds / (1 + odds).
-#'
-#' **What you should see.** A new risk of 0.571 and a risk ratio of 1.43: an
-#' odds ratio of 2 is not a doubling of risk.
 
-#+ problem_1
-exercise({
-  p0 <- 0.4
-  odds0 <- p0 / (1 - p0)
-  odds1 <- odds0 * .___
-  p1 <- odds1 / (1 + .___)
-  cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
-})
-## SOLUTION (uncomment to check)
-# p0 <- 0.4
-# odds0 <- p0 / (1 - p0)
-# odds1 <- odds0 * 2
-# p1 <- odds1 / (1 + odds1)
-# cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
-
-#' **Explanation.** Odds and probabilities agree only for rare outcomes: at
-#' a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
-#' doubling. At 40% it is far from one.
+#' ### Example 3: Does the offset matter for a real difference?
 #'
-#' ## Problem 2: Pearson dispersion by hand
-#'
-#' **Your task.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
-#' eq. (13.9) and compare with the model's `pearson_dispersion`.
-#'
-#' **What you should see.** The same number twice, close to 1: those counts
-#' really are Poisson.
-
-#+ problem_2
-exercise({
-  mu_hat <- poisson_fit$fitted
-  phi_hat <- sum((counts - mu_hat)^2 / .___) / (n - .___)
-  cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
-})
-## SOLUTION (uncomment to check)
-# mu_hat <- poisson_fit$fitted
-# phi_hat <- sum((counts - mu_hat)^2 / mu_hat) / (n - 2)
-# cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
-
-#' **Explanation.** For the Poisson $V(\mu) = \mu$, and the model has 2
-#' coefficients. A value far above 1 would call for the negative binomial.
-#'
-#' ## Problem 3: Does the offset matter for a real difference?
-#'
-#' **Your task.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
+#' **Goal.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
 #' depth), keep B's deeper sequencing, and fit the model with the offset.
-#'
-#' **What you should see.** A rate ratio near the true 1.5 (sampling noise
+
+#+ example_3
+rate <- ifelse(group_b == 1, 20 * 1.5, 20)
+reads_real <- stats::rpois(100, rate * depth)
+fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(depth))
+cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
+
+#' **What you see.** A rate ratio near the true 1.5 (sampling noise
 #' moves it a little), with an interval that excludes 1.
-
-#+ problem_3
-exercise({
-  rate <- ifelse(group_b == 1, 20 * .___, 20)
-  reads_real <- stats::rpois(100, rate * depth)
-  fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(.___))
-  cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
-})
-## SOLUTION (uncomment to check)
-# rate <- ifelse(group_b == 1, 20 * 1.5, 20)
-# reads_real <- stats::rpois(100, rate * depth)
-# fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(depth))
-# cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
-
-#' **Explanation.** With the offset the model compares counts per unit of
+#'
+#' **Why.** With the offset the model compares counts per unit of
 #' depth, so it recovers the true 1.5. Without it, it would report about 3
 #' (1.5 for the rate times 2 for the depth).
 #'
+
 #' ## What to take away
 #'
 #' 1. A GLM = a family (a variance function) + a linear predictor + a link.
@@ -575,4 +561,4 @@ exercise({
 #' 6. Prefer the likelihood-ratio test; the deviance is the GLM's residual
 #'    sum of squares.
 #'
-#' **Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
+#' **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.nb.html).

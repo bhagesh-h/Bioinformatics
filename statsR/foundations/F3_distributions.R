@@ -12,6 +12,7 @@
 #'
 #' **Next:** [F4 Estimates and standard errors](F4_estimates_and_standard_errors.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' In F2 we simulated mouse weights, coin flips and test results, and each
@@ -31,6 +32,7 @@
 #' object, with a label that says what kind of object it is, is what a
 #' **class** is for. That is the new piece of R in this notebook.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -414,7 +416,7 @@ course$show_plot("negative_binomial", function() {
 #' **What you see.** Every model has mean 100, but with $\phi = 0.2$ the
 #' variance is $100 + 0.2 \times 100^2 = 2{,}100$, 21 times the Poisson's.
 #' Analysing such data with a Poisson model understates the variance 21-fold,
-#' and every p-value inherits the error (Problem 1). This is why RNA-seq tools
+#' and every p-value inherits the error (Example 1). This is why RNA-seq tools
 #' such as DESeq2 and edgeR are built on the NB (Topic 20).
 #'
 
@@ -456,7 +458,7 @@ two_group_pvalues <- function(effect, n_per_group, n_tests, sd = 1) {
 # Saved in the course library as biostat/plots.R
 # Histogram of p-values with the flat line expected if no effect is real.
 # Flat: no effects. Flat plus a spike near 0: some real effects. A slope or a
-# hump: the test is miscalibrated (see Foundations 3, Problem 3).
+# hump: the test is miscalibrated (see Foundations 3, Example 3).
 pvalue_histogram <- function(pvalues, bins = 20, col = "#2166ac", main = "", ylim = NULL) {
   graphics::hist(pvalues, breaks = seq(0, 1, length.out = bins + 1), col = col,
                  border = "white", main = main, xlab = "p-value", ylab = "tests",
@@ -488,7 +490,7 @@ course$show_plot("uniform_pvalues", function() {
 #' (1,000 tests per bin), and 5% of p-values are below 0.05, as they should
 #' be. With a real effect the histogram piles up near 0. Plotting the
 #' histogram of all your p-values is the cheapest check in genomics: if it is
-#' not "flat plus a spike", something is wrong (Problem 3, Topic 8).
+#' not "flat plus a spike", something is wrong (Example 3, Topic 8).
 #'
 
 #' ## 7. The t distribution: when sigma must be estimated
@@ -538,7 +540,7 @@ course$show_plot("t_distribution", function() {
 
 #' ## 8. Skew, and why biology uses logs
 #'
-#' Back to measured values. F2 Problem 3 showed that skewed data break the
+#' Back to measured values. F2 Example 3 showed that skewed data break the
 #' 68-95 rule. Expression and concentrations are skewed because they vary
 #' **multiplicatively**: a treatment doubles expression, it does not add 40
 #' units. The logarithm turns multiplication into addition (eqs.
@@ -650,14 +652,13 @@ course$show_plot("qq_plots", function() {
 #' a normal shape allows, the signature of right skew. After $\log_2$ they are
 #' back on the line. One picture tells you the scale on which to analyse.
 #'
-#' # Problems
-#'
-#' ## Problem 1: How wrong is a Poisson test on NB counts?
+
+#' ### Example 1: How wrong is a Poisson test on NB counts?
 #'
 #' Section 5 showed that overdispersed counts vary far more than a Poisson
 #' model allows. What does that do to a test?
 #'
-#' **Your task.** Two groups of 6 samples have the *same* true mean (100).
+#' **Goal.** Two groups of 6 samples have the *same* true mean (100).
 #' Test them with a test that assumes Poisson variance, and count how often it
 #' says "significant" at 0.05, for several dispersions.
 #'
@@ -665,11 +666,8 @@ course$show_plot("qq_plots", function() {
 #' function `poisson_test` below is written for you: it assumes the SE of a
 #' difference of means is $\sqrt{\bar a/6 + \bar b/6}$, which is only true when
 #' variance equals mean.
-#'
-#' **What you should see.** About 5% at $\phi = 0$, and far more as $\phi$
-#' grows, even though the groups are identical.
 
-#+ problem1
+#+ example_1
 # p-value for a difference in means ASSUMING Poisson variance (variance = mean).
 poisson_test <- function(a, b) {
   se <- sqrt(mean(a) / length(a) + mean(b) / length(b))
@@ -677,43 +675,31 @@ poisson_test <- function(a, b) {
   2 * stats::pnorm(z, lower.tail = FALSE)
 }
 
-exercise({
-  result <- data.frame()
-  for (phi in c(0, 0.05, 0.2, 0.5)) {
-    model <- negative_binomial_model(100, .___)
-    false_positives <- 0
-    for (r in 1:2000) {
-      a <- model$draw(6)
-      b <- model$draw(6)
-      false_positives <- false_positives + (poisson_test(a, b) < .___)
-    }
-    result <- rbind(result, data.frame(dispersion_phi = phi,
-                                       false_positive_rate = false_positives / 2000))
+result <- data.frame()
+for (phi in c(0, 0.05, 0.2, 0.5)) {
+  model <- negative_binomial_model(100, phi)
+  false_positives <- 0
+  for (r in 1:2000) {
+    a <- model$draw(6)
+    b <- model$draw(6)
+    false_positives <- false_positives + (poisson_test(a, b) < 0.05)
   }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# for (phi in c(0, 0.05, 0.2, 0.5)) {
-#   model <- negative_binomial_model(100, phi)
-#   false_positives <- 0
-#   for (r in 1:2000) {
-#     a <- model$draw(6)
-#     b <- model$draw(6)
-#     false_positives <- false_positives + (poisson_test(a, b) < 0.05)
-#   }
-#   result <- rbind(result, data.frame(dispersion_phi = phi,
-#                                      false_positive_rate = false_positives / 2000))
-# }
-# course$show_table(result)
+  result <- rbind(result, data.frame(dispersion_phi = phi,
+                                     false_positive_rate = false_positives / 2000))
+}
+course$show_table(result)
 
-#' **Explanation.** The groups are identical in every row, so every
+#' **What you see.** About 5% at $\phi = 0$, and far more as $\phi$
+#' grows, even though the groups are identical.
+#'
+#' **Why.** The groups are identical in every row, so every
 #' "significant" result is false. With Poisson data the test is right (about
 #' 5%). With even modest overdispersion it divides by an SE that is far too
 #' small, and the false-positive rate climbs past 50%. This is why DESeq2 and
 #' edgeR spend most of their effort estimating the dispersion.
 #'
-#' ## Problem 2: How fast do averages become normal?
+
+#' ### Example 2: How fast do averages become normal?
 #'
 #' Here is a brutally skewed source: a log-normal with $\sigma = 1.8$ on the
 #' log scale. Most values are tiny and a few are enormous.
@@ -739,47 +725,36 @@ course$show_plot("clt_source", function() {
                         xlab = "value")
 }, width = 7, height = 3.2)
 
-#' **Your task.** For each $n$, average $n$ draws 40,000 times and record the
+#' **Goal.** For each $n$, average $n$ draws 40,000 times and record the
 #' [skewness](../../../glossary.md#skewness) of the averages and the fraction
 #' within 2 SD of their mean (a normal gives 0.954).
 #'
 #' **Hints.** `matrix(source_model$draw(40000 * n), ncol = n)` arranges the
 #' draws as 40,000 rows of `n`; `rowMeans` averages each row.
-#'
-#' **What you should see.** Skewness falls towards 0 and the coverage climbs
+
+#+ example_2
+result <- data.frame()
+for (n in c(1, 2, 5, 15, 50, 200)) {
+  draws <- matrix(source_model$draw(40000 * n), ncol = n)
+  averages <- rowMeans(draws)
+  z <- (averages - mean(averages)) / stats::sd(averages)
+  result <- rbind(result, data.frame(n_averaged = n, skewness = skewness(averages),
+                                     p_within_2_sd = mean(abs(z) < 2)))
+}
+course$show_table(result)
+
+#' **What you see.** Skewness falls towards 0 and the coverage climbs
 #' towards 0.954, but slowly: $n = 50$ is still visibly off.
-
-#+ problem2
-exercise({
-  result <- data.frame()
-  for (n in c(1, 2, 5, 15, 50, 200)) {
-    draws <- matrix(source_model$draw(40000 * n), ncol = .___)
-    averages <- rowMeans(draws)
-    z <- (averages - mean(averages)) / stats::sd(averages)
-    result <- rbind(result, data.frame(n_averaged = n, skewness = .___,
-                                       p_within_2_sd = mean(abs(z) < 2)))
-  }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# for (n in c(1, 2, 5, 15, 50, 200)) {
-#   draws <- matrix(source_model$draw(40000 * n), ncol = n)
-#   averages <- rowMeans(draws)
-#   z <- (averages - mean(averages)) / stats::sd(averages)
-#   result <- rbind(result, data.frame(n_averaged = n, skewness = skewness(averages),
-#                                      p_within_2_sd = mean(abs(z) < 2)))
-# }
-# course$show_table(result)
-
-#' **Explanation.** The [central limit theorem](../../../glossary.md#central-limit-theorem) works: skewness falls steadily.
+#'
+#' **Why.** The [central limit theorem](../../../glossary.md#central-limit-theorem) works: skewness falls steadily.
 #' But "$n = 30$ is enough" is folklore, not a theorem: the nastier the
 #' source, the larger $n$ must be (Topic 4, eq. (4.6)). When in doubt, use a
 #' method that does not rely on the approximation, such as a
 #' [permutation test](../../../glossary.md#permutation-test) or the
 #' [bootstrap](../../../glossary.md#bootstrap) (Topics 5 and 7).
 #'
-#' ## Problem 3: Reading p-value histograms
+
+#' ### Example 3: Reading p-value histograms
 #'
 #' Three analyses each produced 10,000 p-values. A has no real effects. B has
 #' 20% real effects. C uses a broken test, one that assumes the SD of its
@@ -800,45 +775,34 @@ course$show_plot("three_histograms", function() {
   }
 }, width = 12, height = 3.4)
 
-#' **Your task.** For each analysis compute the fraction of p-values below
+#' **Goal.** For each analysis compute the fraction of p-values below
 #' 0.05 and an [estimate](../../../glossary.md#estimate) of the fraction of
 #' true nulls, $\hat\pi_0 = \#\{p > 0.5\} / (0.5 \times 10{,}000)$, the height
 #' of the flat part (Topic 8, eq. (8.9)).
-#'
-#' **What you should see.** A: about 5% below 0.05 and $\hat\pi_0 \approx 1$.
+
+#+ example_3
+all_p <- list(A = p_a, B = p_b, C = p_c)
+result <- data.frame()
+for (name in names(all_p)) {
+  pvalues <- all_p[[name]]
+  result <- rbind(result, data.frame(analysis = name,
+                                     fraction_below_0.05 = mean(pvalues < 0.05),
+                                     pi0_estimate = mean(pvalues > 0.5) / 0.5))
+}
+course$show_table(result)
+
+#' **What you see.** A: about 5% below 0.05 and $\hat\pi_0 \approx 1$.
 #' B: about 20% extra discoveries and $\hat\pi_0 \approx 0.8$. C: too many
 #' small p-values *and* too few near 1: a slope, not "flat plus a spike".
-
-#+ problem3
-exercise({
-  all_p <- list(A = p_a, B = p_b, C = p_c)
-  result <- data.frame()
-  for (name in names(all_p)) {
-    pvalues <- all_p[[name]]
-    result <- rbind(result, data.frame(analysis = name,
-                                       fraction_below_0.05 = mean(pvalues < .___),
-                                       pi0_estimate = mean(pvalues > 0.5) / .___))
-  }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# all_p <- list(A = p_a, B = p_b, C = p_c)
-# result <- data.frame()
-# for (name in names(all_p)) {
-#   pvalues <- all_p[[name]]
-#   result <- rbind(result, data.frame(analysis = name,
-#                                      fraction_below_0.05 = mean(pvalues < 0.05),
-#                                      pi0_estimate = mean(pvalues > 0.5) / 0.5))
-# }
-# course$show_table(result)
-
-#' **Explanation.** A is all null: flat. B has real signal: a spike on a flat
+#'
+#' **Why.** A is all null: flat. B has real signal: a spike on a flat
 #' floor whose height gives $\hat\pi_0 \approx 0.8$. C looks like "lots of
 #' discoveries", but the whole histogram slopes: the test's idea of "no
-#' effect" is wrong (its SE is too small, as in Problem 1 or in
+#' effect" is wrong (its SE is too small, as in Example 1 or in
 #' [pseudoreplication](../../../glossary.md#pseudoreplication)). The shape,
 #' not the number of small p-values, tells these apart.
 #'
+
 #' ## What to take away
 #'
 #' 1. A distribution says **which values and how often**; each shape belongs

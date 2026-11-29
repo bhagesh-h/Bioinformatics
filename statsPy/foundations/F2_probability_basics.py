@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 2: Probability, independence, and conditional probability
 #
@@ -66,7 +65,6 @@ import numpy as np                  # numpy: arrays, maths, random numbers
 import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 
 course.setup("F2_probability_basics")
 rng = np.random.default_rng(1)
@@ -116,7 +114,6 @@ def mean_of_random_sample(values, n, rng):
     """
     sample = rng.choice(values, n, replace=False)
     return np.mean(sample)
-
 
 def sampling_distribution(values, n, rng, n_repeats=1000):
     """Repeat the experiment "sample n values and take the mean" many times.
@@ -181,7 +178,6 @@ PALETTE = {"blue": "#2166ac", "red": "#b2182b", "orange": "#e08214",
            "green": "#1b7837", "purple": "#762a83", "grey": "#636363",
            "light": "#bdbdbd"}
 LINE_COLOURS = ["#b2182b", "#2166ac", "#e08214", "#1b7837", "#762a83"]
-
 
 def hist_with_lines(ax, values, lines=None, bins=40, color="#2166ac",
                     title="", xlabel="", ylabel="count", density=False):
@@ -260,7 +256,6 @@ course.show(fig, "sampling_distribution_n10")
 def simulate_events(probability, n, rng):
     """Return n True/False outcomes, each True with the given probability."""
     return rng.random(n) < probability
-
 
 def running_proportion(events):
     """The proportion of True after 1, 2, ..., n tries (one value per try)."""
@@ -366,7 +361,6 @@ def and_rule_check(name, first, second):
             "P(second)": np.mean(second),
             "product rule": np.mean(first) * np.mean(second),
             "P(both) observed": np.mean(first & second)}
-
 
 coin_1 = simulate_events(0.5, 200_000, rng)
 coin_2 = simulate_events(0.5, 200_000, rng)     # flipped separately
@@ -496,7 +490,7 @@ course.show(fig, "pseudoreplication")
 # **What you see.** The blue histogram (independent data) is narrow; the red
 # one (clustered data) is about three times wider. The arrow fits blue, not
 # red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
-# numbers. In exercise E1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
+# numbers. In case study C1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
 
 # %% [markdown]
 # ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
@@ -540,7 +534,6 @@ def screening_test(n_people, prevalence, sensitivity, specificity, rng):
     positive_if_healthy = simulate_events(1 - specificity, n_people, rng)
     positive = np.where(diseased, positive_if_ill, positive_if_healthy)
     return pd.DataFrame({"diseased": diseased, "positive": positive})
-
 
 def positive_predictive_value(prevalence, sensitivity, specificity):
     """P(diseased | positive) from Bayes' theorem (stats.md eq. (0.9))."""
@@ -635,7 +628,7 @@ course.show_table(pd.DataFrame({
 #
 # A rule of thumb follows for bell-shaped data: about 68% of values lie within
 # 1 SD of the mean and about 95% within 2 SD. The function below measures that
-# fraction for any data, so Problem 3 can test whether the rule survives
+# fraction for any data, so Example 3 can test whether the rule survives
 # skewed data.
 
 # %%
@@ -643,7 +636,6 @@ def fraction_within(values, k):
     """The fraction of values within k standard deviations of their mean."""
     distance = np.abs(values - np.mean(values))
     return np.mean(distance < k * np.std(values))
-
 
 within_1 = fraction_within(x, 1)
 within_2 = fraction_within(x, 2)
@@ -709,7 +701,6 @@ def sd_of_average(k, rng, n_repeats=20_000):
     averages = np.mean(draws, axis=1)
     return np.std(averages)
 
-
 ks = [1, 4, 16, 64, 256]
 simulated = [sd_of_average(k, rng) for k in ks]
 
@@ -734,132 +725,89 @@ course.show(fig, "se_vs_n")
 # F3 takes the next step: instead of simulating a quantity and looking at its
 # histogram, it writes the whole shape down as a formula, a distribution.
 #
-# # Problems
-#
-# Replace every `___` and run the cell; the solution is commented out below
-# each problem. Each problem reuses a function from above, so most of the work
-# is one well-chosen call.
 
 # %% [markdown]
-# ## Problem 1: The same test in a different population
+# ### Example 1: The same test in a different population
 #
 # The screening figure showed that most positives are false at 1% prevalence.
 # Tests are often moved from the general population to a high-risk clinic.
 #
-# **Your task.** For each prevalence, simulate 400,000 people with the same
+# **Goal.** For each prevalence, simulate 400,000 people with the same
 # test (99% sensitive, 95% specific) using `screening_test`, and compute
 # $P(\text{diseased} \mid \text{positive})$ from the simulation and from
 # `positive_predictive_value`.
-#
-# **Hint.** $P(\text{diseased} \mid \text{positive})$ is the mean of the
-# `diseased` column among the rows where `positive` is True.
-#
-# **What you should see.** The two right-hand columns agree, and they climb
-# from near 0 to near 1 as the prevalence grows.
 
 # %%
-with exercise():
-    rows = []
-    for prevalence in [0.001, 0.01, 0.1, 0.3, 0.6]:
-        people = screening_test(400_000, ___, 0.99, 0.95, rng)
-        positives = people[people["positive"]]
-        rows.append({"prevalence": prevalence,
-                     "P(diseased | pos), simulated": np.mean(positives["diseased"]),
-                     "P(diseased | pos), Bayes": ___})
-    ppv = pd.DataFrame(rows)
-    course.show_table(ppv)
-    fig, ax = plt.subplots(figsize=(6, 3.4))
-    ax.plot(ppv["prevalence"], ppv["P(diseased | pos), Bayes"], "o-", color=PALETTE["red"])
-    ax.set_xscale("log")
-    ax.set_xlabel("prevalence")
-    ax.set_ylabel("P(diseased | positive)")
-    ax.set_title("Same test, different populations")
-    course.show(fig, "problem1_prevalence")
-## SOLUTION (uncomment to check)
-# rows = []
-# for prevalence in [0.001, 0.01, 0.1, 0.3, 0.6]:
-#     people = screening_test(400_000, prevalence, 0.99, 0.95, rng)
-#     positives = people[people["positive"]]
-#     rows.append({"prevalence": prevalence,
-#                  "P(diseased | pos), simulated": np.mean(positives["diseased"]),
-#                  "P(diseased | pos), Bayes": positive_predictive_value(prevalence, 0.99, 0.95)})
-# ppv = pd.DataFrame(rows)
-# course.show_table(ppv)
-# fig, ax = plt.subplots(figsize=(6, 3.4))
-# ax.plot(ppv["prevalence"], ppv["P(diseased | pos), Bayes"], "o-", color=PALETTE["red"])
-# ax.set_xscale("log")
-# ax.set_xlabel("prevalence")
-# ax.set_ylabel("P(diseased | positive)")
-# ax.set_title("Same test, different populations")
-# course.show(fig, "problem1_prevalence")
+rows = []
+for prevalence in [0.001, 0.01, 0.1, 0.3, 0.6]:
+    people = screening_test(400_000, prevalence, 0.99, 0.95, rng)
+    positives = people[people["positive"]]
+    rows.append({"prevalence": prevalence,
+                 "P(diseased | pos), simulated": np.mean(positives["diseased"]),
+                 "P(diseased | pos), Bayes": positive_predictive_value(prevalence, 0.99, 0.95)})
+ppv = pd.DataFrame(rows)
+course.show_table(ppv)
+fig, ax = plt.subplots(figsize=(6, 3.4))
+ax.plot(ppv["prevalence"], ppv["P(diseased | pos), Bayes"], "o-", color=PALETTE["red"])
+ax.set_xscale("log")
+ax.set_xlabel("prevalence")
+ax.set_ylabel("P(diseased | positive)")
+ax.set_title("Same test, different populations")
+course.show(fig, "problem1_prevalence")
 
 # %% [markdown]
-# **Explanation.** The test has not changed. What changes is how likely the
+# **What you see.** The two right-hand columns agree, and they climb
+# from near 0 to near 1 as the prevalence grows.
+#
+# **Why.** The test has not changed. What changes is how likely the
 # disease was *before* testing: at 0.1% prevalence a positive is almost always
 # false, at 60% almost always real. That is Bayes' theorem, and it is why
 # $p = 0.04$ means something different for one planned hypothesis than for the
 # 500th gene you looked at (Topic 8).
 
 # %% [markdown]
-# ## Problem 2: How much does dependence cost?
+# ### Example 2: How much does dependence cost?
 #
 # Section 6 used one strength of mouse effect. Now vary it.
 #
-# **Your task.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
+# **Goal.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
 # cells with `clustered_sample`, and compare the true SD of the mean with the
 # naive $s/\sqrt{120}$.
 #
 # **Hints.** The between-mouse SD is the third argument of `clustered_sample`.
 # The naive SE of one experiment is `np.std(values, ddof=1) / np.sqrt(120)`.
-#
-# **What you should see.** A ratio of 1 with no mouse effect; about 4 with
-# mouse SD 1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
 
 # %%
-with exercise():
-    rows = []
-    for sd_mouse in [0.0, 0.3, 0.7, 1.5]:
-        means = np.zeros(2000)
-        naive = np.zeros(2000)
-        for r in range(2000):
-            values, _ = clustered_sample(6, 20, ___, 1.0, rng)
-            means[r] = np.mean(values)
-            naive[r] = ___
-        rho = sd_mouse ** 2 / (sd_mouse ** 2 + 1)
-        rows.append({"mouse SD": sd_mouse, "ICC rho": rho,
-                     "true SD of mean": np.std(means),
-                     "naive s/sqrt(120)": np.mean(naive),
-                     "too small by": np.std(means) / np.mean(naive),
-                     "sqrt(1 + 19 rho)": np.sqrt(1 + 19 * rho)})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for sd_mouse in [0.0, 0.3, 0.7, 1.5]:
-#     means = np.zeros(2000)
-#     naive = np.zeros(2000)
-#     for r in range(2000):
-#         values, _ = clustered_sample(6, 20, sd_mouse, 1.0, rng)
-#         means[r] = np.mean(values)
-#         naive[r] = np.std(values, ddof=1) / np.sqrt(120)
-#     rho = sd_mouse ** 2 / (sd_mouse ** 2 + 1)
-#     rows.append({"mouse SD": sd_mouse, "ICC rho": rho,
-#                  "true SD of mean": np.std(means),
-#                  "naive s/sqrt(120)": np.mean(naive),
-#                  "too small by": np.std(means) / np.mean(naive),
-#                  "sqrt(1 + 19 rho)": np.sqrt(1 + 19 * rho)})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for sd_mouse in [0.0, 0.3, 0.7, 1.5]:
+    means = np.zeros(2000)
+    naive = np.zeros(2000)
+    for r in range(2000):
+        values, _ = clustered_sample(6, 20, sd_mouse, 1.0, rng)
+        means[r] = np.mean(values)
+        naive[r] = np.std(values, ddof=1) / np.sqrt(120)
+    rho = sd_mouse ** 2 / (sd_mouse ** 2 + 1)
+    rows.append({"mouse SD": sd_mouse, "ICC rho": rho,
+                 "true SD of mean": np.std(means),
+                 "naive s/sqrt(120)": np.mean(naive),
+                 "too small by": np.std(means) / np.mean(naive),
+                 "sqrt(1 + 19 rho)": np.sqrt(1 + 19 * rho)})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** With $\rho = 0$ the cells really are independent and the
+# **What you see.** A ratio of 1 with no mouse effect; about 4 with
+# mouse SD 1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
+#
+# **Why.** With $\rho = 0$ the cells really are independent and the
 # naive formula is right. As $\rho$ grows, the "too small by" column follows
 # $\sqrt{1 + (m - 1)\rho}$, the square root of the
 # [design effect](../../../glossary.md#design-effect) (Topic 1, eq. (1.8)).
 # Even $\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the level
-# of the [unit](../../../glossary.md#unit) (F1, Problem 3) or to [model](../../../glossary.md#model) the
+# of the [unit](../../../glossary.md#unit) (F1, Example 3) or to [model](../../../glossary.md#model) the
 # grouping with a [mixed model](../../../glossary.md#mixed-model) (Topic 14).
 
 # %% [markdown]
-# ## Problem 3: Does the 68-95 rule survive skew?
+# ### Example 3: Does the 68-95 rule survive skew?
 #
 # Gene expression and concentrations are usually right-skewed: most values are
 # modest and a few are huge. Here is such a variable, drawn with our histogram
@@ -880,36 +828,24 @@ course.show(fig, "skewed")
 # variable, a shape typical of expression data; the mean sits well to the
 # right of the [median](../../../glossary.md#median).
 #
-# **Your task.** For the [skewed](../../../glossary.md#skewness) variable and
+# **Goal.** For the [skewed](../../../glossary.md#skewness) variable and
 # for its logarithm, use `fraction_within` to get the fraction within 1 SD and
 # 2 SD of the mean, and compute the fraction below the mean.
-#
-# **Hint.** "Below the mean" is `values < np.mean(values)`; the mean of that
-# is the fraction.
-#
-# **What you should see.** Raw: more than 68% within 1 SD and about two
-# thirds below the mean. Logged: 68%, 95% and 50%.
 
 # %%
-with exercise():
-    rows = []
-    for name, values in [("skewed", skewed), ("log(skewed)", np.log(skewed))]:
-        rows.append({"variable": name,
-                     "within 1 SD": fraction_within(values, ___),
-                     "within 2 SD": fraction_within(values, 2),
-                     "below the mean": np.mean(___)})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for name, values in [("skewed", skewed), ("log(skewed)", np.log(skewed))]:
-#     rows.append({"variable": name,
-#                  "within 1 SD": fraction_within(values, 1),
-#                  "within 2 SD": fraction_within(values, 2),
-#                  "below the mean": np.mean(values < np.mean(values))})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for name, values in [("skewed", skewed), ("log(skewed)", np.log(skewed))]:
+    rows.append({"variable": name,
+                 "within 1 SD": fraction_within(values, 1),
+                 "within 2 SD": fraction_within(values, 2),
+                 "below the mean": np.mean(values < np.mean(values))})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** On the raw scale about two thirds of values sit *below*
+# **What you see.** Raw: more than 68% within 1 SD and about two
+# thirds below the mean. Logged: 68%, 95% and 50%.
+#
+# **Why.** On the raw scale about two thirds of values sit *below*
 # the mean: a few huge values drag the mean above the typical value. Taking
 # logs turns multiplicative, skewed variation into additive, symmetric
 # variation, and the rule works again. This is why expression and

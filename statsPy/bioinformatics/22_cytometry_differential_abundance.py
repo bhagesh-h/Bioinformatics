@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 22: Flow and mass cytometry: differential abundance and state
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 23 Methylation](23_methylation_epigenomics.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -34,6 +35,8 @@
 # population there are (differential abundance, DA), and does it change marker
 # levels *within* a population (differential state, DS)?
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -49,12 +52,14 @@
 # cells, few donors) with continuous marker intensities instead of counts, and
 # adds the [compositional](../../../glossary.md#compositional-data) view of abundance that Applied 26 develops.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -107,6 +112,7 @@ show_table(pd.DataFrame({"donor": s_donor + 1, "stimulated": s_cond, "day": s_da
 # only 8 donors. Note how day and stimulation overlap: that will matter in
 # section 7.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the true population make-up of every sample
 # as stacked bars (the simulation's labels, before any clustering).
@@ -127,6 +133,26 @@ show(fig, "true_composition")
 # sample (S) than in its donor's reference sample (R): the abundance change
 # the DA analysis of section 5 should find.
 #
+
+# %% [markdown]
+# ### Example 1: How many events does a rare population need?
+#
+# **Goal.** Using eq. (22.4), $\mathrm{RSE} \approx 1/\sqrt{Y}$, compute
+# the relative SE for 25 and 100 events, and the events needed for 5%.
+
+# %%
+for y_ in (25, 100):
+    print(f"{y_} events: RSE {1 / np.sqrt(y_):.0%}")
+print(f"events for 5% RSE: {1 / 0.05 ** 2:.0f}")
+
+# %% [markdown]
+# **What you see.** 20%, 10%, and 400 events.
+#
+# **Why.** Halving the RSE needs four times the events; fix the
+# minimum-event threshold before looking at results.
+#
+
+# %% [markdown]
 # ## 2. The arcsinh transformation
 #
 # Intensities span several decades and can be negative after compensation or
@@ -150,6 +176,25 @@ show(fig, "arcsinh")
 # and everything else is a spike at 0. After arcsinh there are two clear
 # peaks: CD19-negative and CD19-positive events.
 #
+
+# %% [markdown]
+# ### Example 2: The arcsinh transform
+#
+# **Goal.** Transform raw intensities $-10, 0, 5, 50, 500$ with cofactor 5.
+
+# %%
+x2 = np.array([-10, 0, 5, 50, 500])
+print(np.round(np.arcsinh(x2 / 5), 3))
+
+# %% [markdown]
+# **What you see.** $-1.444, 0, 0.881, 2.998, 5.298$: linear near 0,
+# logarithmic for large values.
+#
+# **Why.** From 50 to 500 (10-fold) adds $\ln 10 \approx 2.3$, as a log
+# would; negative values stay defined.
+#
+
+# %% [markdown]
 # ## 3. Clustering on lineage markers only
 #
 # Clusters should be defined by **type** (lineage) markers. If the state
@@ -177,6 +222,25 @@ show(fig, "clusters")
 # **What you see.** CD4 T, CD8 T and the double-negative populations
 # separate; nearly every event lands in its true population.
 #
+
+# %% [markdown]
+# ### Example 3: The size of the multiplicity family
+#
+# **Goal.** A panel with 20 clusters, 15 state markers and 3 contrasts:
+# how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
+
+# %%
+m3 = 20 * 15 * 3
+print(f"{m3} hypotheses;  Bonferroni threshold {0.05 / m3:.1e}")
+
+# %% [markdown]
+# **What you see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
+#
+# **Why.** State the family you adjusted over (clusters x markers x
+# contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
+#
+
+# %% [markdown]
 # ## 4. From events to sample-level tables
 #
 # Eq. (22.1) reduces the events to two tables: counts $Y_{ci}$ (events of
@@ -201,6 +265,8 @@ show(fig, "ps6_heatmap")
 # **What you see.** The B cell row is brighter in every stimulated (S)
 # sample than in its paired reference (R): a DS signal visible by eye.
 #
+
+# %% [markdown]
 # ## 5. Differential abundance
 #
 # Eq. (22.2) models the counts with the total as an offset:
@@ -233,6 +299,8 @@ show_table(da)
 # dilution of the total; the other populations dip a little as proportions,
 # the compositional effect of Applied 21.
 #
+
+# %% [markdown]
 # ## 6. Differential state
 #
 # Eq. (22.3) fits a [linear model](../../../glossary.md#linear-regression) to the medians,
@@ -265,6 +333,8 @@ show_table(pd.DataFrame({"pS6 change": est[:, 0], "pS6 padj": padj[:, 0], "pERK 
 # rise in **every** population, which no biology in this simulation did.
 # Something shared by all populations differs between the paired samples...
 #
+
+# %% [markdown]
 # ## 7. Acquisition day is a batch effect
 #
 # Six of the eight stimulated samples were run on day 2, and day 2 reads
@@ -294,67 +364,8 @@ show(fig, "acquisition_day")
 # only 2 donors separate day from condition: balance acquisition days across
 # conditions at the design stage, and run a bridging reference sample every day.
 #
-# # Problems
-#
-# ## Problem 1: How many events does a rare population need?
-#
-# **Your task.** Using eq. (22.4), $\mathrm{RSE} \approx 1/\sqrt{Y}$, compute
-# the relative SE for 25 and 100 events, and the events needed for 5%.
-#
-# **What you should see.** 20%, 10%, and 400 events.
-
-# %%
-with exercise():
-    for y_ in (25, 100):
-        print(f"{y_} events: RSE {1 / np.sqrt(y_):.0%}")
-    print(f"events for 5% RSE: {1 / ___ ** 2:.0f}")
-## SOLUTION (uncomment to check)
-# for y_ in (25, 100):
-#     print(f"{y_} events: RSE {1 / np.sqrt(y_):.0%}")
-# print(f"events for 5% RSE: {1 / 0.05 ** 2:.0f}")
 
 # %% [markdown]
-# **Explanation.** Halving the RSE needs four times the events; fix the
-# minimum-event threshold before looking at results.
-#
-# ## Problem 2: The arcsinh transform
-#
-# **Your task.** Transform raw intensities $-10, 0, 5, 50, 500$ with cofactor 5.
-#
-# **What you should see.** $-1.444, 0, 0.881, 2.998, 5.298$: linear near 0,
-# logarithmic for large values.
-
-# %%
-with exercise():
-    x2 = np.array([-10, 0, 5, 50, 500])
-    print(np.round(np.arcsinh(x2 / ___), 3))
-## SOLUTION (uncomment to check)
-# x2 = np.array([-10, 0, 5, 50, 500])
-# print(np.round(np.arcsinh(x2 / 5), 3))
-
-# %% [markdown]
-# **Explanation.** From 50 to 500 (10-fold) adds $\ln 10 \approx 2.3$, as a log
-# would; negative values stay defined.
-#
-# ## Problem 3: The size of the multiplicity family
-#
-# **Your task.** A panel with 20 clusters, 15 state markers and 3 contrasts:
-# how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
-#
-# **What you should see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
-
-# %%
-with exercise():
-    m3 = 20 * 15 * ___
-    print(f"{m3} hypotheses;  Bonferroni threshold {0.05 / m3:.1e}")
-## SOLUTION (uncomment to check)
-# m3 = 20 * 15 * 3
-# print(f"{m3} hypotheses;  Bonferroni threshold {0.05 / m3:.1e}")
-
-# %% [markdown]
-# **Explanation.** State the family you adjusted over (clusters x markers x
-# contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
-#
 # ## What to take away
 #
 # 1. The specimen is $n$; events are measurements.

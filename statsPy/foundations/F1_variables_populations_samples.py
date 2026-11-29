@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 1: Variables, populations, and samples
 #
@@ -59,8 +58,8 @@
 # (what it does) and below it (what you see). Figures are also saved to
 # `results/python/F1_variables_populations_samples/`.
 #
-# The **problems** at the end have blanks, `___`. Replace each blank with the
-# right code and run the cell. The worked solution is in the comment under it.
+# The **worked examples** at the end use the same ideas once more, step by
+# step, with every result shown.
 
 # %% [markdown]
 # ## 0. Setup
@@ -102,7 +101,6 @@ import numpy as np                  # numpy: arrays, maths, random numbers
 import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 
 course.setup("F1_variables_populations_samples")
 rng = np.random.default_rng(1)      # random numbers, seed 1
@@ -562,7 +560,7 @@ course.show(fig, "sampling_distributions")
 #
 # **Bias and precision are different things.** An estimate can be unbiased
 # but useless (centred on the truth, very wide), or precise but wrong (narrow,
-# centred somewhere else). Problem 1 builds the second case. It is the
+# centred somewhere else). Example 2 builds the second case. It is the
 # dangerous one, because a narrow answer looks trustworthy.
 
 # %% [markdown]
@@ -639,6 +637,47 @@ course.show(fig, "superplot")
 # make the plot look crowded with evidence, but the evidence is 8 large dots.
 
 # %% [markdown]
+# ### Example 1: What is the unit?
+#
+# For each study below, decide what one row of the analysis table should be,
+# and so what $n$ is. The big numbers are tempting.
+
+# %%
+designs = pd.DataFrame({
+    "study": ["A: 6 mice per group, one blood sample each",
+              "B: 6 mice per group, 20 cells imaged per mouse",
+              "C: 3 flasks per condition, each split into 3 wells",
+              "D: 200 patients, one biopsy each, 20,000 genes measured",
+              "E: 4 patients, 5,000 single cells sequenced per patient"],
+    "rows in the raw data": [6, 120, 9, 200 * 20_000, 20_000],
+})
+course.show_table(designs)
+
+# %% [markdown]
+# **Goal.** Find $n$, the number of *independent units*: per group or
+# condition for A to C, in total for D and E.
+
+# %%
+n_units = [6, 6, 3, 200, 4]
+print("n for designs A to E:", n_units)
+
+# %% [markdown]
+# **Why.**
+#
+# - **A:** 6 mice, one value each: $n = 6$.
+# - **B:** 120 cells, but cells share a mouse; average them to 6 mouse values:
+#   $n = 6$. This is the SuperPlot of Section 8.
+# - **C:** the wells are technical replicates of their flask: $n = 3$.
+# - **D:** the 20,000 genes are *variables*, not units: $n = 200$. There are
+#   also 20,000 tests, which is the
+#   [multiple testing](../../../glossary.md#multiple-testing) problem (Topic 8).
+# - **E:** 20,000 cells from 4 people: $n = 4$. This is the single-cell
+#   version of pseudoreplication (Topic 21).
+#
+# In D and E the big number is not $n$, and the two lead to different
+# problems with opposite fixes.
+
+# %% [markdown]
 # ## 9. The size of the sample matters; the fraction sampled does not
 #
 # Having settled what $n$ counts, one more surprise about it. Almost
@@ -707,15 +746,9 @@ course.show(fig, "fraction_sampled")
 # whenever we need them. That is a **function**, and it is where
 # [F2](F2_probability_basics.ipynb) starts.
 #
-# # Problems
-#
-# Each problem starts with a figure or table that sets it up. Replace every
-# `___` and run the cell. If a blank is left, the cell prints a reminder
-# instead of an error. The solution is below each problem, commented out; to
-# use it, delete the `# ` at the start of each line.
 
 # %% [markdown]
-# ## Problem 1: Does a bigger sample fix a biased one?
+# ### Example 2: Does a bigger sample fix a biased one?
 #
 # Suppose your mice are not chosen at random. Without meaning to, you always
 # pick from the heaviest 60%, because the big mice are the easiest to catch.
@@ -743,36 +776,24 @@ ax.legend()
 course.show(fig, "biased_frame")
 
 # %% [markdown]
-# **Your task.** Complete the loop so that, for each $n$, it computes the mean
+# **Goal.** Complete the loop so that, for each $n$, it computes the mean
 # of a *random* sample of the whole population and of a sample taken only
 # from the heaviest 60%.
-#
-# **Hint.** A random sample of size `n` from an array `x` is
-# `rng.choice(x, n, replace=False)`.
-#
-# **What you should see.** Both columns settle down as $n$ grows, but the
-# biased column settles on the wrong number, about 1.3 g too heavy.
 
 # %%
-with exercise():
-    rows = []
-    for n in [10, 100, 1000, 10000]:
-        fair_mean = np.mean(rng.choice(population, n, replace=False))
-        biased_mean = np.mean(rng.choice(___, n, replace=False))
-        rows.append({"n": n, "random sample": fair_mean, "heaviest-60% sample": biased_mean})
-    course.show_table(pd.DataFrame(rows))
-    print(f"truth mu = {mu:.3f}")
-## SOLUTION (uncomment to check)
-# rows = []
-# for n in [10, 100, 1000, 10000]:
-#     fair_mean = np.mean(rng.choice(population, n, replace=False))
-#     biased_mean = np.mean(rng.choice(heavy_mice, n, replace=False))
-#     rows.append({"n": n, "random sample": fair_mean, "heaviest-60% sample": biased_mean})
-# course.show_table(pd.DataFrame(rows))
-# print(f"truth mu = {mu:.3f}")
+rows = []
+for n in [10, 100, 1000, 10000]:
+    fair_mean = np.mean(rng.choice(population, n, replace=False))
+    biased_mean = np.mean(rng.choice(heavy_mice, n, replace=False))
+    rows.append({"n": n, "random sample": fair_mean, "heaviest-60% sample": biased_mean})
+course.show_table(pd.DataFrame(rows))
+print(f"truth mu = {mu:.3f}")
 
 # %% [markdown]
-# **Explanation.** The random column closes in on $\mu$. The biased column
+# **What you see.** Both columns settle down as $n$ grows, but the
+# biased column settles on the wrong number, about 1.3 g too heavy.
+#
+# **Why.** The random column closes in on $\mu$. The biased column
 # closes in just as tightly, on the wrong number. More data makes a biased
 # estimate *more precisely wrong*, which gives you more confidence in a false
 # answer. Sample size fixes **noise**; it does nothing about **bias**. How you
@@ -781,7 +802,7 @@ with exercise():
 # single step in an experiment (Topic 1).
 
 # %% [markdown]
-# ## Problem 2: The median and a typo
+# ### Example 3: The median and a typo
 #
 # Here are 20 weights from the population as a dot plot. Now suppose one of
 # them was typed as 240 instead of 24.0, a misplaced decimal point.
@@ -805,37 +826,27 @@ ax.set_title("20 clean weights")
 course.show(fig, "clean_sample")
 
 # %% [markdown]
-# **Your task.** Add the typo (240) to the sample, then compute the mean,
+# **Goal.** Add the typo (240) to the sample, then compute the mean,
 # median and SD of both versions.
 #
 # **Hints.** `np.append(x, 240.0)` returns `x` with 240.0 added at the end.
 # The median is `np.median(x)`. The sample SD is `np.std(x, ddof=1)`.
-#
-# **What you should see.** The mean jumps by about 10 g, the SD by much more,
-# and the median hardly moves.
 
 # %%
-with exercise():
-    dirty = np.append(clean, ___)
-    table = pd.DataFrame({
-        "data": ["clean (n = 20)", "with the typo (n = 21)"],
-        "mean": [np.mean(clean), np.mean(dirty)],
-        "median": [np.median(clean), ___],
-        "SD": [np.std(clean, ddof=1), np.std(dirty, ddof=1)],
-    })
-    course.show_table(table, digits=2)
-## SOLUTION (uncomment to check)
-# dirty = np.append(clean, 240.0)
-# table = pd.DataFrame({
-#     "data": ["clean (n = 20)", "with the typo (n = 21)"],
-#     "mean": [np.mean(clean), np.mean(dirty)],
-#     "median": [np.median(clean), np.median(dirty)],
-#     "SD": [np.std(clean, ddof=1), np.std(dirty, ddof=1)],
-# })
-# course.show_table(table, digits=2)
+dirty = np.append(clean, 240.0)
+table = pd.DataFrame({
+    "data": ["clean (n = 20)", "with the typo (n = 21)"],
+    "mean": [np.mean(clean), np.mean(dirty)],
+    "median": [np.median(clean), np.median(dirty)],
+    "SD": [np.std(clean, ddof=1), np.std(dirty, ddof=1)],
+})
+course.show_table(table, digits=2)
 
 # %% [markdown]
-# **Explanation.** One wrong value moves the mean by roughly
+# **What you see.** The mean jumps by about 10 g, the SD by much more,
+# and the median hardly moves.
+#
+# **Why.** One wrong value moves the mean by roughly
 # $(240 - 24)/21 \approx 10$ g, because the mean adds up every value. The
 # median moves by at most half the gap between two neighbouring values: it is
 # **robust** to the typo. The SD moves most of all, because it *squares*
@@ -846,58 +857,6 @@ with exercise():
 # This is why you always plot data before analysing it (Topic 3). The median
 # is not "better" than the mean; it answers a different question (a typical
 # value rather than an average).
-
-# %% [markdown]
-# ## Problem 3: What is the unit?
-#
-# For each study below, decide what one row of the analysis table should be,
-# and so what $n$ is. The big numbers are tempting.
-
-# %%
-designs = pd.DataFrame({
-    "study": ["A: 6 mice per group, one blood sample each",
-              "B: 6 mice per group, 20 cells imaged per mouse",
-              "C: 3 flasks per condition, each split into 3 wells",
-              "D: 200 patients, one biopsy each, 20,000 genes measured",
-              "E: 4 patients, 5,000 single cells sequenced per patient"],
-    "rows in the raw data": [6, 120, 9, 200 * 20_000, 20_000],
-})
-course.show_table(designs)
-
-# %% [markdown]
-# **Your task.** Fill in $n$, the number of *independent units*: per group or
-# condition for A to C, in total for D and E.
-#
-# **Hint.** The unit is what was randomised, or what varies independently.
-# Everything measured inside one unit is a sub-sample of it, like the cells in
-# the SuperPlot.
-#
-# **What you should see.** `Correct` printed. If not, the message shows your
-# answer next to the expected one.
-
-# %%
-with exercise():
-    n_units = [___, ___, ___, ___, ___]      # studies A, B, C, D, E
-    course.check(n_units, [6, 6, 3, 200, 4], what="n for A-E")
-## SOLUTION (uncomment to check)
-# n_units = [6, 6, 3, 200, 4]
-# course.check(n_units, [6, 6, 3, 200, 4], what="n for A-E")
-
-# %% [markdown]
-# **Explanation.**
-#
-# - **A:** 6 mice, one value each: $n = 6$.
-# - **B:** 120 cells, but cells share a mouse; average them to 6 mouse values:
-#   $n = 6$. This is the SuperPlot of Section 8.
-# - **C:** the wells are technical replicates of their flask: $n = 3$.
-# - **D:** the 20,000 genes are *variables*, not units: $n = 200$. There are
-#   also 20,000 tests, which is the
-#   [multiple testing](../../../glossary.md#multiple-testing) problem (Topic 8).
-# - **E:** 20,000 cells from 4 people: $n = 4$. This is the single-cell
-#   version of pseudoreplication (Topic 21).
-#
-# In D and E the big number is not $n$, and the two lead to different
-# problems with opposite fixes.
 
 # %% [markdown]
 # ## What to take away

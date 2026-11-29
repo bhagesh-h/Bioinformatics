@@ -44,7 +44,7 @@ keep() { [ -z "$MATCH" ] || [[ "$(basename "$1")" == *"$MATCH"* ]]; }
 
 if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = python ]; then
   echo "Python: .py -> .ipynb$([ $EXECUTE = 1 ] && echo ' (executed)')"
-  for sub in foundations core bioinformatics exercises; do
+  for sub in foundations core bioinformatics case_studies; do
     [ -d "$ROOT/statsPy/$sub" ] || continue
     mkdir -p "$ROOT/statsPy/notebooks/$sub"
     for f in "$ROOT/statsPy/$sub"/*.py; do
@@ -66,7 +66,7 @@ fi
 
 if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = r ]; then
   echo "R: .R -> .Rmd$([ $EXECUTE = 1 ] && echo ' -> .nb.html (executed)')"
-  for sub in foundations core bioinformatics exercises; do
+  for sub in foundations core bioinformatics case_studies; do
     [ -d "$ROOT/statsR/$sub" ] || continue
     mkdir -p "$ROOT/statsR/notebooks/$sub"
     for f in "$ROOT/statsR/$sub"/*.R; do

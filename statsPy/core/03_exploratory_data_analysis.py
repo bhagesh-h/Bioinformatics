@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 03: Exploratory data analysis and QC
 #
@@ -59,7 +58,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import distributions, estimation, plots, transforms   # course library
 
 course.setup("03_exploratory_data_analysis")
@@ -92,7 +90,6 @@ def ecdf(values):
     sorted_values = np.sort(np.asarray(values, dtype=float))
     fractions = np.arange(1, len(sorted_values) + 1) / len(sorted_values)
     return sorted_values, fractions
-
 
 def dkw_half_width(n, level=0.95):
     """Half-width of the DKW confidence band around an ECDF (eq. (3.2))."""
@@ -167,7 +164,6 @@ def silverman_bandwidth(values):
     spread = min(np.std(values, ddof=1), (q75 - q25) / 1.34)
     return 0.9 * spread * len(values) ** (-1 / 5)
 
-
 def kernel_density(values, grid, bandwidth=None):
     """Kernel density estimate at the points of `grid`, with a normal kernel."""
     values = np.asarray(values, dtype=float)
@@ -233,7 +229,6 @@ course.show(fig, "kde_bandwidth")
 GROUP_COLOURS = ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363",
                  "#1b9e77", "#e7298a"]
 
-
 def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
     """Mirrored kernel density of each group, side by side, with the median.
 
@@ -251,7 +246,6 @@ def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     return ax
-
 
 def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
     """Raincloud plot: half violin (cloud), box plot and jittered points (rain)."""
@@ -273,7 +267,6 @@ def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     return ax
-
 
 def ridgeline(ax, groups, colors=None, overlap=1.6, title="", xlabel="value"):
     """Densities of many groups stacked above each other (a ridgeline plot)."""
@@ -346,7 +339,6 @@ def mad_sigma(values):
     values = np.asarray(values, dtype=float)
     return 1.4826 * np.median(np.abs(values - np.median(values)))
 
-
 def mad_outliers(values, k=3.0):
     """True for values more than k robust SDs from the median (eq. (3.5))."""
     values = np.asarray(values, dtype=float)
@@ -383,6 +375,29 @@ course.show(fig, "mad_qc")
 # **What you see.** The damaged cells pull the mean down and inflate the SD,
 # so the SD threshold sits too low and misses many of them. The MAD threshold
 # stays anchored to the good cells and catches almost all.
+
+# %% [markdown]
+# ### Example 1: Build the MAD rule yourself
+#
+# **Goal.** Using `log_counts` from Section 3, compute the MAD by its
+# definition (eq. (3.3)), rescale it (eq. (3.4)) and count the cells flagged
+# with $k = 5$. Compare with the library function `mad_sigma`.
+
+# %%
+centre = np.median(log_counts)
+mad = np.median(np.abs(log_counts - centre))
+sigma_hat = 1.4826 * mad
+n_flagged = np.sum(np.abs(log_counts - centre) > 5 * sigma_hat)
+print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_counts):.3f}), "
+      f"flagged with k = 5: {n_flagged}")
+
+# %% [markdown]
+# **What you see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of
+# the good cells), the same as `mad_sigma`, and roughly 90 cells flagged.
+#
+# **Why.** The median and MAD ignore the damaged tail, so the
+# threshold reflects the good cells. $k = 5$ is more lenient than 3; report
+# which you used.
 
 # %% [markdown]
 # ## 4. The mean-variance plot is the assay's fingerprint
@@ -467,6 +482,27 @@ course.show(fig, "mean_variance")
 # plot tells you which
 # [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
 # use; edgeR and DESeq2 fit exactly this curve (Topic 20).
+
+# %% [markdown]
+# ### Example 2: Read the dispersion off the mean-variance plot
+#
+# **Goal.** From the simulated `counts` of Section 4, estimate $\phi$ for
+# genes with mean above 100 by the moment formula
+# $\hat\phi = (s^2 - \bar y)/\bar y^2$, and take the median.
+
+# %%
+gene_mean = np.mean(counts, axis=1)
+gene_variance = np.var(counts, axis=1, ddof=1)
+high = gene_mean > 100
+phi_hat = np.median((gene_variance[high] - gene_mean[high]) / gene_mean[high] ** 2)
+print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
+
+# %% [markdown]
+# **What you see.** About 0.15, the value used to simulate.
+#
+# **Why.** With 6 samples each gene's estimate is noisy (the median
+# is slightly below the truth because the distribution of $s^2$ is skewed),
+# which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
 
 # %% [markdown]
 # ## 5. Why "test for normality first, then choose the test" fails
@@ -593,66 +629,6 @@ course.show(fig, "qc_battery")
 # as counts that vary more than a Poisson allows, and builds probability
 # models for it.
 #
-# # Problems
-
-# %% [markdown]
-# ## Problem 1: Build the MAD rule yourself
-#
-# **Your task.** Using `log_counts` from Section 3, compute the MAD by its
-# definition (eq. (3.3)), rescale it (eq. (3.4)) and count the cells flagged
-# with $k = 5$. Compare with the library function `mad_sigma`.
-#
-# **What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of
-# the good cells), the same as `mad_sigma`, and roughly 90 cells flagged.
-
-# %%
-with exercise():
-    centre = np.median(log_counts)
-    mad = np.median(np.abs(log_counts - ___))
-    sigma_hat = ___ * mad
-    n_flagged = np.sum(np.abs(log_counts - centre) > 5 * sigma_hat)
-    print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_counts):.3f}), "
-          f"flagged with k = 5: {n_flagged}")
-## SOLUTION (uncomment to check)
-# centre = np.median(log_counts)
-# mad = np.median(np.abs(log_counts - centre))
-# sigma_hat = 1.4826 * mad
-# n_flagged = np.sum(np.abs(log_counts - centre) > 5 * sigma_hat)
-# print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_counts):.3f}), "
-#       f"flagged with k = 5: {n_flagged}")
-
-# %% [markdown]
-# **Explanation.** The median and MAD ignore the damaged tail, so the
-# threshold reflects the good cells. $k = 5$ is more lenient than 3; report
-# which you used.
-
-# %% [markdown]
-# ## Problem 2: Read the dispersion off the mean-variance plot
-#
-# **Your task.** From the simulated `counts` of Section 4, estimate $\phi$ for
-# genes with mean above 100 by the moment formula
-# $\hat\phi = (s^2 - \bar y)/\bar y^2$, and take the median.
-#
-# **What you should see.** About 0.15, the value used to simulate.
-
-# %%
-with exercise():
-    gene_mean = np.mean(counts, axis=1)
-    gene_variance = np.var(counts, axis=1, ddof=1)
-    high = gene_mean > ___
-    phi_hat = np.median((gene_variance[high] - gene_mean[high]) / gene_mean[high] ** ___)
-    print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
-## SOLUTION (uncomment to check)
-# gene_mean = np.mean(counts, axis=1)
-# gene_variance = np.var(counts, axis=1, ddof=1)
-# high = gene_mean > 100
-# phi_hat = np.median((gene_variance[high] - gene_mean[high]) / gene_mean[high] ** 2)
-# print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
-
-# %% [markdown]
-# **Explanation.** With 6 samples each gene's estimate is noisy (the median
-# is slightly below the truth because the distribution of $s^2$ is skewed),
-# which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
 
 # %% [markdown]
 # ## What to take away

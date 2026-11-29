@@ -10,7 +10,7 @@
 #' ([Topic 46](../../../stats.md#topic-46-model-interpretation-and-pretrained-models))
 #' **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #'
-#' **Next:** the exercises, starting with [E1 Design audit](../exercises/E1_design_audit.nb.html).
+#' **Next:** the case studies, starting with [C1 Design audit](../case_studies/C1_design_audit.nb.html).
 #'
 #' **The question.** The model predicts well. What is it using, and can the
 #' explanation be believed?
@@ -18,6 +18,7 @@
 #' **The claim to keep in mind.** An explanation describes the **model**, not
 #' the biology.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -30,14 +31,15 @@
 #'
 #' **Where this fits.** The prediction story of Module 31 ends with
 #' interpretation: what a model is using, why explanations can mislead, and how
-#' to judge pretrained models. The exercises (E1-E4) then combine the whole
+#' to judge pretrained models. The case studies (C1-C4) then combine the whole
 #' course.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -90,6 +92,22 @@ show_plot("permutation_importance", function() {
 #' $x_2$ and each looks much less important, although the information is the
 #' same. Interpret correlated features as a group.
 #'
+
+#' ### Example 1: Permutation importance from two losses
+#'
+#' **Goal.** Test [MSE](../../../glossary.md#mean-squared-error) is 1.0; after shuffling feature $j$ it averages 1.2.
+#' What is $\text{PI}_j$ (eq. (46.1))?
+
+#+ example_1
+mse_base <- 1; mse_perm <- 1.2
+cat(sprintf("PI = %.1f\n", mse_perm - mse_base))
+
+#' **What you see.** 0.2.
+#'
+#' **Why.** Importance is measured in the loss's units; always say which
+#' loss and which data (test, not training).
+#'
+
 #' ## 2. Which of two correlated features comes top?
 #'
 #' **What this cell does.** 200 bootstrap refits, in two worlds: (a) $x_1$ is
@@ -113,6 +131,7 @@ show_plot("rank_stability", function() {
 #' draw from this distribution: report how often each feature ranks in the top
 #' across resamples.
 #'
+
 #' ## 3. Permutation leaves the data manifold
 #'
 #' **What this cell does.** Plots $x_1$ against $x_2$ in the test set before
@@ -130,6 +149,7 @@ show_plot("off_manifold", function() {
 #' which never occur. The importance reported is the model's behaviour in a
 #' region with no data, where a flexible model can do anything.
 #'
+
 #' ## 4. Shapley values
 #'
 #' Eq. (46.2)-(46.3):
@@ -171,6 +191,38 @@ show_plot("shapley", function() {
 #' and $x_3$, and the unused $x_4$ gets 0. Shapley values explain the model's
 #' arithmetic; they inherit every problem of correlated inputs.
 #'
+
+#' ### Example 2: A Shapley weight
+#'
+#' **Goal.** With $|F| = 4$ features, compute the weight
+#' $|S|!(|F|-|S|-1)!/|F|!$ for a subset of size 1.
+
+#+ example_2
+F1 <- 4; S1 <- 1
+cat(sprintf("weight = %.4f\n", factorial(S1) * factorial(F1 - S1 - 1) / factorial(F1)))
+
+#' **What you see.** $2/24 = 0.0833$.
+#'
+#' **Why.** Of the 24 orderings of 4 features, those where one specific
+#' other feature precedes $j$ and the remaining two follow number $1!\times2! = 2$.
+#'
+
+#' ### Example 3: Shapley values of a linear model
+#'
+#' **Goal.** For a linear model with independent features, the Shapley
+#' value is $\beta_j(x_j - \bar x_j)$. Compute it for $\beta = 2$, $x_j = 1.5$,
+#' $\bar x_j = 0.5$.
+
+#+ example_3
+beta3 <- 2; xj <- 1.5; xbar <- 0.5
+cat(sprintf("phi_j = %.1f\n", beta3 * (xj - xbar)))
+
+#' **What you see.** 2.0.
+#'
+#' **Why.** Compare $x_2$ in section 4: $1\times(-0.5 - 0) = -0.5$,
+#' exactly its Shapley value there.
+#'
+
 #' ## 5. An explanation can be entirely about batch
 #'
 #' **What this cell does.** 200 training samples: most cases were processed in
@@ -208,66 +260,7 @@ show_plot("batch_explanation", function() {
 #' whether the [embedding](../../../glossary.md#embedding) separates batch or site, and whether the model beats a
 #' simple baseline (a linear model on [pseudobulk](../../../glossary.md#pseudobulk)) on the same splits.
 #'
-#' # Problems
-#'
-#' ## Problem 1: A Shapley weight
-#'
-#' **Your task.** With $|F| = 4$ features, compute the weight
-#' $|S|!(|F|-|S|-1)!/|F|!$ for a subset of size 1.
-#'
-#' **What you should see.** $2/24 = 0.0833$.
 
-#+ problem1
-exercise({
-  F1 <- 4; S1 <- 1
-  cat(sprintf("weight = %.4f\n", factorial(S1) * factorial(F1 - S1 - 1) / factorial(.___)))
-})
-## SOLUTION (uncomment to check)
-# F1 <- 4; S1 <- 1
-# cat(sprintf("weight = %.4f\n", factorial(S1) * factorial(F1 - S1 - 1) / factorial(F1)))
-
-#' **Explanation.** Of the 24 orderings of 4 features, those where one specific
-#' other feature precedes $j$ and the remaining two follow number $1!\times2! = 2$.
-#'
-#' ## Problem 2: Permutation importance from two losses
-#'
-#' **Your task.** Test [MSE](../../../glossary.md#mean-squared-error) is 1.0; after shuffling feature $j$ it averages 1.2.
-#' What is $\text{PI}_j$ (eq. (46.1))?
-#'
-#' **What you should see.** 0.2.
-
-#+ problem2
-exercise({
-  mse_base <- 1; mse_perm <- 1.2
-  cat(sprintf("PI = %.1f\n", mse_perm - .___))
-})
-## SOLUTION (uncomment to check)
-# mse_base <- 1; mse_perm <- 1.2
-# cat(sprintf("PI = %.1f\n", mse_perm - mse_base))
-
-#' **Explanation.** Importance is measured in the loss's units; always say which
-#' loss and which data (test, not training).
-#'
-#' ## Problem 3: Shapley values of a linear model
-#'
-#' **Your task.** For a linear model with independent features, the Shapley
-#' value is $\beta_j(x_j - \bar x_j)$. Compute it for $\beta = 2$, $x_j = 1.5$,
-#' $\bar x_j = 0.5$.
-#'
-#' **What you should see.** 2.0.
-
-#+ problem3
-exercise({
-  beta3 <- 2; xj <- 1.5; xbar <- 0.5
-  cat(sprintf("phi_j = %.1f\n", beta3 * (xj - .___)))
-})
-## SOLUTION (uncomment to check)
-# beta3 <- 2; xj <- 1.5; xbar <- 0.5
-# cat(sprintf("phi_j = %.1f\n", beta3 * (xj - xbar)))
-
-#' **Explanation.** Compare $x_2$ in section 4: $1\times(-0.5 - 0) = -0.5$,
-#' exactly its Shapley value there.
-#'
 #' ## What to take away
 #'
 #' 1. Importance and Shapley values describe the model; state the method and
@@ -279,4 +272,4 @@ exercise({
 #'    balanced.
 #' 5. Pretrained models must beat simple baselines on uncontaminated test data.
 #'
-#' **Next:** [E1 Design audit](../exercises/E1_design_audit.nb.html).
+#' **Next:** [C1 Design audit](../case_studies/C1_design_audit.nb.html).

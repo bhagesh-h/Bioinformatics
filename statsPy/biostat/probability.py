@@ -15,7 +15,6 @@ def simulate_events(probability, n, rng):
     """Return n True/False outcomes, each True with the given probability."""
     return rng.random(n) < probability
 
-
 def running_proportion(events):
     """The proportion of True after 1, 2, ..., n tries (one value per try)."""
     tries_so_far = np.arange(1, len(events) + 1)
@@ -31,7 +30,6 @@ def screening_test(n_people, prevalence, sensitivity, specificity, rng):
     positive_if_healthy = simulate_events(1 - specificity, n_people, rng)
     positive = np.where(diseased, positive_if_ill, positive_if_healthy)
     return pd.DataFrame({"diseased": diseased, "positive": positive})
-
 
 def positive_predictive_value(prevalence, sensitivity, specificity):
     """P(diseased | positive) from Bayes' theorem (stats.md eq. (0.9))."""

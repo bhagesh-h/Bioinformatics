@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 10: Correlation and dependence
 #
@@ -69,7 +68,6 @@ from scipy import stats                                # scipy.stats: distributi
 from scipy.cluster import hierarchy                    # scipy: hierarchical clustering (section 7)
 import statsmodels.formula.api as smf                  # statsmodels: regression models
 import course                                          # course helpers: course.show(), course.check()
-from course import ___, exercise                       # the blank and the problem wrapper
 from biostat import plots, estimation                  # course library
 
 course.setup("10_correlation_and_dependence")
@@ -146,7 +144,6 @@ course.show(fig, "factor_and_target")
 def spearman(x, y):
     """Spearman's rank correlation: Pearson's r on the ranks."""
     return pearson(stats.rankdata(x), stats.rankdata(y))
-
 
 def kendall_tau(x, y):
     """Kendall's tau (eq. (10.4)): (concordant - discordant pairs) / all pairs."""
@@ -242,6 +239,24 @@ course.show(fig, "correlation_intervals")
 # covariance matrix; `*` hands its two columns to `pearson` as two arguments.
 
 # %% [markdown]
+# ### Example 1: Is r = 0.6 with n = 10 convincing?
+#
+# **Goal.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
+# $n = 100$.
+
+# %%
+for n in [10, 100]:
+    print(f"n = {n}:", fisher_interval(0.6, n))
+
+# %% [markdown]
+# **What you see.** About $-0.04$ to $0.89$ for $n = 10$, which
+# includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
+#
+# **Why.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
+# pairs, 0.10 for 100. Correlations from small samples are very imprecise,
+# so always report the interval.
+
+# %% [markdown]
 # ## 4. Direct or indirect? Partial correlation
 #
 # Two genes can correlate strongly without touching each other, because a
@@ -267,7 +282,6 @@ def partial_correlation(x, y, z):
     """Correlation of x and y with z held fixed (eq. (10.5))."""
     r_xy, r_xz, r_yz = pearson(x, y), pearson(x, z), pearson(y, z)
     return (r_xy - r_xz * r_yz) / np.sqrt((1 - r_xz ** 2) * (1 - r_yz ** 2))
-
 
 def partial_correlation_matrix(data):
     """Every partial correlation at once (eq. (10.6)), from the precision
@@ -307,6 +321,26 @@ course.show(fig, "partial_correlation")
 # $Z$: with $Z$ held fixed their partial correlation is about 0. The
 # regulator keeps strong direct links to both. The two formulas, (10.5) for
 # one pair and (10.6) for the whole matrix, give the same number.
+
+# %% [markdown]
+# ### Example 2: Partial correlation as leftovers
+#
+# **Goal.** Using `gene_x`, `gene_y` and `regulator` from section 4,
+# remove the regulator from each gene with a straight-line fit and correlate
+# the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
+
+# %%
+left_x = gene_x - np.polyval(np.polyfit(regulator, gene_x, 1), regulator)
+left_y = gene_y - np.polyval(np.polyfit(regulator, gene_y, 1), regulator)
+print(f"correlation of the residuals {pearson(left_x, left_y):.4f}; "
+      f"partial r {partial_correlation(gene_x, gene_y, regulator):.4f}")
+
+# %% [markdown]
+# **What you see.** The same number twice.
+#
+# **Why.** A partial correlation is the correlation of what is left
+# after removing $Z$ from both variables: the same "holding fixed" idea as
+# adjusting for a variable in a regression (F6, Module 11).
 
 # %% [markdown]
 # ## 5. Repeated measures and Simpson's paradox
@@ -393,7 +427,6 @@ def limits_of_agreement(a, b):
     bias, sd = np.mean(difference), np.std(difference, ddof=1)
     return {"bias": bias, "lower": bias - 1.96 * sd, "upper": bias + 1.96 * sd}
 
-
 def concordance_correlation(a, b):
     """Lin's concordance correlation (eq. (10.9)): like r, but any shift or
     change of scale away from the line y = x lowers it."""
@@ -447,6 +480,25 @@ course.show(fig, "agreement")
 # directly. The differences average about 3 units and grow with the level
 # (a proportional [bias](../../../glossary.md#bias)), so the limits of agreement are wide and a single
 # bias correction would not fix it.
+
+# %% [markdown]
+# ### Example 3: Perfect correlation, poor agreement
+#
+# **Goal.** A second reader always scores 2 units higher than the first.
+# Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
+# using `truth` from section 6.
+
+# %%
+first = truth
+second = truth + 2
+print(f"r = {pearson(first, second):.3f}, CCC = {concordance_correlation(first, second):.3f}")
+
+# %% [markdown]
+# **What you see.** $r = 1$ exactly, but a CCC clearly below 1.
+#
+# **Why.** Shifting every value by the same amount leaves the
+# straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
+# CCC's denominator is what notices the shift.
 
 # %% [markdown]
 # ## 7. Many genes at once
@@ -566,84 +618,6 @@ course.show(fig, "shrinkage")
 # be inverted); the shrunk one's smallest eigenvalue is 0.5, so network
 # methods can use it. Topic 33 shows how to choose $\lambda$ from the data.
 # `np.linalg.eigvalsh` gives the eigenvalues of a symmetric matrix.
-
-# %% [markdown]
-# ## Problems
-
-# %% [markdown]
-# ## Problem 1: Is r = 0.6 with n = 10 convincing?
-#
-# **Your task.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
-# $n = 100$.
-#
-# **What you should see.** About $-0.04$ to $0.89$ for $n = 10$, which
-# includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
-
-# %%
-with exercise():
-    for n in [10, 100]:
-        print(f"n = {n}:", fisher_interval(0.6, ___))
-## SOLUTION (uncomment to check)
-# for n in [10, 100]:
-#     print(f"n = {n}:", fisher_interval(0.6, n))
-
-# %% [markdown]
-# **Explanation.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
-# pairs, 0.10 for 100. Correlations from small samples are very imprecise,
-# so always report the interval.
-
-# %% [markdown]
-# ## Problem 2: Partial correlation as leftovers
-#
-# **Your task.** Using `gene_x`, `gene_y` and `regulator` from section 4,
-# remove the regulator from each gene with a straight-line fit and correlate
-# the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
-#
-# **Hint.** The residuals of a straight-line fit of `y` on `z` are
-# `y - np.polyval(np.polyfit(z, y, 1), z)`.
-#
-# **What you should see.** The same number twice.
-
-# %%
-with exercise():
-    left_x = gene_x - np.polyval(np.polyfit(regulator, gene_x, 1), regulator)
-    left_y = gene_y - np.polyval(np.polyfit(regulator, ___, 1), regulator)
-    print(f"correlation of the residuals {pearson(left_x, left_y):.4f}; "
-          f"partial r {partial_correlation(gene_x, gene_y, regulator):.4f}")
-## SOLUTION (uncomment to check)
-# left_x = gene_x - np.polyval(np.polyfit(regulator, gene_x, 1), regulator)
-# left_y = gene_y - np.polyval(np.polyfit(regulator, gene_y, 1), regulator)
-# print(f"correlation of the residuals {pearson(left_x, left_y):.4f}; "
-#       f"partial r {partial_correlation(gene_x, gene_y, regulator):.4f}")
-
-# %% [markdown]
-# **Explanation.** A partial correlation is the correlation of what is left
-# after removing $Z$ from both variables: the same "holding fixed" idea as
-# adjusting for a variable in a regression (F6, Module 11).
-
-# %% [markdown]
-# ## Problem 3: Perfect correlation, poor agreement
-#
-# **Your task.** A second reader always scores 2 units higher than the first.
-# Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
-# using `truth` from section 6.
-#
-# **What you should see.** $r = 1$ exactly, but a CCC clearly below 1.
-
-# %%
-with exercise():
-    first = truth
-    second = truth + ___
-    print(f"r = {pearson(first, second):.3f}, CCC = {concordance_correlation(first, ___):.3f}")
-## SOLUTION (uncomment to check)
-# first = truth
-# second = truth + 2
-# print(f"r = {pearson(first, second):.3f}, CCC = {concordance_correlation(first, second):.3f}")
-
-# %% [markdown]
-# **Explanation.** Shifting every value by the same amount leaves the
-# straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
-# CCC's denominator is what notices the shift.
 
 # %% [markdown]
 # ## What to take away

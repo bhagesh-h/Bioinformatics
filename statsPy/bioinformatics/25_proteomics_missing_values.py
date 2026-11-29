@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 25: Proteomics: missing values, batch structure, and inference
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 26 Microbiome](26_microbiome_compositional.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -35,6 +36,8 @@
 # if it dropped out for technical reasons unrelated to abundance, it is MAR.
 # The two need different treatment.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -50,12 +53,14 @@
 # on abundance (the censoring of Module 15) and batch structure by plex
 # (Module 19) on top of the linear-model testing of Applied 20.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -107,6 +112,8 @@ show(fig, "raw_intensities")
 # **What you see.** Sample medians wander (loading) and drift down with run
 # order. About one value in five is missing.
 #
+
+# %% [markdown]
 # ## 2. Diagnose the missingness mechanism
 #
 # **What this cell does.** Plots each protein's missing rate against its mean
@@ -129,6 +136,8 @@ show(fig, "missingness")
 # observed distribution lacks the left tail of the full one: the signature of
 # left-censoring. Mean-imputation would pretend those values were average.
 #
+
+# %% [markdown]
 # ## 3. Median normalisation
 #
 # Eq. (25.2):
@@ -156,6 +165,24 @@ show(fig, "normalisation")
 # **What you see.** Before, the medians fall with run order and jump between
 # samples; after, they are flat.
 #
+
+# %% [markdown]
+# ### Example 1: Median normalisation by hand
+#
+# **Goal.** Three samples have medians 22.0, 22.6 and 21.7. Using
+# eq. (25.2), how much is each shifted?
+
+# %%
+meds = np.array([22.0, 22.6, 21.7])
+print("shifts:", np.round(np.median(meds) - meds, 2))
+
+# %% [markdown]
+# **What you see.** 0.0, $-0.6$, $+0.3$.
+#
+# **Why.** Each sample moves to the common median; the scale is kept.
+#
+
+# %% [markdown]
 # ## 4. From peptides to proteins: median polish, not sums
 #
 # Eq. (25.3) models peptide $p$ of protein $i$ in sample $j$ as
@@ -194,6 +221,8 @@ show(fig, "summarisation")
 # $-1$, 0 and $+1$. Summing is noisier, with [outliers](../../../glossary.md#outlier) where a dominant
 # peptide went missing in some samples.
 #
+
+# %% [markdown]
 # ## 5. Imputation, then a moderated test with the plex as a block
 #
 # The test model (eq. (25.4)) is
@@ -265,6 +294,46 @@ show_table(res)
 # more the result depends on the imputation model. Report the number of
 # imputed values behind every significant protein.
 #
+
+# %% [markdown]
+# ### Example 2: The down-shift assumption
+#
+# **Goal.** A sample's observed values have mean 23 and SD 2. What
+# distribution does the Perseus-style imputation draw from?
+
+# %%
+m2, s2_ = 23.0, 2.0
+print(f"impute from N({m2 - 1.8 * s2_:.1f}, {0.3 * s2_:.1f}^2)")
+
+# %% [markdown]
+# **What you see.** Mean 19.4, SD 0.6.
+#
+# **Why.** 1.8 and 0.3 are conventions, not estimates: how far below
+# the limit the missing values sit cannot be learned from the observed data.
+# Check whether conclusions change when you vary them (Module 34).
+#
+
+# %% [markdown]
+# ### Example 3: A protein seen in 3 of 18 samples
+#
+# **Goal.** A protein is quantified in 3 of 9 control samples and 0 of 9
+# treated. Does it pass the rule "quantified in at least 70% of samples of at
+# least one condition"?
+
+# %%
+seen = {"control": 3, "treated": 0}; per_cond = 9
+best = max(seen.values()) / per_cond
+print(f"best condition: {best:.0%};  passes: {best >= 0.7}")
+
+# %% [markdown]
+# **What you see.** Best condition 33%: it fails.
+#
+# **Why.** A "significant" protein resting on three measurements is a
+# QC finding, not a biological one. Fix the evidence rule before testing and
+# report how many proteins it removed.
+#
+
+# %% [markdown]
 # ## 6. Treat the detection limit as censoring
 #
 # Instead of inventing values, a censored model (eq. (15.8)) uses what is
@@ -300,69 +369,8 @@ show(fig, "censoring")
 # censored likelihood centres on the truth (with more spread, because less is
 # known).
 #
-# # Problems
-#
-# ## Problem 1: Median normalisation by hand
-#
-# **Your task.** Three samples have medians 22.0, 22.6 and 21.7. Using
-# eq. (25.2), how much is each shifted?
-#
-# **What you should see.** 0.0, $-0.6$, $+0.3$.
-
-# %%
-with exercise():
-    meds = np.array([22.0, 22.6, 21.7])
-    print("shifts:", np.round(np.median(meds) - ___, 2))
-## SOLUTION (uncomment to check)
-# meds = np.array([22.0, 22.6, 21.7])
-# print("shifts:", np.round(np.median(meds) - meds, 2))
 
 # %% [markdown]
-# **Explanation.** Each sample moves to the common median; the scale is kept.
-#
-# ## Problem 2: The down-shift assumption
-#
-# **Your task.** A sample's observed values have mean 23 and SD 2. What
-# distribution does the Perseus-style imputation draw from?
-#
-# **What you should see.** Mean 19.4, SD 0.6.
-
-# %%
-with exercise():
-    m2, s2_ = 23.0, 2.0
-    print(f"impute from N({m2 - 1.8 * ___:.1f}, {0.3 * s2_:.1f}^2)")
-## SOLUTION (uncomment to check)
-# m2, s2_ = 23.0, 2.0
-# print(f"impute from N({m2 - 1.8 * s2_:.1f}, {0.3 * s2_:.1f}^2)")
-
-# %% [markdown]
-# **Explanation.** 1.8 and 0.3 are conventions, not estimates: how far below
-# the limit the missing values sit cannot be learned from the observed data.
-# Check whether conclusions change when you vary them (Module 34).
-#
-# ## Problem 3: A protein seen in 3 of 18 samples
-#
-# **Your task.** A protein is quantified in 3 of 9 control samples and 0 of 9
-# treated. Does it pass the rule "quantified in at least 70% of samples of at
-# least one condition"?
-#
-# **What you should see.** Best condition 33%: it fails.
-
-# %%
-with exercise():
-    seen = {"control": 3, "treated": 0}; per_cond = 9
-    best = max(seen.values()) / ___
-    print(f"best condition: {best:.0%};  passes: {best >= 0.7}")
-## SOLUTION (uncomment to check)
-# seen = {"control": 3, "treated": 0}; per_cond = 9
-# best = max(seen.values()) / per_cond
-# print(f"best condition: {best:.0%};  passes: {best >= 0.7}")
-
-# %% [markdown]
-# **Explanation.** A "significant" protein resting on three measurements is a
-# QC finding, not a biological one. Fix the evidence rule before testing and
-# report how many proteins it removed.
-#
 # ## What to take away
 #
 # 1. Log-transform, normalise, then summarise with a robust method, checking

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -23,6 +24,7 @@
 #' integration removes batch without removing biology; single-cell data are
 #' "zero-inflated".
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -37,11 +39,12 @@
 #' bulk samples into cell types, integrating batches (Module 19) and checking
 #' whether counts really need zero-inflation (Module 13).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -114,6 +117,24 @@ show_table(data.frame(RMSE = sqrt(colMeans((W_hat - W_true)^2)), max_corr_with_a
 #' **What you see.** The two cell types whose signatures correlate most have
 #' by far the largest errors. Merge them, or report them jointly.
 #'
+
+#' ### Example 1: Deconvolution by hand
+#'
+#' **Goal.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
+#' $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
+#' sums to 1.
+
+#+ example_1
+S2 <- rbind(c(10, 0), c(0, 10), c(5, 5)); y2 <- c(3, 7, 5)
+w2 <- deconvolve(y2, S2)
+cat(sprintf("w = %s;  sum = %.2f\n", paste(round(w2, 3), collapse = ", "), sum(w2)))
+
+#' **What you see.** $w = (0.3, 0.7)$.
+#'
+#' **Why.** The third gene is uninformative (equal in both types); the
+#' first two identify the mixture exactly.
+#'
+
 #' ## 2. Batch integration with mutual nearest neighbours
 #'
 #' Eq. (42.3): for cell $i$ in one batch, with $\mathcal M_i$ its **mutual**
@@ -161,6 +182,23 @@ show_plot("integration", function() {
 #' **and** a biology-preservation metric; if batch is confounded with biology,
 #' no correction can tell them apart (Module 19).
 #'
+
+#' ### Example 2: One MNN shift vector
+#'
+#' **Goal.** A batch-2 cell has three mutual neighbours in batch 1 at
+#' [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
+#' $\delta_i$ (eq. (42.3)).
+
+#+ example_2
+offsets <- rbind(c(1, 2), c(1.2, 1.8), c(0.8, 2.2))
+cat("delta =", round(apply(offsets, 2, mean), 2), "\n")
+
+#' **What you see.** $(1, 2)$.
+#'
+#' **Why.** Averaging over several matches makes the local batch
+#' estimate robust to any single mismatched pair.
+#'
+
 #' ## 3. Is there really zero-inflation?
 #'
 #' The zero-inflated NB (eq. (42.4)) adds structural zeros with probability
@@ -200,6 +238,24 @@ show_plot("zero_inflation", function() {
 #' curve (their moment estimates of $\phi$ are also inflated, which partly hides
 #' them; a proper ZINB [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) comparison is sharper).
 #'
+
+#' ### Example 3: Zeros predicted by the NB
+#'
+#' **Goal.** Using eq. (42.5), compute the probability of a zero for a gene
+#' with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
+
+#+ example_3
+mu1 <- 0.1; phi1 <- 0.5
+r1 <- 1 / phi1
+cat(sprintf("NB: %.3f;  Poisson: %.3f\n", (r1 / (r1 + mu1))^r1, exp(-mu1)))
+
+#' **What you see.** NB 0.907, Poisson 0.905: both near 91% with no
+#' inflation at all.
+#'
+#' **Why.** Low-expressed genes are mostly zero whatever the model;
+#' only zeros beyond the fitted NB curve suggest inflation.
+#'
+
 #' ## 4. Cell-cell communication scores need a null
 #'
 #' Eq. (42.6): $C^{(a\to b)}_{LR} = f(\bar x^{(a)}_L, \bar x^{(b)}_R)$, a
@@ -230,72 +286,7 @@ show_plot("communication", function() {
 #' is unremarkable against its null: raw scores rank abundance, not
 #' specificity. Communication claims are hypotheses for experiments.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Zeros predicted by the NB
-#'
-#' **Your task.** Using eq. (42.5), compute the probability of a zero for a gene
-#' with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
-#'
-#' **What you should see.** NB 0.907, Poisson 0.905: both near 91% with no
-#' inflation at all.
 
-#+ problem1
-exercise({
-  mu1 <- 0.1; phi1 <- 0.5
-  r1 <- 1 / phi1
-  cat(sprintf("NB: %.3f;  Poisson: %.3f\n", (r1 / (r1 + mu1))^.___, exp(-mu1)))
-})
-## SOLUTION (uncomment to check)
-# mu1 <- 0.1; phi1 <- 0.5
-# r1 <- 1 / phi1
-# cat(sprintf("NB: %.3f;  Poisson: %.3f\n", (r1 / (r1 + mu1))^r1, exp(-mu1)))
-
-#' **Explanation.** Low-expressed genes are mostly zero whatever the model;
-#' only zeros beyond the fitted NB curve suggest inflation.
-#'
-#' ## Problem 2: Deconvolution by hand
-#'
-#' **Your task.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
-#' $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
-#' sums to 1.
-#'
-#' **What you should see.** $w = (0.3, 0.7)$.
-
-#+ problem2
-exercise({
-  S2 <- rbind(c(10, 0), c(0, 10), c(5, 5)); y2 <- c(3, 7, 5)
-  w2 <- deconvolve(.___, S2)
-  cat(sprintf("w = %s;  sum = %.2f\n", paste(round(w2, 3), collapse = ", "), sum(w2)))
-})
-## SOLUTION (uncomment to check)
-# S2 <- rbind(c(10, 0), c(0, 10), c(5, 5)); y2 <- c(3, 7, 5)
-# w2 <- deconvolve(y2, S2)
-# cat(sprintf("w = %s;  sum = %.2f\n", paste(round(w2, 3), collapse = ", "), sum(w2)))
-
-#' **Explanation.** The third gene is uninformative (equal in both types); the
-#' first two identify the mixture exactly.
-#'
-#' ## Problem 3: One MNN shift vector
-#'
-#' **Your task.** A batch-2 cell has three mutual neighbours in batch 1 at
-#' [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
-#' $\delta_i$ (eq. (42.3)).
-#'
-#' **What you should see.** $(1, 2)$.
-
-#+ problem3
-exercise({
-  offsets <- rbind(c(1, 2), c(1.2, 1.8), c(0.8, 2.2))
-  cat("delta =", round(apply(offsets, .___, mean), 2), "\n")
-})
-## SOLUTION (uncomment to check)
-# offsets <- rbind(c(1, 2), c(1.2, 1.8), c(0.8, 2.2))
-# cat("delta =", round(apply(offsets, 2, mean), 2), "\n")
-
-#' **Explanation.** Averaging over several matches makes the local batch
-#' estimate robust to any single mismatched pair.
-#'
 #' ## What to take away
 #'
 #' 1. Deconvolution is constrained regression: collinear signatures give

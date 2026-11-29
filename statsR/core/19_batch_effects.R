@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.nb.html) (reading order), or the applied modules from 20.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' and when a confounded design cannot be rescued (Module 01), and prepares the
 #' applied modules, where batch is everywhere.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -72,6 +74,7 @@ show_plot("pca_before", function() pca_plot(pca2(Y), "Before correction: batch (
 #' is invisible. Always look at this plot, coloured by every [covariate](../../../glossary.md#covariate), before
 #' any test.
 #'
+
 #' ## 2. Identifiability
 #'
 #' With condition column $\mathbf A$ and batch columns $\mathbf B$, the design is
@@ -115,6 +118,23 @@ show_plot("ident_designs", function() {
 #' design each batch holds only one condition: the empty cells are exactly why
 #' the rank drops.
 #'
+
+#' ### Example 1: How much does partial confounding cost?
+#'
+#' **Goal.** With condition regressed on batch giving $R^2 = 0.8$, compute the
+#' [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
+
+#+ example_1
+R2 <- 0.8
+vif <- 1 / (1 - R2)
+cat(sprintf("VIF = %.1f;  SE inflated %.2fx\n", vif, sqrt(vif)))
+
+#' **What you see.** VIF 5, SE 2.24 times larger.
+#'
+#' **Why.** Partial confounding is recoverable but expensive; full
+#' confounding ($R^2 = 1$) is not recoverable at all.
+#'
+
 #' ## 3. A ComBat-style correction, and why the design must go in
 #'
 #' The correction (eq. (19.2)) standardises each batch, *after* removing the
@@ -157,6 +177,7 @@ show_plot("pca_after", function() {
 #' biology along with the batch, shrinking the effect. And even a good correction
 #' understates uncertainty: prefer adjusting in the model for testing.
 #'
+
 #' ## 4. Adjusting in the model, and surrogate variables
 #'
 #' Include batch as a covariate (eq. (19.4)); if batch is unrecorded, estimate it
@@ -193,48 +214,22 @@ show_plot("surrogate", function() {
 #' unknown) restores [power](../../../glossary.md#power). The first surrogate variable separates the three
 #' batches without being told.
 #'
-#' # Problems
-#'
-#' ## Problem 1: How much does partial confounding cost?
-#'
-#' **Your task.** With condition regressed on batch giving $R^2 = 0.8$, compute the
-#' [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
-#'
-#' **What you should see.** VIF 5, SE 2.24 times larger.
 
-#+ problem1
-exercise({
-  R2 <- 0.8
-  vif <- 1 / (1 - .___)
-  cat(sprintf("VIF = %.1f;  SE inflated %.2fx\n", vif, sqrt(.___)))
-})
-## SOLUTION (uncomment to check)
-# R2 <- 0.8
-# vif <- 1 / (1 - R2)
-# cat(sprintf("VIF = %.1f;  SE inflated %.2fx\n", vif, sqrt(vif)))
-
-#' **Explanation.** Partial confounding is recoverable but expensive; full
-#' confounding ($R^2 = 1$) is not recoverable at all.
+#' ### Example 2: Correlate the surrogate variable with batch
 #'
-#' ## Problem 2: Correlate the surrogate variable with batch
-#'
-#' **Your task.** Compute the $R^2$ of the first surrogate variable on batch
+#' **Goal.** Compute the $R^2$ of the first surrogate variable on batch
 #' (one-way [ANOVA](../../../glossary.md#anova): [variance](../../../glossary.md#variance) of the batch means of SV1 over the variance of SV1).
+
+#+ example_2
+sv1 <- sv[, 1]
+cat(sprintf("R^2 of SV1 on batch: %.3f\n", summary(lm(sv1 ~ factor(batch)))$r.squared))
+
+#' **What you see.** Close to 1.
 #'
-#' **What you should see.** Close to 1.
-
-#+ problem2
-exercise({
-  sv1 <- sv[, 1]
-  cat(sprintf("R^2 of SV1 on batch: %.3f\n", summary(lm(sv1 ~ factor(.___)))$r.squared))
-})
-## SOLUTION (uncomment to check)
-# sv1 <- sv[, 1]
-# cat(sprintf("R^2 of SV1 on batch: %.3f\n", summary(lm(sv1 ~ factor(batch)))$r.squared))
-
-#' **Explanation.** SVA recovers batch structure from the data; validate it
+#' **Why.** SVA recovers batch structure from the data; validate it
 #' against any recorded technical metadata before trusting it.
 #'
+
 #' ## What to take away
 #'
 #' 1. Diagnose first: PCA coloured by every covariate.

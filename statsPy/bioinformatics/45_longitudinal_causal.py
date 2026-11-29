@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 45: Longitudinal and time-varying causal inference
 #
@@ -25,6 +24,8 @@
 # between them is changed by the first treatment and drives the decision about
 # the second. What is the effect of treatment on the outcome?
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -39,12 +40,14 @@
 # decision. Here treatment and confounders change over time (Module 28a),
 # which needs the g-methods of this module.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -110,6 +113,7 @@ show_table(pd.DataFrame(fits, index=["effect of A0 (truth 1.0)", "effect of A1 (
 # $L_1$, leaving only its direct 0.2. Both answers are wrong, in different
 # directions.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the two regression estimates of each
 # treatment effect next to the truth (1.0). **Output:** a figure.
@@ -128,6 +132,26 @@ show(fig, "two_regressions")
 # adjusting for $L_1$ cuts the effect of $A_0$ down to its direct part (0.2).
 # No single regression gets both right.
 #
+
+# %% [markdown]
+# ### Example 1: The total effect of the first treatment
+#
+# **Goal.** In the simulation $A_0$ affects $Y$ directly by 0.2 and
+# through $L_1$ by $0.8\times1.0$. Compute the total effect, and explain the
+# adjusted-regression estimate of section 2.
+
+# %%
+direct, a0_to_l1, l1_to_y = 0.2, 0.8, 1.0
+print(f"total effect of A0 = {direct + a0_to_l1 * l1_to_y:.1f}")
+
+# %% [markdown]
+# **What you see.** 1.0; adjusting for $L_1$ keeps only the direct 0.2.
+#
+# **Why.** This is the product-of-coefficients decomposition of
+# Module 32 applied to the first treatment.
+#
+
+# %% [markdown]
 # ## 3. A marginal structural model fitted by weighting
 #
 # The MSM (eq. (45.2)) models the counterfactual mean under a treatment
@@ -168,6 +192,26 @@ show(fig, "msm")
 # pseudo-population in which $L_1$ no longer predicts $A_1$, so $A_1$ is
 # unconfounded while $L_1$'s role as a mediator of $A_0$ is untouched.
 #
+
+# %% [markdown]
+# ### Example 2: A stabilised weight by hand
+#
+# **Goal.** Given its $A_0$, a patient had probability 0.5 of receiving
+# $A_1$ without considering $L_1$, and 0.8 given its $L_1$. Compute its weight
+# if it received $A_1$, and if it did not (eq. (45.3)).
+
+# %%
+p_num, p_den = 0.5, 0.8
+print(f"treated: SW = {p_num / p_den:.3f};  untreated: SW = {(1 - p_num) / (1 - p_den):.2f}")
+
+# %% [markdown]
+# **What you see.** 0.625 and 2.5.
+#
+# **Why.** Untreated patients with a high $L_1$ are rare, so each
+# stands in for 2.5 similar patients.
+#
+
+# %% [markdown]
 # ## 4. The weights are the weak point
 #
 # Weights multiply over time and explode when some patients were very unlikely
@@ -207,6 +251,26 @@ show(fig, "weights")
 # unstable. Truncation reduces the [variance](../../../glossary.md#variance) but introduces [bias](../../../glossary.md#bias). Always report
 # the weight distribution and any truncation rule.
 #
+
+# %% [markdown]
+# ### Example 3: Effective sample size
+#
+# **Goal.** Four patients have weights 1, 1, 1, 5. Compute
+# $(\sum w)^2/\sum w^2$.
+
+# %%
+w3 = np.array([1.0, 1.0, 1.0, 5.0])
+print(f"ESS = {w3.sum() ** 2 / np.sum(w3 ** 2):.2f}")
+
+# %% [markdown]
+# **What you see.** 2.29: four patients carry the information of about
+# two.
+#
+# **Why.** One heavily weighted patient dominates; report the ESS with
+# any weighted analysis.
+#
+
+# %% [markdown]
 # ## 5. Multi-state models
 #
 # When patients move between states (healthy, relapse, death), the
@@ -218,6 +282,7 @@ show(fig, "weights")
 # changes state after baseline must enter as time-dependent (Applied 28b):
 # the same immortal-time logic applies.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws a three-state model (healthy, relapse, death)
 # with the transition intensities $\lambda_{gh}$ on the arrows. **Output:** a
@@ -241,68 +306,8 @@ show(fig, "multistate")
 # estimator turns the hazards into probabilities of being in each state over
 # time.
 #
-# # Problems
-#
-# ## Problem 1: A stabilised weight by hand
-#
-# **Your task.** Given its $A_0$, a patient had probability 0.5 of receiving
-# $A_1$ without considering $L_1$, and 0.8 given its $L_1$. Compute its weight
-# if it received $A_1$, and if it did not (eq. (45.3)).
-#
-# **What you should see.** 0.625 and 2.5.
-
-# %%
-with exercise():
-    p_num, p_den = 0.5, 0.8
-    print(f"treated: SW = {p_num / p_den:.3f};  untreated: SW = {(1 - p_num) / (1 - ___):.2f}")
-## SOLUTION (uncomment to check)
-# p_num, p_den = 0.5, 0.8
-# print(f"treated: SW = {p_num / p_den:.3f};  untreated: SW = {(1 - p_num) / (1 - p_den):.2f}")
 
 # %% [markdown]
-# **Explanation.** Untreated patients with a high $L_1$ are rare, so each
-# stands in for 2.5 similar patients.
-#
-# ## Problem 2: The total effect of the first treatment
-#
-# **Your task.** In the simulation $A_0$ affects $Y$ directly by 0.2 and
-# through $L_1$ by $0.8\times1.0$. Compute the total effect, and explain the
-# adjusted-regression estimate of section 2.
-#
-# **What you should see.** 1.0; adjusting for $L_1$ keeps only the direct 0.2.
-
-# %%
-with exercise():
-    direct, a0_to_l1, l1_to_y = 0.2, 0.8, 1.0
-    print(f"total effect of A0 = {direct + a0_to_l1 * ___:.1f}")
-## SOLUTION (uncomment to check)
-# direct, a0_to_l1, l1_to_y = 0.2, 0.8, 1.0
-# print(f"total effect of A0 = {direct + a0_to_l1 * l1_to_y:.1f}")
-
-# %% [markdown]
-# **Explanation.** This is the product-of-coefficients decomposition of
-# Module 32 applied to the first treatment.
-#
-# ## Problem 3: Effective sample size
-#
-# **Your task.** Four patients have weights 1, 1, 1, 5. Compute
-# $(\sum w)^2/\sum w^2$.
-#
-# **What you should see.** 2.29: four patients carry the information of about
-# two.
-
-# %%
-with exercise():
-    w3 = np.array([1.0, 1.0, 1.0, 5.0])
-    print(f"ESS = {w3.sum() ** 2 / np.sum(w3 ** ___):.2f}")
-## SOLUTION (uncomment to check)
-# w3 = np.array([1.0, 1.0, 1.0, 5.0])
-# print(f"ESS = {w3.sum() ** 2 / np.sum(w3 ** 2):.2f}")
-
-# %% [markdown]
-# **Explanation.** One heavily weighted patient dominates; report the ESS with
-# any weighted analysis.
-#
 # ## What to take away
 #
 # 1. A covariate that is affected by earlier treatment and drives later

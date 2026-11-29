@@ -1371,7 +1371,7 @@ stats.md                  the mathematical companion (Part 0 + Topics 1-35)
 README.md                 one command to the notebooks (start.sh)
 docs/GUIDE.md             how to build, run, learn and test
 statsPy/  statsR/         foundations/ (F1-F6), core/ (00-24),
-                          bioinformatics/ (30-40), exercises/ (E1-E4),
+                          bioinformatics/ (30-40), exercises/ (C1-C4),
                           notebooks/ (generated)
 env/  docker/             pinned manifests and the two images
 tools/                    test runners, solution checker, notebook builder

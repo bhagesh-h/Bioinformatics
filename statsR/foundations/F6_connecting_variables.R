@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 00 setup](../core/00_setup_and_environment.nb.html), then Topic 1.
 #'
+
 #' ## Where we are
 #'
 #' F1 to F5 looked at one variable at a time: a weight, a count, a difference
@@ -34,6 +35,7 @@
 #' objects of F3, and we first build the simplest fit ourselves so that `lm`
 #' holds no mystery.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -147,6 +149,7 @@ course$show_plot("regression", function() {
 #' that label and do the right thing for a linear model; every model in the
 #' course works this way.
 #'
+
 #' ## 2. A t-test is a linear model
 #'
 #' A straight line on a numeric predictor is one use of the model. The same
@@ -187,6 +190,7 @@ course$show_plot("ttest_lm_f6", function() {
 #' [covariate](../../../glossary.md#covariate) adjustment and limma are all
 #' this same model with more columns (Topic 11).
 #'
+
 #' ## 3. What "adjusting for" does: confounding
 #'
 #' Once the model has two predictors, each coefficient means "the effect of
@@ -432,12 +436,11 @@ course$show_plot("randomisation", function() {
 #'
 #' **What you see.** The randomised studies centre on the truth; the
 #' observational ones centre far away, and more data would only make them more
-#' precisely wrong (F1, Problem 1). No analysis can adjust for a confounder
+#' precisely wrong (F1, Example 1). No analysis can adjust for a confounder
 #' nobody measured; randomisation removes it by design.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Correlation, slope and $R^2$ are different numbers
+
+#' ### Example 1: Correlation, slope and $R^2$ are different numbers
 #'
 #' Two datasets share a slope of 1 but differ in noise.
 
@@ -456,46 +459,34 @@ course$show_plot("noise_levels", function() {
   }
 }, width = 10, height = 3.8)
 
-#' **Your task.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
+#' **Goal.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
 #' $r$ and $R^2$ (the fraction of the [variance](../../../glossary.md#variance)
 #' of $y$ that the line explains).
 #'
 #' **Hints.** `stats::cor(x, y)` is the correlation; `summary(fit)$r.squared`
 #' is $R^2$.
-#'
-#' **What you should see.** Both slopes about 1; $r$ about 0.96 versus 0.45;
+
+#+ example_1
+result <- data.frame()
+datasets <- list("low noise" = low_noise, "high noise" = high_noise)
+for (name in names(datasets)) {
+  data <- datasets[[name]]
+  fitted_model <- stats::lm(y ~ x, data = data)
+  result <- rbind(result, data.frame(data = name, slope = stats::coef(fitted_model)[["x"]],
+                                     r = stats::cor(data$x, data$y),
+                                     R2 = summary(fitted_model)$r.squared))
+}
+course$show_table(result)
+
+#' **What you see.** Both slopes about 1; $r$ about 0.96 versus 0.45;
 #' and $R^2 = r^2$.
-
-#+ problem1
-exercise({
-  result <- data.frame()
-  datasets <- list("low noise" = low_noise, "high noise" = high_noise)
-  for (name in names(datasets)) {
-    data <- datasets[[name]]
-    fitted_model <- stats::lm(y ~ x, data = data)
-    result <- rbind(result, data.frame(data = name, slope = stats::coef(fitted_model)[["x"]],
-                                       r = stats::cor(data$x, .___),
-                                       R2 = .___))
-  }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# datasets <- list("low noise" = low_noise, "high noise" = high_noise)
-# for (name in names(datasets)) {
-#   data <- datasets[[name]]
-#   fitted_model <- stats::lm(y ~ x, data = data)
-#   result <- rbind(result, data.frame(data = name, slope = stats::coef(fitted_model)[["x"]],
-#                                      r = stats::cor(data$x, data$y),
-#                                      R2 = summary(fitted_model)$r.squared))
-# }
-# course$show_table(result)
-
-#' **Explanation.** The slope measures *how much* $y$ changes per unit of
+#'
+#' **Why.** The slope measures *how much* $y$ changes per unit of
 #' $x$; $r$ and $R^2$ measure *how tightly* the points follow the line. A strong
 #' effect can have a low $r$ (noisy data), and a tiny effect a high $r$.
 #'
-#' ## Problem 2: Simpson's paradox
+
+#' ### Example 2: Simpson's paradox
 #'
 #' Three batches. Within each batch $y$ *falls* with $x$, but the batches with
 #' high $x$ also have high $y$.
@@ -518,61 +509,48 @@ course$show_plot("simpson", function() {
   graphics::legend("topleft", bty = "n", pch = 19, col = batch_colours, legend = names(batch_colours))
 })
 
-#' **Your task.** Fit $y \sim x$ and $y \sim x + \text{batch}$ and compare the
+#' **Goal.** Fit $y \sim x$ and $y \sim x + \text{batch}$ and compare the
 #' $x$ coefficients. A text column such as `batch` can go straight into a
 #' formula; `lm` turns it into one 0/1 column per batch (Topic 11).
+
+#+ example_2
+ignoring_batch <- stats::lm(y ~ x, data = simpson)
+within_batch <- stats::lm(y ~ x + batch, data = simpson)
+cat(sprintf("ignoring batch: slope %+.2f;  within batch: slope %+.2f\n",
+            stats::coef(ignoring_batch)[["x"]], stats::coef(within_batch)[["x"]]))
+
+#' **What you see.** About +1.2 without batch and about -0.8 with it.
 #'
-#' **What you should see.** About +1.2 without batch and about -0.8 with it.
-
-#+ problem2
-exercise({
-  ignoring_batch <- stats::lm(y ~ x, data = simpson)
-  within_batch <- stats::lm(.___, data = simpson)
-  cat(sprintf("ignoring batch: slope %+.2f;  within batch: slope %+.2f\n",
-              stats::coef(ignoring_batch)[["x"]], stats::coef(within_batch)[["x"]]))
-})
-## SOLUTION (uncomment to check)
-# ignoring_batch <- stats::lm(y ~ x, data = simpson)
-# within_batch <- stats::lm(y ~ x + batch, data = simpson)
-# cat(sprintf("ignoring batch: slope %+.2f;  within batch: slope %+.2f\n",
-#             stats::coef(ignoring_batch)[["x"]], stats::coef(within_batch)[["x"]]))
-
-#' **Explanation.** The sign flips. Which answer is right depends on the
+#' **Why.** The sign flips. Which answer is right depends on the
 #' question and on whether batch is a confounder: if batch drives both $x$ and
 #' $y$, the within-batch slope is the one to report (Topic 19).
 #'
-#' ## Problem 3: Build a collider
+
+#' ### Example 3: Build a collider
 #'
 #' Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../glossary.md#sample) are kept
 #' only if $x + y$ is large, for example by a quality filter that depends on
 #' both.
 #'
-#' **Your task.** Simulate 5,000 samples, keep those with $x + y > 1$, and
+#' **Goal.** Simulate 5,000 samples, keep those with $x + y > 1$, and
 #' compare the correlation of $x$ and $y$ before and after selection.
-#'
-#' **What you should see.** About 0 in all samples and clearly negative in the
+
+#+ example_3
+xs <- stats::rnorm(5000)
+ys <- stats::rnorm(5000)
+keep <- (xs + ys) > 1
+cat(sprintf("all samples: r = %+.2f\n", stats::cor(xs, ys)))
+cat(sprintf("kept samples: r = %+.2f  (%d kept)\n", stats::cor(xs[keep], ys[keep]), sum(keep)))
+
+#' **What you see.** About 0 in all samples and clearly negative in the
 #' kept ones.
-
-#+ problem3
-exercise({
-  xs <- stats::rnorm(5000)
-  ys <- stats::rnorm(5000)
-  keep <- (xs + ys) > .___
-  cat(sprintf("all samples: r = %+.2f\n", stats::cor(xs, ys)))
-  cat(sprintf("kept samples: r = %+.2f  (%d kept)\n", stats::cor(xs[keep], .___), sum(keep)))
-})
-## SOLUTION (uncomment to check)
-# xs <- stats::rnorm(5000)
-# ys <- stats::rnorm(5000)
-# keep <- (xs + ys) > 1
-# cat(sprintf("all samples: r = %+.2f\n", stats::cor(xs, ys)))
-# cat(sprintf("kept samples: r = %+.2f  (%d kept)\n", stats::cor(xs[keep], ys[keep]), sum(keep)))
-
-#' **Explanation.** Among the kept samples, a low $x$ must be made up for by a
+#'
+#' **Why.** Among the kept samples, a low $x$ must be made up for by a
 #' high $y$ to pass the filter, so a negative association appears from
 #' nothing. Selecting on (or adjusting for) a common effect creates bias
 #' (Topic 32).
 #'
+
 #' ## What to take away
 #'
 #' 1. Nearly every method is $Y = \beta_0 + \sum \beta_j X_j + \varepsilon$; a

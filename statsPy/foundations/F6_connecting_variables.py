@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 6: Connecting variables
 #
@@ -77,7 +76,6 @@ import matplotlib.pyplot as plt          # matplotlib: figures
 from scipy import stats                  # scipy.stats: distributions and tests
 import statsmodels.formula.api as smf    # statsmodels: fit models from formulas
 import course                            # course helpers: course.show(), course.check()
-from course import ___, exercise         # the blank and the problem wrapper
 from biostat import plots                # course library
 
 course.setup("F6_connecting_variables")
@@ -341,7 +339,6 @@ ROLE_ARROWS = {"confounder": [("Z", "X"), ("Z", "Y"), ("X", "Y")],
                "precision": [("Z", "Y"), ("X", "Y")]}
 ROLE_POSITIONS = {"X": (0, 0), "Y": (2, 0), "Z": (1, 1)}
 
-
 def simulate_third_variable(role, rng, n=2000):
     """Data with a third variable Z in the given role, plus the true total effect."""
     x = rng.normal(0, 1, n)
@@ -363,7 +360,6 @@ def simulate_third_variable(role, rng, n=2000):
         y = 1 * x + 3 * z + rng.normal(0, 1, n)
         truth = 1
     return pd.DataFrame({"x": x, "y": y, "z": z}), truth
-
 
 rows = []
 for role in ROLE_ARROWS:
@@ -428,7 +424,6 @@ def one_study(randomised, rng, n=100):
     outcome = 1 * treated + 2 * frailty + rng.normal(0, 1, n)
     return np.mean(outcome[treated == 1]) - np.mean(outcome[treated == 0])
 
-
 observational = [one_study(False, rng) for _ in range(2000)]
 randomised = [one_study(True, rng) for _ in range(2000)]
 
@@ -447,13 +442,12 @@ course.show(fig, "randomisation")
 # %% [markdown]
 # **What you see.** The randomised studies centre on the truth; the
 # observational ones centre far away, and more data would only make them more
-# precisely wrong (F1, Problem 1). No analysis can adjust for a confounder
+# precisely wrong (F1, Example 1). No analysis can adjust for a confounder
 # nobody measured; randomisation removes it by design.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Correlation, slope and $R^2$ are different numbers
+# ### Example 1: Correlation, slope and $R^2$ are different numbers
 #
 # Two datasets share a slope of 1 but differ in noise.
 
@@ -469,39 +463,31 @@ for ax, data, name in zip(axes, [low_noise, high_noise], ["low noise", "high noi
 course.show(fig, "noise_levels")
 
 # %% [markdown]
-# **Your task.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
+# **Goal.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
 # $r$ and $R^2$ (the fraction of the [variance](../../../glossary.md#variance)
 # of $y$ that the line explains).
 #
 # **Hints.** `np.corrcoef(x, y)[0, 1]` is the correlation; a fitted model has
 # `.rsquared`.
-#
-# **What you should see.** Both slopes about 1; $r$ about 0.96 versus 0.45;
-# and $R^2 = r^2$.
 
 # %%
-with exercise():
-    rows = []
-    for name, data in [("low noise", low_noise), ("high noise", high_noise)]:
-        fitted = smf.ols("y ~ x", data=data).fit()
-        rows.append({"data": name, "slope": fitted.params["x"],
-                     "r": np.corrcoef(data["x"], ___)[0, 1], "R^2": ___})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for name, data in [("low noise", low_noise), ("high noise", high_noise)]:
-#     fitted = smf.ols("y ~ x", data=data).fit()
-#     rows.append({"data": name, "slope": fitted.params["x"],
-#                  "r": np.corrcoef(data["x"], data["y"])[0, 1], "R^2": fitted.rsquared})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for name, data in [("low noise", low_noise), ("high noise", high_noise)]:
+    fitted = smf.ols("y ~ x", data=data).fit()
+    rows.append({"data": name, "slope": fitted.params["x"],
+                 "r": np.corrcoef(data["x"], data["y"])[0, 1], "R^2": fitted.rsquared})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** The slope measures *how much* $y$ changes per unit of
+# **What you see.** Both slopes about 1; $r$ about 0.96 versus 0.45;
+# and $R^2 = r^2$.
+#
+# **Why.** The slope measures *how much* $y$ changes per unit of
 # $x$; $r$ and $R^2$ measure *how tightly* the points follow the line. A strong
 # effect can have a low $r$ (noisy data), and a tiny effect a high $r$.
 
 # %% [markdown]
-# ## Problem 2: Simpson's paradox
+# ### Example 2: Simpson's paradox
 #
 # Three batches. Within each batch $y$ *falls* with $x$, but the batches with
 # high $x$ also have high $y$.
@@ -526,58 +512,45 @@ course.show(fig, "simpson")
 # %% [markdown]
 # `pd.concat(list_of_tables)` stacks tables on top of each other.
 #
-# **Your task.** Fit $y \sim x$ and $y \sim x + \text{batch}$ and compare the
+# **Goal.** Fit $y \sim x$ and $y \sim x + \text{batch}$ and compare the
 # $x$ coefficients. A text column such as `batch` can go straight into a
 # formula; statsmodels turns it into one 0/1 column per batch (Topic 11).
-#
-# **What you should see.** About +1.2 without batch and about -0.8 with it.
 
 # %%
-with exercise():
-    ignoring_batch = smf.ols("y ~ x", data=simpson).fit()
-    within_batch = smf.ols(___, data=simpson).fit()
-    print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
-          f"within batch: slope {within_batch.params['x']:+.2f}")
-## SOLUTION (uncomment to check)
-# ignoring_batch = smf.ols("y ~ x", data=simpson).fit()
-# within_batch = smf.ols("y ~ x + batch", data=simpson).fit()
-# print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
-#       f"within batch: slope {within_batch.params['x']:+.2f}")
+ignoring_batch = smf.ols("y ~ x", data=simpson).fit()
+within_batch = smf.ols("y ~ x + batch", data=simpson).fit()
+print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
+      f"within batch: slope {within_batch.params['x']:+.2f}")
 
 # %% [markdown]
-# **Explanation.** The sign flips. Which answer is right depends on the
+# **What you see.** About +1.2 without batch and about -0.8 with it.
+#
+# **Why.** The sign flips. Which answer is right depends on the
 # question and on whether batch is a confounder: if batch drives both $x$ and
 # $y$, the within-batch slope is the one to report (Topic 19).
 
 # %% [markdown]
-# ## Problem 3: Build a collider
+# ### Example 3: Build a collider
 #
 # Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../glossary.md#sample) are kept
 # only if $x + y$ is large, for example by a quality filter that depends on
 # both.
 #
-# **Your task.** Simulate 5,000 samples, keep those with $x + y > 1$, and
+# **Goal.** Simulate 5,000 samples, keep those with $x + y > 1$, and
 # compare the correlation of $x$ and $y$ before and after selection.
-#
-# **What you should see.** About 0 in all samples and clearly negative in the
-# kept ones.
 
 # %%
-with exercise():
-    xs = rng.normal(0, 1, 5000)
-    ys = rng.normal(0, 1, 5000)
-    keep = (xs + ys) > ___
-    print(f"all samples: r = {np.corrcoef(xs, ys)[0, 1]:+.2f}")
-    print(f"kept samples: r = {np.corrcoef(xs[keep], ___)[0, 1]:+.2f}  ({np.sum(keep)} kept)")
-## SOLUTION (uncomment to check)
-# xs = rng.normal(0, 1, 5000)
-# ys = rng.normal(0, 1, 5000)
-# keep = (xs + ys) > 1
-# print(f"all samples: r = {np.corrcoef(xs, ys)[0, 1]:+.2f}")
-# print(f"kept samples: r = {np.corrcoef(xs[keep], ys[keep])[0, 1]:+.2f}  ({np.sum(keep)} kept)")
+xs = rng.normal(0, 1, 5000)
+ys = rng.normal(0, 1, 5000)
+keep = (xs + ys) > 1
+print(f"all samples: r = {np.corrcoef(xs, ys)[0, 1]:+.2f}")
+print(f"kept samples: r = {np.corrcoef(xs[keep], ys[keep])[0, 1]:+.2f}  ({np.sum(keep)} kept)")
 
 # %% [markdown]
-# **Explanation.** Among the kept samples, a low $x$ must be made up for by a
+# **What you see.** About 0 in all samples and clearly negative in the
+# kept ones.
+#
+# **Why.** Among the kept samples, a low $x$ must be made up for by a
 # high $y$ to pass the filter, so a negative association appears from
 # nothing. Selecting on (or adjusting for) a common effect creates bias
 # (Topic 32).

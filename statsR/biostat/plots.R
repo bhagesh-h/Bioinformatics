@@ -42,7 +42,7 @@ hist_with_lines <- function(values, lines = NULL, breaks = 40, col = "#2166ac",
 # ---- built in F3_distributions, section 6. Uniform: the p-value check ----
 # Histogram of p-values with the flat line expected if no effect is real.
 # Flat: no effects. Flat plus a spike near 0: some real effects. A slope or a
-# hump: the test is miscalibrated (see Foundations 3, Problem 3).
+# hump: the test is miscalibrated (see Foundations 3, Example 3).
 pvalue_histogram <- function(pvalues, bins = 20, col = "#2166ac", main = "", ylim = NULL) {
   graphics::hist(pvalues, breaks = seq(0, 1, length.out = bins + 1), col = col,
                  border = "white", main = main, xlab = "p-value", ylab = "tests",

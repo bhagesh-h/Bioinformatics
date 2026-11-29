@@ -51,3 +51,28 @@ class Assay:
         """A new Assay with only these features, in this order."""
         names = list(names)
         return Assay(self.values.loc[names], self.samples, self.features.loc[names])
+
+
+# ---- built in 49_dose_response_and_qpcr, section 3. qPCR: efficiency and the $\Delta\Delta C_t$ method ----
+def qpcr_efficiency(log10_input, ct):
+    """Slope of the standard curve and the efficiency E = 10^(-1/slope) - 1 (eq. (49.3))."""
+    slope, intercept = np.polyfit(log10_input, ct, 1)
+    return {"slope": slope, "efficiency": 10 ** (-1 / slope) - 1}
+
+def delta_delta_ct(target_treated, reference_treated, target_control, reference_control):
+    """Delta-delta Ct analysis on biological samples (eq. (49.4)). Each argument
+    holds one Ct per biological sample (technical wells already averaged).
+    Returns ddCt, its 95% interval from a Welch t-test on the dCt values, and
+    the fold change 2^-ddCt with its interval."""
+    dct_treated = np.asarray(target_treated) - np.asarray(reference_treated)
+    dct_control = np.asarray(target_control) - np.asarray(reference_control)
+    test = stats.ttest_ind(dct_treated, dct_control, equal_var=False)
+    ddct = dct_treated.mean() - dct_control.mean()
+    low, high = test.confidence_interval()
+    return {"ddCt": ddct, "ddCt interval": (low, high), "p": test.pvalue,
+            "fold change": 2 ** -ddct, "fold change interval": (2 ** -high, 2 ** -low)}
+
+def pfaffl_ratio(efficiency_target, efficiency_reference, delta_target, delta_reference):
+    """Efficiency-corrected expression ratio (eq. (49.4)); each delta is the mean
+    Ct of control minus the mean Ct of treated for that gene."""
+    return (1 + efficiency_target) ** delta_target / (1 + efficiency_reference) ** delta_reference

@@ -17,7 +17,6 @@ def ecdf(values):
     fractions = np.arange(1, len(sorted_values) + 1) / len(sorted_values)
     return sorted_values, fractions
 
-
 def dkw_half_width(n, level=0.95):
     """Half-width of the DKW confidence band around an ECDF (eq. (3.2))."""
     return np.sqrt(np.log(2 / (1 - level)) / (2 * n))
@@ -30,7 +29,6 @@ def silverman_bandwidth(values):
     q75, q25 = np.percentile(values, [75, 25])
     spread = min(np.std(values, ddof=1), (q75 - q25) / 1.34)
     return 0.9 * spread * len(values) ** (-1 / 5)
-
 
 def kernel_density(values, grid, bandwidth=None):
     """Kernel density estimate at the points of `grid`, with a normal kernel."""
@@ -47,7 +45,6 @@ def mad_sigma(values):
     """Robust SD: 1.4826 x the median absolute deviation (eqs. (3.3)-(3.4))."""
     values = np.asarray(values, dtype=float)
     return 1.4826 * np.median(np.abs(values - np.median(values)))
-
 
 def mad_outliers(values, k=3.0):
     """True for values more than k robust SDs from the median (eq. (3.5))."""

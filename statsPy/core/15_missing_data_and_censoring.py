@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 15: Missing data, censoring, and detection limits
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 16 Matrix algebra](16_matrix_algebra.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -35,12 +36,14 @@
 # the end of follow-up). This module shows when that biases results and how to
 # handle it, preparing for survival analysis (28a) and proteomics (25).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -95,6 +98,8 @@ show(fig, "mechanisms")
 # conditions on age. MNAR: both are biased, and the observed data alone cannot
 # tell you by how much.
 #
+
+# %% [markdown]
 # ## 2. Multiple imputation and Rubin's rules
 #
 # Create $M$ completed datasets, analyse each, combine (eqs. (15.4)-(15.7)):
@@ -132,6 +137,7 @@ print(f"fraction of missing information: {(1 + 1 / 20) * B / T:.2f}")
 # the bias but its SE is too small (it treats guesses as data). Multiple
 # imputation fixes the bias *and* widens the SE honestly through $B$.
 #
+
 # %% [markdown]
 # **What this cell does.** Plots the mean of $y$ from each of the 20
 # imputations (dots), their average, the complete-case mean and the truth.
@@ -153,6 +159,27 @@ show(fig, "imputations")
 # spread is the between-imputation variance $B$ that Rubin's rules add to the
 # [standard error](../../../glossary.md#standard-error).
 #
+
+# %% [markdown]
+# ### Example 1: Rubin's total variance
+#
+# **Goal.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
+# [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
+
+# %%
+M = 20
+T2 = Ubar + (1 + 1 / M) * B
+nu = (M - 1) * (1 + Ubar / ((1 + 1 / M) * B)) ** 2
+print(f"T = {T2:.3e} (SE {np.sqrt(T2):.4f});  nu = {nu:.0f}")
+
+# %% [markdown]
+# **What you see.** The same total variance and SE as section 2, and the pooled degrees of freedom $\nu$ (large when the imputations agree).
+#
+# **Why.** A large $\nu$ means the imputations agree (little missing
+# information); a small $\nu$ means the missing values matter.
+#
+
+# %% [markdown]
 # ## 3. Detection limits are censoring, not missingness
 #
 # A value below the limit of detection $L$ is *known to be below $L$*. The
@@ -189,6 +216,27 @@ show(fig, "censored_likelihood")
 # **What you see.** Dropping biases $\mu$ upward and $\sigma$ downward;
 # substitution distorts both; the censored likelihood recovers about 5 and 1.
 #
+
+# %% [markdown]
+# ### Example 2: How much does substitution distort the SD?
+#
+# **Goal.** Recompute the substitution estimate with $L$ itself instead of
+# $L/2$, and compare the SD with the truth (1).
+
+# %%
+sub_L = np.where(det, yc, L)
+print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};  truth 1")
+
+# %% [markdown]
+# **What you see.** Substituting $L$ shrinks the SD even more (all
+# undetected values collapse onto one point).
+#
+# **Why.** Any single substituted value removes the spread that the
+# undetected values really have; use the censored likelihood (or a model built
+# for it, Topic 25).
+#
+
+# %% [markdown]
 # ## 4. Inverse-probability weighting
 #
 # Weight each observed unit by the inverse of its chance of being observed
@@ -212,6 +260,7 @@ print(f"complete-case mean {y[~m_].mean():.3f};  IPW mean {np.sum(w * y) / np.su
 # **What you see.** Weighting the under-represented (older) observed patients up
 # removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
 #
+
 # %% [markdown]
 # **What this cell does.** Plots $y$ against age, with observed people drawn
 # in proportion to their weight $1/\hat\pi$ and missing people as open
@@ -229,52 +278,8 @@ show(fig, "ipw")
 # get large weights (big dots) and represent the older people who are missing;
 # the weighted mean then recovers the population mean.
 #
-# # Problems
-#
-# ## Problem 1: Rubin's total variance
-#
-# **Your task.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
-# [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
-#
-# **What you should see.** The same total variance and SE as section 2, and the pooled degrees of freedom $\nu$ (large when the imputations agree).
-
-# %%
-with exercise():
-    M = 20
-    T2 = Ubar + (1 + 1 / M) * ___
-    nu = (M - 1) * (1 + Ubar / ((1 + 1 / M) * B)) ** ___
-    print(f"T = {T2:.3e} (SE {np.sqrt(T2):.4f});  nu = {nu:.0f}")
-## SOLUTION (uncomment to check)
-# M = 20
-# T2 = Ubar + (1 + 1 / M) * B
-# nu = (M - 1) * (1 + Ubar / ((1 + 1 / M) * B)) ** 2
-# print(f"T = {T2:.3e} (SE {np.sqrt(T2):.4f});  nu = {nu:.0f}")
 
 # %% [markdown]
-# **Explanation.** A large $\nu$ means the imputations agree (little missing
-# information); a small $\nu$ means the missing values matter.
-#
-# ## Problem 2: How much does substitution distort the SD?
-#
-# **Your task.** Recompute the substitution estimate with $L$ itself instead of
-# $L/2$, and compare the SD with the truth (1).
-#
-# **What you should see.** Substituting $L$ shrinks the SD even more (all
-# undetected values collapse onto one point).
-
-# %%
-with exercise():
-    sub_L = np.where(det, yc, ___)
-    print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};  truth 1")
-## SOLUTION (uncomment to check)
-# sub_L = np.where(det, yc, L)
-# print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};  truth 1")
-
-# %% [markdown]
-# **Explanation.** Any single substituted value removes the spread that the
-# undetected values really have; use the censored likelihood (or a model built
-# for it, Topic 25).
-#
 # ## What to take away
 #
 # 1. Name the mechanism: MCAR, MAR or MNAR; MAR vs MNAR cannot be tested.

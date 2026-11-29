@@ -38,3 +38,28 @@ assay_select_features <- function(assay, names) {
   new_assay(assay$values[names, , drop = FALSE], assay$samples,
             assay$features[names, , drop = FALSE])
 }
+
+
+# ---- built in 49_dose_response_and_qpcr, section 3. qPCR: efficiency and the $\Delta\Delta C_t$ method ----
+# Slope of the standard curve and the efficiency E = 10^(-1/slope) - 1 (eq. (49.3)).
+qpcr_efficiency <- function(log10_input, ct) {
+  slope <- stats::coef(stats::lm(ct ~ log10_input))[[2]]
+  c(slope = slope, efficiency = 10^(-1 / slope) - 1)
+}
+
+# Delta-delta Ct analysis on biological samples (eq. (49.4)). Each argument
+# holds one Ct per biological sample (technical wells already averaged).
+# Returns ddCt, its 95% interval from a Welch t-test on the dCt values, and
+# the fold change 2^-ddCt with its interval.
+delta_delta_ct <- function(target_treated, reference_treated, target_control, reference_control) {
+  test <- stats::t.test(target_treated - reference_treated, target_control - reference_control)
+  ddct <- unname(test$estimate[1] - test$estimate[2])
+  list(ddCt = ddct, ddCt_interval = test$conf.int[1:2], p = test$p.value,
+       fold_change = 2^-ddct, fold_change_interval = 2^-rev(test$conf.int[1:2]))
+}
+
+# Efficiency-corrected expression ratio (eq. (49.4)); each delta is the mean
+# Ct of control minus the mean Ct of treated for that gene.
+pfaffl_ratio <- function(efficiency_target, efficiency_reference, delta_target, delta_reference) {
+  (1 + efficiency_target)^delta_target / (1 + efficiency_reference)^delta_reference
+}

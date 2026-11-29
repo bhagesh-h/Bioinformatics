@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -24,6 +25,7 @@
 #' **The biological question.** Which genes change with stimulation within
 #' CD14 monocytes, and does the monocyte population itself expand?
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -39,11 +41,12 @@
 #' of Module 01 and the mixed models of Module 14 in their commonest modern
 #' form.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -99,6 +102,24 @@ show_plot("cells_per_sample", function() {
 #' in stimulated samples. But there are only 8 donors: the replication that
 #' matters for a claim about stimulation.
 #'
+
+#' ### Example 1: How much does pseudoreplication inflate t?
+#'
+#' **Goal.** With $m = 2000$ cells per donor and intraclass correlation
+#' $\rho = 0.02$, compute the inflation factor $\sqrt{1+(m-1)\rho}$ and what a
+#' true $t = 0.5$ becomes.
+
+#+ example_1
+m1 <- 2000; rho1 <- 0.02
+infl <- sqrt(1 + (m1 - 1) * rho1)
+cat(sprintf("inflation %.2f;  t = 0.5 becomes %.1f\n", infl, 0.5 * infl))
+
+#' **What you see.** 6.40; $t$ reported as 3.2.
+#'
+#' **Why.** A tiny [correlation](../../../glossary.md#correlation) among thousands of cells is enough to
+#' turn noise into "significance".
+#'
+
 #' ## 2. The naive per-cell test
 #'
 #' Cells from the same sample share $u$ and $v$, so they are not independent.
@@ -142,6 +163,7 @@ show_plot("cells_within_samples", function() {
 #' independent evidence, so these sample-level shifts look like a stimulation
 #' effect.
 #'
+
 #' ## 3. Pseudobulk: sum the counts per sample and cell type
 #'
 #' Eq. (21.1): $K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}$,
@@ -172,6 +194,7 @@ show_plot("naive_vs_pseudobulk", function() {
 #' averaging normalised values) keeps the count nature and lets samples with
 #' more cells carry more information.
 #'
+
 #' ## 4. Three analyses, side by side
 #'
 #' The mixed-model alternative (eq. (21.2)) keeps the cells and models the
@@ -210,6 +233,7 @@ show_table(rates)
 #' cheaper and easier to audit; the mixed model helps when cell numbers are very
 #' unbalanced or cell-level [covariates](../../../glossary.md#covariate) matter.
 #'
+
 #' ## 5. Differential abundance is compositional
 #'
 #' Eq. (21.3) separates three questions: marker genes between clusters (DE),
@@ -258,6 +282,23 @@ show_plot("abundance", function() {
 #' shrank": state which quantity you mean, and never report every population
 #' with a significant proportion change as independently affected.
 #'
+
+#' ### Example 2: Proportions move even when counts do not
+#'
+#' **Goal.** A sample has 500 T cells, 200 B cells and 300 monocytes. After
+#' stimulation monocytes double to 600 and nothing else changes. Compute the T
+#' cell proportion before and after.
+
+#+ example_2
+before <- c(500, 200, 300); after <- c(500, 200, 600)
+cat(sprintf("T cell proportion: before %.3f, after %.3f\n", before[1] / sum(before), after[1] / sum(after)))
+
+#' **What you see.** 0.500 before, 0.385 after.
+#'
+#' **Why.** The T cell proportion dropped by almost a quarter although
+#' not a single T cell was lost: closure (eq. (2.7)).
+#'
+
 #' ## 6. How many cells does a pseudobulk need?
 #'
 #' **What this cell does.** Takes the monocytes of one control sample,
@@ -282,68 +323,22 @@ show_plot("min_cells", function() {
 #' after that. Drop (sample x cell type) combinations with too few cells,
 #' using a rule fixed before looking at the results.
 #'
-#' # Problems
-#'
-#' ## Problem 1: How much does pseudoreplication inflate t?
-#'
-#' **Your task.** With $m = 2000$ cells per donor and intraclass correlation
-#' $\rho = 0.02$, compute the inflation factor $\sqrt{1+(m-1)\rho}$ and what a
-#' true $t = 0.5$ becomes.
-#'
-#' **What you should see.** 6.40; $t$ reported as 3.2.
 
-#+ problem1
-exercise({
-  m1 <- 2000; rho1 <- 0.02
-  infl <- sqrt(1 + (m1 - 1) * .___)
-  cat(sprintf("inflation %.2f;  t = 0.5 becomes %.1f\n", infl, 0.5 * infl))
-})
-## SOLUTION (uncomment to check)
-# m1 <- 2000; rho1 <- 0.02
-# infl <- sqrt(1 + (m1 - 1) * rho1)
-# cat(sprintf("inflation %.2f;  t = 0.5 becomes %.1f\n", infl, 0.5 * infl))
-
-#' **Explanation.** A tiny [correlation](../../../glossary.md#correlation) among thousands of cells is enough to
-#' turn noise into "significance".
+#' ### Example 3: Build a pseudobulk by hand
 #'
-#' ## Problem 2: Build a pseudobulk by hand
-#'
-#' **Your task.** Five cells with counts for two genes belong to samples
+#' **Goal.** Five cells with counts for two genes belong to samples
 #' A, A, B, B, B. Sum the counts per sample (eq. (21.1)).
-#'
-#' **What you should see.** A: (3, 7); B: (6, 3).
 
-#+ problem2
+#+ example_3
 cells_k <- rbind(c(1, 4), c(2, 3), c(0, 1), c(5, 2), c(1, 0)); lab_k <- c("A", "A", "B", "B", "B")
-exercise({
-  print(rowsum(cells_k, .___))
-})
-## SOLUTION (uncomment to check)
-# print(rowsum(cells_k, lab_k))
+print(rowsum(cells_k, lab_k))
 
-#' **Explanation.** Each sample now has one count per gene, and the analysis
+#' **What you see.** A: (3, 7); B: (6, 3).
+#'
+#' **Why.** Each sample now has one count per gene, and the analysis
 #' has as many observations as samples. `rowsum` does this for whole matrices.
 #'
-#' ## Problem 3: Proportions move even when counts do not
-#'
-#' **Your task.** A sample has 500 T cells, 200 B cells and 300 monocytes. After
-#' stimulation monocytes double to 600 and nothing else changes. Compute the T
-#' cell proportion before and after.
-#'
-#' **What you should see.** 0.500 before, 0.385 after.
 
-#+ problem3
-exercise({
-  before <- c(500, 200, 300); after <- c(500, 200, .___)
-  cat(sprintf("T cell proportion: before %.3f, after %.3f\n", before[1] / sum(before), after[1] / sum(after)))
-})
-## SOLUTION (uncomment to check)
-# before <- c(500, 200, 300); after <- c(500, 200, 600)
-# cat(sprintf("T cell proportion: before %.3f, after %.3f\n", before[1] / sum(before), after[1] / sum(after)))
-
-#' **Explanation.** The T cell proportion dropped by almost a quarter although
-#' not a single T cell was lost: closure (eq. (2.7)).
-#'
 #' ## What to take away
 #'
 #' 1. Donors are replicates; cells are measurements.

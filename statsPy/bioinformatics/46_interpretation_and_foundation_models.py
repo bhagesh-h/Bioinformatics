@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 46: Model interpretation and pretrained models
 #
@@ -19,7 +18,7 @@
 # ([Topic 46](../../../stats.md#topic-46-model-interpretation-and-pretrained-models))
 # **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #
-# **Next:** the exercises, starting with [E1 Design audit](../exercises/E1_design_audit.ipynb).
+# **Next:** the case studies, starting with [C1 Design audit](../case_studies/C1_design_audit.ipynb).
 #
 # **The question.** The model predicts well. What is it using, and can the
 # explanation be believed?
@@ -27,6 +26,8 @@
 # **The claim to keep in mind.** An explanation describes the **model**, not
 # the biology.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -39,15 +40,17 @@
 #
 # **Where this fits.** The prediction story of Module 31 ends with
 # interpretation: what a model is using, why explanations can mislead, and how
-# to judge pretrained models. The exercises (E1-E4) then combine the whole
+# to judge pretrained models. The case studies (C1-C4) then combine the whole
 # course.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -108,6 +111,25 @@ show(fig, "permutation_importance")
 # $x_2$ and each looks much less important, although the information is the
 # same. Interpret correlated features as a group.
 #
+
+# %% [markdown]
+# ### Example 1: Permutation importance from two losses
+#
+# **Goal.** Test [MSE](../../../glossary.md#mean-squared-error) is 1.0; after shuffling feature $j$ it averages 1.2.
+# What is $\text{PI}_j$ (eq. (46.1))?
+
+# %%
+mse_base, mse_perm = 1.0, 1.2
+print(f"PI = {mse_perm - mse_base:.1f}")
+
+# %% [markdown]
+# **What you see.** 0.2.
+#
+# **Why.** Importance is measured in the loss's units; always say which
+# loss and which data (test, not training).
+#
+
+# %% [markdown]
 # ## 2. Which of two correlated features comes top?
 #
 # **What this cell does.** 200 bootstrap refits, in two worlds: (a) $x_1$ is
@@ -133,6 +155,8 @@ show(fig, "rank_stability")
 # draw from this distribution: report how often each feature ranks in the top
 # across resamples.
 #
+
+# %% [markdown]
 # ## 3. Permutation leaves the data manifold
 #
 # **What this cell does.** Plots $x_1$ against $x_2$ in the test set before
@@ -152,6 +176,8 @@ show(fig, "off_manifold")
 # which never occur. The importance reported is the model's behaviour in a
 # region with no data, where a flexible model can do anything.
 #
+
+# %% [markdown]
 # ## 4. Shapley values
 #
 # Eq. (46.2)-(46.3):
@@ -194,6 +220,43 @@ show(fig, "shapley")
 # and $x_3$, and the unused $x_4$ gets 0. Shapley values explain the model's
 # arithmetic; they inherit every problem of correlated inputs.
 #
+
+# %% [markdown]
+# ### Example 2: A Shapley weight
+#
+# **Goal.** With $|F| = 4$ features, compute the weight
+# $|S|!(|F|-|S|-1)!/|F|!$ for a subset of size 1.
+
+# %%
+F1, S1 = 4, 1
+print(f"weight = {math.factorial(S1) * math.factorial(F1 - S1 - 1) / math.factorial(F1):.4f}")
+
+# %% [markdown]
+# **What you see.** $2/24 = 0.0833$.
+#
+# **Why.** Of the 24 orderings of 4 features, those where one specific
+# other feature precedes $j$ and the remaining two follow number $1!\times2! = 2$.
+#
+
+# %% [markdown]
+# ### Example 3: Shapley values of a linear model
+#
+# **Goal.** For a linear model with independent features, the Shapley
+# value is $\beta_j(x_j - \bar x_j)$. Compute it for $\beta = 2$, $x_j = 1.5$,
+# $\bar x_j = 0.5$.
+
+# %%
+beta3, xj, xbar = 2.0, 1.5, 0.5
+print(f"phi_j = {beta3 * (xj - xbar):.1f}")
+
+# %% [markdown]
+# **What you see.** 2.0.
+#
+# **Why.** Compare $x_2$ in section 4: $1\times(-0.5 - 0) = -0.5$,
+# exactly its Shapley value there.
+#
+
+# %% [markdown]
 # ## 5. An explanation can be entirely about batch
 #
 # **What this cell does.** 200 training samples: most cases were processed in
@@ -232,66 +295,8 @@ show(fig, "batch_explanation")
 # whether the [embedding](../../../glossary.md#embedding) separates batch or site, and whether the model beats a
 # simple baseline (a linear model on [pseudobulk](../../../glossary.md#pseudobulk)) on the same splits.
 #
-# # Problems
-#
-# ## Problem 1: A Shapley weight
-#
-# **Your task.** With $|F| = 4$ features, compute the weight
-# $|S|!(|F|-|S|-1)!/|F|!$ for a subset of size 1.
-#
-# **What you should see.** $2/24 = 0.0833$.
-
-# %%
-with exercise():
-    F1, S1 = 4, 1
-    print(f"weight = {math.factorial(S1) * math.factorial(F1 - S1 - 1) / math.factorial(___):.4f}")
-## SOLUTION (uncomment to check)
-# F1, S1 = 4, 1
-# print(f"weight = {math.factorial(S1) * math.factorial(F1 - S1 - 1) / math.factorial(F1):.4f}")
 
 # %% [markdown]
-# **Explanation.** Of the 24 orderings of 4 features, those where one specific
-# other feature precedes $j$ and the remaining two follow number $1!\times2! = 2$.
-#
-# ## Problem 2: Permutation importance from two losses
-#
-# **Your task.** Test [MSE](../../../glossary.md#mean-squared-error) is 1.0; after shuffling feature $j$ it averages 1.2.
-# What is $\text{PI}_j$ (eq. (46.1))?
-#
-# **What you should see.** 0.2.
-
-# %%
-with exercise():
-    mse_base, mse_perm = 1.0, 1.2
-    print(f"PI = {mse_perm - ___:.1f}")
-## SOLUTION (uncomment to check)
-# mse_base, mse_perm = 1.0, 1.2
-# print(f"PI = {mse_perm - mse_base:.1f}")
-
-# %% [markdown]
-# **Explanation.** Importance is measured in the loss's units; always say which
-# loss and which data (test, not training).
-#
-# ## Problem 3: Shapley values of a linear model
-#
-# **Your task.** For a linear model with independent features, the Shapley
-# value is $\beta_j(x_j - \bar x_j)$. Compute it for $\beta = 2$, $x_j = 1.5$,
-# $\bar x_j = 0.5$.
-#
-# **What you should see.** 2.0.
-
-# %%
-with exercise():
-    beta3, xj, xbar = 2.0, 1.5, 0.5
-    print(f"phi_j = {beta3 * (xj - ___):.1f}")
-## SOLUTION (uncomment to check)
-# beta3, xj, xbar = 2.0, 1.5, 0.5
-# print(f"phi_j = {beta3 * (xj - xbar):.1f}")
-
-# %% [markdown]
-# **Explanation.** Compare $x_2$ in section 4: $1\times(-0.5 - 0) = -0.5$,
-# exactly its Shapley value there.
-#
 # ## What to take away
 #
 # 1. Importance and Shapley values describe the model; state the method and
@@ -303,4 +308,4 @@ with exercise():
 #    balanced.
 # 5. Pretrained models must beat simple baselines on uncontaminated test data.
 #
-# **Next:** [E1 Design audit](../exercises/E1_design_audit.ipynb).
+# **Next:** [C1 Design audit](../case_studies/C1_design_audit.ipynb).

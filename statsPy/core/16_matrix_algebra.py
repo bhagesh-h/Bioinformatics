@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 16: Matrix algebra for statistics
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 17 PCA](17_pca.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # the singular value decomposition. This module builds that toolkit for [PCA](../../../glossary.md#principal-component-analysis)
 # (17) and [clustering](../../../glossary.md#clustering) (18).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -81,6 +84,7 @@ show_table(pd.DataFrame({"quantity": ["cos(angle) of centred vectors", "correlat
 # **What you see.** Pairs of identical numbers: correlation is a cosine, and
 # regression is a projection.
 #
+
 # %% [markdown]
 # **What this cell does.** Plots the centred $y$ against the centred $x$ with
 # the projection line through the origin, whose slope is $\mathbf
@@ -100,6 +104,8 @@ show(fig, "projection")
 # cosine of the angle between the two centred vectors. One operation, three
 # names.
 #
+
+# %% [markdown]
 # ## 2. The centring matrix; covariance and Gram matrices
 #
 # (eqs. (16.3)-(16.4)):
@@ -127,6 +133,7 @@ print("eigenvalues equal:", np.allclose(ev_S, ev_K), f";  1000 x 1000 took {t_S:
 # **What you see.** Same eigenvalues, very different cost. This is why PCA on
 # genes x samples is fast.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the $8\times8$ centring matrix $\mathbf C =
 # \mathbf I - \frac1n\mathbf 1\mathbf 1^\top$ as a heatmap with its entries.
@@ -148,6 +155,8 @@ show(fig, "centring_matrix")
 # the $1000\times1000$ covariance matrix, which is why PCA of wide omics data
 # is cheap.
 #
+
+# %% [markdown]
 # ## 3. Rank and identifiability
 #
 # (eq. (16.5)): $\operatorname{rank}(\mathbf X) \le \min(n, p)$, and if
@@ -168,6 +177,7 @@ for name, batch in [("confounded", cond), ("crossed", np.tile([0, 1], 4))]:
 # **What you see.** The confounded design has rank 2 and a zero eigenvalue: no
 # method can separate batch from condition (Module 19).
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the two $8\times3$ design matrices as grids.
 # **Output:** a two-panel figure.
@@ -189,6 +199,8 @@ show(fig, "rank_designs")
 # $\mathbf X^\top\mathbf X$ has a zero eigenvalue: it cannot be inverted and
 # the two effects are not identifiable.
 #
+
+# %% [markdown]
 # ## 4. SVD and the best low-rank approximation
 #
 # (eqs. (16.6)-(16.8)):
@@ -222,6 +234,24 @@ show(fig, "svd")
 # the rank-3 reconstruction keeps the structure and the residual is noise. This
 # is the logic of PCA denoising and "keep the top $k$ PCs".
 #
+
+# %% [markdown]
+# ### Example 1: How much variance does rank 3 keep?
+#
+# **Goal.** From the singular values of section 4, compute the fraction of
+# $\|\mathbf X\|_F^2$ kept by the first 3 components.
+
+# %%
+kept = np.sum(dvals[:3] ** 2) / np.sum(dvals ** 2)
+print(f"fraction kept by rank 3: {kept:.3f}")
+
+# %% [markdown]
+# **What you see.** A single fraction between 0 and 1: the share of the total sum of squares held by the first three components (close to 1 when the matrix is nearly rank 3).
+#
+# **Why.** This is PCA's "percent variance explained" (Module 17).
+#
+
+# %% [markdown]
 # ## 5. Pseudoinverse and conditioning
 #
 # (eqs. (16.9)-(16.10)):
@@ -249,6 +279,7 @@ print(f"coefficients: {np.round(b1, 2)}  ->  after a 1% nudge to y: {np.round(b2
 # swing wildly after a tiny change in $y$ while their sum stays stable. Only the
 # sum is identifiable.
 #
+
 # %% [markdown]
 # **What this cell does.** Plots the two nearly identical predictors against
 # each other, and the fitted coefficients before and after a 1% nudge to $y$.
@@ -267,6 +298,8 @@ show(fig, "conditioning")
 # of $x_1$ and $x_2$ swing wildly after a tiny change in $y$, while their sum
 # (about 1) stays put: the data only determine the combination.
 #
+
+# %% [markdown]
 # ## 6. Quadratic forms: why ANOVA sums of squares are $\chi^2$
 #
 # (eq. (16.11)): for $\mathbf y \sim \mathcal N(\boldsymbol\mu, \sigma^2\mathbf I)$
@@ -294,47 +327,26 @@ show(fig, "quadratic_form")
 # **What you see.** The [histogram](../../../glossary.md#histogram) follows $\chi^2_{17}$: [degrees of freedom](../../../glossary.md#degrees-of-freedom) are
 # ranks of projection matrices.
 #
-# # Problems
-#
-# ## Problem 1: The centring matrix
-#
-# **Your task.** Check that $\mathbf C\mathbf x$ subtracts the mean, and that
-# $\mathbf C$ is idempotent ($\mathbf{CC} = \mathbf C$) with rank $n - 1$.
-#
-# **What you should see.** `True`, `True`, and a rank of $n - 1$.
-
-# %%
-with exercise():
-    v = rng.normal(5, 1, n)
-    print("C x equals x - mean:", np.allclose(C @ v, v - v.mean()))
-    print("idempotent:", np.allclose(C @ C, ___), ";  rank:", np.linalg.matrix_rank(___))
-## SOLUTION (uncomment to check)
-# v = rng.normal(5, 1, n)
-# print("C x equals x - mean:", np.allclose(C @ v, v - v.mean()))
-# print("idempotent:", np.allclose(C @ C, C), ";  rank:", np.linalg.matrix_rank(C))
 
 # %% [markdown]
-# **Explanation.** Centring is a projection that removes one dimension (the
+# ### Example 2: The centring matrix
+#
+# **Goal.** Check that $\mathbf C\mathbf x$ subtracts the mean, and that
+# $\mathbf C$ is idempotent ($\mathbf{CC} = \mathbf C$) with rank $n - 1$.
+
+# %%
+v = rng.normal(5, 1, n)
+print("C x equals x - mean:", np.allclose(C @ v, v - v.mean()))
+print("idempotent:", np.allclose(C @ C, C), ";  rank:", np.linalg.matrix_rank(C))
+
+# %% [markdown]
+# **What you see.** `True`, `True`, and a rank of $n - 1$.
+#
+# **Why.** Centring is a projection that removes one dimension (the
 # mean), which is why the sample [variance](../../../glossary.md#variance) has $n - 1$ degrees of freedom.
 #
-# ## Problem 2: How much variance does rank 3 keep?
-#
-# **Your task.** From the singular values of section 4, compute the fraction of
-# $\|\mathbf X\|_F^2$ kept by the first 3 components.
-#
-# **What you should see.** A single fraction between 0 and 1: the share of the total sum of squares held by the first three components (close to 1 when the matrix is nearly rank 3).
-
-# %%
-with exercise():
-    kept = np.sum(dvals[:3] ** 2) / np.sum(___ ** 2)
-    print(f"fraction kept by rank 3: {kept:.3f}")
-## SOLUTION (uncomment to check)
-# kept = np.sum(dvals[:3] ** 2) / np.sum(dvals ** 2)
-# print(f"fraction kept by rank 3: {kept:.3f}")
 
 # %% [markdown]
-# **Explanation.** This is PCA's "percent variance explained" (Module 17).
-#
 # ## What to take away
 #
 # 1. Correlation is a cosine; regression is a projection.

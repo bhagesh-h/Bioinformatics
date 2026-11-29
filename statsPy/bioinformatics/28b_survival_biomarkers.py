@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 28b: Survival analysis with molecular biomarkers
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -33,6 +34,8 @@
 # **The question.** Which genes predict survival, and how well does a score
 # built from them predict for new patients?
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -48,12 +51,14 @@
 # dimensional biomarkers: screening many genes, building and validating risk
 # scores (Module 31), and avoiding biases specific to time-to-event data.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -107,6 +112,28 @@ show(fig, "km_gene1")
 # show how quickly information thins out at later times: the right-hand end of
 # a KM curve rests on few patients.
 #
+
+# %% [markdown]
+# ### Example 1: Events, not patients
+#
+# **Goal.** Schoenfeld's formula gives the number of **events** needed to
+# detect a hazard ratio HR with a 1:1 split:
+# $d = (z_{1-\alpha/2} + z_{1-\beta})^2 / (p(1-p)(\log \mathrm{HR})^2)$ with
+# $p = 0.5$. Compute $d$ for HR = 1.5, $\alpha = 0.05$, [power](../../../glossary.md#power) 0.8.
+
+# %%
+za, zb, HR = st.norm.ppf(0.975), st.norm.ppf(0.8), 1.5
+d_needed = (za + zb) ** 2 / (0.25 * np.log(HR) ** 2)
+print(f"events needed: {d_needed:.0f}")
+
+# %% [markdown]
+# **What you see.** About 191 events.
+#
+# **Why.** Power depends on events. A cohort of 1,000 patients with 50
+# deaths is a small study.
+#
+
+# %% [markdown]
 # ## 2. Gene-wise Cox screening
 #
 # For each gene fit a Cox model (eq. (28.9)); $\hat\beta$ maximises the partial
@@ -134,6 +161,24 @@ show(fig, "cox_screen")
 # symmetric cloud near 0 with a few nominal [p-values](../../../glossary.md#p-value) below 0.05, as expected
 # among 199 null tests.
 #
+
+# %% [markdown]
+# ### Example 2: Hazard ratios per SD
+#
+# **Goal.** A Cox coefficient is 0.47 per SD of expression. Compute the
+# HR per SD and per 2 SD.
+
+# %%
+b3 = 0.47
+print(f"HR per SD = {np.exp(b3):.2f};  per 2 SD = {np.exp(2 * b3):.2f}")
+
+# %% [markdown]
+# **What you see.** 1.60 and 2.56.
+#
+# **Why.** Effects multiply on the hazard scale: two SD is $1.6^2$.
+#
+
+# %% [markdown]
 # ## 3. The optimal cut-point trap
 #
 # **What this cell does.** For each of 199 **null** genes, splits patients
@@ -162,6 +207,8 @@ show(fig, "cutpoint_trap")
 # biomarker continuous, or fix the cut-point in advance and validate it
 # elsewhere.
 #
+
+# %% [markdown]
 # ## 4. RMST and the proportional hazards check
 #
 # The restricted mean survival time (eq. (28.12)),
@@ -200,6 +247,25 @@ print(f"PH test for gene 1 (Schoenfeld residuals): p = {proportional_hazard_test
 # longer within the first 8 years (the gap between shaded areas). The PH test
 # is not significant, as expected: the simulation has proportional hazards.
 #
+
+# %% [markdown]
+# ### Example 3: RMST by hand
+#
+# **Goal.** A survival curve is 1 on [0, 1), 0.8 on [1, 3) and 0.5 on
+# [3, 5). Compute RMST(5) (eq. (28.12)).
+
+# %%
+widths, heights = np.array([1, 2, 2]), np.array([1.0, 0.8, 0.5])
+print(f"RMST(5) = {np.sum(widths * heights):.1f} years")
+
+# %% [markdown]
+# **What you see.** 3.6 years.
+#
+# **Why.** RMST is the area under the step function: width x height,
+# summed.
+#
+
+# %% [markdown]
 # ## 5. Building and validating a risk score
 #
 # **What this cell does.** Splits patients into training (200) and test
@@ -232,6 +298,8 @@ show(fig, "cindex")
 # reflects mostly gene 1. Selecting genes on all patients before splitting
 # leaks too (Module 31).
 #
+
+# %% [markdown]
 # ## 6. Immortal time bias
 #
 # **What this cell does.** Simulates 400 patients whose survival does **not**
@@ -263,68 +331,8 @@ show(fig, "immortal_time")
 # From a landmark, with status fixed at the landmark, the curves overlap.
 # Time-dependent covariates are the other correct approach.
 #
-# # Problems
-#
-# ## Problem 1: Events, not patients
-#
-# **Your task.** Schoenfeld's formula gives the number of **events** needed to
-# detect a hazard ratio HR with a 1:1 split:
-# $d = (z_{1-\alpha/2} + z_{1-\beta})^2 / (p(1-p)(\log \mathrm{HR})^2)$ with
-# $p = 0.5$. Compute $d$ for HR = 1.5, $\alpha = 0.05$, [power](../../../glossary.md#power) 0.8.
-#
-# **What you should see.** About 191 events.
-
-# %%
-with exercise():
-    za, zb, HR = st.norm.ppf(0.975), st.norm.ppf(0.8), 1.5
-    d_needed = (za + zb) ** 2 / (0.25 * np.log(___) ** 2)
-    print(f"events needed: {d_needed:.0f}")
-## SOLUTION (uncomment to check)
-# za, zb, HR = st.norm.ppf(0.975), st.norm.ppf(0.8), 1.5
-# d_needed = (za + zb) ** 2 / (0.25 * np.log(HR) ** 2)
-# print(f"events needed: {d_needed:.0f}")
 
 # %% [markdown]
-# **Explanation.** Power depends on events. A cohort of 1,000 patients with 50
-# deaths is a small study.
-#
-# ## Problem 2: RMST by hand
-#
-# **Your task.** A survival curve is 1 on [0, 1), 0.8 on [1, 3) and 0.5 on
-# [3, 5). Compute RMST(5) (eq. (28.12)).
-#
-# **What you should see.** 3.6 years.
-
-# %%
-with exercise():
-    widths, heights = np.array([1, 2, 2]), np.array([1.0, 0.8, ___])
-    print(f"RMST(5) = {np.sum(widths * heights):.1f} years")
-## SOLUTION (uncomment to check)
-# widths, heights = np.array([1, 2, 2]), np.array([1.0, 0.8, 0.5])
-# print(f"RMST(5) = {np.sum(widths * heights):.1f} years")
-
-# %% [markdown]
-# **Explanation.** RMST is the area under the step function: width x height,
-# summed.
-#
-# ## Problem 3: Hazard ratios per SD
-#
-# **Your task.** A Cox coefficient is 0.47 per SD of expression. Compute the
-# HR per SD and per 2 SD.
-#
-# **What you should see.** 1.60 and 2.56.
-
-# %%
-with exercise():
-    b3 = 0.47
-    print(f"HR per SD = {np.exp(b3):.2f};  per 2 SD = {np.exp(___ * b3):.2f}")
-## SOLUTION (uncomment to check)
-# b3 = 0.47
-# print(f"HR per SD = {np.exp(b3):.2f};  per 2 SD = {np.exp(2 * b3):.2f}")
-
-# %% [markdown]
-# **Explanation.** Effects multiply on the hazard scale: two SD is $1.6^2$.
-#
 # ## What to take away
 #
 # 1. Show KM curves with at-risk numbers; power depends on events.

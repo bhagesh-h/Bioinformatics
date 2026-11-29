@@ -54,7 +54,6 @@ class Distribution:
         ax.legend(fontsize=8)
         return ax
 
-
 class Normal(Distribution):
     """The normal (bell-shaped) distribution with mean mu and SD sigma."""
 
@@ -215,7 +214,6 @@ class Uniform(Distribution):
 
     def variance(self):
         return (self.high - self.low) ** 2 / 12
-
 
 class Exponential(Distribution):
     """Waiting times between independent events at `rate` per unit time."""

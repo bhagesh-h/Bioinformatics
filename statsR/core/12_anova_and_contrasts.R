@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 11 fitted a [linear model](../../../glossary.md#linear-regression) with a continuous predictor (age) and a
@@ -29,6 +30,7 @@
 #' We finish with an **estimation plot**, the modern way to show group
 #' comparisons: the data, and every difference with its uncertainty.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -120,6 +122,7 @@ course$show_table(model$table(), digits = 3)
 #' control mean and each coefficient the gap between a dose and control,
 #' with its own t test.
 #'
+
 #' ## 2. Splitting the variation: the F test
 #'
 #' Is there any difference among the four means at all? ANOVA answers by
@@ -192,6 +195,24 @@ course$show_plot("anova", function() {
 #' $F$ comes out of Module 11's nested model test (the intercept-only model
 #' against the model with dose), and `stats::anova` agrees. Dose accounts for
 #' a sizeable share of the variation ($\omega^2$ a little below $\eta^2$).
+#'
+
+#' ### Example 1: F equals t squared
+#'
+#' **Goal.** With only the control and high groups, check that the
+#' ANOVA $F$ from `one_way_anova` equals the square of the pooled t
+#' statistic.
+
+#+ example_1
+keep <- dose == "control" | dose == "high"
+t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
+cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[keep])$F))
+
+#' **What you see.** $t^2$ and $F$ equal to every printed decimal.
+#'
+#' **Why.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
+#' same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq.
+#' (B.6)).
 #'
 
 #' ## 3. One precise question: contrasts
@@ -282,6 +303,45 @@ cat("identical fitted values:", isTRUE(all.equal(fits$treatment$fitted, fits$sum
 #' cell-means coding reports the means themselves; all three predict exactly
 #' the same thing for every mouse. Always say which coding produced a
 #' reported coefficient.
+#'
+
+#' ### Example 2: A contrast of your own
+#'
+#' **Goal.** Test "mid and high together against control and low
+#' together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
+#' cell-means model.
+
+#+ example_2
+result <- model_contrast(means_model, c(-0.5, -0.5, 0.5, 0.5))
+cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
+            estimation$interval_text(result$interval)))
+
+#' **What you see.** A positive estimate between 1 and 2 with a
+#' small p-value.
+#'
+#' **Why.** The weights add up to 0, so the contrast compares groups
+#' rather than measuring a level, and they define exactly one question. Its
+#' SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
+#'
+
+#' ### Example 3: Which coding answers which question?
+#'
+#' **Goal.** From the sum-coded fit (`fits$sum`), recover the high
+#' dose's deviation from the grand mean. Sum coding leaves out the last
+#' level, whose deviation is minus the sum of the others.
+
+#+ example_3
+high_effect <- -sum(fits$sum$coef[-1])
+cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
+            means_model$coef[4] - mean(means_model$coef)))
+
+#' **What you see.** The same number as the high group's mean minus
+#' the average of the four group means.
+#'
+#' **Why.** Sum coding forces the four deviations to add up to 0, so
+#' the one it does not report is fixed by the other three. Under sum coding a
+#' "main effect" is a deviation from the average of the groups, not a
+#' difference from control.
 #'
 
 #' ## 4. Two factors: factorial designs and interaction
@@ -509,80 +569,6 @@ course$show_plot("estimation_plot", function() {
 #' differ at all.
 #'
 
-#' ## Problems
-#'
-#' ## Problem 1: A contrast of your own
-#'
-#' **Your task.** Test "mid and high together against control and low
-#' together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
-#' cell-means model.
-#'
-#' **What you should see.** A positive estimate between 1 and 2 with a
-#' small p-value.
-
-#+ problem_1
-exercise({
-  result <- model_contrast(means_model, c(-0.5, -0.5, .___, 0.5))
-  cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
-              estimation$interval_text(result$interval)))
-})
-## SOLUTION (uncomment to check)
-# result <- model_contrast(means_model, c(-0.5, -0.5, 0.5, 0.5))
-# cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
-#             estimation$interval_text(result$interval)))
-
-#' **Explanation.** The weights add up to 0, so the contrast compares groups
-#' rather than measuring a level, and they define exactly one question. Its
-#' SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
-#'
-#' ## Problem 2: F equals t squared
-#'
-#' **Your task.** With only the control and high groups, check that the
-#' ANOVA $F$ from `one_way_anova` equals the square of the pooled t
-#' statistic.
-#'
-#' **What you should see.** $t^2$ and $F$ equal to every printed decimal.
-
-#+ problem_2
-exercise({
-  keep <- dose == "control" | dose == .___
-  t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
-  cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[.___])$F))
-})
-## SOLUTION (uncomment to check)
-# keep <- dose == "control" | dose == "high"
-# t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
-# cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[keep])$F))
-
-#' **Explanation.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
-#' same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq.
-#' (B.6)).
-#'
-#' ## Problem 3: Which coding answers which question?
-#'
-#' **Your task.** From the sum-coded fit (`fits$sum`), recover the high
-#' dose's deviation from the grand mean. Sum coding leaves out the last
-#' level, whose deviation is minus the sum of the others.
-#'
-#' **What you should see.** The same number as the high group's mean minus
-#' the average of the four group means.
-
-#+ problem_3
-exercise({
-  high_effect <- -sum(fits$sum$coef[-.___])
-  cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
-              means_model$coef[4] - mean(.___)))
-})
-## SOLUTION (uncomment to check)
-# high_effect <- -sum(fits$sum$coef[-1])
-# cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
-#             means_model$coef[4] - mean(means_model$coef)))
-
-#' **Explanation.** Sum coding forces the four deviations to add up to 0, so
-#' the one it does not report is fixed by the other three. Under sum coding a
-#' "main effect" is a deviation from the average of the groups, not a
-#' difference from control.
-#'
 #' ## What to take away
 #'
 #' 1. ANOVA is a linear model with one 0/1 column per group; total SS =

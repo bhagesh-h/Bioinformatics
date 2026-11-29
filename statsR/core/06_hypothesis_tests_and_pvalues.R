@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 07 t-tests, rank tests and permutation](07_ttests_ranks_permutation.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 05 showed that a [confidence interval](../../../glossary.md#confidence-interval) and a test are two views of
@@ -23,6 +24,7 @@
 #' "significant" result is real; how much significant estimates exaggerate;
 #' what one-sided means; and how to pool weak evidence from several studies.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -102,6 +104,23 @@ course$show_plot("four_histograms", function() {
 #' loses [power](../../../glossary.md#power). D: too many small p-values everywhere; the test is
 #' anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
 #' The shape of the histogram diagnoses the analysis.
+#'
+
+#' ### Example 1: Diagnose a histogram
+#'
+#' Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Goal.** Compute the
+#' fraction of `p_clustering_ignored` below 0.05 and the fraction above 0.5 (a
+#' valid null would give 0.05 and 0.5).
+
+#+ example_1
+cat(sprintf("P(p < 0.05) = %.3f;  P(p > 0.5) = %.3f\n",
+            mean(p_clustering_ignored < 0.05), mean(p_clustering_ignored > 0.5)))
+
+#' **What you see.** Far more than 5% below 0.05 and less than 50%
+#' above 0.5.
+#'
+#' **Why.** The whole histogram is tilted towards 0: a broken null,
+#' not a discovery. The fix is to test donors, not cells (Module 01).
 #'
 
 #' ## 2. False-positive risk
@@ -305,61 +324,29 @@ course$show_plot("combine_p", function() {
 #' commonest comparison in biology, two groups, and compares the tests you can
 #' choose from.
 #'
-#' # Problems
-#'
 
-#' ## Problem 1: The false-positive risk by simulation
+#' ### Example 2: The false-positive risk by simulation
 #'
-#' **Your task.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
+#' **Goal.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
 #' about 17% at $\alpha = 0.05$ two-sided). Among the significant ones, what
 #' fraction are null? Compare with eq. (6.4) through
 #' `probability$positive_predictive_value`.
+
+#+ example_2
+is_true <- stats::runif(50000) < 0.1
+estimates <- stats::rnorm(50000, ifelse(is_true, 1, 0), 1)
+significant <- abs(estimates) > 1.96
+power <- mean(significant[is_true])
+formula <- 1 - probability$positive_predictive_value(0.1, power, 0.95)
+cat(sprintf("power %.3f;  null share among significant: simulated %.3f, eq. (6.4) %.3f\n",
+            power, mean(!is_true[significant]), formula))
+
+#' **What you see.** About 0.73 null: most discoveries are false.
 #'
-#' **What you should see.** About 0.73 null: most discoveries are false.
-
-#+ problem1
-exercise({
-  is_true <- stats::runif(50000) < .___
-  estimates <- stats::rnorm(50000, ifelse(is_true, 1, 0), 1)
-  significant <- abs(estimates) > .___
-  power <- mean(significant[is_true])
-  formula <- 1 - probability$positive_predictive_value(0.1, power, 0.95)
-  cat(sprintf("power %.3f;  null share among significant: simulated %.3f, eq. (6.4) %.3f\n",
-              power, mean(!is_true[significant]), formula))
-})
-## SOLUTION (uncomment to check)
-# is_true <- stats::runif(50000) < 0.1
-# estimates <- stats::rnorm(50000, ifelse(is_true, 1, 0), 1)
-# significant <- abs(estimates) > 1.96
-# power <- mean(significant[is_true])
-# formula <- 1 - probability$positive_predictive_value(0.1, power, 0.95)
-# cat(sprintf("power %.3f;  null share among significant: simulated %.3f, eq. (6.4) %.3f\n",
-#             power, mean(!is_true[significant]), formula))
-
-#' **Explanation.** The simulation and eq. (6.4) agree: with low power and a
+#' **Why.** The simulation and eq. (6.4) agree: with low power and a
 #' low prior, $p < 0.05$ mostly flags noise.
 #'
-#' ## Problem 2: Diagnose a histogram
-#'
-#' Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Your task.** Compute the
-#' fraction of `p_clustering_ignored` below 0.05 and the fraction above 0.5 (a
-#' valid null would give 0.05 and 0.5).
-#'
-#' **What you should see.** Far more than 5% below 0.05 and less than 50%
-#' above 0.5.
 
-#+ problem2
-exercise({
-  cat(sprintf("P(p < 0.05) = %.3f;  P(p > 0.5) = %.3f\n",
-              mean(p_clustering_ignored < .___), mean(p_clustering_ignored > .___)))
-})
-## SOLUTION (uncomment to check)
-# cat(sprintf("P(p < 0.05) = %.3f;  P(p > 0.5) = %.3f\n",
-#             mean(p_clustering_ignored < 0.05), mean(p_clustering_ignored > 0.5)))
-
-#' **Explanation.** The whole histogram is tilted towards 0: a broken null,
-#' not a discovery. The fix is to test donors, not cells (Module 01).
-#'
 #' ## What to take away
 #'
 #' 1. Valid null p-values are uniform; the histogram diagnoses the analysis.

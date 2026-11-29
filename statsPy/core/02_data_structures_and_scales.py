@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 02: Data structures and measurement scales
 #
@@ -59,7 +58,6 @@ import numpy as np                  # numpy: arrays, maths, random numbers
 import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import distributions, plots   # course library
 
 course.setup("02_data_structures_and_scales")
@@ -223,6 +221,30 @@ course.show(fig, "assay_triple")
 # checks.
 
 # %% [markdown]
+# ### Example 1: Match by name, not by position
+#
+# The sample table below arrived sorted by batch.
+
+# %%
+course.show_table(sorted_table)
+
+# %% [markdown]
+# **Goal.** Reorder `sorted_table` to match the columns of `counts`, and
+# build an `Assay` from the two.
+
+# %%
+matched = sorted_table.loc[counts.columns]
+rebuilt = Assay(counts, matched)
+print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
+
+# %% [markdown]
+# **What you see.** The `Assay` is accepted, and S2 is labelled ctrl
+# again.
+#
+# **Why.** Indexing by names cannot be scrambled by sorting; indexing
+# by position can. The class makes the check impossible to forget.
+
+# %% [markdown]
 # ## 2. Wide and long tables
 #
 # The assay is a **wide** table: one row per gene, one column per sample.
@@ -348,7 +370,6 @@ def log2_pseudocount(counts, pseudocount=1.0):
     """log2(count + c): the log scale for counts that can be 0 (eq. (2.2))."""
     return np.log2(np.asarray(counts, dtype=float) + pseudocount)
 
-
 def log2_variance_delta(mean, dispersion, pseudocount=1.0):
     """Eq. (2.3): approximate variance of log2(Y + c) for NB counts."""
     return (mean + dispersion * mean ** 2) / ((mean + pseudocount) ** 2 * np.log(2) ** 2)
@@ -393,6 +414,30 @@ course.show(fig, "log_variance")
 # is one reason count models (Topic 20) are preferred for testing.
 
 # %% [markdown]
+# ### Example 2: What the pseudocount does to zeros
+#
+# **Goal.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
+# $c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
+
+# %%
+small_counts = np.array([0, 1, 2, 10, 100])
+table = pd.DataFrame({"count": small_counts,
+                      "c = 1": log2_pseudocount(small_counts, 1),
+                      "c = 0.01": log2_pseudocount(small_counts, 0.01)})
+course.show_table(table)
+print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
+      round(table["c = 0.01"][1] - table["c = 0.01"][0], 2))
+
+# %% [markdown]
+# **What you see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
+# about 6.7: a single read looks like a 100-fold change.
+#
+# **Why.** With a tiny pseudocount, zeros become extreme
+# [outliers](../../../glossary.md#outlier) on the log scale and dominate
+# distances and [PCA](../../../glossary.md#principal-component-analysis)
+# (Topic 17). Report $c$, and check that conclusions survive changing it.
+
+# %% [markdown]
 # ## 5. Beta values and M-values
 #
 # Methylation data have the same problem in a different form. A methylation
@@ -411,7 +456,6 @@ def beta_to_m(beta):
     """Methylation beta value -> M-value, eq. (2.4)."""
     beta = np.asarray(beta, dtype=float)
     return np.log2(beta / (1 - beta))
-
 
 def m_to_beta(m_value):
     """M-value -> beta value (the inverse of eq. (2.4))."""
@@ -532,71 +576,6 @@ print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].
 # [Module 03](03_exploratory_data_analysis.ipynb) looks at them: the plots
 # and summaries to make before any test.
 #
-# # Problems
-
-# %% [markdown]
-# ## Problem 1: Match by name, not by position
-#
-# The sample table below arrived sorted by batch.
-
-# %%
-course.show_table(sorted_table)
-
-# %% [markdown]
-# **Your task.** Reorder `sorted_table` to match the columns of `counts`, and
-# build an `Assay` from the two.
-#
-# **Hint.** Select rows by the names in `counts.columns`.
-#
-# **What you should see.** The `Assay` is accepted, and S2 is labelled ctrl
-# again.
-
-# %%
-with exercise():
-    matched = sorted_table.loc[___]
-    rebuilt = Assay(counts, matched)
-    print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
-## SOLUTION (uncomment to check)
-# matched = sorted_table.loc[counts.columns]
-# rebuilt = Assay(counts, matched)
-# print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
-
-# %% [markdown]
-# **Explanation.** Indexing by names cannot be scrambled by sorting; indexing
-# by position can. The class makes the check impossible to forget.
-
-# %% [markdown]
-# ## Problem 2: What the pseudocount does to zeros
-#
-# **Your task.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
-# $c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
-#
-# **What you should see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
-# about 6.7: a single read looks like a 100-fold change.
-
-# %%
-with exercise():
-    small_counts = np.array([0, 1, 2, 10, 100])
-    table = pd.DataFrame({"count": small_counts,
-                          "c = 1": log2_pseudocount(small_counts, 1),
-                          "c = 0.01": log2_pseudocount(small_counts, ___)})
-    course.show_table(table)
-    print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
-          round(table["c = 0.01"][1] - table["c = 0.01"][___], 2))
-## SOLUTION (uncomment to check)
-# small_counts = np.array([0, 1, 2, 10, 100])
-# table = pd.DataFrame({"count": small_counts,
-#                       "c = 1": log2_pseudocount(small_counts, 1),
-#                       "c = 0.01": log2_pseudocount(small_counts, 0.01)})
-# course.show_table(table)
-# print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
-#       round(table["c = 0.01"][1] - table["c = 0.01"][0], 2))
-
-# %% [markdown]
-# **Explanation.** With a tiny pseudocount, zeros become extreme
-# [outliers](../../../glossary.md#outlier) on the log scale and dominate
-# distances and [PCA](../../../glossary.md#principal-component-analysis)
-# (Topic 17). Report $c$, and check that conclusions survive changing it.
 
 # %% [markdown]
 # ## What to take away

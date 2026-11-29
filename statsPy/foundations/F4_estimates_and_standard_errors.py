@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 4: Estimates, standard errors, and the central limit theorem
 #
@@ -68,7 +67,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import distributions, plots, simulate   # course library (Section 1)
 
 course.setup("F4_estimates_and_standard_errors")
@@ -175,7 +173,6 @@ class Uniform(Distribution):
 
     def variance(self):
         return (self.high - self.low) ** 2 / 12
-
 
 class Exponential(Distribution):
     """Waiting times between independent events at `rate` per unit time."""
@@ -318,7 +315,7 @@ course.show(fig, "sampling_distribution")
 #
 # $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mathrm{SE}}(\bar y) = \frac{s}{\sqrt n}$$
 #
-# where $y_i$ are the $n$ observations and $\bar y$ their mean (Problem 1
+# where $y_i$ are the $n$ observations and $\bar y$ their mean (Example 1
 # explains the $n - 1$). A 95% [confidence interval](../../../glossary.md#confidence-interval) (F5) reaches about
 # $t_{0.975,\,n-1} \times \widehat{\mathrm{SE}}$ either side of the mean, where
 # $t_{0.975,\,n-1}$ is the t cut-off of F3 (2.26 for $n = 10$).
@@ -461,7 +458,7 @@ course.show(fig, "se_estimates")
 # without repeating anything. The variation *within* one sample tells you how
 # much the estimate would vary *between* samples. This works because the
 # variances of independent values add (F2). If the values are not
-# independent, $s/\sqrt n$ estimates the wrong thing (Problem 2).
+# independent, $s/\sqrt n$ estimates the wrong thing (Example 2).
 
 # %% [markdown]
 # ## 6. The central limit theorem
@@ -497,7 +494,6 @@ def skewness_of_averages(distribution, k, rng, n_experiments=30_000):
     """Skewness of the means of k draws, over n_experiments experiments."""
     averages = np.mean(many_samples(distribution, k, n_experiments, rng), axis=1)
     return skewness(averages)
-
 
 sources = {"uniform (flat)": Uniform(0, 1),
            "exponential (skewed)": Exponential(1),
@@ -570,103 +566,79 @@ course.show(fig, "se_cost")
 # F5 turns the SE into the two tools every paper uses: the confidence
 # interval and the [p-value](../../../glossary.md#p-value).
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Why divide by $n - 1$?
+# ### Example 1: Why divide by $n - 1$?
 #
 # The sample variance divides by $n - 1$, not $n$. The reason: the distances
 # are measured from $\bar y$, which is computed from the same data and so sits
 # closer to the data than the true $\mu$ does.
 #
-# **Your task.** For each $n$, simulate 100,000 samples from
+# **Goal.** For each $n$, simulate 100,000 samples from
 # $\mathcal{N}(20, 4^2)$ (true variance 16) and average the variance computed
 # both ways.
 #
 # **Hints.** `np.var(matrix, axis=1, ddof=0)` divides by $n$; `ddof=1`
 # divides by $n - 1$.
-#
-# **What you should see.** Dividing by $n$ is too small by the factor
-# $(n-1)/n$ (8 instead of 16 at $n = 2$); dividing by $n - 1$ is right at every
-# $n$.
 
 # %%
-with exercise():
-    rows = []
-    for n in [2, 3, 5, 10, 50]:
-        matrix = many_samples(population, n, 100_000, rng)
-        rows.append({"n": n,
-                     "divide by n": np.mean(np.var(matrix, axis=1, ddof=___)),
-                     "divide by n - 1": np.mean(np.var(matrix, axis=1, ddof=___)),
-                     "truth": 16.0})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for n in [2, 3, 5, 10, 50]:
-#     matrix = many_samples(population, n, 100_000, rng)
-#     rows.append({"n": n,
-#                  "divide by n": np.mean(np.var(matrix, axis=1, ddof=0)),
-#                  "divide by n - 1": np.mean(np.var(matrix, axis=1, ddof=1)),
-#                  "truth": 16.0})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for n in [2, 3, 5, 10, 50]:
+    matrix = many_samples(population, n, 100_000, rng)
+    rows.append({"n": n,
+                 "divide by n": np.mean(np.var(matrix, axis=1, ddof=0)),
+                 "divide by n - 1": np.mean(np.var(matrix, axis=1, ddof=1)),
+                 "truth": 16.0})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** Measuring distances from $\bar y$ uses up one piece of
+# **What you see.** Dividing by $n$ is too small by the factor
+# $(n-1)/n$ (8 instead of 16 at $n = 2$); dividing by $n - 1$ is right at every
+# $n$.
+#
+# **Why.** Measuring distances from $\bar y$ uses up one piece of
 # information (one [degree of freedom](../../../glossary.md#degrees-of-freedom)),
 # so the sum of squares is on average $(n - 1)\sigma^2$, not $n\sigma^2$. The
 # bias matters most in exactly the small samples biology uses.
 
 # %% [markdown]
-# ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
+# ### Example 2: Does $s/\sqrt{n}$ survive correlated observations?
 #
 # Section 5 relied on independence. The library's `simulate.clustered_sample`
 # (F2) makes data without it.
 #
-# **Your task.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
+# **Goal.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
 # [intraclass correlation](../../../glossary.md#intraclass-correlation)
 # $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with eq.
 # (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 #
 # **Hints.** With total variance 1, the between-unit SD is $\sqrt\rho$ and
 # the within-unit SD is $\sqrt{1 - \rho}$.
-#
-# **What you should see.** At $\rho = 0$ all three agree; at $\rho = 0.6$ the
-# naive value is about 2.5 times too small.
 
 # %%
-with exercise():
-    rows = []
-    for rho in [0.0, 0.1, 0.3, 0.6]:
-        means = np.zeros(4000)
-        naive = np.zeros(4000)
-        for r in range(4000):
-            values, _ = simulate.clustered_sample(5, 10, np.sqrt(rho), np.sqrt(___), rng)
-            means[r] = np.mean(values)
-            naive[r] = np.std(values, ddof=1) / np.sqrt(50)
-        rows.append({"rho": rho, "true SE": np.std(means), "s/sqrt(50)": np.mean(naive),
-                     "eq. (0.33)": np.sqrt((1 + (10 - 1) * ___) / 50)})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for rho in [0.0, 0.1, 0.3, 0.6]:
-#     means = np.zeros(4000)
-#     naive = np.zeros(4000)
-#     for r in range(4000):
-#         values, _ = simulate.clustered_sample(5, 10, np.sqrt(rho), np.sqrt(1 - rho), rng)
-#         means[r] = np.mean(values)
-#         naive[r] = np.std(values, ddof=1) / np.sqrt(50)
-#     rows.append({"rho": rho, "true SE": np.std(means), "s/sqrt(50)": np.mean(naive),
-#                  "eq. (0.33)": np.sqrt((1 + (10 - 1) * rho) / 50)})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for rho in [0.0, 0.1, 0.3, 0.6]:
+    means = np.zeros(4000)
+    naive = np.zeros(4000)
+    for r in range(4000):
+        values, _ = simulate.clustered_sample(5, 10, np.sqrt(rho), np.sqrt(1 - rho), rng)
+        means[r] = np.mean(values)
+        naive[r] = np.std(values, ddof=1) / np.sqrt(50)
+    rows.append({"rho": rho, "true SE": np.std(means), "s/sqrt(50)": np.mean(naive),
+                 "eq. (0.33)": np.sqrt((1 + (10 - 1) * rho) / 50)})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
+# **What you see.** At $\rho = 0$ all three agree; at $\rho = 0.6$ the
+# naive value is about 2.5 times too small.
+#
+# **Why.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
 # the data carry far less information. Eq. (0.33) gets it right because it
 # includes the [design effect](../../../glossary.md#design-effect)
 # $1 + (m - 1)\rho$.
 
 # %% [markdown]
-# ## Problem 3: A standard error with no formula: the bootstrap
+# ### Example 3: A standard error with no formula: the bootstrap
 #
 # $s/\sqrt n$ is the SE of a *mean*. The [median](../../../glossary.md#median)
 # has no simple formula. The **bootstrap** estimates any SE by resampling
@@ -708,40 +680,27 @@ plots.hist_with_lines(ax, data, bins=20, color=plots.PALETTE["purple"],
 course.show(fig, "bootstrap_data")
 
 # %% [markdown]
-# **Your task.** Apply `bootstrap_se` to the mean and the median, and compare
+# **Goal.** Apply `bootstrap_se` to the mean and the median, and compare
 # with the true SEs (from repeating the whole experiment, which only a
 # simulation can do).
-#
-# **Hint.** Pass the function itself: `bootstrap_se(data, np.median, rng)`.
-#
-# **What you should see.** For the mean, the bootstrap SE is close to
-# $s/\sqrt{60}$ and to the truth; for the median, the bootstrap is close to the
-# truth although no formula exists.
 
 # %%
-with exercise():
-    repeats = many_samples(skewed_population, 60, 4000, rng)
-    truth_mean = np.std(np.mean(repeats, axis=1))
-    truth_median = np.std(np.median(repeats, axis=1))
-    course.show_table(pd.DataFrame({
-        "statistic": ["mean", "median"],
-        "formula SE": [np.std(data, ddof=1) / np.sqrt(60), np.nan],
-        "bootstrap SE": [bootstrap_se(data, np.mean, rng), bootstrap_se(data, ___, rng)],
-        "true SE": [truth_mean, ___],
-    }))
-## SOLUTION (uncomment to check)
-# repeats = many_samples(skewed_population, 60, 4000, rng)
-# truth_mean = np.std(np.mean(repeats, axis=1))
-# truth_median = np.std(np.median(repeats, axis=1))
-# course.show_table(pd.DataFrame({
-#     "statistic": ["mean", "median"],
-#     "formula SE": [np.std(data, ddof=1) / np.sqrt(60), np.nan],
-#     "bootstrap SE": [bootstrap_se(data, np.mean, rng), bootstrap_se(data, np.median, rng)],
-#     "true SE": [truth_mean, truth_median],
-# }))
+repeats = many_samples(skewed_population, 60, 4000, rng)
+truth_mean = np.std(np.mean(repeats, axis=1))
+truth_median = np.std(np.median(repeats, axis=1))
+course.show_table(pd.DataFrame({
+    "statistic": ["mean", "median"],
+    "formula SE": [np.std(data, ddof=1) / np.sqrt(60), np.nan],
+    "bootstrap SE": [bootstrap_se(data, np.mean, rng), bootstrap_se(data, np.median, rng)],
+    "true SE": [truth_mean, truth_median],
+}))
 
 # %% [markdown]
-# **Explanation.** Resampling the data mimics drawing new samples from the
+# **What you see.** For the mean, the bootstrap SE is close to
+# $s/\sqrt{60}$ and to the truth; for the median, the bootstrap is close to the
+# truth although no formula exists.
+#
+# **Why.** Resampling the data mimics drawing new samples from the
 # population, because the sample is our best picture of the population. It
 # works for any statistic, but it inherits every flaw of the sample: resample
 # the **independent units** ([donors](../../../glossary.md#donor), not

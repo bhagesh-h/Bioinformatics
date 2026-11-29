@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 12: ANOVA, factorial designs, and contrasts
 #
@@ -70,7 +69,6 @@ import statsmodels.formula.api as smf                     # statsmodels: referen
 from statsmodels.stats.anova import anova_lm              # statsmodels: reference ANOVA tables
 from statsmodels.stats.multicomp import pairwise_tukeyhsd  # statsmodels: reference Tukey intervals
 import course                                             # course helpers: course.show(), course.check()
-from course import ___, exercise                          # the blank and the problem wrapper
 from biostat import plots, models, estimation, describe   # course library
 
 course.setup("12_anova_and_contrasts")
@@ -217,6 +215,23 @@ course.show(fig, "anova")
 # $\eta^2 = 0.37$).
 
 # %% [markdown]
+# ### Example 1: F equals t squared
+#
+# **Goal.** With only the control and high groups, check that the
+# ANOVA $F$ from `one_way_anova` equals the square of the pooled t statistic.
+
+# %%
+keep = (dose == "control") | (dose == "high")
+t = stats.ttest_ind(response[dose == "high"], response[dose == "control"]).statistic
+print(f"t^2 = {t ** 2:.4f};  F = {one_way_anova(response[keep], dose[keep])['F']:.4f}")
+
+# %% [markdown]
+# **What you see.** $t^2$ and $F$ equal to every printed decimal.
+#
+# **Why.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
+# same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq. (B.6)).
+
+# %% [markdown]
 # ## 3. One precise question: contrasts
 #
 # A significant $F$ says *some* means differ, not which or how. A
@@ -304,6 +319,45 @@ print("identical fitted values:", np.allclose(fits["treatment"].fitted, fits["su
 # reported coefficient.
 
 # %% [markdown]
+# ### Example 2: A contrast of your own
+#
+# **Goal.** Test "mid and high together against control and low
+# together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
+# cell-means model.
+
+# %%
+result = model_contrast(means_model, [-0.5, -0.5, 0.5, 0.5])
+print(f"L = {result['estimate']:.3f}, SE = {result['SE']:.3f}, p = {result['p']:.4f}, {result['interval']}")
+
+# %% [markdown]
+# **What you see.** A positive estimate between 1 and 2 with a
+# small p-value.
+#
+# **Why.** The weights add up to 0, so the contrast compares groups
+# rather than measuring a level, and they define exactly one question. Its
+# SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
+
+# %% [markdown]
+# ### Example 3: Which coding answers which question?
+#
+# **Goal.** From the sum-coded fit (`fits["sum"]`), recover the high
+# dose's deviation from the grand mean. Sum coding leaves out the last level,
+# whose deviation is minus the sum of the others.
+
+# %%
+high_effect = -np.sum(fits["sum"].coef[1:])
+print(f"from the sum coding: {high_effect:.3f}; from the means: {means_model.coef[3] - np.mean(means_model.coef):.3f}")
+
+# %% [markdown]
+# **What you see.** The same number as the high group's mean minus
+# the average of the four group means.
+#
+# **Why.** Sum coding forces the four deviations to add up to 0, so
+# the one it does not report is fixed by the other three. Under sum coding a
+# "main effect" is a deviation from the average of the groups, not a
+# difference from control.
+
+# %% [markdown]
 # ## 4. Two factors: factorial designs and interaction
 #
 # A knockout study crosses two factors: genotype (wild type, knockout) and
@@ -379,7 +433,6 @@ def residual_ss(columns):
     """RSS of a LinearModel with an intercept and the given columns."""
     X_fit = np.column_stack([np.ones(len(columns[0]))] + list(columns))
     return models.LinearModel(X_fit, y_unbalanced, ["c"] * X_fit.shape[1]).rss
-
 
 knockout_u = np.r_[np.zeros(20), np.ones(20)]
 drug_u = np.r_[(rng.random(20) < 0.2), (rng.random(20) < 0.8)].astype(float)    # knockouts mostly treated
@@ -513,78 +566,6 @@ course.show(fig, "estimation_plot")
 # directly: the low dose's difference from control is small and its interval
 # covers 0, while the mid and high doses are clearly higher, by about 1.5
 # units, with almost the whole bootstrap distribution above 0.
-
-# %% [markdown]
-# ## Problems
-
-# %% [markdown]
-# ## Problem 1: A contrast of your own
-#
-# **Your task.** Test "mid and high together against control and low
-# together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
-# cell-means model.
-#
-# **What you should see.** A positive estimate between 1 and 2 with a
-# small p-value.
-
-# %%
-with exercise():
-    result = model_contrast(means_model, [-0.5, -0.5, ___, 0.5])
-    print(f"L = {result['estimate']:.3f}, SE = {result['SE']:.3f}, p = {result['p']:.4f}, {result['interval']}")
-## SOLUTION (uncomment to check)
-# result = model_contrast(means_model, [-0.5, -0.5, 0.5, 0.5])
-# print(f"L = {result['estimate']:.3f}, SE = {result['SE']:.3f}, p = {result['p']:.4f}, {result['interval']}")
-
-# %% [markdown]
-# **Explanation.** The weights add up to 0, so the contrast compares groups
-# rather than measuring a level, and they define exactly one question. Its
-# SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
-
-# %% [markdown]
-# ## Problem 2: F equals t squared
-#
-# **Your task.** With only the control and high groups, check that the
-# ANOVA $F$ from `one_way_anova` equals the square of the pooled t statistic.
-#
-# **What you should see.** $t^2$ and $F$ equal to every printed decimal.
-
-# %%
-with exercise():
-    keep = (dose == "control") | (dose == ___)
-    t = stats.ttest_ind(response[dose == "high"], response[dose == "control"]).statistic
-    print(f"t^2 = {t ** 2:.4f};  F = {one_way_anova(response[keep], dose[___])['F']:.4f}")
-## SOLUTION (uncomment to check)
-# keep = (dose == "control") | (dose == "high")
-# t = stats.ttest_ind(response[dose == "high"], response[dose == "control"]).statistic
-# print(f"t^2 = {t ** 2:.4f};  F = {one_way_anova(response[keep], dose[keep])['F']:.4f}")
-
-# %% [markdown]
-# **Explanation.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
-# same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq. (B.6)).
-
-# %% [markdown]
-# ## Problem 3: Which coding answers which question?
-#
-# **Your task.** From the sum-coded fit (`fits["sum"]`), recover the high
-# dose's deviation from the grand mean. Sum coding leaves out the last level,
-# whose deviation is minus the sum of the others.
-#
-# **What you should see.** The same number as the high group's mean minus
-# the average of the four group means.
-
-# %%
-with exercise():
-    high_effect = -np.sum(fits["sum"].coef[___:])
-    print(f"from the sum coding: {high_effect:.3f}; from the means: {means_model.coef[3] - np.mean(___):.3f}")
-## SOLUTION (uncomment to check)
-# high_effect = -np.sum(fits["sum"].coef[1:])
-# print(f"from the sum coding: {high_effect:.3f}; from the means: {means_model.coef[3] - np.mean(means_model.coef):.3f}")
-
-# %% [markdown]
-# **Explanation.** Sum coding forces the four deviations to add up to 0, so
-# the one it does not report is fixed by the other three. Under sum coding a
-# "main effect" is a deviation from the average of the groups, not a
-# difference from control.
 
 # %% [markdown]
 # ## What to take away

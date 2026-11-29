@@ -17,15 +17,9 @@
 #                                                       the chunk in a notebook,
 #                                                       always saved as a PNG file
 #   course$show_table(df)                               print a table, rounded
-#   course$check(my_answer, 42)                         check a problem answer
+#   course$check(by_hand, from_library)                 do two results agree?
 #   course$library("plots")                             load part of the course
 #                                                       library (Foundations 4)
-#
-# Two names are made on their own, because the problems use them bare:
-#
-#   .___          a blank for you to fill in (dot, three underscores)
-#   exercise({})  wraps a problem: if a .___ is still there you get a short
-#                 reminder instead of an error that stops the notebook
 #
 # Functions from R's own packages are written with the package name in front,
 # stats::sd(x), graphics::hist(x), so you can always tell where they live.
@@ -95,8 +89,9 @@ course$show_table <- function(df, digits = 3) {
   invisible(df)
 }
 
-# Print whether `got` matches `want` (numbers within tol, else equality).
-course$check <- function(got, want, tol = 1e-6, what = "your answer") {
+# Print whether `got` agrees with `want` (numbers within tol, else equality):
+# confirms that a value computed by hand matches the library or a known answer.
+course$check <- function(got, want, tol = 1e-6, what = "the result") {
   ok <- if (is.numeric(got) && is.numeric(want)) {
     isTRUE(all(abs(got - want) <= tol))
   } else {
@@ -104,9 +99,9 @@ course$check <- function(got, want, tol = 1e-6, what = "your answer") {
   }
   shown <- paste(format(got), collapse = ", ")
   if (ok) {
-    cat(sprintf("  Correct: %s = %s\n", what, shown))
+    cat(sprintf("  Agrees: %s = %s\n", what, shown))
   } else {
-    cat(sprintf("  Not quite: %s = %s, expected %s\n", what, shown,
+    cat(sprintf("  Differs: %s = %s, expected %s\n", what, shown,
                 paste(format(want), collapse = ", ")))
   }
   invisible(ok)
@@ -130,21 +125,6 @@ course$library <- function(name) {
   }
   sys.source(file, envir = env)
   env
-}
-
-# ---------------------------------------------------------------------------
-# Fill-in-the-blank machinery
-# ---------------------------------------------------------------------------
-# In R a name cannot start with "_", so the blank is written .___ (dot first).
-.___ <- structure(list(), class = "course_blank")
-
-exercise <- function(code) {
-  expr <- substitute(code)
-  if (".___" %in% all.names(expr)) {
-    cat("  Not yet: replace every .___ in this chunk, then run it again.\n")
-    return(invisible(NULL))
-  }
-  eval(expr, parent.frame())      # filled in: run it where the chunk lives
 }
 
 # TRANSITION: the names the not-yet-rewritten modules still use. Remove once

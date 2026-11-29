@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 19: Batch effects and unwanted variation
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.ipynb) (reading order), or the applied modules from 20.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -36,12 +37,14 @@
 # and when a confounded design cannot be rescued (Module 01), and prepares the
 # applied modules, where batch is everywhere.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -92,6 +95,8 @@ show(fig, "pca_before")
 # is invisible. Always look at this plot, coloured by every [covariate](../../../glossary.md#covariate), before
 # any test.
 #
+
+# %% [markdown]
 # ## 2. Identifiability
 #
 # With condition column $\mathbf A$ and batch columns $\mathbf B$, the design is
@@ -114,6 +119,7 @@ for name, cnd in [("balanced", cond), ("confounded", (batch >= 1).astype(int))]:
 # and 3 all treated the condition equals their sum): nothing can recover the
 # condition effect. Design balanced experiments.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws which batch each condition's samples fall
 # into, for the balanced and the fully confounded design. **Output:** a two-
@@ -136,6 +142,26 @@ show(fig, "ident_designs")
 # design each batch holds only one condition: the empty cells are exactly why
 # the rank drops.
 #
+
+# %% [markdown]
+# ### Example 1: How much does partial confounding cost?
+#
+# **Goal.** With condition regressed on batch giving $R^2 = 0.8$, compute the
+# [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
+
+# %%
+R2 = 0.8
+vif = 1 / (1 - R2)
+print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(vif):.2f}x")
+
+# %% [markdown]
+# **What you see.** VIF 5, SE 2.24 times larger.
+#
+# **Why.** Partial confounding is recoverable but expensive; full
+# confounding ($R^2 = 1$) is not recoverable at all.
+#
+
+# %% [markdown]
 # ## 3. A ComBat-style correction, and why the design must go in
 #
 # The correction (eq. (19.2)) standardises each batch, *after* removing the
@@ -182,6 +208,8 @@ show(fig, "pca_after")
 # biology along with the batch, shrinking the effect. And even a good correction
 # understates uncertainty: prefer adjusting in the model for testing.
 #
+
+# %% [markdown]
 # ## 4. Adjusting in the model, and surrogate variables
 #
 # Include batch as a covariate (eq. (19.4)); if batch is unrecorded, estimate it
@@ -221,50 +249,26 @@ show(fig, "surrogate")
 # unknown) restores [power](../../../glossary.md#power). The first surrogate variable separates the three
 # batches without being told.
 #
-# # Problems
-#
-# ## Problem 1: How much does partial confounding cost?
-#
-# **Your task.** With condition regressed on batch giving $R^2 = 0.8$, compute the
-# [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
-#
-# **What you should see.** VIF 5, SE 2.24 times larger.
-
-# %%
-with exercise():
-    R2 = 0.8
-    vif = 1 / (1 - ___)
-    print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(___):.2f}x")
-## SOLUTION (uncomment to check)
-# R2 = 0.8
-# vif = 1 / (1 - R2)
-# print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(vif):.2f}x")
 
 # %% [markdown]
-# **Explanation.** Partial confounding is recoverable but expensive; full
-# confounding ($R^2 = 1$) is not recoverable at all.
+# ### Example 2: Correlate the surrogate variable with batch
 #
-# ## Problem 2: Correlate the surrogate variable with batch
-#
-# **Your task.** Compute the $R^2$ of the first surrogate variable on batch
+# **Goal.** Compute the $R^2$ of the first surrogate variable on batch
 # (one-way [ANOVA](../../../glossary.md#anova): [variance](../../../glossary.md#variance) of the batch means of SV1 over the variance of SV1).
-#
-# **What you should see.** Close to 1.
 
 # %%
-with exercise():
-    sv1 = sv[:, 0]
-    means_b = np.array([sv1[batch == b_].mean() for b_ in range(nb)])[batch]
-    print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(___):.3f}")
-## SOLUTION (uncomment to check)
-# sv1 = sv[:, 0]
-# means_b = np.array([sv1[batch == b_].mean() for b_ in range(nb)])[batch]
-# print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(sv1):.3f}")
+sv1 = sv[:, 0]
+means_b = np.array([sv1[batch == b_].mean() for b_ in range(nb)])[batch]
+print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(sv1):.3f}")
 
 # %% [markdown]
-# **Explanation.** SVA recovers batch structure from the data; validate it
+# **What you see.** Close to 1.
+#
+# **Why.** SVA recovers batch structure from the data; validate it
 # against any recorded technical metadata before trusting it.
 #
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Diagnose first: PCA coloured by every covariate.

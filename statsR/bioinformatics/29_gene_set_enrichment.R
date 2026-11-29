@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -23,6 +24,7 @@
 #' they are not independent evidence. Tests that assume [independence](../../../glossary.md#independence-of-observations) find
 #' "enriched" pathways in pure noise.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -37,11 +39,12 @@
 #' list; enrichment asks which pathways it points to. The key statistical issue
 #' is the design effect of Module 01 again, now among correlated genes.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -87,6 +90,22 @@ show_plot("set_correlation", function() {
 #' the others are near 0. Correlation is estimated within one group so that the
 #' real shift in sets 1-2 does not inflate it.
 #'
+
+#' ### Example 1: Redundant sets
+#'
+#' **Goal.** Two significant pathways have 50 and 40 genes and share 30.
+#' Compute their Jaccard overlap $|A\cap B|/|A\cup B|$.
+
+#+ example_1
+a3 <- 50; b3 <- 40; both <- 30
+cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - both)))
+
+#' **What you see.** 0.50: largely the same finding, reported twice.
+#'
+#' **Why.** Report leading-edge genes and collapse overlapping sets;
+#' pathway names are not independent discoveries.
+#'
+
 #' ## 2. Over-representation analysis and the universe
 #'
 #' With $N$ genes in the universe, $K$ in the set, $n$ in the significant list
@@ -118,6 +137,23 @@ show_plot("ora_universe", function() {
 #' With a 20,000-gene universe every set with a few significant genes looks
 #' enriched, just from the arithmetic of (29.1).
 #'
+
+#' ### Example 2: A hypergeometric p-value
+#'
+#' **Goal.** $N = 100$ genes, a set of $K = 10$, a list of $n = 20$, and
+#' an overlap of $k = 5$. Compute $p = \Pr(X \ge 5)$ (eq. (29.1)); what overlap
+#' is expected by chance?
+
+#+ example_2
+N1 <- 100; K1 <- 10; n1 <- 20; k1 <- 5
+cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K1, N1 - K1, n1, lower.tail = FALSE)))
+
+#' **What you see.** Expected 2; $p = 0.0255$.
+#'
+#' **Why.** "sf(k - 1)" / "lower.tail = FALSE at k - 1" gives
+#' $\Pr(X \ge k)$; forgetting the $-1$ gives $\Pr(X > k)$.
+#'
+
 #' ## 3. Correlation breaks the naive competitive test
 #'
 #' Two different nulls (eq. (29.2)-(29.3)):
@@ -162,6 +198,23 @@ show_plot("vif_correction", function() {
 #' mean varies much more than independence predicts. The VIF correction brings
 #' the rate back towards 5%; for independent sets both are fine.
 #'
+
+#' ### Example 3: How much does correlation inflate the set statistic?
+#'
+#' **Goal.** A set of $m = 100$ genes has mean inter-gene correlation
+#' 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../glossary.md#test-statistic).
+
+#+ example_3
+m2 <- 100; rho2 <- 0.05
+vif <- 1 + (m2 - 1) * rho2
+cat(sprintf("VIF = %.2f;  z inflated %.2fx\n", vif, sqrt(vif)))
+
+#' **What you see.** VIF 5.95; statistic inflated 2.44-fold.
+#'
+#' **Why.** A tiny average correlation matters because it multiplies
+#' $m - 1$: the same design effect as in Module 01.
+#'
+
 #' ## 4. The GSEA running-sum enrichment score
 #'
 #' Rank all genes by $t$. Walk down the list; step up at each set member (by
@@ -205,6 +258,7 @@ show_plot("gsea_running_sum", function() {
 #' permutation keeps gene-gene correlation, so it gives a self-contained test
 #' (29.2) that is valid for co-regulated sets.
 #'
+
 #' ## 5. Detectability bias
 #'
 #' **What this cell does.** Gives each gene a length; long genes have more
@@ -233,68 +287,7 @@ cat(sprintf("true change rate: longest-50 set %.2f, all genes %.2f\n", mean(true
 #' true change rate is the same as everyone else's. Tools such as `goseq`
 #' correct ORA for this.
 #'
-#' # Problems
-#'
-#' ## Problem 1: A hypergeometric p-value
-#'
-#' **Your task.** $N = 100$ genes, a set of $K = 10$, a list of $n = 20$, and
-#' an overlap of $k = 5$. Compute $p = \Pr(X \ge 5)$ (eq. (29.1)); what overlap
-#' is expected by chance?
-#'
-#' **What you should see.** Expected 2; $p = 0.0255$.
 
-#+ problem1
-exercise({
-  N1 <- 100; K1 <- 10; n1 <- 20; k1 <- 5
-  cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K1, N1 - K1, .___, lower.tail = FALSE)))
-})
-## SOLUTION (uncomment to check)
-# N1 <- 100; K1 <- 10; n1 <- 20; k1 <- 5
-# cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K1, N1 - K1, n1, lower.tail = FALSE)))
-
-#' **Explanation.** "sf(k - 1)" / "lower.tail = FALSE at k - 1" gives
-#' $\Pr(X \ge k)$; forgetting the $-1$ gives $\Pr(X > k)$.
-#'
-#' ## Problem 2: How much does correlation inflate the set statistic?
-#'
-#' **Your task.** A set of $m = 100$ genes has mean inter-gene correlation
-#' 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../glossary.md#test-statistic).
-#'
-#' **What you should see.** VIF 5.95; statistic inflated 2.44-fold.
-
-#+ problem2
-exercise({
-  m2 <- 100; rho2 <- 0.05
-  vif <- 1 + (m2 - 1) * .___
-  cat(sprintf("VIF = %.2f;  z inflated %.2fx\n", vif, sqrt(vif)))
-})
-## SOLUTION (uncomment to check)
-# m2 <- 100; rho2 <- 0.05
-# vif <- 1 + (m2 - 1) * rho2
-# cat(sprintf("VIF = %.2f;  z inflated %.2fx\n", vif, sqrt(vif)))
-
-#' **Explanation.** A tiny average correlation matters because it multiplies
-#' $m - 1$: the same design effect as in Module 01.
-#'
-#' ## Problem 3: Redundant sets
-#'
-#' **Your task.** Two significant pathways have 50 and 40 genes and share 30.
-#' Compute their Jaccard overlap $|A\cap B|/|A\cup B|$.
-#'
-#' **What you should see.** 0.50: largely the same finding, reported twice.
-
-#+ problem3
-exercise({
-  a3 <- 50; b3 <- 40; both <- 30
-  cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - .___)))
-})
-## SOLUTION (uncomment to check)
-# a3 <- 50; b3 <- 40; both <- 30
-# cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - both)))
-
-#' **Explanation.** Report leading-edge genes and collapse overlapping sets;
-#' pathway names are not independent discoveries.
-#'
 #' ## What to take away
 #'
 #' 1. The universe for ORA is the tested, detectable genes.

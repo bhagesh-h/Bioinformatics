@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 00: Setup, environment check, and house rules
 #
@@ -66,7 +65,6 @@ import pandas as pd                                # pandas: tables
 import matplotlib.pyplot as plt                    # matplotlib: figures
 from scipy import stats                            # scipy.stats: distributions and tests
 import course                                      # course helpers: course.show(), course.check()
-from course import ___, exercise                   # the blank and the problem wrapper
 from biostat import plots                          # course library
 
 results_folder = course.setup("00_setup_and_environment")
@@ -87,7 +85,6 @@ results_folder = course.setup("00_setup_and_environment")
 # %%
 # Saved in the course library as biostat/reproducibility.py
 from importlib.metadata import version, PackageNotFoundError
-
 
 def package_versions(packages):
     """A table with the installed version of each package ("MISSING" if absent)."""
@@ -224,11 +221,9 @@ from biostat import (distributions, estimation, models, probability,   # every l
 rng = np.random.default_rng(7)
 checks = []
 
-
 def record(name, passed):
     """Add one row to the smoke-test table."""
     checks.append({"check": name, "status": "PASS" if passed else "FAIL"})
-
 
 x = rng.normal(0, 1, 30)
 y = rng.normal(0.5, 1.5, 30)
@@ -288,10 +283,9 @@ else:
 # goes back to the start of any study: deciding exactly what you want to
 # estimate, before collecting a single number.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Does the seed really fix the answer?
+# ### Example 1: Does the seed really fix the answer?
 #
 # A simulation result depends on the seed only through noise. Here is the
 # mean of 1,000 standard-normal draws for one seed:
@@ -300,39 +294,26 @@ else:
 print(f"seed 1: mean = {np.mean(np.random.default_rng(1).normal(0, 1, 1000)):+.4f}")
 
 # %% [markdown]
-# **Your task.** Compute the same mean for seeds 1 to 20, confirm that seed 1
+# **Goal.** Compute the same mean for seeds 1 to 20, confirm that seed 1
 # gives the value above, and plot the 20 means.
-#
-# **Hint.** Make a new generator inside the loop: `np.random.default_rng(seed)`.
-#
-# **What you should see.** Seed 1 reproduces the value exactly; the 20 means
-# scatter around 0 with SD about $1/\sqrt{1000} = 0.03$. The *conclusion* ("the
-# mean is about 0") does not depend on the seed.
 
 # %%
-with exercise():
-    means = [np.mean(np.random.default_rng(___).normal(0, 1, 1000)) for seed in range(1, 21)]
-    print(f"seed 1 again: {means[0]:+.4f};  SD of the 20 means: {np.std(means):.4f}")
-    fig, ax = plt.subplots(figsize=(6, 3))
-    ax.plot(range(1, 21), means, "o", color=plots.PALETTE["blue"])
-    ax.axhline(0, color="black")
-    ax.set_xlabel("seed")
-    ax.set_ylabel("mean of 1000 draws")
-    ax.set_title("Different seeds, same conclusion")
-    course.show(fig, "problem1_seeds")
-## SOLUTION (uncomment to check)
-# means = [np.mean(np.random.default_rng(seed).normal(0, 1, 1000)) for seed in range(1, 21)]
-# print(f"seed 1 again: {means[0]:+.4f};  SD of the 20 means: {np.std(means):.4f}")
-# fig, ax = plt.subplots(figsize=(6, 3))
-# ax.plot(range(1, 21), means, "o", color=plots.PALETTE["blue"])
-# ax.axhline(0, color="black")
-# ax.set_xlabel("seed")
-# ax.set_ylabel("mean of 1000 draws")
-# ax.set_title("Different seeds, same conclusion")
-# course.show(fig, "problem1_seeds")
+means = [np.mean(np.random.default_rng(seed).normal(0, 1, 1000)) for seed in range(1, 21)]
+print(f"seed 1 again: {means[0]:+.4f};  SD of the 20 means: {np.std(means):.4f}")
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.plot(range(1, 21), means, "o", color=plots.PALETTE["blue"])
+ax.axhline(0, color="black")
+ax.set_xlabel("seed")
+ax.set_ylabel("mean of 1000 draws")
+ax.set_title("Different seeds, same conclusion")
+course.show(fig, "problem1_seeds")
 
 # %% [markdown]
-# **Explanation.** A seed fixes the numbers, not the truth. If a conclusion
+# **What you see.** Seed 1 reproduces the value exactly; the 20 means
+# scatter around 0 with SD about $1/\sqrt{1000} = 0.03$. The *conclusion* ("the
+# mean is about 0") does not depend on the seed.
+#
+# **Why.** A seed fixes the numbers, not the truth. If a conclusion
 # changes when you change the seed, the simulation was too small: that is the
 # [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic 40.
 

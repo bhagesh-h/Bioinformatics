@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 37 Measurement error](37_measurement_error_and_regression.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' likely to be real, or tests are correlated, or features are selected in a
 #' regression, there are better tools.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -73,6 +75,7 @@ show_plot("p_by_covariate", function() {
 #' but the spike near 0 grows with expression: the low band carries almost no
 #' detectable signal and only adds to the multiple-testing burden.
 #'
+
 #' ## 2. Filtering and weighting
 #'
 #' **Weighted BH.** Give hypothesis $i$ a weight $w_i \ge 0$ with (eq. (36.1))
@@ -127,6 +130,25 @@ show_table(tab)
 #' and their FDP stays near or below 0.05. Weighting keeps the low-expression
 #' genes in play with a small weight instead of discarding them.
 #'
+
+#' ### Example 1: Normalise weights
+#'
+#' **Goal.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
+#' satisfy eq. (36.1) and compute the weighted p-values for
+#' $p = (0.01, 0.02, 0.03, 0.04)$.
+
+#+ example_1
+raw <- c(1, 2, 3, 4); p1 <- c(0.01, 0.02, 0.03, 0.04)
+w1 <- raw / mean(raw)
+cat("weights:", w1, " weighted p:", p1 / w1, "\n")
+
+#' **What you see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
+#' 0.025.
+#'
+#' **Why.** Dividing by the mean makes the average weight 1, so the
+#' weights redistribute the error budget without enlarging it.
+#'
+
 #' ## 3. The trap: weights that peek at the p-values
 #'
 #' **What this cell does.** On data with **no** real effects (1,000 genes, all
@@ -157,6 +179,7 @@ print(fdr)
 #' p-values under the null (mean expression, not [fold change](../../../glossary.md#fold-change-and-log-fold-change) or [variance](../../../glossary.md#variance)
 #' computed with the group labels).
 #'
+
 #' ## 4. Under dependence, the FDP is a lottery
 #'
 #' BH controls the *expected* FDP (the FDR) under [independence](../../../glossary.md#independence-of-observations) and positive
@@ -191,6 +214,7 @@ show_plot("fdp_dependence", function() {
 #' have a large one; the average still looks fine. An FDR guarantee is about the
 #' average over experiments, not about yours.
 #'
+
 #' ## 5. E-values and e-BH
 #'
 #' An **e-value** is a non-negative statistic whose mean under the null is at
@@ -232,6 +256,23 @@ show_plot("ebh", function() {
 #' e-values stay above the threshold curve; it finds fewer genes than BH here:
 #' the price of a guarantee that holds under any dependence.
 #'
+
+#' ### Example 2: The cost of converting a p-value to an e-value
+#'
+#' **Goal.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
+#' $p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
+
+#+ example_2
+p2 <- 0.001
+e2 <- 0.5 * p2^(-0.5)
+cat(sprintf("e = %.1f;  significant at 0.05: %s\n", e2, e2 >= 1 / 0.05))
+
+#' **What you see.** $e = 15.8$, below 20: not significant as an e-value.
+#'
+#' **Why.** Calibrated e-values are much more conservative than
+#' p-values; e-values built directly as likelihood ratios (section 5) lose less.
+#'
+
 #' ## 6. Knockoffs: FDR control for feature selection
 #'
 #' For regression-style selection, create a **knockoff** copy $\tilde X_j$ of
@@ -276,75 +317,25 @@ show_plot("knockoffs", function() {
 #' rerun gives a slightly different set; derandomised knockoffs combine many
 #' runs through e-values.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Normalise weights
-#'
-#' **Your task.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
-#' satisfy eq. (36.1) and compute the weighted p-values for
-#' $p = (0.01, 0.02, 0.03, 0.04)$.
-#'
-#' **What you should see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
-#' 0.025.
 
-#+ problem1
-exercise({
-  raw <- c(1, 2, 3, 4); p1 <- c(0.01, 0.02, 0.03, 0.04)
-  w1 <- raw / .___               # divide by the mean weight
-  cat("weights:", w1, " weighted p:", p1 / w1, "\n")
-})
-## SOLUTION (uncomment to check)
-# raw <- c(1, 2, 3, 4); p1 <- c(0.01, 0.02, 0.03, 0.04)
-# w1 <- raw / mean(raw)
-# cat("weights:", w1, " weighted p:", p1 / w1, "\n")
-
-#' **Explanation.** Dividing by the mean makes the average weight 1, so the
-#' weights redistribute the error budget without enlarging it.
+#' ### Example 3: The knockoff+ ratio
 #'
-#' ## Problem 2: The cost of converting a p-value to an e-value
-#'
-#' **Your task.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
-#' $p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
-#'
-#' **What you should see.** $e = 15.8$, below 20: not significant as an e-value.
-
-#+ problem2
-exercise({
-  p2 <- 0.001
-  e2 <- 0.5 * p2^(-.___)
-  cat(sprintf("e = %.1f;  significant at 0.05: %s\n", e2, e2 >= 1 / 0.05))
-})
-## SOLUTION (uncomment to check)
-# p2 <- 0.001
-# e2 <- 0.5 * p2^(-0.5)
-# cat(sprintf("e = %.1f;  significant at 0.05: %s\n", e2, e2 >= 1 / 0.05))
-
-#' **Explanation.** Calibrated e-values are much more conservative than
-#' p-values; e-values built directly as likelihood ratios (section 5) lose less.
-#'
-#' ## Problem 3: The knockoff+ ratio
-#'
-#' **Your task.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
+#' **Goal.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
 #' $W_j \le -t$. Compute the knockoff+ estimate of the FDP (eq. (36.6)); is it
 #' $\le 0.1$? What is the smallest number of selections that could ever pass
 #' at $\alpha = 0.1$?
+
+#+ example_3
+n_pos <- 12; n_neg <- 1; alpha <- 0.1
+ratio <- (1 + n_neg) / n_pos
+cat(sprintf("ratio = %.3f, accepted: %s;  minimum selections = %d\n", ratio, ratio <= alpha, ceiling(1 / alpha)))
+
+#' **What you see.** 0.167, not accepted; at least 10 selections.
 #'
-#' **What you should see.** 0.167, not accepted; at least 10 selections.
-
-#+ problem3
-exercise({
-  n_pos <- 12; n_neg <- 1; alpha <- 0.1
-  ratio <- (1 + .___) / n_pos
-  cat(sprintf("ratio = %.3f, accepted: %s;  minimum selections = %d\n", ratio, ratio <= alpha, ceiling(1 / alpha)))
-})
-## SOLUTION (uncomment to check)
-# n_pos <- 12; n_neg <- 1; alpha <- 0.1
-# ratio <- (1 + n_neg) / n_pos
-# cat(sprintf("ratio = %.3f, accepted: %s;  minimum selections = %d\n", ratio, ratio <= alpha, ceiling(1 / alpha)))
-
-#' **Explanation.** The "+1" makes knockoff+ valid but means it can never select
+#' **Why.** The "+1" makes knockoff+ valid but means it can never select
 #' fewer than $1/\alpha$ features: with few real signals it may select nothing.
 #'
+
 #' ## What to take away
 #'
 #' 1. Use a covariate that predicts [power](../../../glossary.md#power) but is independent of the null

@@ -24,7 +24,6 @@ def least_squares_line(x, y):
 # ---- built in 04_probability_and_sampling, section 5. Likelihood and Fisher information give the standard error ----
 from scipy import optimize
 
-
 def maximum_likelihood(log_likelihood, bounds, step=1e-4):
     """Maximise a one-parameter log-likelihood between `bounds`.
 
@@ -235,7 +234,6 @@ def tukey_intervals(values, groups, level=0.95):
 # ---- built in 13_generalized_linear_models, section 2. Fitting a GLM: a loop of weighted least squares ----
 from scipy import special
 
-
 FAMILIES = {
     "poisson": {"link": np.log,
                 "inverse": np.exp,
@@ -246,7 +244,6 @@ FAMILIES = {
                  "derivative": lambda mu: 1 / (mu * (1 - mu)),       # slope of the logit
                  "start": lambda y: (y + 0.5) / 2},
 }
-
 
 class GeneralizedLinearModel:
     """A GLM fitted by iteratively reweighted least squares (eqs. (13.3)-(13.5)).
@@ -318,3 +315,119 @@ class GeneralizedLinearModel:
         cutoff = stats.norm.ppf(1 - (1 - level) / 2)
         return [estimation.Interval(np.exp(b), np.exp(b - cutoff * s), np.exp(b + cutoff * s), level)
                 for b, s in zip(self.coef, self.se)]
+
+
+# ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
+def gaussian_loglik(rss, n):
+    """Maximised log-likelihood of a linear model with normal errors."""
+    return -n / 2 * (np.log(2 * np.pi * rss / n) + 1)
+
+def information_criteria(loglik, n_parameters, n):
+    """AIC, small-sample AICc and BIC (eqs. (48.1)-(48.2)); lower is better."""
+    k = n_parameters
+    aic = -2 * loglik + 2 * k
+    return {"AIC": aic, "AICc": aic + 2 * k * (k + 1) / (n - k - 1), "BIC": -2 * loglik + k * np.log(n)}
+
+def akaike_weights(aic):
+    """Relative support for each model in a set (eq. (48.3))."""
+    delta = np.asarray(aic) - np.min(aic)
+    weights = np.exp(-delta / 2)
+    return weights / weights.sum()
+
+def cross_validated_error(X, y, n_folds, rng):
+    """Mean squared prediction error of a least-squares fit, estimated by
+    n_folds-fold cross-validation (Module 31)."""
+    folds = np.array_split(rng.permutation(len(y)), n_folds)
+    errors = []
+    for held_out in folds:
+        train = np.setdiff1d(np.arange(len(y)), held_out)
+        coef = np.linalg.lstsq(X[train], y[train], rcond=None)[0]
+        errors.append(np.mean((y[held_out] - X[held_out] @ coef) ** 2))
+    return np.mean(errors)
+
+
+# ---- built in 48_model_selection_and_ordinal, section 4. Ordered outcomes: the proportional-odds model ----
+from scipy import optimize, special
+
+def numerical_hessian(function, point, step=1e-4):
+    """Matrix of second derivatives of `function` at `point`, by central differences."""
+    point = np.asarray(point, dtype=float)
+    k = len(point)
+    hessian = np.zeros((k, k))
+    for i in range(k):
+        for j in range(k):
+            shift_i = np.eye(k)[i] * step
+            shift_j = np.eye(k)[j] * step
+            hessian[i, j] = (function(point + shift_i + shift_j) - function(point + shift_i - shift_j)
+                             - function(point - shift_i + shift_j) + function(point - shift_i - shift_j)) / (4 * step ** 2)
+    return hessian
+
+def proportional_odds(X, y, n_levels):
+    """Proportional-odds (ordinal logistic) model, eq. (48.4), by maximum likelihood.
+
+    X         n x p predictors, without an intercept column
+    y         the outcome coded 0, 1, ..., n_levels - 1
+    Returns a dictionary: thresholds, beta, se (of beta), loglik and
+    probabilities(X_new), the probability of each level for new rows.
+    """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=int)
+    n_cuts = n_levels - 1
+
+    def level_probabilities(thresholds, beta, X_rows):
+        cumulative = special.expit(thresholds[None, :] - (X_rows @ beta)[:, None])     # P(Y <= j)
+        cumulative = np.column_stack([np.zeros(len(X_rows)), cumulative, np.ones(len(X_rows))])
+        return np.diff(cumulative, axis=1)
+
+    def negative_loglik(thresholds, beta):
+        probabilities = level_probabilities(thresholds, beta, X)[np.arange(len(y)), y]
+        return -np.sum(np.log(np.clip(probabilities, 1e-300, None)))
+
+    def unpack(free):                      # first threshold, then log gaps, then beta
+        thresholds = np.cumsum(np.concatenate([free[:1], np.exp(free[1:n_cuts])]))
+        return thresholds, free[n_cuts:]
+
+    shares = np.cumsum(np.bincount(y, minlength=n_levels))[:-1] / len(y)
+    start_thresholds = special.logit(shares)
+    start = np.concatenate([start_thresholds[:1], np.log(np.diff(start_thresholds)), np.zeros(X.shape[1])])
+    result = optimize.minimize(lambda free: negative_loglik(*unpack(free)), start, method="BFGS")
+    thresholds, beta = unpack(result.x)
+    natural = np.concatenate([thresholds, beta])
+    hessian = numerical_hessian(lambda v: negative_loglik(v[:n_cuts], v[n_cuts:]), natural)
+    se = np.sqrt(np.diag(np.linalg.inv(hessian)))
+    return {"thresholds": thresholds, "beta": beta, "se": se[n_cuts:], "loglik": -result.fun,
+            "probabilities": lambda X_new: level_probabilities(thresholds, beta, np.asarray(X_new, dtype=float))}
+
+
+# ---- built in 49_dose_response_and_qpcr, section 1. The dose-response curve ----
+def four_parameter_logistic(dose, bottom, top, log10_ec50, hill):
+    """The 4PL (Hill) dose-response curve, eq. (49.1)."""
+    return bottom + (top - bottom) / (1 + (dose / 10 ** log10_ec50) ** hill)
+
+def gauss_newton(curve, x, y, start, max_steps=100):
+    """Least-squares fit of y = curve(x, *parameters) by Gauss-Newton steps
+    (eq. (49.2)), with step halving if a step makes the fit worse.
+    Returns the parameters, their standard errors, the residual SD and the
+    path of the parameters."""
+    parameters = np.asarray(start, dtype=float)
+    path = [parameters]
+    rss = np.sum((y - curve(x, *parameters)) ** 2)
+    for _ in range(max_steps):
+        residuals = y - curve(x, *parameters)
+        jacobian = np.column_stack([
+            (curve(x, *(parameters + step)) - curve(x, *(parameters - step))) / (2 * 1e-6)
+            for step in np.eye(len(parameters)) * 1e-6])                # slope of the curve in each parameter
+        move = np.linalg.solve(jacobian.T @ jacobian, jacobian.T @ residuals)
+        size = 1.0
+        while np.sum((y - curve(x, *(parameters + size * move))) ** 2) > rss and size > 1e-4:
+            size /= 2                                                   # halve a step that overshoots
+        parameters = parameters + size * move
+        path.append(parameters)
+        new_rss = np.sum((y - curve(x, *parameters)) ** 2)
+        if abs(rss - new_rss) < 1e-12 * (1 + rss):
+            rss = new_rss
+            break
+        rss = new_rss
+    sigma = np.sqrt(rss / (len(y) - len(parameters)))
+    se = sigma * np.sqrt(np.diag(np.linalg.inv(jacobian.T @ jacobian)))
+    return {"parameters": parameters, "se": se, "sigma": sigma, "path": np.array(path)}

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 24 GWAS](24_gwas_association.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -23,6 +24,7 @@
 #' **The three decisions.** Which scale to model on (beta or M), what to do about
 #' cell composition, and whether to test single [CpGs](../../../glossary.md#cpg) or regions.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -38,11 +40,12 @@
 #' decided (Module 32). It also uses deconvolution (Applied 42) and region-
 #' level testing.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -87,6 +90,23 @@ show_plot("beta_vs_m", function() {
 #' linear model. On the M scale the spread is flat. **Model on M, report on
 #' beta.**
 #'
+
+#' ### Example 1: Report an M-value effect as a beta difference
+#'
+#' **Goal.** A CpG gains 1 unit on the M scale. Convert to beta at a
+#' baseline beta of 0.5 and of 0.9.
+
+#+ example_1
+for (b0 in c(0.5, 0.9)) { b1 <- to_beta(to_M(b0) + 1)
+  cat(sprintf("baseline %.1f: new beta %.3f (change %+.3f)\n", b0, b1, b1 - b0)) }
+
+#' **What you see.** From 0.5 to 0.667 (+0.167); from 0.9 to 0.947
+#' (+0.047).
+#'
+#' **Why.** The same M-scale effect is a bigger beta change near 0.5
+#' than near the bounds: report beta values at the actual baseline.
+#'
+
 #' ## 2. A whole-blood cohort where cell composition confounds
 #'
 #' **What this cell does.** Simulates 60 people (30 cases) whose blood is a mix
@@ -115,6 +135,7 @@ show_plot("composition", function() {
 #' differs between neutrophils and lymphocytes will also differ between cases
 #' and controls, whether or not the disease touches it directly.
 #'
+
 #' ## 3. Reference-based deconvolution
 #'
 #' With a reference matrix $\mathbf R$ of sorted-cell methylation (one column per
@@ -145,6 +166,7 @@ show_plot("deconvolution", function() {
 #' the right). With real data the reference comes from sorted cells (for
 #' example the FlowSorted packages).
 #'
+
 #' ## 4. Probe-wise tests, with and without the composition
 #'
 #' **What this cell does.** For every CpG fits $M \sim \text{case}$ and
@@ -176,6 +198,23 @@ show_table(counts)
 #' mediator), adjusting removes part of the effect you want; and composition may
 #' be the outcome of interest itself.
 #'
+
+#' ### Example 2: Probe-number bias in gene-set tests
+#'
+#' **Goal.** If each probe is "significant" at random with probability
+#' 0.05, compute the chance that a gene with $k = 1, 10, 40$ probes has at least
+#' one hit: $1 - 0.95^k$.
+
+#+ example_2
+for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3, 1 - 0.95^k3))
+
+#' **What you see.** 0.05, 0.40, 0.87.
+#'
+#' **Why.** Probe-rich genes are "hit" far more often by chance, so
+#' pathways full of them look enriched in every study; `missMethyl::gometh`
+#' corrects for this.
+#'
+
 #' ## 5. Bisulfite sequencing needs a beta-binomial
 #'
 #' Sequencing gives $y_{ij}$ methylated reads out of $N_{ij}$ at CpG $i$ in
@@ -226,6 +265,22 @@ show_plot("betabinomial", function() {
 #' differ. The beta-binomial holds close to 5%. (DSS, methylKit with
 #' [overdispersion](../../../glossary.md#overdispersion), and edgeR's methylation workflow all build this in.)
 #'
+
+#' ### Example 3: How much overdispersion?
+#'
+#' **Goal.** With $\rho = 0.05$, compute the beta-binomial variance
+#' inflation $1 + (N-1)\rho$ at coverage 2 and 200.
+
+#+ example_3
+rho2 <- 0.05
+for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (N2 - 1) * rho2))
+
+#' **What you see.** 1.05 and 10.95.
+#'
+#' **Why.** High-coverage CpGs are the most overdispersed relative to
+#' the binomial: deep sequencing cannot remove person-to-person variability.
+#'
+
 #' ## 6. Regions beat single positions
 #'
 #' Neighbouring CpGs are correlated and often change together. Combining
@@ -265,66 +320,7 @@ show_plot("regions", function() {
 #' true region. The permutation keeps the neighbour correlation intact, so the
 #' threshold is honest.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Report an M-value effect as a beta difference
-#'
-#' **Your task.** A CpG gains 1 unit on the M scale. Convert to beta at a
-#' baseline beta of 0.5 and of 0.9.
-#'
-#' **What you should see.** From 0.5 to 0.667 (+0.167); from 0.9 to 0.947
-#' (+0.047).
 
-#+ problem1
-exercise({
-  for (b0 in c(0.5, 0.9)) { b1 <- to_beta(to_M(b0) + .___)
-    cat(sprintf("baseline %.1f: new beta %.3f (change %+.3f)\n", b0, b1, b1 - b0)) }
-})
-## SOLUTION (uncomment to check)
-# for (b0 in c(0.5, 0.9)) { b1 <- to_beta(to_M(b0) + 1)
-#   cat(sprintf("baseline %.1f: new beta %.3f (change %+.3f)\n", b0, b1, b1 - b0)) }
-
-#' **Explanation.** The same M-scale effect is a bigger beta change near 0.5
-#' than near the bounds: report beta values at the actual baseline.
-#'
-#' ## Problem 2: How much overdispersion?
-#'
-#' **Your task.** With $\rho = 0.05$, compute the beta-binomial variance
-#' inflation $1 + (N-1)\rho$ at coverage 2 and 200.
-#'
-#' **What you should see.** 1.05 and 10.95.
-
-#+ problem2
-exercise({
-  rho2 <- 0.05
-  for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (N2 - 1) * .___))
-})
-## SOLUTION (uncomment to check)
-# rho2 <- 0.05
-# for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (N2 - 1) * rho2))
-
-#' **Explanation.** High-coverage CpGs are the most overdispersed relative to
-#' the binomial: deep sequencing cannot remove person-to-person variability.
-#'
-#' ## Problem 3: Probe-number bias in gene-set tests
-#'
-#' **Your task.** If each probe is "significant" at random with probability
-#' 0.05, compute the chance that a gene with $k = 1, 10, 40$ probes has at least
-#' one hit: $1 - 0.95^k$.
-#'
-#' **What you should see.** 0.05, 0.40, 0.87.
-
-#+ problem3
-exercise({
-  for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3, 1 - 0.95^.___))
-})
-## SOLUTION (uncomment to check)
-# for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3, 1 - 0.95^k3))
-
-#' **Explanation.** Probe-rich genes are "hit" far more often by chance, so
-#' pathways full of them look enriched in every study; `missMethyl::gometh`
-#' corrects for this.
-#'
 #' ## What to take away
 #'
 #' 1. Model on M-values, report on beta.

@@ -31,12 +31,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TRACKS = [("foundations", "Foundations: statistics from scratch"),
           ("core", "Core statistics"),
           ("bioinformatics", "Applied bioinformatics"),
-          ("exercises", "Integrative exercises")]
+          ("case_studies", "Case studies")]
 PY_IMAGE = "learn-stats-py:1.0"
 
 
 def sort_key(path):
-    """Course order: F1..F6, 00..51 (28a before 28b), E1..E4."""
+    """Course order: F1..F6, 00..51 (28a before 28b), C1..C4."""
     stem = path.name.split("_")[0]
     m = re.match(r"([A-Z]?)(\d+)([a-z]?)", stem)
     return (m.group(1), int(m.group(2)), m.group(3)) if m else (stem, 0, "")

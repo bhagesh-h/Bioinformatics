@@ -15,7 +15,6 @@ def variance_of_grand_mean(n_units, per_unit, sigma_between, sigma_within):
     """Eq. (1.5): variance of the mean of n_units x per_unit clustered values."""
     return sigma_between ** 2 / n_units + sigma_within ** 2 / (n_units * per_unit)
 
-
 def naive_variance_of_mean(n_units, per_unit, sigma_between, sigma_within):
     """What you get by pretending all n_units x per_unit values are independent."""
     return (sigma_between ** 2 + sigma_within ** 2) / (n_units * per_unit)
@@ -26,11 +25,9 @@ def intraclass_correlation(sigma_between, sigma_within):
     """Eq. (1.7): the share of the variance that lies between units."""
     return sigma_between ** 2 / (sigma_between ** 2 + sigma_within ** 2)
 
-
 def design_effect(per_unit, rho):
     """Eq. (1.8): how much clustering inflates the variance of a mean."""
     return 1 + (per_unit - 1) * rho
-
 
 def effective_sample_size(n_units, per_unit, rho):
     """Eq. (1.9): how many independent values n_units x per_unit measurements are worth."""
@@ -71,7 +68,6 @@ def power_two_groups(d, n, alpha=0.05):
     centre = d * np.sqrt(n / 2)
     return stats.nct.sf(critical, df, centre) + stats.nct.cdf(-critical, df, centre)
 
-
 def sample_size_two_groups(d, power=0.8, alpha=0.05):
     """The smallest n per group whose exact power (power_two_groups) reaches
     `power`; the normal formula (9.2) gives the starting point."""
@@ -98,7 +94,6 @@ def rnaseq_power(n_per_group, mean_count, dispersion, fold_change, alpha=0.05):
     z = stats.norm.ppf(1 - alpha / 2)
     shift = np.log(fold_change) / se
     return stats.norm.cdf(shift - z) + stats.norm.cdf(-shift - z)
-
 
 def rnaseq_sample_size(mean_count, dispersion, fold_change, power=0.8, alpha=0.05):
     """Replicates per group for the target power (eq. (9.9)), rounded up."""

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -28,11 +29,12 @@
 #' The guarantee is real but narrow: it is on average over cases, and only if
 #' new cases resemble the calibration cases.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -89,6 +91,42 @@ show_plot("split_conformal", function() {
 #' be right. But look where the red points are: nearly all at large $x$, where
 #' the noise is big. Hold that thought for section 3.
 #'
+
+#' ### Example 1: Which score is the threshold?
+#'
+#' **Goal.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
+#' $n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
+
+#+ example_1
+for (n_ in c(19, 8)) {
+  rank <- ceiling((n_ + 1) * (1 - 0.1))
+  cat(sprintf("n = %d: rank %d%s\n", n_, rank, if (rank > n_) "  -> exceeds n: infinite interval" else ""))
+}
+
+#' **What you see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
+#' exceeds $n$, so the interval must be infinite.
+#'
+#' **Why.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
+#' guarantee is impossible: no finite interval can promise it.
+#'
+
+#' ### Example 2: A conformal interval by hand
+#'
+#' **Goal.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
+#' 0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
+#' prediction $\hat f(x) = 5$.
+
+#+ example_2
+s2 <- c(0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8)
+q2 <- conformal_q(s2, 0.2)
+cat(sprintf("q = %.1f;  interval %.1f to %.1f\n", q2, 5 - q2, 5 + q2))
+
+#' **What you see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
+#'
+#' **Why.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
+#' 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
+#'
+
 #' ## 2. The finite-sample correction is not cosmetic
 #'
 #' **What this cell does.** For calibration sizes 10, 20, 50 and 100, repeats
@@ -118,6 +156,7 @@ show_plot("finite_sample", function() {
 #' at $n = 10$. The "+1" accounts for the new case being one more exchangeable
 #' draw.
 #'
+
 #' ## 3. The guarantee is marginal, not conditional
 #'
 #' Eq. (39.3) holds **on average over all new cases**. It says nothing about
@@ -140,6 +179,7 @@ show_plot("conditional_coverage", function() {
 #' case; at large $x$ it covers far fewer than 90%. For a patient in the noisy
 #' region the "90% interval" is not a 90% interval.
 #'
+
 #' ## 4. Conformalised quantile regression (CQR)
 #'
 #' Fit models for the lower and upper quantiles, $\hat q_{\alpha/2}(x)$ and
@@ -179,6 +219,7 @@ show_plot("cqr", function() {
 #' where they are noisy, and coverage is close to 0.9 in every bin, while still
 #' carrying the same overall guarantee.
 #'
+
 #' ## 5. Classification: prediction sets
 #'
 #' With predicted class probabilities $\hat\pi_y(x)$, use the score
@@ -220,6 +261,22 @@ show_plot("prediction_sets", function() {
 #' types get two or three. Coverage of the true type is about 0.9. A set of size
 #' 3 is an honest "cannot tell", which a single predicted label would hide.
 #'
+
+#' ### Example 3: Which labels enter the set?
+#'
+#' **Goal.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
+#' and $\hat q = 0.75$. Apply eq. (39.5).
+
+#+ example_3
+pr <- c(T = 0.6, NK = 0.3, B = 0.1); q3 <- 0.75
+cat("set:", names(pr)[1 - pr <= q3], "\n")
+
+#' **What you see.** The set {T, NK}.
+#'
+#' **Why.** A label enters when its probability is at least
+#' $1 - \hat q = 0.25$; B (0.1) is too surprising.
+#'
+
 #' ## 6. When exchangeability breaks
 #'
 #' If new cases differ systematically from the calibration cases (a new site,
@@ -245,73 +302,7 @@ show_plot("shift", function() {
 #' you will predict for (same sites, platforms, patient groups); with grouped
 #' data (cells within patients), calibrate at the patient level.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Which score is the threshold?
-#'
-#' **Your task.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
-#' $n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
-#'
-#' **What you should see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
-#' exceeds $n$, so the interval must be infinite.
 
-#+ problem1
-exercise({
-  for (n_ in c(19, 8)) {
-    rank <- ceiling((n_ + 1) * (1 - .___))
-    cat(sprintf("n = %d: rank %d%s\n", n_, rank, if (rank > n_) "  -> exceeds n: infinite interval" else ""))
-  }
-})
-## SOLUTION (uncomment to check)
-# for (n_ in c(19, 8)) {
-#   rank <- ceiling((n_ + 1) * (1 - 0.1))
-#   cat(sprintf("n = %d: rank %d%s\n", n_, rank, if (rank > n_) "  -> exceeds n: infinite interval" else ""))
-# }
-
-#' **Explanation.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
-#' guarantee is impossible: no finite interval can promise it.
-#'
-#' ## Problem 2: A conformal interval by hand
-#'
-#' **Your task.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
-#' 0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
-#' prediction $\hat f(x) = 5$.
-#'
-#' **What you should see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
-
-#+ problem2
-exercise({
-  s2 <- c(0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8)
-  q2 <- conformal_q(s2, .___)
-  cat(sprintf("q = %.1f;  interval %.1f to %.1f\n", q2, 5 - q2, 5 + q2))
-})
-## SOLUTION (uncomment to check)
-# s2 <- c(0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8)
-# q2 <- conformal_q(s2, 0.2)
-# cat(sprintf("q = %.1f;  interval %.1f to %.1f\n", q2, 5 - q2, 5 + q2))
-
-#' **Explanation.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
-#' 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
-#'
-#' ## Problem 3: Which labels enter the set?
-#'
-#' **Your task.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
-#' and $\hat q = 0.75$. Apply eq. (39.5).
-#'
-#' **What you should see.** The set {T, NK}.
-
-#+ problem3
-exercise({
-  pr <- c(T = 0.6, NK = 0.3, B = 0.1); q3 <- 0.75
-  cat("set:", names(pr)[1 - pr <= .___], "\n")
-})
-## SOLUTION (uncomment to check)
-# pr <- c(T = 0.6, NK = 0.3, B = 0.1); q3 <- 0.75
-# cat("set:", names(pr)[1 - pr <= q3], "\n")
-
-#' **Explanation.** A label enters when its probability is at least
-#' $1 - \hat q = 0.25$; B (0.1) is too surprising.
-#'
 #' ## What to take away
 #'
 #' 1. Split conformal wraps any model and guarantees marginal coverage from a

@@ -11,6 +11,7 @@
 #'
 #' **Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' The foundations built the ideas one at a time, with small simulations and
@@ -24,6 +25,7 @@
 #' **Run this first.** If it ends with `ALL CHECKS PASSED`, every other module
 #' will run.
 #'
+
 #' ## What you will learn
 #'
 #' | Idea | R |
@@ -82,6 +84,7 @@ course$show_table(versions)
 #' `env/requirements.txt` (Python) rebuild the same environment, and the
 #' Docker images pin it.
 #'
+
 #' ## 2. Reproducible random numbers
 #'
 #' Every simulation in the course uses random numbers, and every notebook so
@@ -178,6 +181,7 @@ course$show_plot("streams", function() {
 #' **What you see.** 1 on the diagonal (each stream with itself) and about 0
 #' everywhere else: the streams are independent.
 #'
+
 #' ## 3. Where output goes
 #'
 #' Every notebook saves its figures to `results/r/<module name>/` at the top
@@ -261,9 +265,8 @@ if (length(missing) > 0 || any(checks$status == "FAIL")) {
 #' goes back to the start of any study: deciding exactly what you want to
 #' estimate, before collecting a single number.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Does the seed really fix the answer?
+
+#' ### Example 1: Does the seed really fix the answer?
 #'
 #' A simulation result depends on the seed only through noise. Here is the
 #' mean of 1,000 standard-normal draws for one seed:
@@ -272,47 +275,32 @@ if (length(missing) > 0 || any(checks$status == "FAIL")) {
 set.seed(1)
 cat(sprintf("seed 1: mean = %+.4f\n", mean(stats::rnorm(1000))))
 
-#' **Your task.** Compute the same mean for seeds 1 to 20, confirm that seed 1
+#' **Goal.** Compute the same mean for seeds 1 to 20, confirm that seed 1
 #' gives the value above, and plot the 20 means.
-#'
-#' **Hint.** Call `set.seed(seed)` inside the loop, just before drawing.
-#'
-#' **What you should see.** Seed 1 reproduces the value exactly; the 20 means
+
+#+ example_1
+means <- numeric(20)
+for (seed in 1:20) {
+  set.seed(seed)
+  means[seed] <- mean(stats::rnorm(1000))
+}
+cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
+course$show_plot("problem1_seeds", function() {
+  graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
+                 ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
+  graphics::abline(h = 0)
+}, width = 6, height = 3.4)
+
+#' **What you see.** Seed 1 reproduces the value exactly; the 20 means
 #' scatter around 0 with SD about $1/\sqrt{1000} = 0.03$. The *conclusion*
 #' ("the mean is about 0") does not depend on the seed.
-
-#+ problem1
-exercise({
-  means <- numeric(20)
-  for (seed in 1:20) {
-    set.seed(.___)
-    means[seed] <- mean(stats::rnorm(1000))
-  }
-  cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
-  course$show_plot("problem1_seeds", function() {
-    graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
-                   ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
-    graphics::abline(h = 0)
-  }, width = 6, height = 3.4)
-})
-## SOLUTION (uncomment to check)
-# means <- numeric(20)
-# for (seed in 1:20) {
-#   set.seed(seed)
-#   means[seed] <- mean(stats::rnorm(1000))
-# }
-# cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
-# course$show_plot("problem1_seeds", function() {
-#   graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
-#                  ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
-#   graphics::abline(h = 0)
-# }, width = 6, height = 3.4)
-
-#' **Explanation.** A seed fixes the numbers, not the truth. If a conclusion
+#'
+#' **Why.** A seed fixes the numbers, not the truth. If a conclusion
 #' changes when you change the seed, the simulation was too small: that is the
 #' [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic
 #' 40.
 #'
+
 #' ## What to take away
 #'
 #' 1. Record package versions with every result (Topic 35).

@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 41: Trajectory inference and pseudotime
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 42 Deconvolution and integration](42_deconvolution_and_integration.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -32,6 +33,8 @@
 # moment. [Pseudotime](../../../glossary.md#pseudotime) is an ordering inferred from expression, and testing
 # genes against it reuses the same data.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -47,12 +50,14 @@
 # (Module 17) and why testing genes against it repeats the double dipping of
 # Module 18.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -101,6 +106,26 @@ show(fig, "pca_time")
 # **What you see.** The cells trace a curved path whose colour runs from early
 # to late: the structure a trajectory method tries to recover.
 #
+
+# %% [markdown]
+# ### Example 1: Why the middle is stretched
+#
+# **Goal.** 60% of cells sit in a stage that lasts 30% of real time.
+# How many times denser (cells per unit time) is that stage than the rest?
+
+# %%
+frac_cells, frac_time = 0.6, 0.3
+ratio = (frac_cells / frac_time) / ((1 - frac_cells) / (1 - frac_time))
+print(f"density ratio = {ratio:.1f}")
+
+# %% [markdown]
+# **What you see.** 3.5 times.
+#
+# **Why.** Pseudotime follows the density of cells, so dense stages
+# are stretched: "halfway through pseudotime" is not "halfway through time".
+#
+
+# %% [markdown]
 # ## 2. Pseudotime as a projection onto a curve
 #
 # Eq. (41.1): $t_i = \arg\min_t\|z_i - g(t)\|^2$, where $z_i$ is cell $i$'s
@@ -139,6 +164,8 @@ show(fig, "pseudotime")
 # most of the pseudotime axis. Pseudotime is an ordering, not a clock. The
 # direction (which end is "early") also had to be supplied from outside.
 #
+
+# %% [markdown]
 # ## 3. Testing genes along pseudotime
 #
 # Eq. (41.2): $\log\mathbb E[Y_{gi}] = \log s_i + \sum_{k=1}^K\beta_{gk}b_k(t_i)$,
@@ -172,6 +199,25 @@ show(fig, "gene_tests")
 # estimated from all genes, including these, so it has partly aligned with
 # their noise.
 #
+
+# %% [markdown]
+# ### Example 2: The critical value of the trajectory test
+#
+# **Goal.** The [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) of eq. (41.2) with $K = 3$ basis
+# functions compares twice the log-likelihood gain with $\chi^2_3$. Find the
+# 5% critical value.
+
+# %%
+print(f"chi-square(3) 95% quantile: {st.chi2.ppf(0.95, 3):.2f}")
+
+# %% [markdown]
+# **What you see.** 7.81.
+#
+# **Why.** The degrees of freedom are the number of basis
+# coefficients set to zero under $H_0$.
+#
+
+# %% [markdown]
 # ## 4. Double dipping, and a defence
 #
 # **What this cell does.** Simulates cells with **no** dynamic genes at all,
@@ -198,6 +244,8 @@ show(fig, "double_dipping")
 # the genes split, the p-values of the held-out genes are roughly flat. The
 # pipeline never says "there is no trajectory here": compare with a null.
 #
+
+# %% [markdown]
 # ## 5. RNA velocity: a steady-state phase portrait
 #
 # Eq. (41.3): $\frac{du}{dt} = \alpha - \beta u$,
@@ -230,68 +278,26 @@ show(fig, "velocity")
 # methods read direction from this, assuming constant rates for all cells,
 # which is often false: treat velocity arrows as hypotheses.
 #
-# # Problems
-#
-# ## Problem 1: Steady state of the velocity model
-#
-# **Your task.** With $\alpha = 2$, $\beta = 1$, $\gamma = 0.5$, set both
-# derivatives in eq. (41.3) to 0 and solve for $u^*$ and $s^*$.
-#
-# **What you should see.** $u^* = 2$, $s^* = 4$.
-
-# %%
-with exercise():
-    a1, b1, g1 = 2.0, 1.0, 0.5
-    u_star = a1 / b1
-    print(f"u* = {u_star:.0f};  s* = {b1 * u_star / ___:.0f}")
-## SOLUTION (uncomment to check)
-# a1, b1, g1 = 2.0, 1.0, 0.5
-# u_star = a1 / b1
-# print(f"u* = {u_star:.0f};  s* = {b1 * u_star / g1:.0f}")
 
 # %% [markdown]
-# **Explanation.** The steady-state slope $s^*/u^* = \beta/\gamma = 2$ is what
+# ### Example 3: Steady state of the velocity model
+#
+# **Goal.** With $\alpha = 2$, $\beta = 1$, $\gamma = 0.5$, set both
+# derivatives in eq. (41.3) to 0 and solve for $u^*$ and $s^*$.
+
+# %%
+a1, b1, g1 = 2.0, 1.0, 0.5
+u_star = a1 / b1
+print(f"u* = {u_star:.0f};  s* = {b1 * u_star / g1:.0f}")
+
+# %% [markdown]
+# **What you see.** $u^* = 2$, $s^* = 4$.
+#
+# **Why.** The steady-state slope $s^*/u^* = \beta/\gamma = 2$ is what
 # velocity estimates from extreme cells.
 #
-# ## Problem 2: The critical value of the trajectory test
-#
-# **Your task.** The [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) of eq. (41.2) with $K = 3$ basis
-# functions compares twice the log-likelihood gain with $\chi^2_3$. Find the
-# 5% critical value.
-#
-# **What you should see.** 7.81.
-
-# %%
-with exercise():
-    print(f"chi-square(3) 95% quantile: {st.chi2.ppf(0.95, ___):.2f}")
-## SOLUTION (uncomment to check)
-# print(f"chi-square(3) 95% quantile: {st.chi2.ppf(0.95, 3):.2f}")
 
 # %% [markdown]
-# **Explanation.** The degrees of freedom are the number of basis
-# coefficients set to zero under $H_0$.
-#
-# ## Problem 3: Why the middle is stretched
-#
-# **Your task.** 60% of cells sit in a stage that lasts 30% of real time.
-# How many times denser (cells per unit time) is that stage than the rest?
-#
-# **What you should see.** 3.5 times.
-
-# %%
-with exercise():
-    frac_cells, frac_time = 0.6, 0.3
-    ratio = (frac_cells / frac_time) / ((1 - frac_cells) / (1 - ___))
-    print(f"density ratio = {ratio:.1f}")
-## SOLUTION (uncomment to check)
-# frac_cells, frac_time = 0.6, 0.3
-# ratio = (frac_cells / frac_time) / ((1 - frac_cells) / (1 - frac_time))
-# print(f"density ratio = {ratio:.1f}")
-
-# %% [markdown]
-# **Explanation.** Pseudotime follows the density of cells, so dense stages
-# are stretched: "halfway through pseudotime" is not "halfway through time".
-#
 # ## What to take away
 #
 # 1. Pseudotime is an ordering fitted to the data, with an externally chosen

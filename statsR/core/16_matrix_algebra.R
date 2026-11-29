@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 17 PCA](17_pca.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -28,11 +29,12 @@
 #' the singular value decomposition. This module builds that toolkit for [PCA](../../../glossary.md#principal-component-analysis)
 #' (17) and [clustering](../../../glossary.md#clustering) (18).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -86,6 +88,7 @@ show_plot("projection", function() {
 #' cosine of the angle between the two centred vectors. One operation, three
 #' names.
 #'
+
 #' ## 2. The centring matrix; covariance and Gram matrices
 #'
 #' (eqs. (16.3)-(16.4)):
@@ -129,6 +132,7 @@ show_plot("centring_matrix", function() {
 #' the $1000\times1000$ covariance matrix, which is why PCA of wide omics data
 #' is cheap.
 #'
+
 #' ## 3. Rank and identifiability
 #'
 #' (eq. (16.5)): $\operatorname{rank}(\mathbf X) \le \min(n, p)$, and if
@@ -167,6 +171,7 @@ show_plot("rank_designs", function() {
 #' $\mathbf X^\top\mathbf X$ has a zero eigenvalue: it cannot be inverted and
 #' the two effects are not identifiable.
 #'
+
 #' ## 4. SVD and the best low-rank approximation
 #'
 #' (eqs. (16.6)-(16.8)):
@@ -198,6 +203,21 @@ show_plot("svd", function() {
 #' the rank-3 reconstruction keeps the structure and the residual is noise. This
 #' is the logic of PCA denoising and "keep the top $k$ PCs".
 #'
+
+#' ### Example 1: How much variance does rank 3 keep?
+#'
+#' **Goal.** From the singular values of section 4, compute the fraction of
+#' $\|\mathbf X\|_F^2$ kept by the first 3 components.
+
+#+ example_1
+kept <- sum(s$d[1:3]^2) / sum(s$d^2)
+cat(sprintf("fraction kept by rank 3: %.3f\n", kept))
+
+#' **What you see.** A single fraction between 0 and 1: the share of the total sum of squares held by the first three components (close to 1 when the matrix is nearly rank 3).
+#'
+#' **Why.** This is PCA's "percent variance explained" (Module 17).
+#'
+
 #' ## 5. Pseudoinverse and conditioning
 #'
 #' (eqs. (16.9)-(16.10)):
@@ -242,6 +262,7 @@ show_plot("conditioning", function() {
 #' of $x_1$ and $x_2$ swing wildly after a tiny change in $y$, while their sum
 #' (about 1) stays put: the data only determine the combination.
 #'
+
 #' ## 6. Quadratic forms: why ANOVA sums of squares are $\chi^2$
 #'
 #' (eq. (16.11)): for $\mathbf y \sim \mathcal N(\boldsymbol\mu, \sigma^2\mathbf I)$
@@ -266,47 +287,23 @@ show_plot("quadratic_form", function() {
 #' **What you see.** The [histogram](../../../glossary.md#histogram) follows $\chi^2_{17}$: [degrees of freedom](../../../glossary.md#degrees-of-freedom) are
 #' ranks of projection matrices.
 #'
-#' # Problems
+
+#' ### Example 2: The centring matrix
 #'
-#' ## Problem 1: The centring matrix
-#'
-#' **Your task.** Check that $\mathbf C\mathbf x$ subtracts the mean, and that
+#' **Goal.** Check that $\mathbf C\mathbf x$ subtracts the mean, and that
 #' $\mathbf C$ is idempotent ($\mathbf{CC} = \mathbf C$) with rank $n - 1$.
+
+#+ example_2
+v <- rnorm(n, 5)
+cat("C x equals x - mean:", isTRUE(all.equal(as.vector(C %*% v), v - mean(v))), "\n")
+cat("idempotent:", isTRUE(all.equal(C %*% C, C)), ";  rank:", qr(C)$rank, "\n")
+
+#' **What you see.** `TRUE`, `TRUE`, and a rank of $n - 1$.
 #'
-#' **What you should see.** `TRUE`, `TRUE`, and a rank of $n - 1$.
-
-#+ problem1
-exercise({
-  v <- rnorm(n, 5)
-  cat("C x equals x - mean:", isTRUE(all.equal(as.vector(C %*% v), v - mean(v))), "\n")
-  cat("idempotent:", isTRUE(all.equal(C %*% C, .___)), ";  rank:", qr(.___)$rank, "\n")
-})
-## SOLUTION (uncomment to check)
-# v <- rnorm(n, 5)
-# cat("C x equals x - mean:", isTRUE(all.equal(as.vector(C %*% v), v - mean(v))), "\n")
-# cat("idempotent:", isTRUE(all.equal(C %*% C, C)), ";  rank:", qr(C)$rank, "\n")
-
-#' **Explanation.** Centring is a projection that removes one dimension (the
+#' **Why.** Centring is a projection that removes one dimension (the
 #' mean), which is why the sample [variance](../../../glossary.md#variance) has $n - 1$ degrees of freedom.
 #'
-#' ## Problem 2: How much variance does rank 3 keep?
-#'
-#' **Your task.** From the singular values of section 4, compute the fraction of
-#' $\|\mathbf X\|_F^2$ kept by the first 3 components.
-#'
-#' **What you should see.** A single fraction between 0 and 1: the share of the total sum of squares held by the first three components (close to 1 when the matrix is nearly rank 3).
 
-#+ problem2
-exercise({
-  kept <- sum(s$d[1:3]^2) / sum(.___^2)
-  cat(sprintf("fraction kept by rank 3: %.3f\n", kept))
-})
-## SOLUTION (uncomment to check)
-# kept <- sum(s$d[1:3]^2) / sum(s$d^2)
-# cat(sprintf("fraction kept by rank 3: %.3f\n", kept))
-
-#' **Explanation.** This is PCA's "percent variance explained" (Module 17).
-#'
 #' ## What to take away
 #'
 #' 1. Correlation is a cosine; regression is a projection.

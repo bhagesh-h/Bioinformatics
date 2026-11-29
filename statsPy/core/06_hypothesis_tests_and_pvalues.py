@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 06: Hypothesis tests and p-values
 #
@@ -61,7 +60,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import plots, probability, simulate, testing   # course library
 
 course.setup("06_hypothesis_tests_and_pvalues")
@@ -120,6 +118,24 @@ course.show(fig, "four_histograms")
 # loses [power](../../../glossary.md#power). D: too many small p-values everywhere; the test is
 # anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
 # The shape of the histogram diagnoses the analysis.
+
+# %% [markdown]
+# ### Example 1: Diagnose a histogram
+#
+# Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Goal.** Compute the
+# fraction of `p_clustering_ignored` below 0.05 and the fraction above 0.5 (a
+# valid null would give 0.05 and 0.5).
+
+# %%
+print(f"P(p < 0.05) = {np.mean(p_clustering_ignored < 0.05):.3f};  "
+      f"P(p > 0.5) = {np.mean(p_clustering_ignored > 0.5):.3f}")
+
+# %% [markdown]
+# **What you see.** Far more than 5% below 0.05 and less than 50%
+# above 0.5.
+#
+# **Why.** The whole histogram is tilted towards 0: a broken null,
+# not a discovery. The fix is to test donors, not cells (Module 01).
 
 # %% [markdown]
 # ## 2. False-positive risk
@@ -276,7 +292,6 @@ def fisher_combination(pvalues):
     statistic = -2 * np.sum(np.log(pvalues))
     return statistic, stats.chi2.sf(statistic, 2 * len(pvalues))
 
-
 def stouffer_combination(pvalues, weights=None):
     """Stouffer's weighted z method (eq. (6.7)): returns (Z, combined p)."""
     pvalues = np.asarray(pvalues, dtype=float)
@@ -324,61 +339,29 @@ course.show(fig, "combine_p")
 # commonest comparison in biology, two groups, and compares the tests you can
 # choose from.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: The false-positive risk by simulation
+# ### Example 2: The false-positive risk by simulation
 #
-# **Your task.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
+# **Goal.** Simulate 50,000 hypotheses, 10% true with effect 1 SE (power
 # about 17% at $\alpha = 0.05$ two-sided). Among the significant ones, what
 # fraction are null? Compare with eq. (6.4) through
 # `probability.positive_predictive_value`.
-#
-# **What you should see.** About 0.73 null: most discoveries are false.
 
 # %%
-with exercise():
-    is_true = rng.random(50_000) < ___
-    estimates = rng.normal(np.where(is_true, 1.0, 0.0), 1)
-    significant = np.abs(estimates) > ___
-    power = np.mean(significant[is_true])
-    formula = 1 - probability.positive_predictive_value(0.1, power, 0.95)
-    print(f"power {power:.3f};  null share among significant: "
-          f"simulated {np.mean(~is_true[significant]):.3f}, eq. (6.4) {formula:.3f}")
-## SOLUTION (uncomment to check)
-# is_true = rng.random(50_000) < 0.1
-# estimates = rng.normal(np.where(is_true, 1.0, 0.0), 1)
-# significant = np.abs(estimates) > 1.96
-# power = np.mean(significant[is_true])
-# formula = 1 - probability.positive_predictive_value(0.1, power, 0.95)
-# print(f"power {power:.3f};  null share among significant: "
-#       f"simulated {np.mean(~is_true[significant]):.3f}, eq. (6.4) {formula:.3f}")
+is_true = rng.random(50_000) < 0.1
+estimates = rng.normal(np.where(is_true, 1.0, 0.0), 1)
+significant = np.abs(estimates) > 1.96
+power = np.mean(significant[is_true])
+formula = 1 - probability.positive_predictive_value(0.1, power, 0.95)
+print(f"power {power:.3f};  null share among significant: "
+      f"simulated {np.mean(~is_true[significant]):.3f}, eq. (6.4) {formula:.3f}")
 
 # %% [markdown]
-# **Explanation.** The simulation and eq. (6.4) agree: with low power and a
+# **What you see.** About 0.73 null: most discoveries are false.
+#
+# **Why.** The simulation and eq. (6.4) agree: with low power and a
 # low prior, $p < 0.05$ mostly flags noise.
-
-# %% [markdown]
-# ## Problem 2: Diagnose a histogram
-#
-# Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Your task.** Compute the
-# fraction of `p_clustering_ignored` below 0.05 and the fraction above 0.5 (a
-# valid null would give 0.05 and 0.5).
-#
-# **What you should see.** Far more than 5% below 0.05 and less than 50%
-# above 0.5.
-
-# %%
-with exercise():
-    print(f"P(p < 0.05) = {np.mean(p_clustering_ignored < ___):.3f};  "
-          f"P(p > 0.5) = {np.mean(p_clustering_ignored > ___):.3f}")
-## SOLUTION (uncomment to check)
-# print(f"P(p < 0.05) = {np.mean(p_clustering_ignored < 0.05):.3f};  "
-#       f"P(p > 0.5) = {np.mean(p_clustering_ignored > 0.5):.3f}")
-
-# %% [markdown]
-# **Explanation.** The whole histogram is tilted towards 0: a broken null,
-# not a discovery. The fix is to test donors, not cells (Module 01).
 
 # %% [markdown]
 # ## What to take away

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 38 Meta-analysis](38_meta_analysis.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' predictor or in the outcome) and how samples were selected decide whether it
 #' merely adds noise or creates false conclusions.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -84,6 +86,39 @@ show_plot("attenuation", function() {
 #' the slope stays near 1, it is just less precise. Spend assay effort on the
 #' predictor.
 #'
+
+#' ### Example 1: Correct an attenuated slope
+#'
+#' **Goal.** A predictor has true variance 1 and error variance 0.5. The
+#' observed slope is 0.6. Compute $\lambda$ (eq. (37.2)) and the corrected slope
+#' (eq. (37.4)).
+
+#+ example_1
+var_x <- 1; var_u <- 0.5; b_obs <- 0.6
+lam <- var_x / (var_x + var_u)
+cat(sprintf("lambda = %.3f;  corrected slope = %.2f\n", lam, b_obs / lam))
+
+#' **What you see.** $\lambda = 0.667$; corrected slope 0.9.
+#'
+#' **Why.** A third of the observed variance is noise, so the slope was
+#' [shrunk](../../../glossary.md#shrinkage-and-empirical-bayes) by a third.
+#'
+
+#' ### Example 2: Where should the assay budget go?
+#'
+#' **Goal.** Error variance equals true variance ($\sigma_U^2 = \sigma_X^2 = 1$).
+#' Compute the reliability of the mean of $k = 1, 2, 4$ replicates of the
+#' predictor.
+
+#+ example_2
+for (k_ in c(1, 2, 4)) cat(sprintf("k = %d: reliability %.2f\n", k_, 1 / (1 + 1 / k_)))
+
+#' **What you see.** 0.50, 0.67, 0.80.
+#'
+#' **Why.** Replicating the predictor removes bias from the slope;
+#' replicating the outcome would only have improved precision.
+#'
+
 #' ## 2. Attenuation is bias, not just noise
 #'
 #' **What this cell does.** Repeats the experiment 1,000 times with $n = 100$
@@ -116,6 +151,7 @@ show_plot("attenuation_sampling", function() {
 #' but wrong answer, so [confidence intervals](../../../glossary.md#confidence-interval) for $\beta$ almost never contain 1.
 #' The corrected slopes centre on 1 but spread more: the price of removing [bias](../../../glossary.md#bias).
 #'
+
 #' ## 3. Correcting for attenuation
 #'
 #' With a reliability estimate, eq. (37.4) corrects the slope and its variance:
@@ -141,6 +177,7 @@ show_plot("reliability_replicates", function() {
 #' **What you see.** A noisy assay (red) needs many replicates to reach a
 #' reliability of 0.8; a precise one (blue) is already there with one.
 #'
+
 #' ## 4. With several predictors, error is not just shrinkage
 #'
 #' **What this cell does.** The outcome depends only on $X_1$ (slope 1), not on
@@ -167,6 +204,7 @@ show_table(coefs)
 #' information about the true $X_1$. This is [residual](../../../glossary.md#residual) [confounding](../../../glossary.md#confounder): adjusting for
 #' a noisily measured confounder only partly removes it.
 #'
+
 #' ## 5. Regression to the mean
 #'
 #' Two measurements $Y_1, Y_2$ with mean $\mu$, equal SD and [correlation](../../../glossary.md#correlation) $\rho$
@@ -203,6 +241,24 @@ show_plot("regression_to_mean", function() {
 #' from 100, exactly as (37.6) predicts with $\rho = 0.5$. A single-arm
 #' "before and after" study in a selected group measures this, not a treatment.
 #'
+
+#' ### Example 3: Predict regression to the mean
+#'
+#' **Goal.** A biomarker has population mean 100 and test-retest
+#' correlation 0.6. A patient scores 130 at screening. Predict the expected
+#' second value and change (eq. (37.5)-(37.6)).
+
+#+ example_3
+mu2 <- 100; rho2 <- 0.6; y1 <- 130
+expected <- mu2 + rho2 * (y1 - mu2)
+cat(sprintf("expected second value %.0f;  change %.0f\n", expected, expected - y1))
+
+#' **What you see.** Expected 118, a change of $-12$.
+#'
+#' **Why.** A 12-point "improvement" is expected with no treatment; any
+#' claimed effect must be measured against a control group selected the same way.
+#'
+
 #' ## 6. Change scores versus adjusting for baseline
 #'
 #' In a [randomised](../../../glossary.md#randomisation) trial with a baseline measurement there are three estimators
@@ -238,70 +294,7 @@ show_plot("ancova_vs_change", function() {
 #' precise. In observational comparisons of groups that differ at baseline the
 #' estimators answer different questions and can disagree (Lord's paradox).
 #'
-#' # Problems
-#'
-#' ## Problem 1: Correct an attenuated slope
-#'
-#' **Your task.** A predictor has true variance 1 and error variance 0.5. The
-#' observed slope is 0.6. Compute $\lambda$ (eq. (37.2)) and the corrected slope
-#' (eq. (37.4)).
-#'
-#' **What you should see.** $\lambda = 0.667$; corrected slope 0.9.
 
-#+ problem1
-exercise({
-  var_x <- 1; var_u <- 0.5; b_obs <- 0.6
-  lam <- var_x / (var_x + .___)
-  cat(sprintf("lambda = %.3f;  corrected slope = %.2f\n", lam, b_obs / lam))
-})
-## SOLUTION (uncomment to check)
-# var_x <- 1; var_u <- 0.5; b_obs <- 0.6
-# lam <- var_x / (var_x + var_u)
-# cat(sprintf("lambda = %.3f;  corrected slope = %.2f\n", lam, b_obs / lam))
-
-#' **Explanation.** A third of the observed variance is noise, so the slope was
-#' [shrunk](../../../glossary.md#shrinkage-and-empirical-bayes) by a third.
-#'
-#' ## Problem 2: Predict regression to the mean
-#'
-#' **Your task.** A biomarker has population mean 100 and test-retest
-#' correlation 0.6. A patient scores 130 at screening. Predict the expected
-#' second value and change (eq. (37.5)-(37.6)).
-#'
-#' **What you should see.** Expected 118, a change of $-12$.
-
-#+ problem2
-exercise({
-  mu2 <- 100; rho2 <- 0.6; y1 <- 130
-  expected <- mu2 + rho2 * (y1 - .___)
-  cat(sprintf("expected second value %.0f;  change %.0f\n", expected, expected - y1))
-})
-## SOLUTION (uncomment to check)
-# mu2 <- 100; rho2 <- 0.6; y1 <- 130
-# expected <- mu2 + rho2 * (y1 - mu2)
-# cat(sprintf("expected second value %.0f;  change %.0f\n", expected, expected - y1))
-
-#' **Explanation.** A 12-point "improvement" is expected with no treatment; any
-#' claimed effect must be measured against a control group selected the same way.
-#'
-#' ## Problem 3: Where should the assay budget go?
-#'
-#' **Your task.** Error variance equals true variance ($\sigma_U^2 = \sigma_X^2 = 1$).
-#' Compute the reliability of the mean of $k = 1, 2, 4$ replicates of the
-#' predictor.
-#'
-#' **What you should see.** 0.50, 0.67, 0.80.
-
-#+ problem3
-exercise({
-  for (k_ in c(1, 2, 4)) cat(sprintf("k = %d: reliability %.2f\n", k_, 1 / (1 + 1 / .___)))
-})
-## SOLUTION (uncomment to check)
-# for (k_ in c(1, 2, 4)) cat(sprintf("k = %d: reliability %.2f\n", k_, 1 / (1 + 1 / k_)))
-
-#' **Explanation.** Replicating the predictor removes bias from the slope;
-#' replicating the outcome would only have improved precision.
-#'
 #' ## What to take away
 #'
 #' 1. Error in a predictor biases its slope towards zero by $\lambda$; error in

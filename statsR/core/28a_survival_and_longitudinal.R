@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 31 Prediction and validation](31_prediction_and_validation.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -28,11 +29,12 @@
 #' models (14) and censoring (15) into longitudinal and survival analysis, used
 #' again in Applied 28b and 45.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -48,6 +50,7 @@ set.seed(28)
 
 #' # Part A: longitudinal data
 #'
+
 #' ## 1. The estimand is the treatment x time interaction
 #'
 #' With a [random intercept](../../../glossary.md#fixed-and-random-effects) and slope per subject (eqs. (28.1)-(28.2)):
@@ -81,6 +84,7 @@ show_plot("trajectories", function() {
 #' **What you see.** The interaction is about +0.4 per visit (the difference in
 #' slopes); the treatment main effect is the baseline difference, about 0.
 #'
+
 #' ## 2. Between- versus within-person effects
 #'
 #' (eq. (28.3)): $y_{ij} = \beta_B\,\bar{t}_i + \beta_W\,(t_{ij}-\bar{t}_i) + \dots$,
@@ -125,6 +129,7 @@ show_plot("between_within", function() {
 #' regression mixes the two; separating person means from deviations recovers
 #' both.
 #'
+
 #' ## 3. Survival, hazard, censoring
 #'
 #' (eqs. (28.4)-(28.5)):
@@ -169,6 +174,7 @@ show_plot("censor_methods", function() {
 #' naive estimates of survival at 5 years land far from 0.5 in both directions,
 #' because each mishandles the people whose follow-up ended early.
 #'
+
 #' ## 4. Kaplan-Meier and Greenwood by hand
 #'
 #' (eqs. (28.6)-(28.7)):
@@ -199,6 +205,7 @@ show_plot("kaplan_meier", function() {
 #' **What you see.** The hand-made estimate equals the library's; the band widens
 #' in the right tail where few patients remain at risk.
 #'
+
 #' ## 5. Log-rank test and Cox regression
 #'
 #' (eqs. (28.8)-(28.10)):
@@ -229,56 +236,44 @@ show_plot("two_groups", function() {
 #' hazard ratio is near 0.5. A hazard ratio compares instantaneous event rates
 #' among those still at risk; it is not a ratio of survival times.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Restricted mean survival time
+
+#' ### Example 1: Restricted mean survival time
 #'
 #' The RMST up to $\tau$ is the area under the survival curve (eq. (28.12)):
 #' $\mathrm{RMST}(\tau) = \int_0^\tau S(t)\,dt$.
 #'
-#' **Your task.** Compute RMST(5) from `kmh` of section 4 by summing rectangles
+#' **Goal.** Compute RMST(5) from `kmh` of section 4 by summing rectangles
 #' under the step function, and compare with the exact value for the exponential,
 #' $(1 - e^{-5\lambda})/\lambda$ with $\lambda = \ln 2 / 5$.
+
+#+ example_1
+keep <- kmh$time <= 5
+tt <- c(0, kmh$time[keep], 5); ss <- c(1, kmh$S[keep])
+rmst <- sum(diff(tt) * ss)
+lam_ <- log(2) / 5
+cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / lam_))
+
+#' **What you see.** Both about 3.6 years.
 #'
-#' **What you should see.** Both about 3.6 years.
-
-#+ problem1
-exercise({
-  keep <- kmh$time <= 5
-  tt <- c(0, kmh$time[keep], 5); ss <- c(1, kmh$S[keep])
-  rmst <- sum(diff(tt) * .___)
-  lam_ <- log(2) / 5
-  cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / .___))
-})
-## SOLUTION (uncomment to check)
-# keep <- kmh$time <= 5
-# tt <- c(0, kmh$time[keep], 5); ss <- c(1, kmh$S[keep])
-# rmst <- sum(diff(tt) * ss)
-# lam_ <- log(2) / 5
-# cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / lam_))
-
-#' **Explanation.** RMST is the average event-free time within the first 5 years:
+#' **Why.** RMST is the average event-free time within the first 5 years:
 #' interpretable in years and valid without proportional hazards.
 #'
-#' ## Problem 2: A hazard ratio from rates
+
+#' ### Example 2: A hazard ratio from rates
 #'
-#' **Your task.** For exponential data the hazard is constant: events / total
+#' **Goal.** For exponential data the hazard is constant: events / total
 #' follow-up time. Estimate it in each group of section 5 and take the ratio.
+
+#+ example_2
+rate <- sapply(0:1, function(g) sum(e2[grp == g]) / sum(t2[grp == g]))
+cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
+
+#' **What you see.** A ratio near 0.5, close to the Cox estimate.
 #'
-#' **What you should see.** A ratio near 0.5, close to the Cox estimate.
-
-#+ problem2
-exercise({
-  rate <- sapply(0:1, function(g) sum(e2[grp == g]) / .___(t2[grp == g]))
-  cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
-})
-## SOLUTION (uncomment to check)
-# rate <- sapply(0:1, function(g) sum(e2[grp == g]) / sum(t2[grp == g]))
-# cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
-
-#' **Explanation.** Censored patients contribute their follow-up time to the
+#' **Why.** Censored patients contribute their follow-up time to the
 #' denominator, which is exactly what naive "proportion with an event" ignores.
 #'
+
 #' ## What to take away
 #'
 #' 1. For repeated measures the question is the treatment x time interaction.

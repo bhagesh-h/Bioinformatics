@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 43: Fine-mapping, colocalisation, and heritability
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 44 Power and design for omics](44_power_and_design_for_omics.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -32,6 +33,8 @@
 # a shared hit is not a shared cause; and a significant effect estimate is too
 # large.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -47,12 +50,14 @@
 # it, how heritable a trait is, and why discovery [effect sizes](../../../glossary.md#effect-size) are inflated
 # (Module 08).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -102,6 +107,8 @@ show(fig, "locus")
 # **What you see.** A tower of significant SNPs, coloured by their LD with
 # the causal one; the lead SNP may or may not be the causal SNP.
 #
+
+# %% [markdown]
 # ## 2. Fine-mapping: PIPs and a credible set
 #
 # For each SNP, the approximate Bayes factor (eq. (43.1)) under a prior
@@ -135,6 +142,42 @@ show(fig, "pip")
 # causal one; the credible set is the honest answer. Its 95% claim holds only
 # if there is exactly one causal variant (SuSiE and FINEMAP relax this).
 #
+
+# %% [markdown]
+# ### Example 1: An approximate Bayes factor
+#
+# **Goal.** Compute the ABF (eq. (43.1)) for $\hat\beta = 0.1$,
+# $s = 0.02$, $W = 0.15^2$.
+
+# %%
+b_1, s_1 = 0.1, 0.02
+print(f"ABF = {np.exp(log_abf(b_1, s_1)):.3g}")
+
+# %% [markdown]
+# **What you see.** About $2.85\times10^4$.
+#
+# **Why.** $z = 5$ gives $e^{0.98\times12.5}$ from the exponential
+# term, discounted by $\sqrt{s^2/(s^2+W)} = 0.13$ for the vague alternative.
+#
+
+# %% [markdown]
+# ### Example 2: Build a credible set
+#
+# **Goal.** PIPs sorted from largest are 0.5, 0.3, 0.1, 0.05, 0.05. How
+# many SNPs are in the 95% credible set (eq. (43.3))?
+
+# %%
+pips = np.array([0.5, 0.3, 0.1, 0.05, 0.05])
+print("credible set size:", np.searchsorted(np.cumsum(pips).round(10), 0.95) + 1)
+
+# %% [markdown]
+# **What you see.** 4.
+#
+# **Why.** Cumulative sums 0.5, 0.8, 0.9, 0.95: four SNPs reach 95%.
+# (The sums are rounded because floating-point addition can land a hair under 0.95.)
+#
+
+# %% [markdown]
 # ## 3. Colocalisation
 #
 # Do two traits (say a disease and a gene's expression) share a causal
@@ -176,6 +219,8 @@ show(fig, "coloc")
 # variants), though in strong LD the two can be hard to separate: two
 # overlapping GWAS towers are not evidence of a shared cause.
 #
+
+# %% [markdown]
 # ## 4. Polygenicity or confounding? LD score regression
 #
 # Eq. (43.5)-(43.6):
@@ -215,6 +260,25 @@ show(fig, "ldsc")
 # inflation $\lambda_{GC}$ (Applied 24) would be above 1 here too; LDSC tells
 # polygenicity (slope) from confounding (intercept).
 #
+
+# %% [markdown]
+# ### Example 3: Heritability from an LDSC slope
+#
+# **Goal.** $M = 10^6$ SNPs, $N = 10^5$ people, slope 0.03. Compute
+# $\hat h^2$ (eq. (43.6)).
+
+# %%
+M_, N_, slope_ = 1e6, 1e5, 0.03
+print(f"h2 = {M_ / N_ * slope_:.2f}")
+
+# %% [markdown]
+# **What you see.** 0.30.
+#
+# **Why.** The slope is the per-LD-score increase in $\chi^2$, which
+# scales with $Nh^2/M$.
+#
+
+# %% [markdown]
 # ## 5. Mendelian randomisation with invalid instruments
 #
 # IVW (eq. (24.9)) assumes every instrument is valid. MR-Egger (eq. (43.7))
@@ -254,6 +318,8 @@ show(fig, "mendelian_randomisation")
 # towards the truth (with a wide interval); the weighted median, relying on the
 # valid majority, is closest. Report all of them and compare.
 #
+
+# %% [markdown]
 # ## 6. The winner's curse
 #
 # An effect estimated in the same data that declared it significant is
@@ -286,65 +352,8 @@ show(fig, "winners_curse")
 # the threshold; their average is well above the truth, as (43.8) predicts.
 # A replication powered on the discovery estimate will be underpowered.
 #
-# # Problems
-#
-# ## Problem 1: An approximate Bayes factor
-#
-# **Your task.** Compute the ABF (eq. (43.1)) for $\hat\beta = 0.1$,
-# $s = 0.02$, $W = 0.15^2$.
-#
-# **What you should see.** About $2.85\times10^4$.
-
-# %%
-with exercise():
-    b_1, s_1 = 0.1, 0.02
-    print(f"ABF = {np.exp(log_abf(b_1, ___)):.3g}")
-## SOLUTION (uncomment to check)
-# b_1, s_1 = 0.1, 0.02
-# print(f"ABF = {np.exp(log_abf(b_1, s_1)):.3g}")
 
 # %% [markdown]
-# **Explanation.** $z = 5$ gives $e^{0.98\times12.5}$ from the exponential
-# term, discounted by $\sqrt{s^2/(s^2+W)} = 0.13$ for the vague alternative.
-#
-# ## Problem 2: Build a credible set
-#
-# **Your task.** PIPs sorted from largest are 0.5, 0.3, 0.1, 0.05, 0.05. How
-# many SNPs are in the 95% credible set (eq. (43.3))?
-#
-# **What you should see.** 4.
-
-# %%
-with exercise():
-    pips = np.array([0.5, 0.3, 0.1, 0.05, 0.05])
-    print("credible set size:", np.searchsorted(np.cumsum(pips).round(10), ___) + 1)
-## SOLUTION (uncomment to check)
-# pips = np.array([0.5, 0.3, 0.1, 0.05, 0.05])
-# print("credible set size:", np.searchsorted(np.cumsum(pips).round(10), 0.95) + 1)
-
-# %% [markdown]
-# **Explanation.** Cumulative sums 0.5, 0.8, 0.9, 0.95: four SNPs reach 95%.
-# (The sums are rounded because floating-point addition can land a hair under 0.95.)
-#
-# ## Problem 3: Heritability from an LDSC slope
-#
-# **Your task.** $M = 10^6$ SNPs, $N = 10^5$ people, slope 0.03. Compute
-# $\hat h^2$ (eq. (43.6)).
-#
-# **What you should see.** 0.30.
-
-# %%
-with exercise():
-    M_, N_, slope_ = 1e6, 1e5, 0.03
-    print(f"h2 = {M_ / ___ * slope_:.2f}")
-## SOLUTION (uncomment to check)
-# M_, N_, slope_ = 1e6, 1e5, 0.03
-# print(f"h2 = {M_ / N_ * slope_:.2f}")
-
-# %% [markdown]
-# **Explanation.** The slope is the per-LD-score increase in $\chi^2$, which
-# scales with $Nh^2/M$.
-#
 # ## What to take away
 #
 # 1. Report credible sets with PIPs, not a lead SNP; check the

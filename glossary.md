@@ -617,7 +617,7 @@ and more likely to die ($\beta_C > 0$). Even if the drug does nothing
 
 **Picture.** ![Confounder, mediator, collider](docs/figures/glossary/causal_roles.png)
 
-**Where it appears.** `stats.md` §0.9, Topic 32; modules `F6`, `32`, `E4`.
+**Where it appears.** `stats.md` §0.9, Topic 32; modules `F6`, `32`, `C4`.
 
 ### Mediator
 
@@ -651,7 +651,7 @@ where $\operatorname{Cor}$ is the [correlation](#correlation).
 only hires people high on *either*, among its actors the two look negatively
 related.
 
-**Where it appears.** `stats.md` §0.9, Topic 32; modules `F6`, `32`, `E4`.
+**Where it appears.** `stats.md` §0.9, Topic 32; modules `F6`, `32`, `C4`.
 
 ### Independence of observations
 
@@ -935,7 +935,7 @@ where $\mu_A$ and $\mu_B$ are the average expression in conditions A and B.
 
 **Example.** 50 reads in controls, 200 in treated: FC $= 4$, LFC $= 2$.
 
-**Where it appears.** `stats.md` Topic 20; modules `20`, `E2`.
+**Where it appears.** `stats.md` Topic 20; modules `20`, `C2`.
 
 ### Histogram
 
@@ -2868,7 +2868,7 @@ $i$ and $\tau^2$ its variance.
 the treatment a fixed effect; the treatment is tested against the
 mouse-to-mouse variation, not the cell-to-cell variation.
 
-**Where it appears.** `stats.md` Topics 14, 38; modules `14`, `21`, `38`, `E1`.
+**Where it appears.** `stats.md` Topics 14, 38; modules `14`, `21`, `38`, `C1`.
 
 ### Reliability ratio and attenuation
 
@@ -3343,7 +3343,7 @@ $$\text{E-value} = \mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR} - 1)}$$
 **Example.** $\mathrm{RR} = 2$ gives an E-value of 3.41. (Not the same as the
 e-value of multiple testing.)
 
-**Where it appears.** `stats.md` Topic 32, eq. (32.8); modules `32`, `E4`.
+**Where it appears.** `stats.md` Topic 32, eq. (32.8); modules `32`, `C4`.
 
 ---
 
@@ -3378,7 +3378,7 @@ $$\widehat{\text{Err}}_{\text{CV}} = \frac{1}{K}\sum_{k=1}^{K}\text{Err}\big(\ha
 
 where $\hat f^{(-k)}$ is the model fitted without fold $k$.
 
-**Where it appears.** `stats.md` Topic 31; modules `31`, `E3`.
+**Where it appears.** `stats.md` Topic 31; modules `31`, `C3`.
 
 ### Data leakage
 
@@ -3391,7 +3391,7 @@ before splitting.
 
 $$\hat f^{(-k)} = \text{fit}\big(\text{training rows only}\big) \quad\text{for every step: selection, scaling, imputation, tuning}$$
 
-**Where it appears.** `stats.md` Topic 31; modules `15`, `31`, `E3`.
+**Where it appears.** `stats.md` Topic 31; modules `15`, `31`, `C3`.
 
 ### AUC
 
@@ -3483,7 +3483,7 @@ $$Y_{gj} \sim \text{NB}\big(\mu_{gj} = s_j\,q_{gj},\ \phi_g\big)$$
 where $q_{gj}$ is the true expression, $s_j$ the sample's
 [size factor](#size-factor), and $\phi_g$ the gene's [dispersion](#dispersion).
 
-**Where it appears.** `stats.md` Topic 20, eq. (20.1); modules `20`, `E2`.
+**Where it appears.** `stats.md` Topic 20, eq. (20.1); modules `20`, `C2`.
 
 ### Library size
 

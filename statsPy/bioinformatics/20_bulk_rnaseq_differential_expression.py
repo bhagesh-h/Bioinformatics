@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 20: Bulk RNA-seq differential expression
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -33,6 +34,8 @@
 # **The biological question.** Which genes respond to dexamethasone in airway
 # smooth muscle cells, given that the four donors differ from each other?
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -49,12 +52,14 @@
 # [multiple testing](../../../glossary.md#multiple-testing) (08, 36) separately; bulk RNA-seq is where they meet. Later
 # applied modules reuse this pipeline in some form.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -119,6 +124,28 @@ show(fig, "libraries")
 # are near zero: the reason RNA-seq needs count models, not [t-tests](../../../glossary.md#t-test) on raw
 # values.
 #
+
+# %% [markdown]
+# ### Example 1: More reads or more donors?
+#
+# **Goal.** For NB counts the squared [coefficient of variation](../../../glossary.md#coefficient-of-variation) is
+# $\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
+# at $\mu = 10$, 100 and 10,000 reads.
+
+# %%
+phi2 = 0.1
+for m2 in (10, 100, 10000):
+    print(f"mu = {m2:>5}: CV = {np.sqrt(1 / m2 + phi2):.3f}")
+
+# %% [markdown]
+# **What you see.** 0.447, 0.332, 0.316: beyond about 100 reads the
+# biological term $\phi$ dominates.
+#
+# **Why.** Deeper sequencing only shrinks $1/\mu$; the biological
+# variability between donors ($\phi$) is reduced only by more donors.
+#
+
+# %% [markdown]
 # ## 2. Filtering low counts, before testing
 #
 # Genes with almost no reads cannot be significant but still count towards the
@@ -148,6 +175,8 @@ print(f"kept {keep.sum()} genes, {de_f.sum()} of them truly changed (of {de.sum(
 # **What you see.** The removed genes are those with average expression
 # around a few CPM or less; few truly changed genes are lost.
 #
+
+# %% [markdown]
 # ## 3. Normalisation: median-of-ratios size factors
 #
 # DESeq2's size factor for sample $j$ (eq. (20.2)):
@@ -183,6 +212,29 @@ show(fig, "size_factors")
 # reads from everything else, so without correction every other gene would look
 # down-regulated in treated samples. That is **composition bias**.
 #
+
+# %% [markdown]
+# ### Example 2: Size factors by hand
+#
+# **Goal.** Three genes in two samples have counts (10, 20), (100, 200)
+# and (30, 90). Compute each gene's geometric mean, the ratios, and the median
+# ratio per sample (eq. (20.2)).
+
+# %%
+K1 = np.array([[10, 20], [100, 200], [30, 90]], float)
+geo = np.exp(np.log(K1).mean(axis=1))              # geometric mean per gene
+ratios = K1 / geo[:, None]
+print("size factors:", np.round(np.median(ratios, axis=0), 3))
+
+# %% [markdown]
+# **What you see.** Size factors 0.707 and 1.414.
+#
+# **Why.** Two of three genes say sample 2 is sequenced twice as
+# deeply; the third gene (3-fold) is outvoted by the median, which is exactly
+# what makes (20.2) robust to genes that really change.
+#
+
+# %% [markdown]
 # ## 4. Dispersion: estimate per gene, then shrink
 #
 # With 8 samples and 5 coefficients, each gene has only $d = 3$ [residual](../../../glossary.md#residual) degrees
@@ -224,6 +276,8 @@ show(fig, "dispersion")
 # trend (blue), which rises at low counts (extra technical noise) and flattens
 # at the biological dispersion of about 0.05 at high counts.
 #
+
+# %% [markdown]
 # ## 5. Fitting the NB GLM and testing
 #
 # For each gene, eq. (20.1) is fitted by **iteratively reweighted [least squares](../../../glossary.md#least-squares)
@@ -290,6 +344,31 @@ show(fig, "ma_plot")
 # p-value histogram has the healthy shape: a flat floor of nulls and a spike
 # near 0. The [FDP](../../../glossary.md#false-discovery-proportion) in the table is close to or below 0.05.
 #
+
+# %% [markdown]
+# ### Example 3: Testing against a threshold
+#
+# **Goal.** A gene has $\hat\beta = 0.9$ (log2 fold change) with SE 0.2.
+# Compare the p-value for $H_0: \beta = 0$ with the threshold test of
+# eq. (20.7a) for $\tau = \log_2 1.5 = 0.585$, using DESeq2's rule
+# $p = \min\{1,\ 2\Pr(Z > (|\hat\beta| - \tau)/\mathrm{SE})\}$.
+
+# %%
+b3, se3, tau = 0.9, 0.2, np.log2(1.5)
+p_zero = 2 * st.norm.sf(abs(b3) / se3)
+p_thr = min(1, 2 * st.norm.sf((abs(b3) - tau) / se3))
+print(f"p (beta = 0) = {p_zero:.1e};  p (|beta| <= tau) = {p_thr:.3f}")
+
+# %% [markdown]
+# **What you see.** $p = 6.8\times10^{-6}$ against 0, but $p = 0.115$
+# against the threshold.
+#
+# **Why.** The gene is clearly changed, but not clearly changed by more
+# than 1.5-fold. Filtering a $\beta = 0$ list by $|\hat\beta| > \tau$ would
+# have reported it without any error control for that claim.
+#
+
+# %% [markdown]
 # ## 6. Shrink the fold change for ranking, not for testing
 #
 # At low counts the estimated log fold change is extremely noisy. Eq. (20.7)
@@ -326,6 +405,8 @@ show(fig, "lfc_shrinkage")
 # shrunken fold change puts more real changes at the top. Use shrunken values
 # for ranking and plots; keep the unshrunken [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) for p-values.
 #
+
+# %% [markdown]
 # ## 7. Why the paired design matters
 #
 # **What this cell does.** Plots the first two principal components of
@@ -366,83 +447,8 @@ show_table(cmp)
 # (Bioconductor `airway` in R, or the GEO series GSE52778); every function
 # above takes a genes x samples count matrix and a design matrix.
 #
-# # Problems
-#
-# ## Problem 1: Size factors by hand
-#
-# **Your task.** Three genes in two samples have counts (10, 20), (100, 200)
-# and (30, 90). Compute each gene's geometric mean, the ratios, and the median
-# ratio per sample (eq. (20.2)).
-#
-# **What you should see.** Size factors 0.707 and 1.414.
-
-# %%
-with exercise():
-    K1 = np.array([[10, 20], [100, 200], [30, 90]], float)
-    geo = np.exp(np.log(K1).mean(axis=1))              # geometric mean per gene
-    ratios = K1 / geo[:, None]
-    print("size factors:", np.round(np.median(___, axis=0), 3))
-## SOLUTION (uncomment to check)
-# K1 = np.array([[10, 20], [100, 200], [30, 90]], float)
-# geo = np.exp(np.log(K1).mean(axis=1))              # geometric mean per gene
-# ratios = K1 / geo[:, None]
-# print("size factors:", np.round(np.median(ratios, axis=0), 3))
 
 # %% [markdown]
-# **Explanation.** Two of three genes say sample 2 is sequenced twice as
-# deeply; the third gene (3-fold) is outvoted by the median, which is exactly
-# what makes (20.2) robust to genes that really change.
-#
-# ## Problem 2: More reads or more donors?
-#
-# **Your task.** For NB counts the squared [coefficient of variation](../../../glossary.md#coefficient-of-variation) is
-# $\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
-# at $\mu = 10$, 100 and 10,000 reads.
-#
-# **What you should see.** 0.447, 0.332, 0.316: beyond about 100 reads the
-# biological term $\phi$ dominates.
-
-# %%
-with exercise():
-    phi2 = 0.1
-    for m2 in (10, 100, 10000):
-        print(f"mu = {m2:>5}: CV = {np.sqrt(1 / m2 + ___):.3f}")
-## SOLUTION (uncomment to check)
-# phi2 = 0.1
-# for m2 in (10, 100, 10000):
-#     print(f"mu = {m2:>5}: CV = {np.sqrt(1 / m2 + phi2):.3f}")
-
-# %% [markdown]
-# **Explanation.** Deeper sequencing only shrinks $1/\mu$; the biological
-# variability between donors ($\phi$) is reduced only by more donors.
-#
-# ## Problem 3: Testing against a threshold
-#
-# **Your task.** A gene has $\hat\beta = 0.9$ (log2 fold change) with SE 0.2.
-# Compare the p-value for $H_0: \beta = 0$ with the threshold test of
-# eq. (20.7a) for $\tau = \log_2 1.5 = 0.585$, using DESeq2's rule
-# $p = \min\{1,\ 2\Pr(Z > (|\hat\beta| - \tau)/\mathrm{SE})\}$.
-#
-# **What you should see.** $p = 6.8\times10^{-6}$ against 0, but $p = 0.115$
-# against the threshold.
-
-# %%
-with exercise():
-    b3, se3, tau = 0.9, 0.2, np.log2(1.5)
-    p_zero = 2 * st.norm.sf(abs(b3) / se3)
-    p_thr = min(1, 2 * st.norm.sf((abs(b3) - ___) / se3))
-    print(f"p (beta = 0) = {p_zero:.1e};  p (|beta| <= tau) = {p_thr:.3f}")
-## SOLUTION (uncomment to check)
-# b3, se3, tau = 0.9, 0.2, np.log2(1.5)
-# p_zero = 2 * st.norm.sf(abs(b3) / se3)
-# p_thr = min(1, 2 * st.norm.sf((abs(b3) - tau) / se3))
-# print(f"p (beta = 0) = {p_zero:.1e};  p (|beta| <= tau) = {p_thr:.3f}")
-
-# %% [markdown]
-# **Explanation.** The gene is clearly changed, but not clearly changed by more
-# than 1.5-fold. Filtering a $\beta = 0$ list by $|\hat\beta| > \tau$ would
-# have reported it without any error control for that claim.
-#
 # ## What to take away
 #
 # 1. Model raw counts with an NB GLM and put depth in the offset (20.1).

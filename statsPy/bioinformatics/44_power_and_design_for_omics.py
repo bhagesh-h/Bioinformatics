@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 44: Power and design for omics experiments
 #
@@ -24,6 +23,8 @@
 # **The question.** Given a fixed budget, how many donors, how many cells per
 # donor, and how deep? The answer depends on the [estimand](../../../glossary.md#estimand).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth
 # for the question you actually care about.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -94,6 +97,26 @@ show(fig, "variance_floor")
 # lowly expressed gene the floor is reached only after hundreds or thousands
 # of cells, so cells still buy precision.
 #
+
+# %% [markdown]
+# ### Example 1: Evaluate eq. (44.1)
+#
+# **Goal.** $\sigma_d^2 = 0.1$, $\sigma_c^2 = 10$, $n = 8$, $m = 100$.
+# Compute both terms and the total.
+
+# %%
+s_d2, s_c2, n1, m1 = 0.1, 10.0, 8, 100
+t1, t2 = s_d2 / n1, s_c2 / (n1 * m1)
+print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
+
+# %% [markdown]
+# **What you see.** 0.0125 + 0.0125 = 0.025.
+#
+# **Why.** At $m = 100$ the cell term still equals the donor term;
+# more cells would still help this (noisy) gene.
+#
+
+# %% [markdown]
 # ## 2. Simulated power over donors x cells
 #
 # **What this cell does.** Simulates two conditions with $n$ donors each and
@@ -124,6 +147,25 @@ show(fig, "power_grid")
 # gene, going right also helps a lot. "Donors, not cells" is a good default
 # but not a rule.
 #
+
+# %% [markdown]
+# ### Example 2: The cost of a design
+#
+# **Goal.** 10 donors at 1,000 each, 2,000 cells per donor at 0.5 per
+# cell. Compute the cost (eq. (44.2)).
+
+# %%
+n2, c_d, m2, c_c = 10, 1000, 2000, 0.5
+print(f"cost = {n2 * (c_d + m2 * c_c):,.0f}")
+
+# %% [markdown]
+# **What you see.** 20,000.
+#
+# **Why.** Half the budget goes to donors and half to cells; moving
+# money between them changes power differently for different questions.
+#
+
+# %% [markdown]
 # ## 3. Cost: moving along the budget line
 #
 # Eq. (44.2): $\text{cost} = n(c_d + m\,c_c)$, where $c_d$ is the cost per
@@ -154,6 +196,8 @@ show(fig, "budget")
 # expressed one peaks earlier because each donor then needs more cells. Choose
 # the primary estimand before the budget meeting.
 #
+
+# %% [markdown]
 # ## 4. Will a rare cell type be seen at all?
 #
 # For a cell type at frequency $q$, the chance it appears among $m$ cells
@@ -179,67 +223,25 @@ show(fig, "rare_cell_type")
 # chance of one cell and far more for ten. Rare-type discovery is governed by
 # cells per sample, the opposite of the DE question.
 #
-# # Problems
-#
-# ## Problem 1: Evaluate eq. (44.1)
-#
-# **Your task.** $\sigma_d^2 = 0.1$, $\sigma_c^2 = 10$, $n = 8$, $m = 100$.
-# Compute both terms and the total.
-#
-# **What you should see.** 0.0125 + 0.0125 = 0.025.
-
-# %%
-with exercise():
-    s_d2, s_c2, n1, m1 = 0.1, 10.0, 8, 100
-    t1, t2 = s_d2 / n1, s_c2 / (n1 * ___)
-    print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
-## SOLUTION (uncomment to check)
-# s_d2, s_c2, n1, m1 = 0.1, 10.0, 8, 100
-# t1, t2 = s_d2 / n1, s_c2 / (n1 * m1)
-# print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
 
 # %% [markdown]
-# **Explanation.** At $m = 100$ the cell term still equals the donor term;
-# more cells would still help this (noisy) gene.
+# ### Example 3: A rare population
 #
-# ## Problem 2: The cost of a design
-#
-# **Your task.** 10 donors at 1,000 each, 2,000 cells per donor at 0.5 per
-# cell. Compute the cost (eq. (44.2)).
-#
-# **What you should see.** 20,000.
-
-# %%
-with exercise():
-    n2, c_d, m2, c_c = 10, 1000, 2000, 0.5
-    print(f"cost = {n2 * (c_d + m2 * ___):,.0f}")
-## SOLUTION (uncomment to check)
-# n2, c_d, m2, c_c = 10, 1000, 2000, 0.5
-# print(f"cost = {n2 * (c_d + m2 * c_c):,.0f}")
-
-# %% [markdown]
-# **Explanation.** Half the budget goes to donors and half to cells; moving
-# money between them changes power differently for different questions.
-#
-# ## Problem 3: A rare population
-#
-# **Your task.** A cell type makes up 0.2% of cells. What is the chance of
+# **Goal.** A cell type makes up 0.2% of cells. What is the chance of
 # seeing at least one in 1,000 cells (eq. (44.3))?
-#
-# **What you should see.** 0.865.
 
 # %%
-with exercise():
-    q3, m3 = 0.002, 1000
-    print(f"P(observed) = {1 - (1 - q3) ** ___:.3f}")
-## SOLUTION (uncomment to check)
-# q3, m3 = 0.002, 1000
-# print(f"P(observed) = {1 - (1 - q3) ** m3:.3f}")
+q3, m3 = 0.002, 1000
+print(f"P(observed) = {1 - (1 - q3) ** m3:.3f}")
 
 # %% [markdown]
-# **Explanation.** Even at 1,000 cells there is a 13% chance of missing the
+# **What you see.** 0.865.
+#
+# **Why.** Even at 1,000 cells there is a 13% chance of missing the
 # population entirely, and seeing enough cells to analyse needs many more.
 #
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Name the estimand first: DE, rare-type discovery and low-expression

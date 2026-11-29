@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 09 Power and sample size](09_power_and_sample_size.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 07 tested one gene. A genomics experiment tests 20,000. F5 showed
@@ -23,6 +24,7 @@
 #' discovery rate. Along the way we meet the most common figure in genomics,
 #' the **volcano plot**.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -104,6 +106,7 @@ course$show_plot("screen", function() {
 #' 9,000), next to roughly twice as many real ones: "p < 0.05" alone gives a
 #' list in which about a third is false.
 #'
+
 #' ## 2. Error rates and the procedures
 #'
 #' Two ways to define "too many false positives". With $V$ false rejections
@@ -212,6 +215,21 @@ course$show_plot("bh", function() {
 #' is safer and weaker. For discovery screens, control the FDR.
 #'
 
+#' ### Example 1: Bonferroni by hand
+#'
+#' **Goal.** Count the genes with $p \le 0.05/G$, and check against
+#' `stats::p.adjust(p, "bonferroni")`.
+
+#+ example_1
+n_bonferroni <- sum(p <= 0.05 / G)
+cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
+
+#' **What you see.** The same count by hand and from R.
+#'
+#' **Why.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
+#' which 8 samples per group reach only for the largest effects.
+#'
+
 #' ## 3. The volcano plot
 #'
 #' A list of significant genes hides two things a reader needs: how big each
@@ -290,6 +308,7 @@ course$show_plot("volcano", function() {
 #' almost all real. A volcano shows at a glance both the size of the effects
 #' and how near the edge the weakest hits are.
 #'
+
 #' ## 4. Storey's $\hat\pi_0$ and q-values
 #'
 #' BH is slightly conservative: it controls the FDR at $\pi_0\alpha$, where
@@ -434,56 +453,29 @@ course$show_plot("filtering", function() {
 #' [Module 09](09_power_and_sample_size.nb.html) asks the question that comes
 #' before all of this: how many samples does a study need to find anything?
 #'
-#' # Problems
-#'
 
-#' ## Problem 1: Bonferroni by hand
-#'
-#' **Your task.** Count the genes with $p \le 0.05/G$, and check against
-#' `stats::p.adjust(p, "bonferroni")`.
-#'
-#' **What you should see.** The same count by hand and from R.
-
-#+ problem1
-exercise({
-  n_bonferroni <- sum(p <= 0.05 / .___)
-  cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
-})
-## SOLUTION (uncomment to check)
-# n_bonferroni <- sum(p <= 0.05 / G)
-# cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
-
-#' **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
-#' which 8 samples per group reach only for the largest effects.
-#'
-#' ## Problem 2: How big is the family?
+#' ### Example 2: How big is the family?
 #'
 #' A study tests 20,000 genes in 8 cell types for 3
 #' [contrasts](../../../glossary.md#contrast).
 #'
-#' **Your task.** Compute the number of hypotheses, the Bonferroni threshold,
+#' **Goal.** Compute the number of hypotheses, the Bonferroni threshold,
 #' and the BY penalty $H_G$ for that many tests.
-#'
-#' **What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
+
+#+ example_2
+family_size <- 20000 * 8 * 3
+harmonic <- sum(1 / seq_len(family_size))
+cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
+            format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
+
+#' **What you see.** 480,000 tests, a threshold of about $10^{-7}$ and
 #' $H_G \approx 13.6$.
-
-#+ problem2
-exercise({
-  family_size <- 20000 * 8 * .___
-  harmonic <- sum(1 / seq_len(family_size))
-  cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
-              format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
-})
-## SOLUTION (uncomment to check)
-# family_size <- 20000 * 8 * 3
-# harmonic <- sum(1 / seq_len(family_size))
-# cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
-#             format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
-
-#' **Explanation.** Defining the family is a scientific choice: adjusting
+#'
+#' **Why.** Defining the family is a scientific choice: adjusting
 #' within each cell type answers a different question from adjusting
 #' globally. State which you did.
 #'
+
 #' ## What to take away
 #'
 #' 1. Without correction, a list of "p < 0.05" genes can be mostly false.

@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 30: Networks and multi-omics integration
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 41 Trajectories and pseudotime](41_trajectory_and_pseudotime.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -32,6 +33,8 @@
 # question is whether they are stable, and whether they are biology or
 # technique.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -46,12 +49,14 @@
 # integration study joint structure: partial correlation (Module 10), SVD and
 # latent factors (16-17), and the constant risk that a factor is batch (19).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -105,6 +110,8 @@ show(fig, "true_loadings")
 # **What you see.** Blocks of features respond to each factor. The truth is
 # known, so we can check what each method recovers.
 #
+
+# %% [markdown]
 # ## 2. Co-expression networks and modules
 #
 # Soft thresholding (eq. (30.1)): $a_{ij} = |\operatorname{cor}(x_i,x_j)|^\beta$,
@@ -151,6 +158,25 @@ show_table(pd.DataFrame({k: [abs(np.corrcoef(v, Z[:, f])[0, 1]) for f in range(3
 # eigengene correlates strongly with one factor, including the batch factor: a
 # module is not automatically biology.
 #
+
+# %% [markdown]
+# ### Example 1: Soft thresholding
+#
+# **Goal.** With $\beta = 6$ (eq. (30.1)), compute the adjacency for
+# correlations 0.9 and 0.5.
+
+# %%
+for r1 in (0.9, 0.5):
+    print(f"|r| = {r1}: a = {r1 ** 6:.3f}")
+
+# %% [markdown]
+# **What you see.** 0.531 and 0.016.
+#
+# **Why.** A 0.5 correlation becomes almost 0: soft thresholding keeps
+# only strong co-expression.
+#
+
+# %% [markdown]
 # ## 3. Marginal versus partial correlation
 #
 # In a chain $A \to B \to C$, $A$ and $C$ are correlated only through $B$. The
@@ -185,6 +211,25 @@ show(fig, "partial_correlation")
 # substantial only between neighbours in the chain. Networks from marginal
 # correlation draw many indirect edges.
 #
+
+# %% [markdown]
+# ### Example 2: Partial correlation from a precision matrix
+#
+# **Goal.** $\boldsymbol\Theta = \begin{pmatrix}2 & -1\\-1 & 2\end{pmatrix}$.
+# Compute $\rho_{12} = -\Theta_{12}/\sqrt{\Theta_{11}\Theta_{22}}$.
+
+# %%
+Th2 = np.array([[2.0, -1.0], [-1.0, 2.0]])
+print(f"partial correlation = {-Th2[0, 1] / np.sqrt(Th2[0, 0] * Th2[1, 1]):.2f}")
+
+# %% [markdown]
+# **What you see.** 0.5.
+#
+# **Why.** A negative off-diagonal precision entry means a positive
+# partial correlation; a zero entry means no direct edge.
+#
+
+# %% [markdown]
 # ## 4. Multi-block latent factors
 #
 # A simple MOFA-like decomposition: standardise every feature, divide each
@@ -217,6 +262,26 @@ show_table(pd.DataFrame(np.abs(np.corrcoef(Zh.T, Z.T)[:3, 3:]), index=["est. fac
 # Nothing in the decomposition says which factor is technical; only recorded
 # metadata (processing date, plate) can tell you that.
 #
+
+# %% [markdown]
+# ### Example 3: Variance explained
+#
+# **Goal.** An assay has total sum of squares 200; after regressing on a
+# factor the [residual](../../../glossary.md#residual) sum of squares is 150. What fraction does the factor
+# explain?
+
+# %%
+ss_tot, ss_res = 200.0, 150.0
+print(f"variance explained = {1 - ss_res / ss_tot:.2f}")
+
+# %% [markdown]
+# **What you see.** 0.25.
+#
+# **Why.** This is the $R^2$ of Module 11, computed per assay and
+# factor.
+#
+
+# %% [markdown]
 # ## 5. How many samples does a stable network need?
 #
 # **What this cell does.** For sample sizes 10 to 80, simulates new RNA data
@@ -242,66 +307,8 @@ show(fig, "stability")
 # ([bootstrap](../../../glossary.md#bootstrap), or preservation in an independent cohort) before naming a module
 # a biological programme.
 #
-# # Problems
-#
-# ## Problem 1: Soft thresholding
-#
-# **Your task.** With $\beta = 6$ (eq. (30.1)), compute the adjacency for
-# correlations 0.9 and 0.5.
-#
-# **What you should see.** 0.531 and 0.016.
-
-# %%
-with exercise():
-    for r1 in (0.9, 0.5):
-        print(f"|r| = {r1}: a = {r1 ** ___:.3f}")
-## SOLUTION (uncomment to check)
-# for r1 in (0.9, 0.5):
-#     print(f"|r| = {r1}: a = {r1 ** 6:.3f}")
 
 # %% [markdown]
-# **Explanation.** A 0.5 correlation becomes almost 0: soft thresholding keeps
-# only strong co-expression.
-#
-# ## Problem 2: Partial correlation from a precision matrix
-#
-# **Your task.** $\boldsymbol\Theta = \begin{pmatrix}2 & -1\\-1 & 2\end{pmatrix}$.
-# Compute $\rho_{12} = -\Theta_{12}/\sqrt{\Theta_{11}\Theta_{22}}$.
-#
-# **What you should see.** 0.5.
-
-# %%
-with exercise():
-    Th2 = np.array([[2.0, -1.0], [-1.0, 2.0]])
-    print(f"partial correlation = {-Th2[0, 1] / np.sqrt(Th2[0, 0] * ___):.2f}")
-## SOLUTION (uncomment to check)
-# Th2 = np.array([[2.0, -1.0], [-1.0, 2.0]])
-# print(f"partial correlation = {-Th2[0, 1] / np.sqrt(Th2[0, 0] * Th2[1, 1]):.2f}")
-
-# %% [markdown]
-# **Explanation.** A negative off-diagonal precision entry means a positive
-# partial correlation; a zero entry means no direct edge.
-#
-# ## Problem 3: Variance explained
-#
-# **Your task.** An assay has total sum of squares 200; after regressing on a
-# factor the [residual](../../../glossary.md#residual) sum of squares is 150. What fraction does the factor
-# explain?
-#
-# **What you should see.** 0.25.
-
-# %%
-with exercise():
-    ss_tot, ss_res = 200.0, 150.0
-    print(f"variance explained = {1 - ___ / ss_tot:.2f}")
-## SOLUTION (uncomment to check)
-# ss_tot, ss_res = 200.0, 150.0
-# print(f"variance explained = {1 - ss_res / ss_tot:.2f}")
-
-# %% [markdown]
-# **Explanation.** This is the $R^2$ of Module 11, computed per assay and
-# factor.
-#
 # ## What to take away
 #
 # 1. Co-expression modules and eigengenes summarise correlated genes, but may

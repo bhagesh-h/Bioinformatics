@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 34: Diagnostics, sensitivity analysis, and reproducibility
 #
@@ -22,6 +21,8 @@
 #
 # **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -38,12 +39,14 @@
 # sample drive the result, would a different defensible analysis agree, and does
 # the code find nothing when there is nothing?
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -103,6 +106,8 @@ show(fig, "quantile_residuals")
 # fan out at both ends: the tails are much heavier than the model allows, so its
 # [standard errors](../../../glossary.md#standard-error) and [p-values](../../../glossary.md#p-value) are too small.
 #
+
+# %% [markdown]
 # ## 2. Influence: does one sample drive the result?
 #
 # For coefficient $k$ and observation $i$ (eq. (34.2)):
@@ -137,6 +142,26 @@ show(fig, "dfbeta")
 # dfbeta dwarfs the others. Report the result with and without it, and find out
 # why that sample is different; do not silently delete it.
 #
+
+# %% [markdown]
+# ### Example 1: dfbeta for one sample
+#
+# **Goal.** Recompute the dfbeta of sample 21 in section 2 by refitting the
+# slope without it.
+
+# %%
+b_without = slope(xa[:20], ya[:20])
+my_dfb = b_all - b_without
+check(my_dfb, dfb[20], what="dfbeta of sample 21")
+
+# %% [markdown]
+# **What you see.** The same value as the red bar.
+#
+# **Why.** A dfbeta comparable to the slope itself means that one sample
+# creates the result.
+#
+
+# %% [markdown]
 # ## 3. Multiverse: would a different defensible analysis agree?
 #
 # List every defensible choice, fit all combinations (eq. (34.3)):
@@ -182,6 +207,25 @@ print(f"{(spec.lo > 0).mean():.0%} of specifications have a CI above 0")
 # finding is robust; if they depend on one choice (for example the log
 # transform), that choice is the finding and must be justified in advance.
 #
+
+# %% [markdown]
+# ### Example 2: How big is the multiverse?
+#
+# **Goal.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
+# transforms and two tests. Compute $S$ (eq. (34.3)).
+
+# %%
+options = [2, 3, 2, 2, 2]
+check(int(np.prod(options)), 48, what="S")
+
+# %% [markdown]
+# **What you see.** $S = 48$.
+#
+# **Why.** Choices multiply. Even a modest list gives dozens of
+# analyses; picking the one that "works" after the fact is p-hacking.
+#
+
+# %% [markdown]
 # ## 4. Negative control: does the pipeline find nothing in noise?
 #
 # Shuffle the sample labels and rerun the whole pipeline. Any "discoveries" now
@@ -214,6 +258,8 @@ show(fig, "negative_control")
 # discoveries. A pipeline that "finds" things after shuffling has a leak or a
 # bug. (A shuffle can by chance keep some true group structure, so run several.)
 #
+
+# %% [markdown]
 # ## 5. Do your 95% intervals cover 95%?
 #
 # Coverage is checked by simulation: generate data with a known mean many times,
@@ -252,6 +298,28 @@ show_table(cov)
 # data even the $t$ interval undercovers until $n$ is large. The error bars
 # show the simulation's own uncertainty.
 #
+
+# %% [markdown]
+# ### Example 3: Is 93% coverage a real problem?
+#
+# **Goal.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
+# nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
+# below 0.95 the result is.
+
+# %%
+B3, c_hat = 2000, 0.93
+mcse = np.sqrt(0.95 * (1 - 0.95) / B3)
+print(f"MC SE = {mcse:.4f};  (0.95 - 0.93) / SE = {(0.95 - c_hat) / mcse:.1f}")
+
+# %% [markdown]
+# **What you see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
+# is real.
+#
+# **Why.** Always report the Monte Carlo error of a simulation result;
+# without it you cannot tell a real defect from simulation noise (Topic 40).
+#
+
+# %% [markdown]
 # ## 6. Tests for statistical code, and seeds
 #
 # Analysis code deserves tests like any other software. Useful properties:
@@ -281,71 +349,8 @@ for name, ok in tests.items():
 # `tools/run_r_tests.sh`), and the seed, package versions and container image
 # are recorded with the results (Topic 35).
 #
-# # Problems
-#
-# ## Problem 1: How big is the multiverse?
-#
-# **Your task.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
-# transforms and two tests. Compute $S$ (eq. (34.3)).
-#
-# **What you should see.** $S = 48$.
-
-# %%
-with exercise():
-    options = [2, 3, 2, 2, ___]
-    check(int(np.prod(options)), 48, what="S")
-## SOLUTION (uncomment to check)
-# options = [2, 3, 2, 2, 2]
-# check(int(np.prod(options)), 48, what="S")
 
 # %% [markdown]
-# **Explanation.** Choices multiply. Even a modest list gives dozens of
-# analyses; picking the one that "works" after the fact is p-hacking.
-#
-# ## Problem 2: dfbeta for one sample
-#
-# **Your task.** Recompute the dfbeta of sample 21 in section 2 by refitting the
-# slope without it.
-#
-# **What you should see.** The same value as the red bar.
-
-# %%
-with exercise():
-    b_without = slope(xa[:20], ya[:20])
-    my_dfb = b_all - ___
-    check(my_dfb, dfb[20], what="dfbeta of sample 21")
-## SOLUTION (uncomment to check)
-# b_without = slope(xa[:20], ya[:20])
-# my_dfb = b_all - b_without
-# check(my_dfb, dfb[20], what="dfbeta of sample 21")
-
-# %% [markdown]
-# **Explanation.** A dfbeta comparable to the slope itself means that one sample
-# creates the result.
-#
-# ## Problem 3: Is 93% coverage a real problem?
-#
-# **Your task.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
-# nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
-# below 0.95 the result is.
-#
-# **What you should see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
-# is real.
-
-# %%
-with exercise():
-    B3, c_hat = 2000, 0.93
-    mcse = np.sqrt(0.95 * (1 - 0.95) / ___)
-    print(f"MC SE = {mcse:.4f};  (0.95 - 0.93) / SE = {(0.95 - c_hat) / mcse:.1f}")
-## SOLUTION (uncomment to check)
-# B3, c_hat = 2000, 0.93
-# mcse = np.sqrt(0.95 * (1 - 0.95) / B3)
-# print(f"MC SE = {mcse:.4f};  (0.95 - 0.93) / SE = {(0.95 - c_hat) / mcse:.1f}")
-
-# %% [markdown]
-# **Explanation.** Always report the Monte Carlo error of a simulation result;
-# without it you cannot tell a real defect from simulation noise (Topic 40).
-#
 # ## What to take away
 #
 # 1. Use randomised quantile residuals to check count models.

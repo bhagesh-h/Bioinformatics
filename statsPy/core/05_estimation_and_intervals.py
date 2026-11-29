@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 05: Estimation, effect sizes, and confidence intervals
 #
@@ -62,7 +61,6 @@ from scipy import stats                  # scipy.stats: distributions and tests
 from scipy import special                # scipy.special: the gamma function
 import statsmodels.formula.api as smf    # statsmodels: fit models from formulas
 import course                            # course helpers: course.show(), course.check()
-from course import ___, exercise         # the blank and the problem wrapper
 from biostat import distributions, estimation, plots, simulate   # course library
 
 course.setup("05_estimation_and_intervals")
@@ -95,7 +93,6 @@ def bias_variance_mse(estimates, truth):
     bias_squared = (np.mean(estimates) - truth) ** 2
     variance = np.var(estimates)
     return bias_squared, variance, bias_squared + variance
-
 
 sample_means = np.mean(simulate.many_samples(distributions.Normal(1.0, 3.0), 5, 50_000, rng), axis=1)
 weights = np.linspace(0, 1, 41)
@@ -180,12 +177,10 @@ course.show(fig, "p_value_function")
 # Saved in the course library as biostat/estimation.py
 from scipy import special
 
-
 def hedges_j(degrees_of_freedom):
     """Small-sample correction factor J(nu) of eq. (5.6)."""
     nu = degrees_of_freedom
     return special.gamma(nu / 2) / (np.sqrt(nu / 2) * special.gamma((nu - 1) / 2))
-
 
 def standardised_effect(group_1, group_2):
     """Cohen's d and Hedges' g for group_1 minus group_2 (eqs. (5.5)-(5.6))."""
@@ -222,6 +217,27 @@ course.show(fig, "hedges")
 # $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8. Notice also the enormous spread: with
 # $n = 4$ any single $d$ is very uncertain. Always report the raw difference
 # too.
+
+# %% [markdown]
+# ### Example 1: Hedges' J for different sample sizes
+#
+# **Goal.** Compute $J(\nu)$ with `hedges_j` and with the approximation
+# $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
+
+# %%
+rows = []
+for n in [3, 5, 10, 30]:
+    nu = 2 * n - 2
+    rows.append({"n per group": n, "nu": nu, "J exact": hedges_j(nu),
+                 "1 - 3/(4 nu - 1)": 1 - 3 / (4 * nu - 1)})
+course.show_table(pd.DataFrame(rows), digits=4)
+
+# %% [markdown]
+# **What you see.** $J$ climbs from about 0.80 to 0.99; the
+# approximation is accurate throughout.
+#
+# **Why.** The bias of $d$ matters mostly at the tiny sample sizes
+# common in biology.
 
 # %% [markdown]
 # ## 4. Ratio measures and the delta method
@@ -421,7 +437,6 @@ def heteroscedastic_data(rng, n=40):
     x = rng.uniform(0, 3, n)
     return pd.DataFrame({"x": x, "y": 1 + 0.5 * x + rng.normal(0, 0.2 + x ** 2, n)})
 
-
 example = heteroscedastic_data(rng)
 usual_fit = smf.ols("y ~ x", data=example).fit()
 design = np.column_stack([np.ones(len(example)), example["x"]])
@@ -515,78 +530,36 @@ course.show(fig, "tost")
 # of the duality of Section 2, the hypothesis test, and asks what a p-value
 # can and cannot tell you.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Hedges' J for different sample sizes
-#
-# **Your task.** Compute $J(\nu)$ with `hedges_j` and with the approximation
-# $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
-#
-# **What you should see.** $J$ climbs from about 0.80 to 0.99; the
-# approximation is accurate throughout.
-
-# %%
-with exercise():
-    rows = []
-    for n in [3, 5, 10, 30]:
-        nu = 2 * n - ___
-        rows.append({"n per group": n, "nu": nu, "J exact": hedges_j(nu),
-                     "1 - 3/(4 nu - 1)": 1 - 3 / (4 * nu - ___)})
-    course.show_table(pd.DataFrame(rows), digits=4)
-## SOLUTION (uncomment to check)
-# rows = []
-# for n in [3, 5, 10, 30]:
-#     nu = 2 * n - 2
-#     rows.append({"n per group": n, "nu": nu, "J exact": hedges_j(nu),
-#                  "1 - 3/(4 nu - 1)": 1 - 3 / (4 * nu - 1)})
-# course.show_table(pd.DataFrame(rows), digits=4)
-
-# %% [markdown]
-# **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes
-# common in biology.
-
-# %% [markdown]
-# ## Problem 2: A bootstrap interval for a median ratio
+# ### Example 2: A bootstrap interval for a median ratio
 #
 # Two groups of 15 skewed measurements. The effect of interest is the ratio
 # of their medians, which has no simple SE formula.
 #
-# **Your task.** Bootstrap the ratio of medians by hand: in each of 2,000
+# **Goal.** Bootstrap the ratio of medians by hand: in each of 2,000
 # rounds, resample each group on its own (each keeps its 15 values), compute
 # the ratio of the two medians, and finally take the 2.5% and 97.5% quantiles
 # of the 2,000 ratios.
-#
-# **Hint.** `rng.choice(x, len(x))` resamples one group with replacement.
-#
-# **What you should see.** An estimate near 2 (the true ratio) with an
-# interval that is not symmetric around it.
 
 # %%
 group_1 = distributions.LogNormal(median=20, sigma_log=0.6).sample(15, rng)
 group_2 = distributions.LogNormal(median=10, sigma_log=0.6).sample(15, rng)
 
-with exercise():
-    ratios = np.zeros(2000)
-    for b in range(2000):
-        resample_1 = rng.choice(group_1, len(group_1))
-        resample_2 = rng.choice(___, len(group_2))
-        ratios[b] = np.median(resample_1) / np.median(resample_2)
-    estimate = np.median(group_1) / np.median(group_2)
-    low, high = np.quantile(ratios, [0.025, ___])
-    print(f"median ratio {estimate:.2f}, 95% percentile interval ({low:.2f}, {high:.2f})")
-## SOLUTION (uncomment to check)
-# ratios = np.zeros(2000)
-# for b in range(2000):
-#     resample_1 = rng.choice(group_1, len(group_1))
-#     resample_2 = rng.choice(group_2, len(group_2))
-#     ratios[b] = np.median(resample_1) / np.median(resample_2)
-# estimate = np.median(group_1) / np.median(group_2)
-# low, high = np.quantile(ratios, [0.025, 0.975])
-# print(f"median ratio {estimate:.2f}, 95% percentile interval ({low:.2f}, {high:.2f})")
+ratios = np.zeros(2000)
+for b in range(2000):
+    resample_1 = rng.choice(group_1, len(group_1))
+    resample_2 = rng.choice(group_2, len(group_2))
+    ratios[b] = np.median(resample_1) / np.median(resample_2)
+estimate = np.median(group_1) / np.median(group_2)
+low, high = np.quantile(ratios, [0.025, 0.975])
+print(f"median ratio {estimate:.2f}, 95% percentile interval ({low:.2f}, {high:.2f})")
 
 # %% [markdown]
-# **Explanation.** Each group is resampled on its own, because the groups
+# **What you see.** An estimate near 2 (the true ratio) with an
+# interval that is not symmetric around it.
+#
+# **Why.** Each group is resampled on its own, because the groups
 # were sampled independently and each must keep its size. The interval is
 # asymmetric, like the odds ratio's, because ratios are skewed.
 

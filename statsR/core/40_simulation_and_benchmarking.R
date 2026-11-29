@@ -12,6 +12,7 @@
 #'
 #' **Next:** the applied modules, starting with [Module 20 Bulk RNA-seq](../bioinformatics/20_bulk_rnaseq_differential_expression.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -26,11 +27,12 @@
 #' simulation study is itself an experiment, with a design, an estimand and
 #' sampling error, and it can be done well or badly.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -115,6 +117,7 @@ show_plot("type1_mcse", function() {
 #' its CI covers much less than 95%, because the pooled variance is dominated by
 #' the large, low-variance group. Welch is within Monte Carlo error of 0.05.
 #'
+
 #' ## 3. How many repetitions?
 #'
 #' Rearranging (40.3) gives the repetitions needed for a target MCSE
@@ -139,6 +142,22 @@ show_plot("running_estimate", function() {
 #' about 0.01 and 0.09; it settles only after a few thousand. To tell 5% from 4%
 #' you need an MCSE of about 0.005, i.e. $0.05 \times 0.95 / 0.005^2 = 1900$ runs.
 #'
+
+#' ### Example 1: Repetitions for a target precision
+#'
+#' **Goal.** How many repetitions give an MCSE of 0.005 for a type I error
+#' near 0.05 (eq. (40.4))?
+
+#+ example_1
+p1 <- 0.05; target <- 0.005
+n_needed <- p1 * (1 - p1) / target^2
+cat(sprintf("n_sim = %.0f\n", n_needed))
+
+#' **What you see.** 1900.
+#'
+#' **Why.** Halving the MCSE needs four times the repetitions.
+#'
+
 #' ## 4. Compare methods on the same data sets
 #'
 #' For the difference between methods $A$ and $B$ (eq. (40.4a)):
@@ -177,6 +196,40 @@ show_plot("common_random_numbers", function() {
 #' noise cancels. On independent data sets each rate brings its own Monte Carlo
 #' noise.
 #'
+
+#' ### Example 2: Is "4% from 100 runs" evidence of anything?
+#'
+#' **Goal.** A paper reports a false positive rate of 0.04 from 100
+#' simulated data sets. Compute its MCSE and a 95% Monte Carlo interval.
+
+#+ example_2
+p2 <- 0.04; n2 <- 100
+se2 <- sqrt(p2 * (1 - p2) / n2)
+cat(sprintf("MCSE = %.4f;  95%% interval %.3f to %.3f\n", se2, p2 - 1.96 * se2, p2 + 1.96 * se2))
+
+#' **What you see.** MCSE 0.0196; interval from about 0.002 to 0.078,
+#' which includes 0.05.
+#'
+#' **Why.** 100 runs cannot distinguish 4% from 5% (or from 7%); the
+#' reported number is mostly noise.
+#'
+
+#' ### Example 3: The Monte Carlo error of a bias
+#'
+#' **Goal.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
+#' 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
+
+#+ example_3
+bias3 <- 0.03; empse3 <- 0.5; n3 <- 1000
+mc3 <- empse3 / sqrt(n3)
+cat(sprintf("MCSE(bias) = %.4f;  bias / MCSE = %.1f\n", mc3, bias3 / mc3))
+
+#' **What you see.** MCSE 0.0158; bias / MCSE = 1.9, so not clearly.
+#'
+#' **Why.** A bias smaller than about two MCSEs cannot be separated
+#' from simulation noise; run more data sets before claiming it.
+#'
+
 #' ## 5. A benchmark that everything passes is not a benchmark
 #'
 #' **What this cell does.** Runs both tests over four scenarios, from the easy
@@ -207,71 +260,7 @@ show_table(grid)
 #' group is noisier and too conservative in the reverse case; Welch is fine
 #' throughout. Always include the null, and scenarios where a method should fail.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Repetitions for a target precision
-#'
-#' **Your task.** How many repetitions give an MCSE of 0.005 for a type I error
-#' near 0.05 (eq. (40.4))?
-#'
-#' **What you should see.** 1900.
 
-#+ problem1
-exercise({
-  p1 <- 0.05; target <- 0.005
-  n_needed <- p1 * (1 - p1) / .___^2
-  cat(sprintf("n_sim = %.0f\n", n_needed))
-})
-## SOLUTION (uncomment to check)
-# p1 <- 0.05; target <- 0.005
-# n_needed <- p1 * (1 - p1) / target^2
-# cat(sprintf("n_sim = %.0f\n", n_needed))
-
-#' **Explanation.** Halving the MCSE needs four times the repetitions.
-#'
-#' ## Problem 2: Is "4% from 100 runs" evidence of anything?
-#'
-#' **Your task.** A paper reports a false positive rate of 0.04 from 100
-#' simulated data sets. Compute its MCSE and a 95% Monte Carlo interval.
-#'
-#' **What you should see.** MCSE 0.0196; interval from about 0.002 to 0.078,
-#' which includes 0.05.
-
-#+ problem2
-exercise({
-  p2 <- 0.04; n2 <- 100
-  se2 <- sqrt(p2 * (1 - p2) / .___)
-  cat(sprintf("MCSE = %.4f;  95%% interval %.3f to %.3f\n", se2, p2 - 1.96 * se2, p2 + 1.96 * se2))
-})
-## SOLUTION (uncomment to check)
-# p2 <- 0.04; n2 <- 100
-# se2 <- sqrt(p2 * (1 - p2) / n2)
-# cat(sprintf("MCSE = %.4f;  95%% interval %.3f to %.3f\n", se2, p2 - 1.96 * se2, p2 + 1.96 * se2))
-
-#' **Explanation.** 100 runs cannot distinguish 4% from 5% (or from 7%); the
-#' reported number is mostly noise.
-#'
-#' ## Problem 3: The Monte Carlo error of a bias
-#'
-#' **Your task.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
-#' 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
-#'
-#' **What you should see.** MCSE 0.0158; bias / MCSE = 1.9, so not clearly.
-
-#+ problem3
-exercise({
-  bias3 <- 0.03; empse3 <- 0.5; n3 <- 1000
-  mc3 <- empse3 / sqrt(.___)
-  cat(sprintf("MCSE(bias) = %.4f;  bias / MCSE = %.1f\n", mc3, bias3 / mc3))
-})
-## SOLUTION (uncomment to check)
-# bias3 <- 0.03; empse3 <- 0.5; n3 <- 1000
-# mc3 <- empse3 / sqrt(n3)
-# cat(sprintf("MCSE(bias) = %.4f;  bias / MCSE = %.1f\n", mc3, bias3 / mc3))
-
-#' **Explanation.** A bias smaller than about two MCSEs cannot be separated
-#' from simulation noise; run more data sets before claiming it.
-#'
 #' ## What to take away
 #'
 #' 1. Write ADEMP before coding.

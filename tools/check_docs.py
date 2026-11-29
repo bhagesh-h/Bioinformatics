@@ -2,7 +2,7 @@
 """Fast consistency checks that need nothing but the standard library.
 
 Run locally or in CI. The slow, authoritative checks are the Docker suites in
-tools/run_*_tests.sh and tools/check_solutions.sh; these catch the cheap
+tools/run_*_tests.sh; these catch the cheap
 mistakes in seconds:
 
   1. every Python module compiles

@@ -27,7 +27,7 @@ skewness <- function(values) {
 }
 
 
-# ---- built in F4_estimates_and_standard_errors, section Problem 3: A standard error with no formula: the bootstrap ----
+# ---- built in F4_estimates_and_standard_errors, section 7. Precision is expensive ----
 # Bootstrap standard error of `statistic` (a function such as stats::median).
 # Draws n_resamples resamples of `values` with replacement, applies the
 # statistic to each, and returns the SD of the results. Resample the
@@ -119,4 +119,16 @@ bootstrap_interval <- function(values, statistic, units = NULL, n_resamples = 20
     return(new_interval(estimate, 2 * estimate - quantiles[2], 2 * estimate - quantiles[1], level))
   }
   new_interval(estimate, quantiles[1], quantiles[2], level)
+}
+
+
+# ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
+# SD of f(values) when each input has an independent error with the given SD,
+# by the delta method (eq. (5.10)), with a numerical gradient.
+delta_method_sd <- function(f, values, sds, step = 1e-6) {
+  gradient <- vapply(seq_along(values), function(j) {
+    nudge <- replace(numeric(length(values)), j, step)
+    (f(values + nudge) - f(values - nudge)) / (2 * step)
+  }, numeric(1))
+  sqrt(sum((gradient * sds)^2))
 }

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [F3 Distributions](F3_distributions.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' F1 ended with two loose ends. The first was about the data: every [sample](../../../glossary.md#sample)
@@ -26,6 +27,7 @@
 #' again. This notebook fixes that first, by writing **functions**, and then
 #' uses those functions to learn the rules of probability.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -138,6 +140,7 @@ course$show_table(data.frame(n = sizes, sd_of_means = sd_of_means,
 #' repeats now lives inside `sampling_distribution`, written once, and every
 #' later notebook can use it.
 #'
+
 #' ## 2. A function that draws a figure
 #'
 #' F1 also drew many [histograms](../../../glossary.md#histogram), each followed by a vertical line for the true
@@ -204,6 +207,7 @@ course$show_plot("sampling_distribution_n10", function() {
 #' **What you see.** The familiar bell of sample means, centred on the truth.
 #' With the two functions written, we can turn to probability itself.
 #'
+
 #' ## 3. A probability is a long-run frequency
 #'
 #' Why does the histogram above have that shape, and how often does an
@@ -460,7 +464,7 @@ course$show_plot("pseudoreplication", function() {
 #' **What you see.** The blue histogram (independent data) is narrow; the red
 #' one (clustered data) is about three times wider. The arrow fits blue, not
 #' red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
-#' numbers. In exercise E1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
+#' numbers. In case study C1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
 #'
 
 #' ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
@@ -600,7 +604,7 @@ course$show_table(data.frame(
 #'
 #' A rule of thumb follows for bell-shaped data: about 68% of values lie
 #' within 1 SD of the mean and about 95% within 2 SD. The function below
-#' measures that fraction for any data, so Problem 3 can test whether the rule
+#' measures that fraction for any data, so Example 3 can test whether the rule
 #' survives skewed data.
 
 #+ fig_sd_bands
@@ -695,135 +699,90 @@ course$show_plot("se_vs_n", function() {
 #' F3 takes the next step: instead of simulating a quantity and looking at its
 #' histogram, it writes the whole shape down as a formula, a distribution.
 #'
-#' # Problems
-#'
-#' Replace every `.___` and run the chunk; the solution is commented out below
-#' each problem. Each problem reuses a function from above, so most of the
-#' work is one well-chosen call.
-#'
 
-#' ## Problem 1: The same test in a different population
+#' ### Example 1: The same test in a different population
 #'
 #' The screening figure showed that most positives are false at 1%
 #' prevalence. Tests are often moved from the general population to a
 #' high-risk clinic.
 #'
-#' **Your task.** For each prevalence, simulate 400,000 people with the same
+#' **Goal.** For each prevalence, simulate 400,000 people with the same
 #' test (99% sensitive, 95% specific) using `screening_test`, and compute
 #' $P(\text{diseased} \mid \text{positive})$ from the simulation and from
 #' `positive_predictive_value`.
-#'
-#' **Hint.** $P(\text{diseased} \mid \text{positive})$ is the mean of the
-#' `diseased` column among the rows where `positive` is TRUE.
-#'
-#' **What you should see.** The two right-hand columns agree, and they climb
+
+#+ example_1
+prevalences <- c(0.001, 0.01, 0.1, 0.3, 0.6)
+simulated_ppv <- numeric(5)
+bayes_ppv <- numeric(5)
+for (i in 1:5) {
+  people <- screening_test(400000, prevalences[i], 0.99, 0.95)
+  simulated_ppv[i] <- mean(people$diseased[people$positive])
+  bayes_ppv[i] <- positive_predictive_value(prevalences[i], 0.99, 0.95)
+}
+course$show_table(data.frame(prevalence = prevalences, simulated = simulated_ppv,
+                             bayes = bayes_ppv))
+course$show_plot("problem1_prevalence", function() {
+  graphics::plot(prevalences, bayes_ppv, type = "b", log = "x", pch = 19,
+                 col = PALETTE[["red"]], xlab = "prevalence",
+                 ylab = "P(diseased | positive)", main = "Same test, different populations")
+}, width = 6, height = 3.6)
+
+#' **What you see.** The two right-hand columns agree, and they climb
 #' from near 0 to near 1 as the prevalence grows.
-
-#+ problem1
-exercise({
-  prevalences <- c(0.001, 0.01, 0.1, 0.3, 0.6)
-  simulated_ppv <- numeric(5)
-  bayes_ppv <- numeric(5)
-  for (i in 1:5) {
-    people <- screening_test(400000, .___, 0.99, 0.95)
-    simulated_ppv[i] <- mean(people$diseased[people$positive])
-    bayes_ppv[i] <- .___
-  }
-  course$show_table(data.frame(prevalence = prevalences, simulated = simulated_ppv,
-                               bayes = bayes_ppv))
-  course$show_plot("problem1_prevalence", function() {
-    graphics::plot(prevalences, bayes_ppv, type = "b", log = "x", pch = 19,
-                   col = PALETTE[["red"]], xlab = "prevalence",
-                   ylab = "P(diseased | positive)", main = "Same test, different populations")
-  }, width = 6, height = 3.6)
-})
-## SOLUTION (uncomment to check)
-# prevalences <- c(0.001, 0.01, 0.1, 0.3, 0.6)
-# simulated_ppv <- numeric(5)
-# bayes_ppv <- numeric(5)
-# for (i in 1:5) {
-#   people <- screening_test(400000, prevalences[i], 0.99, 0.95)
-#   simulated_ppv[i] <- mean(people$diseased[people$positive])
-#   bayes_ppv[i] <- positive_predictive_value(prevalences[i], 0.99, 0.95)
-# }
-# course$show_table(data.frame(prevalence = prevalences, simulated = simulated_ppv,
-#                              bayes = bayes_ppv))
-# course$show_plot("problem1_prevalence", function() {
-#   graphics::plot(prevalences, bayes_ppv, type = "b", log = "x", pch = 19,
-#                  col = PALETTE[["red"]], xlab = "prevalence",
-#                  ylab = "P(diseased | positive)", main = "Same test, different populations")
-# }, width = 6, height = 3.6)
-
-#' **Explanation.** The test has not changed. What changes is how likely the
+#'
+#' **Why.** The test has not changed. What changes is how likely the
 #' disease was *before* testing: at 0.1% prevalence a positive is almost
 #' always false, at 60% almost always real. That is Bayes' theorem, and it is
 #' why $p = 0.04$ means something different for one planned hypothesis than
 #' for the 500th gene you looked at (Topic 8).
 #'
-#' ## Problem 2: How much does dependence cost?
+
+#' ### Example 2: How much does dependence cost?
 #'
 #' Section 6 used one strength of mouse effect. Now vary it.
 #'
-#' **Your task.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
+#' **Goal.** For each mouse SD, simulate 2,000 experiments of 6 mice x 20
 #' cells with `clustered_sample`, and compare the true SD of the mean with the
 #' naive $s/\sqrt{120}$.
 #'
 #' **Hints.** The between-mouse SD is the third argument of
 #' `clustered_sample`. The naive SE of one experiment is
 #' `stats::sd(values) / sqrt(120)`.
-#'
-#' **What you should see.** A ratio of 1 with no mouse effect; about 4 with
-#' mouse SD 1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
 
-#+ problem2
-exercise({
-  mouse_sds <- c(0, 0.3, 0.7, 1.5)
-  result <- data.frame()
-  for (sd_mouse in mouse_sds) {
-    means <- numeric(2000)
-    naive <- numeric(2000)
-    for (r in 1:2000) {
-      values <- clustered_sample(6, 20, .___, 1)$values
-      means[r] <- mean(values)
-      naive[r] <- .___
-    }
-    rho <- sd_mouse^2 / (sd_mouse^2 + 1)
-    result <- rbind(result, data.frame(
-      mouse_sd = sd_mouse, icc_rho = rho, true_sd_of_mean = stats::sd(means),
-      naive_se = mean(naive), too_small_by = stats::sd(means) / mean(naive),
-      sqrt_1_plus_19_rho = sqrt(1 + 19 * rho)))
+#+ example_2
+mouse_sds <- c(0, 0.3, 0.7, 1.5)
+result <- data.frame()
+for (sd_mouse in mouse_sds) {
+  means <- numeric(2000)
+  naive <- numeric(2000)
+  for (r in 1:2000) {
+    values <- clustered_sample(6, 20, sd_mouse, 1)$values
+    means[r] <- mean(values)
+    naive[r] <- stats::sd(values) / sqrt(120)
   }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# mouse_sds <- c(0, 0.3, 0.7, 1.5)
-# result <- data.frame()
-# for (sd_mouse in mouse_sds) {
-#   means <- numeric(2000)
-#   naive <- numeric(2000)
-#   for (r in 1:2000) {
-#     values <- clustered_sample(6, 20, sd_mouse, 1)$values
-#     means[r] <- mean(values)
-#     naive[r] <- stats::sd(values) / sqrt(120)
-#   }
-#   rho <- sd_mouse^2 / (sd_mouse^2 + 1)
-#   result <- rbind(result, data.frame(
-#     mouse_sd = sd_mouse, icc_rho = rho, true_sd_of_mean = stats::sd(means),
-#     naive_se = mean(naive), too_small_by = stats::sd(means) / mean(naive),
-#     sqrt_1_plus_19_rho = sqrt(1 + 19 * rho)))
-# }
-# course$show_table(result)
+  rho <- sd_mouse^2 / (sd_mouse^2 + 1)
+  result <- rbind(result, data.frame(
+    mouse_sd = sd_mouse, icc_rho = rho, true_sd_of_mean = stats::sd(means),
+    naive_se = mean(naive), too_small_by = stats::sd(means) / mean(naive),
+    sqrt_1_plus_19_rho = sqrt(1 + 19 * rho)))
+}
+course$show_table(result)
 
-#' **Explanation.** With $\rho = 0$ the cells really are independent and the
+#' **What you see.** A ratio of 1 with no mouse effect; about 4 with
+#' mouse SD 1.5, matching $\sqrt{1 + (m - 1)\rho}$ with $m = 20$.
+#'
+#' **Why.** With $\rho = 0$ the cells really are independent and the
 #' naive formula is right. As $\rho$ grows, the "too small by" column follows
 #' $\sqrt{1 + (m - 1)\rho}$, the square root of the
 #' [design effect](../../../glossary.md#design-effect) (Topic 1, eq. (1.8)).
 #' Even $\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the
-#' level of the [unit](../../../glossary.md#unit) (F1, Problem 3) or to [model](../../../glossary.md#model)
+#' level of the [unit](../../../glossary.md#unit) (F1, Example 3) or to [model](../../../glossary.md#model)
 #' the grouping with a [mixed model](../../../glossary.md#mixed-model) (Topic
 #' 14).
 #'
-#' ## Problem 3: Does the 68-95 rule survive skew?
+
+#' ### Example 3: Does the 68-95 rule survive skew?
 #'
 #' Gene expression and concentrations are usually right-skewed: most values
 #' are modest and a few are huge. Here is such a variable, drawn with our
@@ -847,48 +806,33 @@ course$show_plot("skewed", function() {
 #' variable, a shape typical of expression data; the mean sits well to the
 #' right of the [median](../../../glossary.md#median).
 #'
-#' **Your task.** For the [skewed](../../../glossary.md#skewness) variable and
+#' **Goal.** For the [skewed](../../../glossary.md#skewness) variable and
 #' for its logarithm, use `fraction_within` to get the fraction within 1 SD
 #' and 2 SD of the mean, and compute the fraction below the mean.
-#'
-#' **Hint.** "Below the mean" is `values < mean(values)`; the mean of that is
-#' the fraction.
-#'
-#' **What you should see.** Raw: more than 68% within 1 SD and about two
+
+#+ example_3
+result <- data.frame()
+for (name in c("skewed", "log(skewed)")) {
+  values <- if (name == "skewed") skewed else log(skewed)
+  result <- rbind(result, data.frame(
+    variable = name,
+    within_1_sd = fraction_within(values, 1),
+    within_2_sd = fraction_within(values, 2),
+    below_the_mean = mean(values < mean(values))))
+}
+course$show_table(result)
+
+#' **What you see.** Raw: more than 68% within 1 SD and about two
 #' thirds below the mean. Logged: 68%, 95% and 50%.
-
-#+ problem3
-exercise({
-  result <- data.frame()
-  for (name in c("skewed", "log(skewed)")) {
-    values <- if (name == "skewed") skewed else log(skewed)
-    result <- rbind(result, data.frame(
-      variable = name,
-      within_1_sd = fraction_within(values, .___),
-      within_2_sd = fraction_within(values, 2),
-      below_the_mean = mean(.___)))
-  }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# for (name in c("skewed", "log(skewed)")) {
-#   values <- if (name == "skewed") skewed else log(skewed)
-#   result <- rbind(result, data.frame(
-#     variable = name,
-#     within_1_sd = fraction_within(values, 1),
-#     within_2_sd = fraction_within(values, 2),
-#     below_the_mean = mean(values < mean(values))))
-# }
-# course$show_table(result)
-
-#' **Explanation.** On the raw scale about two thirds of values sit *below*
+#'
+#' **Why.** On the raw scale about two thirds of values sit *below*
 #' the mean: a few huge values drag the mean above the typical value. Taking
 #' logs turns multiplicative, skewed variation into additive, symmetric
 #' variation, and the rule works again. This is why expression and
 #' concentrations are analysed on a
 #' [log scale](../../../glossary.md#log-transform) (Topic 2).
 #'
+
 #' ## What to take away
 #'
 #' 1. A probability is a **long-run frequency** of a repeated process.

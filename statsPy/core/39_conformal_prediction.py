@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 39: Conformal prediction and distribution-free uncertainty
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # The guarantee is real but narrow: it is on average over cases, and only if
 # new cases resemble the calibration cases.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -102,6 +105,46 @@ show(fig, "split_conformal")
 # be right. But look where the red points are: nearly all at large $x$, where
 # the noise is big. Hold that thought for section 3.
 #
+
+# %% [markdown]
+# ### Example 1: Which score is the threshold?
+#
+# **Goal.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
+# $n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
+
+# %%
+for n_ in (19, 8):
+    rank = int(np.ceil((n_ + 1) * (1 - 0.1)))
+    print(f"n = {n_}: rank {rank}{'  -> exceeds n: infinite interval' if rank > n_ else ''}")
+
+# %% [markdown]
+# **What you see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
+# exceeds $n$, so the interval must be infinite.
+#
+# **Why.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
+# guarantee is impossible: no finite interval can promise it.
+#
+
+# %% [markdown]
+# ### Example 2: A conformal interval by hand
+#
+# **Goal.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
+# 0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
+# prediction $\hat f(x) = 5$.
+
+# %%
+s2 = np.array([0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8])
+q2 = conformal_q(s2, 0.2)
+print(f"q = {q2};  interval {5 - q2:.1f} to {5 + q2:.1f}")
+
+# %% [markdown]
+# **What you see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
+#
+# **Why.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
+# 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
+#
+
+# %% [markdown]
 # ## 2. The finite-sample correction is not cosmetic
 #
 # **What this cell does.** For calibration sizes 10, 20, 50 and 100, repeats
@@ -133,6 +176,8 @@ show(fig, "finite_sample")
 # at $n = 10$. The "+1" accounts for the new case being one more exchangeable
 # draw.
 #
+
+# %% [markdown]
 # ## 3. The guarantee is marginal, not conditional
 #
 # Eq. (39.3) holds **on average over all new cases**. It says nothing about
@@ -156,6 +201,8 @@ show(fig, "conditional_coverage")
 # case; at large $x$ it covers far fewer than 90%. For a patient in the noisy
 # region the "90% interval" is not a 90% interval.
 #
+
+# %% [markdown]
 # ## 4. Conformalised quantile regression (CQR)
 #
 # Fit models for the lower and upper quantiles, $\hat q_{\alpha/2}(x)$ and
@@ -197,6 +244,8 @@ show(fig, "cqr")
 # where they are noisy, and coverage is close to 0.9 in every bin, while still
 # carrying the same overall guarantee.
 #
+
+# %% [markdown]
 # ## 5. Classification: prediction sets
 #
 # With predicted class probabilities $\hat\pi_y(x)$, use the score
@@ -243,6 +292,25 @@ show(fig, "prediction_sets")
 # types get two or three. Coverage of the true type is about 0.9. A set of size
 # 3 is an honest "cannot tell", which a single predicted label would hide.
 #
+
+# %% [markdown]
+# ### Example 3: Which labels enter the set?
+#
+# **Goal.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
+# and $\hat q = 0.75$. Apply eq. (39.5).
+
+# %%
+pr = {"T": 0.6, "NK": 0.3, "B": 0.1}; q3 = 0.75
+print("set:", [lab for lab, p_ in pr.items() if 1 - p_ <= q3])
+
+# %% [markdown]
+# **What you see.** The set {T, NK}.
+#
+# **Why.** A label enters when its probability is at least
+# $1 - \hat q = 0.25$; B (0.1) is too surprising.
+#
+
+# %% [markdown]
 # ## 6. When exchangeability breaks
 #
 # If new cases differ systematically from the calibration cases (a new site,
@@ -271,71 +339,8 @@ show(fig, "shift")
 # you will predict for (same sites, platforms, patient groups); with grouped
 # data (cells within patients), calibrate at the patient level.
 #
-# # Problems
-#
-# ## Problem 1: Which score is the threshold?
-#
-# **Your task.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
-# $n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
-#
-# **What you should see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
-# exceeds $n$, so the interval must be infinite.
-
-# %%
-with exercise():
-    for n_ in (19, 8):
-        rank = int(np.ceil((n_ + 1) * (1 - ___)))
-        print(f"n = {n_}: rank {rank}{'  -> exceeds n: infinite interval' if rank > n_ else ''}")
-## SOLUTION (uncomment to check)
-# for n_ in (19, 8):
-#     rank = int(np.ceil((n_ + 1) * (1 - 0.1)))
-#     print(f"n = {n_}: rank {rank}{'  -> exceeds n: infinite interval' if rank > n_ else ''}")
 
 # %% [markdown]
-# **Explanation.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
-# guarantee is impossible: no finite interval can promise it.
-#
-# ## Problem 2: A conformal interval by hand
-#
-# **Your task.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
-# 0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
-# prediction $\hat f(x) = 5$.
-#
-# **What you should see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
-
-# %%
-with exercise():
-    s2 = np.array([0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8])
-    q2 = conformal_q(s2, ___)
-    print(f"q = {q2};  interval {5 - q2:.1f} to {5 + q2:.1f}")
-## SOLUTION (uncomment to check)
-# s2 = np.array([0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8])
-# q2 = conformal_q(s2, 0.2)
-# print(f"q = {q2};  interval {5 - q2:.1f} to {5 + q2:.1f}")
-
-# %% [markdown]
-# **Explanation.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
-# 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
-#
-# ## Problem 3: Which labels enter the set?
-#
-# **Your task.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
-# and $\hat q = 0.75$. Apply eq. (39.5).
-#
-# **What you should see.** The set {T, NK}.
-
-# %%
-with exercise():
-    pr = {"T": 0.6, "NK": 0.3, "B": 0.1}; q3 = 0.75
-    print("set:", [lab for lab, p_ in pr.items() if 1 - p_ <= ___])
-## SOLUTION (uncomment to check)
-# pr = {"T": 0.6, "NK": 0.3, "B": 0.1}; q3 = 0.75
-# print("set:", [lab for lab, p_ in pr.items() if 1 - p_ <= q3])
-
-# %% [markdown]
-# **Explanation.** A label enters when its probability is at least
-# $1 - \hat q = 0.25$; B (0.1) is too surprising.
-#
 # ## What to take away
 #
 # 1. Split conformal wraps any model and guarantees marginal coverage from a

@@ -15,7 +15,6 @@ def log2_pseudocount(counts, pseudocount=1.0):
     """log2(count + c): the log scale for counts that can be 0 (eq. (2.2))."""
     return np.log2(np.asarray(counts, dtype=float) + pseudocount)
 
-
 def log2_variance_delta(mean, dispersion, pseudocount=1.0):
     """Eq. (2.3): approximate variance of log2(Y + c) for NB counts."""
     return (mean + dispersion * mean ** 2) / ((mean + pseudocount) ** 2 * np.log(2) ** 2)
@@ -26,7 +25,6 @@ def beta_to_m(beta):
     """Methylation beta value -> M-value, eq. (2.4)."""
     beta = np.asarray(beta, dtype=float)
     return np.log2(beta / (1 - beta))
-
 
 def m_to_beta(m_value):
     """M-value -> beta value (the inverse of eq. (2.4))."""

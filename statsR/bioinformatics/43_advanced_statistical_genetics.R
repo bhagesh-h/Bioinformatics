@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 44 Power and design for omics](44_power_and_design_for_omics.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -23,6 +24,7 @@
 #' a shared hit is not a shared cause; and a significant effect estimate is too
 #' large.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -38,11 +40,12 @@
 #' it, how heritable a trait is, and why discovery [effect sizes](../../../glossary.md#effect-size) are inflated
 #' (Module 08).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -91,6 +94,7 @@ show_plot("locus", function() {
 #' **What you see.** A tower of significant SNPs, coloured by their LD with
 #' the causal one; the lead SNP may or may not be the causal SNP.
 #'
+
 #' ## 2. Fine-mapping: PIPs and a credible set
 #'
 #' For each SNP, the approximate Bayes factor (eq. (43.1)) under a prior
@@ -121,6 +125,37 @@ show_plot("pip", function() {
 #' causal one; the credible set is the honest answer. Its 95% claim holds only
 #' if there is exactly one causal variant (SuSiE and FINEMAP relax this).
 #'
+
+#' ### Example 1: An approximate Bayes factor
+#'
+#' **Goal.** Compute the ABF (eq. (43.1)) for $\hat\beta = 0.1$,
+#' $s = 0.02$, $W = 0.15^2$.
+
+#+ example_1
+b_1 <- 0.1; s_1 <- 0.02
+cat(sprintf("ABF = %.3g\n", exp(log_abf(b_1, s_1))))
+
+#' **What you see.** About $2.85\times10^4$.
+#'
+#' **Why.** $z = 5$ gives $e^{0.98\times12.5}$ from the exponential
+#' term, discounted by $\sqrt{s^2/(s^2+W)} = 0.13$ for the vague alternative.
+#'
+
+#' ### Example 2: Build a credible set
+#'
+#' **Goal.** PIPs sorted from largest are 0.5, 0.3, 0.1, 0.05, 0.05. How
+#' many SNPs are in the 95% credible set (eq. (43.3))?
+
+#+ example_2
+pips <- c(0.5, 0.3, 0.1, 0.05, 0.05)
+cat("credible set size:", which(round(cumsum(pips), 10) >= 0.95)[1], "\n")
+
+#' **What you see.** 4.
+#'
+#' **Why.** Cumulative sums 0.5, 0.8, 0.9, 0.95: four SNPs reach 95%.
+#' (The sums are rounded because floating-point addition can land a hair under 0.95.)
+#'
+
 #' ## 3. Colocalisation
 #'
 #' Do two traits (say a disease and a gene's expression) share a causal
@@ -159,6 +194,7 @@ show_plot("coloc", function() {
 #' variants), though in strong LD the two can be hard to separate: two
 #' overlapping GWAS towers are not evidence of a shared cause.
 #'
+
 #' ## 4. Polygenicity or confounding? LD score regression
 #'
 #' Eq. (43.5)-(43.6):
@@ -199,6 +235,22 @@ show_plot("ldsc", function() {
 #' inflation $\lambda_{GC}$ (Applied 24) would be above 1 here too; LDSC tells
 #' polygenicity (slope) from confounding (intercept).
 #'
+
+#' ### Example 3: Heritability from an LDSC slope
+#'
+#' **Goal.** $M = 10^6$ SNPs, $N = 10^5$ people, slope 0.03. Compute
+#' $\hat h^2$ (eq. (43.6)).
+
+#+ example_3
+M_ <- 1e6; N_ <- 1e5; slope_ <- 0.03
+cat(sprintf("h2 = %.2f\n", M_ / N_ * slope_))
+
+#' **What you see.** 0.30.
+#'
+#' **Why.** The slope is the per-LD-score increase in $\chi^2$, which
+#' scales with $Nh^2/M$.
+#'
+
 #' ## 5. Mendelian randomisation with invalid instruments
 #'
 #' IVW (eq. (24.9)) assumes every instrument is valid. MR-Egger (eq. (43.7))
@@ -235,6 +287,7 @@ show_plot("mendelian_randomisation", function() {
 #' towards the truth (with a wide interval); the weighted median, relying on the
 #' valid majority, is closest. Report all of them and compare.
 #'
+
 #' ## 6. The winner's curse
 #'
 #' An effect estimated in the same data that declared it significant is
@@ -269,65 +322,7 @@ show_plot("winners_curse", function() {
 #' the threshold; their average is well above the truth, as (43.8) predicts.
 #' A replication powered on the discovery estimate will be underpowered.
 #'
-#' # Problems
-#'
-#' ## Problem 1: An approximate Bayes factor
-#'
-#' **Your task.** Compute the ABF (eq. (43.1)) for $\hat\beta = 0.1$,
-#' $s = 0.02$, $W = 0.15^2$.
-#'
-#' **What you should see.** About $2.85\times10^4$.
 
-#+ problem1
-exercise({
-  b_1 <- 0.1; s_1 <- 0.02
-  cat(sprintf("ABF = %.3g\n", exp(log_abf(b_1, .___))))
-})
-## SOLUTION (uncomment to check)
-# b_1 <- 0.1; s_1 <- 0.02
-# cat(sprintf("ABF = %.3g\n", exp(log_abf(b_1, s_1))))
-
-#' **Explanation.** $z = 5$ gives $e^{0.98\times12.5}$ from the exponential
-#' term, discounted by $\sqrt{s^2/(s^2+W)} = 0.13$ for the vague alternative.
-#'
-#' ## Problem 2: Build a credible set
-#'
-#' **Your task.** PIPs sorted from largest are 0.5, 0.3, 0.1, 0.05, 0.05. How
-#' many SNPs are in the 95% credible set (eq. (43.3))?
-#'
-#' **What you should see.** 4.
-
-#+ problem2
-exercise({
-  pips <- c(0.5, 0.3, 0.1, 0.05, 0.05)
-  cat("credible set size:", which(round(cumsum(pips), 10) >= .___)[1], "\n")
-})
-## SOLUTION (uncomment to check)
-# pips <- c(0.5, 0.3, 0.1, 0.05, 0.05)
-# cat("credible set size:", which(round(cumsum(pips), 10) >= 0.95)[1], "\n")
-
-#' **Explanation.** Cumulative sums 0.5, 0.8, 0.9, 0.95: four SNPs reach 95%.
-#' (The sums are rounded because floating-point addition can land a hair under 0.95.)
-#'
-#' ## Problem 3: Heritability from an LDSC slope
-#'
-#' **Your task.** $M = 10^6$ SNPs, $N = 10^5$ people, slope 0.03. Compute
-#' $\hat h^2$ (eq. (43.6)).
-#'
-#' **What you should see.** 0.30.
-
-#+ problem3
-exercise({
-  M_ <- 1e6; N_ <- 1e5; slope_ <- 0.03
-  cat(sprintf("h2 = %.2f\n", M_ / .___ * slope_))
-})
-## SOLUTION (uncomment to check)
-# M_ <- 1e6; N_ <- 1e5; slope_ <- 0.03
-# cat(sprintf("h2 = %.2f\n", M_ / N_ * slope_))
-
-#' **Explanation.** The slope is the per-LD-score increase in $\chi^2$, which
-#' scales with $Nh^2/M$.
-#'
 #' ## What to take away
 #'
 #' 1. Report credible sets with PIPs, not a lead SNP; check the

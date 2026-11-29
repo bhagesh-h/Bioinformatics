@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 41 Trajectories and pseudotime](41_trajectory_and_pseudotime.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -23,6 +24,7 @@
 #' question is whether they are stable, and whether they are biology or
 #' technique.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -37,11 +39,12 @@
 #' integration study joint structure: partial correlation (Module 10), SVD and
 #' latent factors (16-17), and the constant risk that a factor is batch (19).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -89,6 +92,7 @@ show_plot("true_loadings", function() {
 #' **What you see.** Blocks of features respond to each factor. The truth is
 #' known, so we can check what each method recovers.
 #'
+
 #' ## 2. Co-expression networks and modules
 #'
 #' Soft thresholding (eq. (30.1)): $a_{ij} = |\operatorname{cor}(x_i,x_j)|^\beta$,
@@ -136,6 +140,21 @@ show_table(t(sapply(eg, function(v) c("|r| with F1" = abs(cor(v, Z[, 1])), "|r| 
 #' eigengene correlates strongly with one factor, including the batch factor: a
 #' module is not automatically biology.
 #'
+
+#' ### Example 1: Soft thresholding
+#'
+#' **Goal.** With $\beta = 6$ (eq. (30.1)), compute the adjacency for
+#' correlations 0.9 and 0.5.
+
+#+ example_1
+for (r1 in c(0.9, 0.5)) cat(sprintf("|r| = %.1f: a = %.3f\n", r1, r1^6))
+
+#' **What you see.** 0.531 and 0.016.
+#'
+#' **Why.** A 0.5 correlation becomes almost 0: soft thresholding keeps
+#' only strong co-expression.
+#'
+
 #' ## 3. Marginal versus partial correlation
 #'
 #' In a chain $A \to B \to C$, $A$ and $C$ are correlated only through $B$. The
@@ -168,6 +187,22 @@ show_plot("partial_correlation", function() {
 #' substantial only between neighbours in the chain. Networks from marginal
 #' correlation draw many indirect edges.
 #'
+
+#' ### Example 2: Partial correlation from a precision matrix
+#'
+#' **Goal.** $\boldsymbol\Theta = \begin{pmatrix}2 & -1\\-1 & 2\end{pmatrix}$.
+#' Compute $\rho_{12} = -\Theta_{12}/\sqrt{\Theta_{11}\Theta_{22}}$.
+
+#+ example_2
+Th2 <- matrix(c(2, -1, -1, 2), 2)
+cat(sprintf("partial correlation = %.2f\n", -Th2[1, 2] / sqrt(Th2[1, 1] * Th2[2, 2])))
+
+#' **What you see.** 0.5.
+#'
+#' **Why.** A negative off-diagonal precision entry means a positive
+#' partial correlation; a zero entry means no direct edge.
+#'
+
 #' ## 4. Multi-block latent factors
 #'
 #' A simple MOFA-like decomposition: standardise every feature, divide each
@@ -196,6 +231,23 @@ show_table(abs(cor(Zh, Z)))
 #' Nothing in the decomposition says which factor is technical; only recorded
 #' metadata (processing date, plate) can tell you that.
 #'
+
+#' ### Example 3: Variance explained
+#'
+#' **Goal.** An assay has total sum of squares 200; after regressing on a
+#' factor the [residual](../../../glossary.md#residual) sum of squares is 150. What fraction does the factor
+#' explain?
+
+#+ example_3
+ss_tot <- 200; ss_res <- 150
+cat(sprintf("variance explained = %.2f\n", 1 - ss_res / ss_tot))
+
+#' **What you see.** 0.25.
+#'
+#' **Why.** This is the $R^2$ of Module 11, computed per assay and
+#' factor.
+#'
+
 #' ## 5. How many samples does a stable network need?
 #'
 #' **What this cell does.** For sample sizes 10 to 80, simulates new RNA data
@@ -218,64 +270,7 @@ show_plot("stability", function() {
 #' ([bootstrap](../../../glossary.md#bootstrap), or preservation in an independent cohort) before naming a module
 #' a biological programme.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Soft thresholding
-#'
-#' **Your task.** With $\beta = 6$ (eq. (30.1)), compute the adjacency for
-#' correlations 0.9 and 0.5.
-#'
-#' **What you should see.** 0.531 and 0.016.
 
-#+ problem1
-exercise({
-  for (r1 in c(0.9, 0.5)) cat(sprintf("|r| = %.1f: a = %.3f\n", r1, r1^.___))
-})
-## SOLUTION (uncomment to check)
-# for (r1 in c(0.9, 0.5)) cat(sprintf("|r| = %.1f: a = %.3f\n", r1, r1^6))
-
-#' **Explanation.** A 0.5 correlation becomes almost 0: soft thresholding keeps
-#' only strong co-expression.
-#'
-#' ## Problem 2: Partial correlation from a precision matrix
-#'
-#' **Your task.** $\boldsymbol\Theta = \begin{pmatrix}2 & -1\\-1 & 2\end{pmatrix}$.
-#' Compute $\rho_{12} = -\Theta_{12}/\sqrt{\Theta_{11}\Theta_{22}}$.
-#'
-#' **What you should see.** 0.5.
-
-#+ problem2
-exercise({
-  Th2 <- matrix(c(2, -1, -1, 2), 2)
-  cat(sprintf("partial correlation = %.2f\n", -Th2[1, 2] / sqrt(Th2[1, 1] * .___)))
-})
-## SOLUTION (uncomment to check)
-# Th2 <- matrix(c(2, -1, -1, 2), 2)
-# cat(sprintf("partial correlation = %.2f\n", -Th2[1, 2] / sqrt(Th2[1, 1] * Th2[2, 2])))
-
-#' **Explanation.** A negative off-diagonal precision entry means a positive
-#' partial correlation; a zero entry means no direct edge.
-#'
-#' ## Problem 3: Variance explained
-#'
-#' **Your task.** An assay has total sum of squares 200; after regressing on a
-#' factor the [residual](../../../glossary.md#residual) sum of squares is 150. What fraction does the factor
-#' explain?
-#'
-#' **What you should see.** 0.25.
-
-#+ problem3
-exercise({
-  ss_tot <- 200; ss_res <- 150
-  cat(sprintf("variance explained = %.2f\n", 1 - .___ / ss_tot))
-})
-## SOLUTION (uncomment to check)
-# ss_tot <- 200; ss_res <- 150
-# cat(sprintf("variance explained = %.2f\n", 1 - ss_res / ss_tot))
-
-#' **Explanation.** This is the $R^2$ of Module 11, computed per assay and
-#' factor.
-#'
 #' ## What to take away
 #'
 #' 1. Co-expression modules and eigengenes summarise correlated genes, but may

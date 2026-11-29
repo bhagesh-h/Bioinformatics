@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 16 Matrix algebra](16_matrix_algebra.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -26,11 +27,12 @@
 #' the end of follow-up). This module shows when that biases results and how to
 #' handle it, preparing for survival analysis (28a) and proteomics (25).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -78,6 +80,7 @@ show_plot("mechanisms", function() {
 #' conditions on age. MNAR: both are biased, and the observed data alone cannot
 #' tell you by how much.
 #'
+
 #' ## 2. Multiple imputation and Rubin's rules
 #'
 #' Create $M$ completed datasets, analyse each, combine (eqs. (15.4)-(15.7)):
@@ -131,6 +134,24 @@ show_plot("imputations", function() {
 #' spread is the between-imputation variance $B$ that Rubin's rules add to the
 #' [standard error](../../../glossary.md#standard-error).
 #'
+
+#' ### Example 1: Rubin's total variance
+#'
+#' **Goal.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
+#' [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
+
+#+ example_1
+M <- 20
+T2 <- Ubar + (1 + 1 / M) * B
+nu <- (M - 1) * (1 + Ubar / ((1 + 1 / M) * B))^2
+cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
+
+#' **What you see.** The same total variance and SE as section 2, and the pooled degrees of freedom $\nu$ (large when the imputations agree).
+#'
+#' **Why.** A large $\nu$ means the imputations agree (little missing
+#' information); a small $\nu$ means the missing values matter.
+#'
+
 #' ## 3. Detection limits are censoring, not missingness
 #'
 #' A value below the limit of detection $L$ is *known to be below $L$*. The
@@ -163,6 +184,24 @@ show_plot("censored_likelihood", function() {
 #' **What you see.** Dropping biases $\mu$ upward and $\sigma$ downward;
 #' substitution distorts both; the censored likelihood recovers about 5 and 1.
 #'
+
+#' ### Example 2: How much does substitution distort the SD?
+#'
+#' **Goal.** Recompute the substitution estimate with $L$ itself instead of
+#' $L/2$, and compare the SD with the truth (1).
+
+#+ example_2
+sub_L <- ifelse(det, yc, L)
+cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
+
+#' **What you see.** Substituting $L$ shrinks the SD even more (all
+#' undetected values collapse onto one point).
+#'
+#' **Why.** Any single substituted value removes the spread that the
+#' undetected values really have; use the censored likelihood (or a model built
+#' for it, Topic 25).
+#'
+
 #' ## 4. Inverse-probability weighting
 #'
 #' Weight each observed unit by the inverse of its chance of being observed
@@ -202,52 +241,7 @@ show_plot("ipw", function() {
 #' get large weights (big dots) and represent the older people who are missing;
 #' the weighted mean then recovers the population mean.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Rubin's total variance
-#'
-#' **Your task.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
-#' [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
-#'
-#' **What you should see.** The same total variance and SE as section 2, and the pooled degrees of freedom $\nu$ (large when the imputations agree).
 
-#+ problem1
-exercise({
-  M <- 20
-  T2 <- Ubar + (1 + 1 / M) * .___
-  nu <- (M - 1) * (1 + Ubar / ((1 + 1 / M) * B))^.___
-  cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
-})
-## SOLUTION (uncomment to check)
-# M <- 20
-# T2 <- Ubar + (1 + 1 / M) * B
-# nu <- (M - 1) * (1 + Ubar / ((1 + 1 / M) * B))^2
-# cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
-
-#' **Explanation.** A large $\nu$ means the imputations agree (little missing
-#' information); a small $\nu$ means the missing values matter.
-#'
-#' ## Problem 2: How much does substitution distort the SD?
-#'
-#' **Your task.** Recompute the substitution estimate with $L$ itself instead of
-#' $L/2$, and compare the SD with the truth (1).
-#'
-#' **What you should see.** Substituting $L$ shrinks the SD even more (all
-#' undetected values collapse onto one point).
-
-#+ problem2
-exercise({
-  sub_L <- ifelse(det, yc, .___)
-  cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
-})
-## SOLUTION (uncomment to check)
-# sub_L <- ifelse(det, yc, L)
-# cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
-
-#' **Explanation.** Any single substituted value removes the spread that the
-#' undetected values really have; use the censored likelihood (or a model built
-#' for it, Topic 25).
-#'
 #' ## What to take away
 #'
 #' 1. Name the mechanism: MCAR, MAR or MNAR; MAR vs MNAR cannot be tested.

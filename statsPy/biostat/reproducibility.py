@@ -13,7 +13,6 @@ from scipy import stats
 # ---- built in 00_setup_and_environment, section 1. Record the environment ----
 from importlib.metadata import version, PackageNotFoundError
 
-
 def package_versions(packages):
     """A table with the installed version of each package ("MISSING" if absent)."""
     rows = []

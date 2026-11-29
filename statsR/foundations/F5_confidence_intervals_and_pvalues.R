@@ -13,6 +13,7 @@
 #'
 #' **Next:** [F6 Connecting variables](F6_connecting_variables.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' F4 ended with a number that says how precise an [estimate](../../../glossary.md#estimate) is, the standard
@@ -28,6 +29,7 @@
 #' On the code side, we make a small object for intervals, the same way F3
 #' made [distribution](../../../glossary.md#distribution) objects, and add a permutation test to the library.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -232,6 +234,7 @@ course$show_plot("coverage", function() {
 #' [credible interval](../../../glossary.md#credible-interval) gives, Topic
 #' 33.)
 #'
+
 #' ## 3. Read the width, not just whether it excludes zero
 #'
 #' Because an interval is a range of compatible values, its width carries
@@ -264,6 +267,7 @@ course$show_plot("width", function() {
 #' evidence of absence. Writing both as "no significant difference" throws
 #' away what tells them apart.
 #'
+
 #' ## 4. What a p-value is
 #'
 #' An interval asks "which values fit the data?". A p-value asks one narrower
@@ -334,7 +338,7 @@ course$show_plot("permutation", function() {
 #' the observed one, so $p$ is small, and the
 #' [t-test](../../../glossary.md#t-test) agrees. Read the definition off the
 #' picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
-#' $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
+#' $P(H_0 \mid \text{data})$ (F2 Section 7; Example 2 below).
 #'
 
 #' ## 5. Several kinds of p-value for one comparison
@@ -342,7 +346,7 @@ course$show_plot("permutation", function() {
 #' The permutation test is one way to get a p-value. There are many, and they
 #' differ in what they assume. The function below runs five of them on the
 #' same two groups and lists their assumptions. The bootstrap p-value
-#' resamples each group with replacement (F4, Problem 3) and asks how often
+#' resamples each group with replacement (F4, Example 3) and asks how often
 #' the resampled difference falls on the other side of zero.
 #'
 #' `stats::t.test(a, b, var.equal = TRUE)` is Student's t-test, leaving out
@@ -387,8 +391,9 @@ course$show_plot("p_kinds", function() {
 #' when their assumptions do (skew, [outliers](../../../glossary.md#outlier),
 #' structure in the data). A permutation must shuffle **within** the design's
 #' structure (within batches, within pairs), or it builds the wrong null
-#' (exercise E2).
+#' (case study C2).
 #'
+
 #' ## 6. One-sided tests and p-hacking
 #'
 #' Having several methods to choose from creates a temptation. A one-sided
@@ -428,6 +433,7 @@ course$show_plot("p_hacking", function() {
 #' it, and "try things until one works" does not have a 5% error rate. Decide
 #' the analysis before seeing the [outcome](../../../glossary.md#outcome).
 #'
+
 #' ## 7. Two kinds of error, and many tests at once
 #'
 #' A test can go wrong in two directions, and there is a third problem when
@@ -479,10 +485,8 @@ course$show_plot("errors", function() {
 #' F6, the last foundation, moves from one [variable](../../../glossary.md#variable) to the relationship
 #' between two.
 #'
-#' # Problems
-#'
 
-#' ## Problem 1: Does the interval still work on ugly data?
+#' ### Example 1: Does the interval still work on ugly data?
 #'
 #' The t-interval assumes the sample mean is roughly normal. Here is a
 #' [skewed](../../../glossary.md#skewness)
@@ -501,135 +505,96 @@ course$show_plot("skewed_population", function() {
                         main = "A skewed population", xlab = "value")
 }, width = 7, height = 3.4)
 
-#' **Your task.** For $n$ = 5, 15, 50, 200, build 5,000 95% intervals with
+#' **Goal.** For $n$ = 5, 15, 50, 200, build 5,000 95% intervals with
 #' `t_interval` and record how often they contain `population_mean`.
-#'
-#' **Hint.** `t_interval(skewed$draw(n))$contains(value)`.
-#'
-#' **What you should see.** Coverage well below 95% at small $n$ (about 80% at
+
+#+ example_1
+sizes <- c(5, 15, 50, 200)
+coverage <- numeric(4)
+for (i in 1:4) {
+  hits <- 0
+  for (r in 1:5000) {
+    if (t_interval(skewed$draw(sizes[i]))$contains(population_mean)) hits <- hits + 1
+  }
+  coverage[i] <- hits / 5000
+}
+course$show_table(data.frame(n = sizes, coverage = coverage))
+
+#' **What you see.** Coverage well below 95% at small $n$ (about 80% at
 #' $n = 5$), approaching 95% as $n$ grows: the
 #' [CLT](../../../glossary.md#central-limit-theorem) at work.
-
-#+ problem1
-exercise({
-  sizes <- c(5, 15, 50, 200)
-  coverage <- numeric(4)
-  for (i in 1:4) {
-    hits <- 0
-    for (r in 1:5000) {
-      if (t_interval(skewed$draw(.___))$contains(.___)) hits <- hits + 1
-    }
-    coverage[i] <- hits / 5000
-  }
-  course$show_table(data.frame(n = sizes, coverage = coverage))
-})
-## SOLUTION (uncomment to check)
-# sizes <- c(5, 15, 50, 200)
-# coverage <- numeric(4)
-# for (i in 1:4) {
-#   hits <- 0
-#   for (r in 1:5000) {
-#     if (t_interval(skewed$draw(sizes[i]))$contains(population_mean)) hits <- hits + 1
-#   }
-#   coverage[i] <- hits / 5000
-# }
-# course$show_table(data.frame(n = sizes, coverage = coverage))
-
-#' **Explanation.** With skewed data and small $n$ the sample mean is itself
+#'
+#' **Why.** With skewed data and small $n$ the sample mean is itself
 #' skewed, so the symmetric interval misses too often, mostly on one side.
 #' Remedies: analyse on the log scale, or use a
 #' [bootstrap](../../../glossary.md#bootstrap) interval (Topic 5).
 #'
 
-#' ## Problem 2: The p-value is not the probability you are wrong
+#' ### Example 2: The p-value is not the probability you are wrong
 #'
 #' Suppose only 10% of the hypotheses a lab tests are true, and its
 #' experiments have power 50%. This is the F2 screening test in disguise:
 #' "has the disease" becomes "the effect is real", and "tests positive"
 #' becomes "p < 0.05".
 #'
-#' **Your task.** Use `probability$screening_test` from the library with
+#' **Goal.** Use `probability$screening_test` from the library with
 #' prevalence 0.1, sensitivity 0.5 (the power) and [specificity](../../../glossary.md#sensitivity-and-specificity) 0.95 (one minus
 #' $\alpha$). Among the significant results (`positive`), what fraction are
 #' null (not `diseased`)?
-#'
-#' **What you should see.** About 47% of "significant" findings are false,
+
+#+ example_2
+experiments <- probability$screening_test(20000, prevalence = 0.1, sensitivity = 0.5,
+                                          specificity = 0.95)
+significant <- experiments[experiments$positive, ]
+cat("significant results:", nrow(significant), "\n")
+cat(sprintf("fraction of significant results that are null: %.3f\n",
+            mean(!significant$diseased)))
+
+#' **What you see.** About 47% of "significant" findings are false,
 #' matching $\alpha(1-\pi)/[\alpha(1-\pi) + (1-\beta)\pi] = 0.045/0.095$
 #' (Topic 6, eq. (6.4)).
-
-#+ problem2
-exercise({
-  experiments <- probability$screening_test(20000, prevalence = .___, sensitivity = 0.5,
-                                            specificity = .___)
-  significant <- experiments[experiments$positive, ]
-  cat("significant results:", nrow(significant), "\n")
-  cat(sprintf("fraction of significant results that are null: %.3f\n",
-              mean(!significant$diseased)))
-})
-## SOLUTION (uncomment to check)
-# experiments <- probability$screening_test(20000, prevalence = 0.1, sensitivity = 0.5,
-#                                           specificity = 0.95)
-# significant <- experiments[experiments$positive, ]
-# cat("significant results:", nrow(significant), "\n")
-# cat(sprintf("fraction of significant results that are null: %.3f\n",
-#             mean(!significant$diseased)))
-
-#' **Explanation.** $p < 0.05$ controls $P(\text{significant} \mid H_0)$, not
+#'
+#' **Why.** $p < 0.05$ controls $P(\text{significant} \mid H_0)$, not
 #' $P(H_0 \mid \text{significant})$. With low prior plausibility and modest
 #' power, nearly half of significant findings are false: the screening-test
 #' result of F2 again, with the same function doing the work.
 #'
-#' ## Problem 3: Optional stopping
+
+#' ### Example 3: Optional stopping
 #'
 #' A common practice: test after every 5 new samples per group and stop as
 #' soon as $p < 0.05$ (or at 100 per group).
 #'
-#' **Your task.** Simulate 2,000 such studies with **no** real effect and
+#' **Goal.** Simulate 2,000 such studies with **no** real effect and
 #' report the fraction that end "significant".
 #'
 #' **Hints.** `c(x, stats::rnorm(5))` adds 5 values to a group. A `while`
 #' loop repeats as long as its condition is TRUE; `break` leaves it early.
-#'
-#' **What you should see.** Far more than 5% (around 20 to 25%).
 
-#+ problem3
-exercise({
-  stopped_significant <- 0
-  for (r in 1:2000) {
-    x <- stats::rnorm(5)
-    y <- stats::rnorm(5)
-    while (length(x) <= 100) {
-      if (stats::t.test(x, y, var.equal = TRUE)$p.value < .___) {
-        stopped_significant <- stopped_significant + 1
-        break
-      }
-      x <- c(x, stats::rnorm(.___))
-      y <- c(y, stats::rnorm(5))
+#+ example_3
+stopped_significant <- 0
+for (r in 1:2000) {
+  x <- stats::rnorm(5)
+  y <- stats::rnorm(5)
+  while (length(x) <= 100) {
+    if (stats::t.test(x, y, var.equal = TRUE)$p.value < 0.05) {
+      stopped_significant <- stopped_significant + 1
+      break
     }
+    x <- c(x, stats::rnorm(5))
+    y <- c(y, stats::rnorm(5))
   }
-  cat(sprintf("false positive rate with optional stopping: %.3f\n", stopped_significant / 2000))
-})
-## SOLUTION (uncomment to check)
-# stopped_significant <- 0
-# for (r in 1:2000) {
-#   x <- stats::rnorm(5)
-#   y <- stats::rnorm(5)
-#   while (length(x) <= 100) {
-#     if (stats::t.test(x, y, var.equal = TRUE)$p.value < 0.05) {
-#       stopped_significant <- stopped_significant + 1
-#       break
-#     }
-#     x <- c(x, stats::rnorm(5))
-#     y <- c(y, stats::rnorm(5))
-#   }
-# }
-# cat(sprintf("false positive rate with optional stopping: %.3f\n", stopped_significant / 2000))
+}
+cat(sprintf("false positive rate with optional stopping: %.3f\n", stopped_significant / 2000))
 
-#' **Explanation.** Each look is another chance to cross 0.05 by luck; 20
+#' **What you see.** Far more than 5% (around 20 to 25%).
+#'
+#' **Why.** Each look is another chance to cross 0.05 by luck; 20
 #' looks push the error rate to about 20%, and unlimited looks guarantee
 #' significance eventually. Fix the sample size in advance, or use a design
 #' built for interim looks.
 #'
+
 #' ## What to take away
 #'
 #' 1. A 95% CI is a **procedure** that captures the truth 95% of the time.

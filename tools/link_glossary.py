@@ -240,6 +240,7 @@ SKIP_IN = {
     "E-value (sensitivity analysis)": ["Topic 36:", "36_"],
     "Calibration": ["Topic 34:", "Topic 35:", "Topic 37:", "Topic 41:", "34_", "37_", "39_", "41_"],
     "Sensitivity and specificity": ["42_"],
+    "Independence of observations": ["Topic 51:", "51_"],
 }
 
 

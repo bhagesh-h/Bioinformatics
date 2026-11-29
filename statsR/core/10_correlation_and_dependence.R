@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 11 Linear models](11_linear_models.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Modules 06-09 compared groups: treated against control, one gene at a
@@ -27,6 +28,7 @@
 #' The functions go into a new library file, `biostat/association.R`, and two
 #' new plots into `biostat/plots.R`.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -231,6 +233,24 @@ course$show_plot("correlation_intervals", function() {
 #' anything from about 0.55 to 0.92.
 #'
 
+#' ### Example 1: Is r = 0.6 with n = 10 convincing?
+#'
+#' **Goal.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
+#' $n = 100$.
+
+#+ example_1
+for (n in c(10, 100)) {
+  cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, n))))
+}
+
+#' **What you see.** About $-0.04$ to $0.89$ for $n = 10$, which
+#' includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
+#'
+#' **Why.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
+#' pairs, 0.10 for 100. Correlations from small samples are very imprecise,
+#' so always report the interval.
+#'
+
 #' ## 4. Direct or indirect? Partial correlation
 #'
 #' Two genes can correlate strongly without touching each other, because a
@@ -295,6 +315,25 @@ course$show_plot("partial_correlation", function() {
 #' $Z$: with $Z$ held fixed their partial correlation is about 0. The
 #' regulator keeps strong direct links to both. The two formulas, (10.5) for
 #' one pair and (10.6) for the whole matrix, give the same number.
+#'
+
+#' ### Example 2: Partial correlation as leftovers
+#'
+#' **Goal.** Using `gene_x`, `gene_y` and `regulator` from section 4,
+#' remove the regulator from each gene with a straight-line fit and correlate
+#' the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
+
+#+ example_2
+left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
+left_y <- stats::residuals(stats::lm(gene_y ~ regulator))
+cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
+            partial_correlation(gene_x, gene_y, regulator)))
+
+#' **What you see.** The same number twice.
+#'
+#' **Why.** A partial correlation is the correlation of what is left
+#' after removing $Z$ from both variables: the same "holding fixed" idea as
+#' adjusting for a variable in a regression (F6, Module 11).
 #'
 
 #' ## 5. Repeated measures and Simpson's paradox
@@ -425,6 +464,24 @@ course$show_plot("agreement", function() {
 #' correction would not fix it.
 #'
 
+#' ### Example 3: Perfect correlation, poor agreement
+#'
+#' **Goal.** A second reader always scores 2 units higher than the first.
+#' Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
+#' using `truth` from section 6.
+
+#+ example_3
+first <- truth
+second <- truth + 2
+cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, second)))
+
+#' **What you see.** $r = 1$ exactly, but a CCC clearly below 1.
+#'
+#' **Why.** Shifting every value by the same amount leaves the
+#' straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
+#' CCC's denominator is what notices the shift.
+#'
+
 #' ## 7. Many genes at once
 #'
 #' With 30 genes there are 435 correlations. A heatmap shows them all, and
@@ -550,82 +607,6 @@ course$show_plot("shrinkage", function() {
 #' the data. `upper.tri` picks the entries above the diagonal, each pair once.
 #'
 
-#' ## Problems
-#'
-#' ## Problem 1: Is r = 0.6 with n = 10 convincing?
-#'
-#' **Your task.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
-#' $n = 100$.
-#'
-#' **What you should see.** About $-0.04$ to $0.89$ for $n = 10$, which
-#' includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
-
-#+ problem_1
-exercise({
-  for (n in c(10, 100)) {
-    cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, .___))))
-  }
-})
-## SOLUTION (uncomment to check)
-# for (n in c(10, 100)) {
-#   cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, n))))
-# }
-
-#' **Explanation.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
-#' pairs, 0.10 for 100. Correlations from small samples are very imprecise,
-#' so always report the interval.
-#'
-#' ## Problem 2: Partial correlation as leftovers
-#'
-#' **Your task.** Using `gene_x`, `gene_y` and `regulator` from section 4,
-#' remove the regulator from each gene with a straight-line fit and correlate
-#' the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
-#'
-#' **Hint.** The residuals of a straight-line fit of `y` on `z` are
-#' `stats::residuals(stats::lm(y ~ z))`.
-#'
-#' **What you should see.** The same number twice.
-
-#+ problem_2
-exercise({
-  left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
-  left_y <- stats::residuals(stats::lm(.___ ~ regulator))
-  cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
-              partial_correlation(gene_x, gene_y, regulator)))
-})
-## SOLUTION (uncomment to check)
-# left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
-# left_y <- stats::residuals(stats::lm(gene_y ~ regulator))
-# cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
-#             partial_correlation(gene_x, gene_y, regulator)))
-
-#' **Explanation.** A partial correlation is the correlation of what is left
-#' after removing $Z$ from both variables: the same "holding fixed" idea as
-#' adjusting for a variable in a regression (F6, Module 11).
-#'
-#' ## Problem 3: Perfect correlation, poor agreement
-#'
-#' **Your task.** A second reader always scores 2 units higher than the first.
-#' Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
-#' using `truth` from section 6.
-#'
-#' **What you should see.** $r = 1$ exactly, but a CCC clearly below 1.
-
-#+ problem_3
-exercise({
-  first <- truth
-  second <- truth + .___
-  cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, .___)))
-})
-## SOLUTION (uncomment to check)
-# first <- truth
-# second <- truth + 2
-# cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, second)))
-
-#' **Explanation.** Shifting every value by the same amount leaves the
-#' straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
-#' CCC's denominator is what notices the shift.
-#'
 #' ## What to take away
 #'
 #' 1. $r$ measures how well a straight line fits; plot first, and use

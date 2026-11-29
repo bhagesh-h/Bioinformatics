@@ -10,8 +10,9 @@
 #' ([Topic 14](../../../stats.md#topic-14-mixed-multilevel-and-repeated-measures-models))
 #' **Assumes:** `01`, `11`, `13`.
 #'
-#' **Next:** [Module 15 Missing data and censoring](15_missing_data_and_censoring.nb.html).
+#' **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' models add [random effects](../../../glossary.md#fixed-and-random-effects), the formal fix for the [pseudoreplication](../../../glossary.md#pseudoreplication) of
 #' Module 01. Module 15 deals with values that are missing or [censored](../../../glossary.md#censoring).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -90,6 +92,39 @@ show_plot("clustered_data", function() {
 #' agree on a realistic SE. (The R [p-value](../../../glossary.md#p-value) uses 10 [degrees of freedom](../../../glossary.md#degrees-of-freedom), the number
 #' of donors minus 2; `lmerTest` or Kenward-Roger would give the same.)
 #'
+
+#' ### Example 1: The ICC from variance components
+#'
+#' **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../glossary.md#design-effect)
+#' $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
+
+#+ example_1
+icc <- sb2 / (sb2 + se2)
+de <- 1 + (m - 1) * icc
+cat(sprintf("ICC %.3f; design effect %.1f; naive SE too small by %.2f; observed ratio %.2f\n", icc, de, sqrt(de),
+            se_mixed / summary(naive)$coef["cond", 2]))
+
+#' **What you see.** An ICC around 0.25 and a design effect around 8: the
+#' naive SE was too small by about $\sqrt 8 \approx 2.9$.
+#'
+#' **Why.** The mixed model's SE and the design effect tell the same story
+#' as Module 01.
+#'
+
+#' ### Example 2: Shrinkage factor by hand
+#'
+#' **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
+#' shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
+
+#+ example_2
+for (nj_ in c(2, 10, 80)) cat(sprintf("n_j = %d: factor %.2f\n", nj_, 0.25 / (0.25 + 2.25 / nj_)))
+
+#' **What you see.** About 0.18, 0.53 and 0.90.
+#'
+#' **Why.** The factor is the reliability of a donor's mean: little data,
+#' little trust.
+#'
+
 #' ## 2. Partial pooling
 #'
 #' The predicted donor effect is shrunk toward 0 (eqs. (14.5)-(14.6)):
@@ -121,6 +156,7 @@ show_plot("partial_pooling", function() {
 #' Bayes (Module 33) and the mechanism by which limma borrows strength across
 #' genes.
 #'
+
 #' ## 3. Random slopes for repeated measures
 #'
 #' Each subject may have its own trajectory over time (Topic 28, eqs.
@@ -150,6 +186,7 @@ show_plot("random_slopes", function() {
 #' too small (the subjects' slopes genuinely vary). Include random slopes for
 #' any effect that varies across subjects and is tested.
 #'
+
 #' ## 4. GEE and the sandwich estimator
 #'
 #' GEE models only the mean and uses the sandwich for SEs (eq. (14.8)):
@@ -195,49 +232,7 @@ show_plot("gee_clusters", function() {
 #' to 5%. (A fresh, smaller simulation than the table above, so the numbers
 #' differ slightly.)
 #'
-#' # Problems
-#'
-#' ## Problem 1: The ICC from variance components
-#'
-#' **Your task.** From the section 1 fit, compute the ICC and the [design effect](../../../glossary.md#design-effect)
-#' $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
-#'
-#' **What you should see.** An ICC around 0.25 and a design effect around 8: the
-#' naive SE was too small by about $\sqrt 8 \approx 2.9$.
 
-#+ problem1
-exercise({
-  icc <- sb2 / (sb2 + .___)
-  de <- 1 + (m - 1) * .___
-  cat(sprintf("ICC %.3f; design effect %.1f; naive SE too small by %.2f; observed ratio %.2f\n", icc, de, sqrt(de),
-              se_mixed / summary(naive)$coef["cond", 2]))
-})
-## SOLUTION (uncomment to check)
-# icc <- sb2 / (sb2 + se2)
-# de <- 1 + (m - 1) * icc
-# cat(sprintf("ICC %.3f; design effect %.1f; naive SE too small by %.2f; observed ratio %.2f\n", icc, de, sqrt(de),
-#             se_mixed / summary(naive)$coef["cond", 2]))
-
-#' **Explanation.** The mixed model's SE and the design effect tell the same story
-#' as Module 01.
-#'
-#' ## Problem 2: Shrinkage factor by hand
-#'
-#' **Your task.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
-#' shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
-#'
-#' **What you should see.** About 0.18, 0.53 and 0.90.
-
-#+ problem2
-exercise({
-  for (nj_ in c(2, 10, 80)) cat(sprintf("n_j = %d: factor %.2f\n", nj_, 0.25 / (0.25 + 2.25 / .___)))
-})
-## SOLUTION (uncomment to check)
-# for (nj_ in c(2, 10, 80)) cat(sprintf("n_j = %d: factor %.2f\n", nj_, 0.25 / (0.25 + 2.25 / nj_)))
-
-#' **Explanation.** The factor is the reliability of a donor's mean: little data,
-#' little trust.
-#'
 #' ## What to take away
 #'
 #' 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do not.
@@ -246,4 +241,4 @@ exercise({
 #' 4. Add random slopes for effects that vary across subjects.
 #' 5. GEE/sandwich needs many clusters.
 #'
-#' **Next:** [Module 15](15_missing_data_and_censoring.nb.html).
+#' **Next:** [Module 50](50_time_series_and_hidden_states.nb.html).

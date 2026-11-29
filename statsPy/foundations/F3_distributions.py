@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 3: Distributions
 #
@@ -75,7 +74,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import plots           # course library: plots.hist_with_lines, plots.PALETTE
 
 course.setup("F3_distributions")
@@ -191,7 +189,6 @@ class Distribution:
         ax.set_title(repr(self))
         ax.legend(fontsize=8)
         return ax
-
 
 class Normal(Distribution):
     """The normal (bell-shaped) distribution with mean mu and SD sigma."""
@@ -481,7 +478,7 @@ course.show(fig, "negative_binomial")
 # **What you see.** Every model has mean 100, but with $\phi = 0.2$ the
 # variance is $100 + 0.2 \times 100^2 = 2{,}100$, 21 times the Poisson's.
 # Analysing such data with a Poisson model understates the variance 21-fold,
-# and every p-value inherits the error (Problem 1). This is why RNA-seq tools
+# and every p-value inherits the error (Example 1). This is why RNA-seq tools
 # such as DESeq2 and edgeR are built on the NB (Topic 20).
 
 # %% [markdown]
@@ -521,7 +518,7 @@ def pvalue_histogram(ax, pvalues, bins=20, color="#2166ac", title=""):
     """Histogram of p-values with the flat line expected if no effect is real.
 
     Flat: no effects. Flat plus a spike near 0: some real effects. A slope or
-    a hump: the test is miscalibrated (see Foundations 3, Problem 3).
+    a hump: the test is miscalibrated (see Foundations 3, Example 3).
     """
     ax.hist(pvalues, bins=bins, range=(0, 1), color=color)
     ax.axhline(len(pvalues) / bins, color="black", linestyle="--", linewidth=1)
@@ -550,7 +547,7 @@ course.show(fig, "uniform_pvalues")
 # tests per bin), and 5% of p-values are below 0.05, as they should be. With a
 # real effect the histogram piles up near 0. Plotting the histogram of all
 # your p-values is the cheapest check in genomics: if it is not "flat plus a
-# spike", something is wrong (Problem 3, Topic 8).
+# spike", something is wrong (Example 3, Topic 8).
 
 # %% [markdown]
 # ## 7. The t distribution: when sigma must be estimated
@@ -601,7 +598,7 @@ course.show(fig, "t_distribution")
 # %% [markdown]
 # ## 8. Skew, and why biology uses logs
 #
-# Back to measured values. F2 Problem 3 showed that skewed data break the
+# Back to measured values. F2 Example 3 showed that skewed data break the
 # 68-95 rule. Expression and concentrations are skewed because they vary
 # **multiplicatively**: a treatment doubles expression, it does not add 40
 # units. The logarithm turns multiplication into addition (eqs.
@@ -732,15 +729,14 @@ course.show(fig, "qq_plots")
 # normal shape allows, the signature of right skew. After $\log_2$ they are
 # back on the line. One picture tells you the scale on which to analyse.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: How wrong is a Poisson test on NB counts?
+# ### Example 1: How wrong is a Poisson test on NB counts?
 #
 # Section 5 showed that overdispersed counts vary far more than a Poisson
 # model allows. What does that do to a test?
 #
-# **Your task.** Two groups of 6 samples have the *same* true mean (100). Test
+# **Goal.** Two groups of 6 samples have the *same* true mean (100). Test
 # them with a test that assumes Poisson variance, and count how often it says
 # "significant" at 0.05, for several dispersions.
 #
@@ -748,9 +744,6 @@ course.show(fig, "qq_plots")
 # function `poisson_test` below is written for you: it assumes the SE of a
 # difference of means is $\sqrt{\bar a/6 + \bar b/6}$, which is only true
 # when variance equals mean.
-#
-# **What you should see.** About 5% at $\phi = 0$, and far more as $\phi$
-# grows, even though the groups are identical.
 
 # %%
 def poisson_test(a, b):
@@ -759,39 +752,29 @@ def poisson_test(a, b):
     z = abs(np.mean(a) - np.mean(b)) / max(se, 1e-9)
     return 2 * stats.norm.sf(z)
 
-
-with exercise():
-    rows = []
-    for phi in [0.0, 0.05, 0.2, 0.5]:
-        model = NegativeBinomial(100, ___)
-        false_positives = 0
-        for _ in range(2000):
-            a = model.sample(6, rng)
-            b = model.sample(6, rng)
-            false_positives += poisson_test(a, b) < ___
-        rows.append({"dispersion phi": phi, "false positive rate": false_positives / 2000})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for phi in [0.0, 0.05, 0.2, 0.5]:
-#     model = NegativeBinomial(100, phi)
-#     false_positives = 0
-#     for _ in range(2000):
-#         a = model.sample(6, rng)
-#         b = model.sample(6, rng)
-#         false_positives += poisson_test(a, b) < 0.05
-#     rows.append({"dispersion phi": phi, "false positive rate": false_positives / 2000})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for phi in [0.0, 0.05, 0.2, 0.5]:
+    model = NegativeBinomial(100, phi)
+    false_positives = 0
+    for _ in range(2000):
+        a = model.sample(6, rng)
+        b = model.sample(6, rng)
+        false_positives += poisson_test(a, b) < 0.05
+    rows.append({"dispersion phi": phi, "false positive rate": false_positives / 2000})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** The groups are identical in every row, so every
+# **What you see.** About 5% at $\phi = 0$, and far more as $\phi$
+# grows, even though the groups are identical.
+#
+# **Why.** The groups are identical in every row, so every
 # "significant" result is false. With Poisson data the test is right (about
 # 5%). With even modest overdispersion it divides by an SE that is far too
 # small, and the false-positive rate climbs past 50%. This is why DESeq2 and
 # edgeR spend most of their effort estimating the dispersion.
 
 # %% [markdown]
-# ## Problem 2: How fast do averages become normal?
+# ### Example 2: How fast do averages become normal?
 #
 # Here is a brutally skewed source: a log-normal with $\sigma = 1.8$ on the log
 # scale. Most values are tiny and a few are enormous.
@@ -808,39 +791,29 @@ plots.hist_with_lines(ax, source_draws[source_draws < 30], bins=100,
 course.show(fig, "clt_source")
 
 # %% [markdown]
-# **Your task.** For each $n$, average $n$ draws 40,000 times and record the
+# **Goal.** For each $n$, average $n$ draws 40,000 times and record the
 # [skewness](../../../glossary.md#skewness) of the averages and the fraction
 # within 2 SD of their mean (a normal gives 0.954).
 #
 # **Hints.** `source.sample(40_000 * n, rng).reshape(40_000, n)` arranges the
 # draws as 40,000 rows of `n`; `np.mean(..., axis=1)` averages each row.
 # Skewness is `stats.skew(averages)`.
-#
-# **What you should see.** Skewness falls towards 0 and the coverage climbs
-# towards 0.954, but slowly: $n = 50$ is still visibly off.
 
 # %%
-with exercise():
-    rows = []
-    for n in [1, 2, 5, 15, 50, 200]:
-        draws = source.sample(40_000 * n, rng).reshape(40_000, ___)
-        averages = np.mean(draws, axis=1)
-        z = (averages - np.mean(averages)) / np.std(averages)
-        rows.append({"n averaged": n, "skewness": ___,
-                     "P(within 2 SD)": np.mean(np.abs(z) < 2)})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for n in [1, 2, 5, 15, 50, 200]:
-#     draws = source.sample(40_000 * n, rng).reshape(40_000, n)
-#     averages = np.mean(draws, axis=1)
-#     z = (averages - np.mean(averages)) / np.std(averages)
-#     rows.append({"n averaged": n, "skewness": stats.skew(averages),
-#                  "P(within 2 SD)": np.mean(np.abs(z) < 2)})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for n in [1, 2, 5, 15, 50, 200]:
+    draws = source.sample(40_000 * n, rng).reshape(40_000, n)
+    averages = np.mean(draws, axis=1)
+    z = (averages - np.mean(averages)) / np.std(averages)
+    rows.append({"n averaged": n, "skewness": stats.skew(averages),
+                 "P(within 2 SD)": np.mean(np.abs(z) < 2)})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** The [central limit theorem](../../../glossary.md#central-limit-theorem) works: skewness falls steadily.
+# **What you see.** Skewness falls towards 0 and the coverage climbs
+# towards 0.954, but slowly: $n = 50$ is still visibly off.
+#
+# **Why.** The [central limit theorem](../../../glossary.md#central-limit-theorem) works: skewness falls steadily.
 # But "$n = 30$ is enough" is folklore, not a theorem: the nastier the source,
 # the larger $n$ must be (Topic 4, eq. (4.6)). When in doubt, use a method
 # that does not rely on the approximation, such as a
@@ -848,7 +821,7 @@ with exercise():
 # [bootstrap](../../../glossary.md#bootstrap) (Topics 5 and 7).
 
 # %% [markdown]
-# ## Problem 3: Reading p-value histograms
+# ### Example 3: Reading p-value histograms
 #
 # Three analyses each produced 10,000 p-values. A has no real effects. B has
 # 20% real effects. C uses a broken test, one that assumes the SD of its
@@ -867,36 +840,28 @@ for ax, pvalues, name in zip(axes, [p_a, p_b, p_c], ["A", "B", "C"]):
 course.show(fig, "three_histograms")
 
 # %% [markdown]
-# **Your task.** For each analysis compute the fraction of p-values below
+# **Goal.** For each analysis compute the fraction of p-values below
 # 0.05 and an [estimate](../../../glossary.md#estimate) of the fraction of
 # true nulls, $\hat\pi_0 = \#\{p > 0.5\} / (0.5 \times 10{,}000)$, the height
 # of the flat part (Topic 8, eq. (8.9)).
-#
-# **What you should see.** A: about 5% below 0.05 and $\hat\pi_0 \approx 1$.
-# B: about 20% extra discoveries and $\hat\pi_0 \approx 0.8$. C: too many
-# small p-values *and* too few near 1: a slope, not "flat plus a spike".
 
 # %%
-with exercise():
-    rows = []
-    for name, pvalues in [("A", p_a), ("B", p_b), ("C", p_c)]:
-        rows.append({"analysis": name,
-                     "fraction p < 0.05": np.mean(pvalues < ___),
-                     "pi0 estimate": np.mean(pvalues > 0.5) / ___})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for name, pvalues in [("A", p_a), ("B", p_b), ("C", p_c)]:
-#     rows.append({"analysis": name,
-#                  "fraction p < 0.05": np.mean(pvalues < 0.05),
-#                  "pi0 estimate": np.mean(pvalues > 0.5) / 0.5})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for name, pvalues in [("A", p_a), ("B", p_b), ("C", p_c)]:
+    rows.append({"analysis": name,
+                 "fraction p < 0.05": np.mean(pvalues < 0.05),
+                 "pi0 estimate": np.mean(pvalues > 0.5) / 0.5})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** A is all null: flat. B has real signal: a spike on a flat
+# **What you see.** A: about 5% below 0.05 and $\hat\pi_0 \approx 1$.
+# B: about 20% extra discoveries and $\hat\pi_0 \approx 0.8$. C: too many
+# small p-values *and* too few near 1: a slope, not "flat plus a spike".
+#
+# **Why.** A is all null: flat. B has real signal: a spike on a flat
 # floor whose height gives $\hat\pi_0 \approx 0.8$. C looks like "lots of
 # discoveries", but the whole histogram slopes: the test's idea of "no
-# effect" is wrong (its SE is too small, as in Problem 1 or in
+# effect" is wrong (its SE is too small, as in Example 1 or in
 # [pseudoreplication](../../../glossary.md#pseudoreplication)). The shape, not
 # the number of small p-values, tells these apart.
 

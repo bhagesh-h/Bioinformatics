@@ -25,7 +25,6 @@ def spearman(x, y):
     """Spearman's rank correlation: Pearson's r on the ranks."""
     return pearson(stats.rankdata(x), stats.rankdata(y))
 
-
 def kendall_tau(x, y):
     """Kendall's tau (eq. (10.4)): (concordant - discordant pairs) / all pairs."""
     x, y = np.asarray(x), np.asarray(y)
@@ -48,7 +47,6 @@ def partial_correlation(x, y, z):
     """Correlation of x and y with z held fixed (eq. (10.5))."""
     r_xy, r_xz, r_yz = pearson(x, y), pearson(x, z), pearson(y, z)
     return (r_xy - r_xz * r_yz) / np.sqrt((1 - r_xz ** 2) * (1 - r_yz ** 2))
-
 
 def partial_correlation_matrix(data):
     """Every partial correlation at once (eq. (10.6)), from the precision
@@ -79,7 +77,6 @@ def limits_of_agreement(a, b):
     difference = np.asarray(b, dtype=float) - np.asarray(a, dtype=float)
     bias, sd = np.mean(difference), np.std(difference, ddof=1)
     return {"bias": bias, "lower": bias - 1.96 * sd, "upper": bias + 1.96 * sd}
-
 
 def concordance_correlation(a, b):
     """Lin's concordance correlation (eq. (10.9)): like r, but any shift or

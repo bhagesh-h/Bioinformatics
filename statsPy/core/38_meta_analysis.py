@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 38: Meta-analysis and evidence synthesis
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 39 Conformal prediction](39_conformal_prediction.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -35,12 +36,14 @@
 # them is more than averaging: precise studies should count more, and when the
 # studies disagree the question itself changes.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -102,6 +105,44 @@ def forest(ax, est, se, m, title, weights=None):
     ax.axvline(0, color=COLORS["grey"], lw=0.8); ax.set_xlabel("effect (log fold change) with 95% CI"); ax.set_title(title)
 
 # %% [markdown]
+# ### Example 1: Pool three studies by hand
+#
+# **Goal.** Estimates 0.2, 0.5, 0.3 with standard errors 0.1, 0.2, 0.1.
+# Compute the fixed-effect estimate and its SE (eq. (38.1)).
+
+# %%
+e1 = np.array([0.2, 0.5, 0.3]); s1 = np.array([0.1, 0.2, 0.1])
+w1 = 1 / s1 ** 2
+fe1 = np.sum(w1 * e1) / np.sum(w1)
+print(f"FE = {fe1:.3f}, SE = {np.sqrt(1 / np.sum(w1)):.3f}")
+check(fe1, meta(e1, s1)["fe"], what="FE estimate")
+
+# %% [markdown]
+# **What you see.** 0.278 with SE 0.067.
+#
+# **Why.** The imprecise study (SE 0.2) gets a quarter of the weight of
+# each precise one, so the pooled value sits near 0.25-0.3.
+#
+
+# %% [markdown]
+# ### Example 2: I-squared from Q
+#
+# **Goal.** A meta-analysis of $k = 8$ studies has $Q = 20$. Compute $I^2$
+# (eq. (38.3)).
+
+# %%
+Q2, k2 = 20, 8
+I2 = max(0, (Q2 - (k2 - 1)) / Q2)
+print(f"I2 = {I2:.2f}")
+
+# %% [markdown]
+# **What you see.** $I^2 = 0.65$.
+#
+# **Why.** $Q$ would average $k - 1 = 7$ without heterogeneity; the
+# excess 13 out of 20 is attributed to real differences between studies.
+#
+
+# %% [markdown]
 # ## 2. Consistent studies
 #
 # **What this cell does.** Simulates 8 studies of the same effect
@@ -124,6 +165,8 @@ show_table(pd.DataFrame({"n per arm": n_arm, "estimate": est1, "SE": se1, "weigh
 # near 0, fixed and random effects coincide, and the pooled interval is much
 # narrower than any single study's.
 #
+
+# %% [markdown]
 # ## 3. When the studies disagree
 #
 # **What this cell does.** Same design, but each study's true effect is drawn
@@ -168,6 +211,8 @@ show(fig, "q_distribution")
 # misses it a fair fraction of the time: a non-significant $Q$ is not evidence
 # of homogeneity. Report $\tau^2$, $I^2$ and the prediction interval instead.
 #
+
+# %% [markdown]
 # ## 4. Publication bias, and why random effects make it worse
 #
 # If small studies are published only when they find a large effect, the
@@ -205,6 +250,8 @@ show(fig, "funnel")
 # estimates exceed the truth, and the random-effects one more so, because it
 # gives the small biased studies more weight.
 #
+
+# %% [markdown]
 # ## 5. Combining p-values is a different question
 #
 # Fisher's method (eq. (38.7)) combines $k$ independent p-values:
@@ -236,6 +283,7 @@ show_table(pd.DataFrame(rows, columns=["scenario", "Fisher p (38.7)", "FE estima
 # direction and size, and $I^2$ flags the conflict. Use Fisher only when the
 # question really is "did anything happen anywhere".
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the five study estimates with 95% intervals
 # for each scenario. **Output:** a two-panel figure.
@@ -253,74 +301,25 @@ show(fig, "fisher_scenarios")
 # that disagree in sign. Fisher's method calls both significant; only the
 # picture (and the meta-analysis with $I^2$) shows how different they are.
 #
-# # Problems
-#
-# ## Problem 1: Pool three studies by hand
-#
-# **Your task.** Estimates 0.2, 0.5, 0.3 with standard errors 0.1, 0.2, 0.1.
-# Compute the fixed-effect estimate and its SE (eq. (38.1)).
-#
-# **What you should see.** 0.278 with SE 0.067.
-
-# %%
-with exercise():
-    e1 = np.array([0.2, 0.5, 0.3]); s1 = np.array([0.1, 0.2, 0.1])
-    w1 = 1 / s1 ** ___
-    fe1 = np.sum(w1 * e1) / np.sum(w1)
-    print(f"FE = {fe1:.3f}, SE = {np.sqrt(1 / np.sum(w1)):.3f}")
-    check(fe1, meta(e1, s1)["fe"], what="FE estimate")
-## SOLUTION (uncomment to check)
-# e1 = np.array([0.2, 0.5, 0.3]); s1 = np.array([0.1, 0.2, 0.1])
-# w1 = 1 / s1 ** 2
-# fe1 = np.sum(w1 * e1) / np.sum(w1)
-# print(f"FE = {fe1:.3f}, SE = {np.sqrt(1 / np.sum(w1)):.3f}")
-# check(fe1, meta(e1, s1)["fe"], what="FE estimate")
 
 # %% [markdown]
-# **Explanation.** The imprecise study (SE 0.2) gets a quarter of the weight of
-# each precise one, so the pooled value sits near 0.25-0.3.
+# ### Example 3: Fisher's combined p-value
 #
-# ## Problem 2: I-squared from Q
-#
-# **Your task.** A meta-analysis of $k = 8$ studies has $Q = 20$. Compute $I^2$
-# (eq. (38.3)).
-#
-# **What you should see.** $I^2 = 0.65$.
+# **Goal.** Combine $p = 0.04, 0.10, 0.20$ with eq. (38.7).
 
 # %%
-with exercise():
-    Q2, k2 = 20, 8
-    I2 = max(0, (Q2 - (k2 - ___)) / Q2)
-    print(f"I2 = {I2:.2f}")
-## SOLUTION (uncomment to check)
-# Q2, k2 = 20, 8
-# I2 = max(0, (Q2 - (k2 - 1)) / Q2)
-# print(f"I2 = {I2:.2f}")
+p3 = np.array([0.04, 0.10, 0.20])
+X2 = -2 * np.sum(np.log(p3))
+print(f"statistic {X2:.2f} on {2 * len(p3)} df;  combined p = {st.chi2.sf(X2, 2 * len(p3)):.3f}")
 
 # %% [markdown]
-# **Explanation.** $Q$ would average $k - 1 = 7$ without heterogeneity; the
-# excess 13 out of 20 is attributed to real differences between studies.
+# **What you see.** Statistic 14.26 on 6 df, combined $p = 0.027$.
 #
-# ## Problem 3: Fisher's combined p-value
-#
-# **Your task.** Combine $p = 0.04, 0.10, 0.20$ with eq. (38.7).
-#
-# **What you should see.** Statistic 14.26 on 6 df, combined $p = 0.027$.
-
-# %%
-with exercise():
-    p3 = np.array([0.04, 0.10, 0.20])
-    X2 = -2 * np.sum(np.log(___))
-    print(f"statistic {X2:.2f} on {2 * len(p3)} df;  combined p = {st.chi2.sf(X2, 2 * len(p3)):.3f}")
-## SOLUTION (uncomment to check)
-# p3 = np.array([0.04, 0.10, 0.20])
-# X2 = -2 * np.sum(np.log(p3))
-# print(f"statistic {X2:.2f} on {2 * len(p3)} df;  combined p = {st.chi2.sf(X2, 2 * len(p3)):.3f}")
-
-# %% [markdown]
-# **Explanation.** Three individually weak results combine into evidence that
+# **Why.** Three individually weak results combine into evidence that
 # *something* is non-null, but not what or how large.
 #
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Pool with inverse-variance weights; precise studies count more.

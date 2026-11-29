@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 04: Probability models and sampling distributions
 #
@@ -64,7 +63,6 @@ import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 from scipy import optimize          # scipy.optimize: find the maximum of a function
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import describe, distributions, plots, simulate, testing   # course library
 
 course.setup("04_probability_and_sampling")
@@ -132,6 +130,29 @@ course.show(fig, "pairing")
 # variation each mouse carries into both measurements.
 
 # %% [markdown]
+# ### Example 1: How much does pairing buy?
+#
+# **Goal.** With $\sigma = 2$ and $n = 10$ mice, compute the SE of the
+# treatment effect for two independent groups of 10 ($\sqrt{2\sigma^2/10}$)
+# and for 10 paired mice ($\sqrt{2\sigma^2(1-r)/10}$) at $r = 0.7$.
+
+# %%
+sigma = 2.0
+n = 10
+r = 0.7
+se_independent = np.sqrt(2 * sigma ** 2 / n)
+se_paired = np.sqrt(2 * sigma ** 2 * (1 - r) / n)
+print(f"independent groups: SE {se_independent:.2f};  paired: SE {se_paired:.2f};  "
+      f"ratio of variances {(se_paired / se_independent) ** 2:.2f}")
+
+# %% [markdown]
+# **What you see.** 0.89 versus 0.49: pairing needs about 30% of the
+# mice for the same precision (Topic 9, eq. (9.5)).
+#
+# **Why.** The variance ratio is $1 - r = 0.3$. The same logic is why
+# blocking by donor or batch is so powerful.
+
+# %% [markdown]
 # ## 2. The law of total variance
 #
 # The second pattern: cells from several donors have a spread that is partly
@@ -189,7 +210,7 @@ course.show(fig, "total_variance")
 # %% [markdown]
 # ## 3. How fast does the CLT work?
 #
-# F4 showed that averages become normal; Problem 2 of F3 showed it can be
+# F4 showed that averages become normal; Example 2 of F3 showed it can be
 # slow. How slow can be bounded (eqs. (4.5)-(4.6)):
 #
 # $$\sqrt{n}\,\frac{\bar{Y}_n - \mu}{\sigma} \stackrel{d}{\to} \mathcal{N}(0,1), \qquad \sup_t \Big|\Pr\Big(\tfrac{\sqrt n(\bar Y_n - \mu)}{\sigma} \le t\Big) - \Phi(t)\Big| \le \frac{C\,\mathbb{E}|Y - \mu|^3}{\sigma^3\sqrt{n}}$$
@@ -209,7 +230,6 @@ def largest_gap_to_normal(averages):
     standardised = (averages - np.mean(averages)) / np.std(averages)
     sorted_values, fractions = describe.ecdf(standardised)
     return np.max(np.abs(fractions - stats.norm.cdf(sorted_values)))
-
 
 sizes = [2, 5, 10, 30, 100]
 fig, ax = plt.subplots(figsize=(6.5, 3.4))
@@ -302,7 +322,6 @@ course.show(fig, "gamma_poisson")
 # Saved in the course library as biostat/models.py
 from scipy import optimize
 
-
 def maximum_likelihood(log_likelihood, bounds, step=1e-4):
     """Maximise a one-parameter log-likelihood between `bounds`.
 
@@ -326,10 +345,8 @@ def maximum_likelihood(log_likelihood, bounds, step=1e-4):
 # %%
 counts = distributions.Poisson(4.0).sample(30, rng)
 
-
 def poisson_log_likelihood(rate):
     return np.sum(stats.poisson.logpmf(counts, rate))
-
 
 fit = maximum_likelihood(poisson_log_likelihood, bounds=(0.1, 20))
 repeat_means = np.mean(simulate.many_samples(distributions.Poisson(4.0), 30, 5000, rng), axis=1)
@@ -360,6 +377,32 @@ course.show(fig, "likelihood")
 # experiments. Every [GLM](../../../glossary.md#generalised-linear-model)
 # [standard error](../../../glossary.md#standard-error) in this course comes
 # from this curvature (Topic 13).
+
+# %% [markdown]
+# ### Example 2: Maximum likelihood for a proportion
+#
+# Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
+# $\hat\pi = k/n$ and the Fisher information is $\mathcal I(\pi) = n/[\pi(1-\pi)]$.
+#
+# **Goal.** Write the binomial log-likelihood with
+# `stats.binom.logpmf(12, 50, p)`, fit it with `maximum_likelihood` between
+# 0.01 and 0.99, and compare its SE with $\sqrt{\hat\pi(1-\hat\pi)/n}$.
+
+# %%
+def binomial_log_likelihood(p):
+    return stats.binom.logpmf(12, 50, p)
+
+proportion_fit = maximum_likelihood(binomial_log_likelihood, bounds=(0.01, 0.99))
+estimate = proportion_fit["estimate"]
+print(f"MLE {estimate:.3f};  SE from curvature {proportion_fit['se']:.4f};  "
+      f"formula {np.sqrt(estimate * (1 - estimate) / 50):.4f}")
+
+# %% [markdown]
+# **What you see.** Estimate 0.24 and both SEs about 0.060.
+#
+# **Why.** $1/\sqrt{\mathcal I}$ is the SE the logistic-regression
+# and Wald machinery uses (Topic 13). The same function fitted a Poisson rate
+# and a proportion: only the log-likelihood changed.
 
 # %% [markdown]
 # ## 6. Permutation p-values and the +1
@@ -415,74 +458,6 @@ course.show(fig, "plus_one")
 # model gives an estimate and an SE, how do we report an effect and its
 # uncertainty well?
 #
-# # Problems
-
-# %% [markdown]
-# ## Problem 1: How much does pairing buy?
-#
-# **Your task.** With $\sigma = 2$ and $n = 10$ mice, compute the SE of the
-# treatment effect for two independent groups of 10 ($\sqrt{2\sigma^2/10}$)
-# and for 10 paired mice ($\sqrt{2\sigma^2(1-r)/10}$) at $r = 0.7$.
-#
-# **What you should see.** 0.89 versus 0.49: pairing needs about 30% of the
-# mice for the same precision (Topic 9, eq. (9.5)).
-
-# %%
-with exercise():
-    sigma = 2.0
-    n = 10
-    r = 0.7
-    se_independent = np.sqrt(2 * sigma ** 2 / n)
-    se_paired = np.sqrt(2 * sigma ** 2 * (1 - ___) / ___)
-    print(f"independent groups: SE {se_independent:.2f};  paired: SE {se_paired:.2f};  "
-          f"ratio of variances {(se_paired / se_independent) ** 2:.2f}")
-## SOLUTION (uncomment to check)
-# sigma = 2.0
-# n = 10
-# r = 0.7
-# se_independent = np.sqrt(2 * sigma ** 2 / n)
-# se_paired = np.sqrt(2 * sigma ** 2 * (1 - r) / n)
-# print(f"independent groups: SE {se_independent:.2f};  paired: SE {se_paired:.2f};  "
-#       f"ratio of variances {(se_paired / se_independent) ** 2:.2f}")
-
-# %% [markdown]
-# **Explanation.** The variance ratio is $1 - r = 0.3$. The same logic is why
-# blocking by donor or batch is so powerful.
-
-# %% [markdown]
-# ## Problem 2: Maximum likelihood for a proportion
-#
-# Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
-# $\hat\pi = k/n$ and the Fisher information is $\mathcal I(\pi) = n/[\pi(1-\pi)]$.
-#
-# **Your task.** Write the binomial log-likelihood with
-# `stats.binom.logpmf(12, 50, p)`, fit it with `maximum_likelihood` between
-# 0.01 and 0.99, and compare its SE with $\sqrt{\hat\pi(1-\hat\pi)/n}$.
-#
-# **What you should see.** Estimate 0.24 and both SEs about 0.060.
-
-# %%
-with exercise():
-    def binomial_log_likelihood(p):
-        return stats.binom.logpmf(12, 50, ___)
-
-    proportion_fit = maximum_likelihood(binomial_log_likelihood, bounds=(___, 0.99))
-    estimate = proportion_fit["estimate"]
-    print(f"MLE {estimate:.3f};  SE from curvature {proportion_fit['se']:.4f};  "
-          f"formula {np.sqrt(estimate * (1 - estimate) / 50):.4f}")
-## SOLUTION (uncomment to check)
-# def binomial_log_likelihood(p):
-#     return stats.binom.logpmf(12, 50, p)
-#
-# proportion_fit = maximum_likelihood(binomial_log_likelihood, bounds=(0.01, 0.99))
-# estimate = proportion_fit["estimate"]
-# print(f"MLE {estimate:.3f};  SE from curvature {proportion_fit['se']:.4f};  "
-#       f"formula {np.sqrt(estimate * (1 - estimate) / 50):.4f}")
-
-# %% [markdown]
-# **Explanation.** $1/\sqrt{\mathcal I}$ is the SE the logistic-regression
-# and Wald machinery uses (Topic 13). The same function fitted a Poisson rate
-# and a proportion: only the log-likelihood changed.
 
 # %% [markdown]
 # ## What to take away

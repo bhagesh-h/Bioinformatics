@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 12 ANOVA and contrasts](12_anova_and_contrasts.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 10 measured how two variables move together. A [correlation](../../../glossary.md#correlation) is one
@@ -28,6 +29,7 @@
 #' becomes a function in the library, `models$linear_model`, that returns a
 #' model object later modules reuse.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -195,6 +197,27 @@ course$show_plot("two_lines", function() {
 #' values. If the two sexes had different ages, a simple difference of means
 #' would mix the sex effect with the age effect; the model separates them.
 #' That is what "adjusting for" a variable means.
+#'
+
+#' ### Example 1: The hat matrix
+#'
+#' **Goal.** Build $\mathbf H = \mathbf X(\mathbf X^\top\mathbf
+#' X)^{-1}\mathbf X^\top$ for the section 1 data. Check that $\mathbf H\mathbf
+#' y$ equals the fitted values and that the leverages $h_{ii}$ (its diagonal)
+#' add up to $p = 3$.
+
+#+ example_1
+H <- X %*% solve(t(X) %*% X) %*% t(X)
+cat("Hy equals the fitted values:", isTRUE(all.equal(as.vector(H %*% y), model$fitted)), "\n")
+cat(sprintf("sum of the leverages: %.3f\n", sum(diag(H))))
+
+#' **What you see.** `TRUE`, and a sum of 3.000.
+#'
+#' **Why.** $\mathbf H$ projects $\mathbf y$ onto the columns of
+#' $\mathbf X$ (Topic 16). The trace (the sum of the diagonal) of a
+#' projection is the number of dimensions it projects onto: $p$, the number
+#' of coefficients. So the average leverage is $p/n$, which is why $2p/n$ is
+#' the usual flag.
 #'
 
 #' ## 2. How sure are we of each coefficient?
@@ -474,89 +497,49 @@ course$show_plot("spline", function() {
 #' (standard errors, F tests, prediction intervals) works on it unchanged.
 #'
 
-#' ## Problems
+#' ### Example 2: Do prediction intervals cover new people?
 #'
-#' ## Problem 1: The hat matrix
-#'
-#' **Your task.** Build $\mathbf H = \mathbf X(\mathbf X^\top\mathbf
-#' X)^{-1}\mathbf X^\top$ for the section 1 data. Check that $\mathbf H\mathbf
-#' y$ equals the fitted values and that the leverages $h_{ii}$ (its diagonal)
-#' add up to $p = 3$.
-#'
-#' **What you should see.** `TRUE`, and a sum of 3.000.
-
-#+ problem_1
-exercise({
-  H <- X %*% solve(t(X) %*% X) %*% .___
-  cat("Hy equals the fitted values:", isTRUE(all.equal(as.vector(H %*% y), model$fitted)), "\n")
-  cat(sprintf("sum of the leverages: %.3f\n", sum(diag(.___))))
-})
-## SOLUTION (uncomment to check)
-# H <- X %*% solve(t(X) %*% X) %*% t(X)
-# cat("Hy equals the fitted values:", isTRUE(all.equal(as.vector(H %*% y), model$fitted)), "\n")
-# cat(sprintf("sum of the leverages: %.3f\n", sum(diag(H))))
-
-#' **Explanation.** $\mathbf H$ projects $\mathbf y$ onto the columns of
-#' $\mathbf X$ (Topic 16). The trace (the sum of the diagonal) of a
-#' projection is the number of dimensions it projects onto: $p$, the number
-#' of coefficients. So the average leverage is $p/n$, which is why $2p/n$ is
-#' the usual flag.
-#'
-#' ## Problem 2: Do prediction intervals cover new people?
-#'
-#' **Your task.** Simulate 1,000 new people aged 50 from the true model of
+#' **Goal.** Simulate 1,000 new people aged 50 from the true model of
 #' section 1 (sex at random). Count how often they fall inside the 95%
 #' prediction interval of `age_model`, and inside the [confidence interval](../../../glossary.md#confidence-interval).
-#'
-#' **What you should see.** At least 95% inside the prediction interval, and
+
+#+ example_2
+pi_50 <- age_model$predict(c(1, 50), interval = "prediction")
+ci_50 <- age_model$predict(c(1, 50), interval = "confidence")
+new_people <- 5 + 0.04 * 50 + 0.8 * stats::rbinom(1000, 1, 0.5) + stats::rnorm(1000, 0, 0.7)
+cat(sprintf("inside the prediction interval: %.3f\n", mean(new_people > pi_50$low & new_people < pi_50$high)))
+cat(sprintf("inside the confidence interval: %.3f\n", mean(new_people > ci_50$low & new_people < ci_50$high)))
+
+#' **What you see.** At least 95% inside the prediction interval, and
 #' only about a quarter inside the confidence interval.
-
-#+ problem_2
-exercise({
-  pi_50 <- age_model$predict(c(1, 50), interval = "prediction")
-  ci_50 <- age_model$predict(c(1, 50), interval = .___)
-  new_people <- 5 + 0.04 * 50 + 0.8 * stats::rbinom(1000, 1, 0.5) + stats::rnorm(1000, 0, 0.7)
-  cat(sprintf("inside the prediction interval: %.3f\n", mean(new_people > pi_50$low & new_people < pi_50$high)))
-  cat(sprintf("inside the confidence interval: %.3f\n", mean(new_people > ci_50$low & new_people < .___)))
-})
-## SOLUTION (uncomment to check)
-# pi_50 <- age_model$predict(c(1, 50), interval = "prediction")
-# ci_50 <- age_model$predict(c(1, 50), interval = "confidence")
-# new_people <- 5 + 0.04 * 50 + 0.8 * stats::rbinom(1000, 1, 0.5) + stats::rnorm(1000, 0, 0.7)
-# cat(sprintf("inside the prediction interval: %.3f\n", mean(new_people > pi_50$low & new_people < pi_50$high)))
-# cat(sprintf("inside the confidence interval: %.3f\n", mean(new_people > ci_50$low & new_people < ci_50$high)))
-
-#' **Explanation.** The confidence interval is about where the *mean* of
+#'
+#' **Why.** The confidence interval is about where the *mean* of
 #' 50-year-olds lies, and covers individuals poorly. The age-only model
 #' leaves sex out, so its residual SD absorbs the sex difference; the
 #' prediction interval is correspondingly wider, and still covers at least 95%.
 #'
-#' ## Problem 3: Two measures of the same thing
+
+#' ### Example 3: Two measures of the same thing
 #'
-#' **Your task.** A lab records both body weight and lean mass, which track
+#' **Goal.** A lab records both body weight and lean mass, which track
 #' each other closely. Make `lean = 0.8 * weight + noise` with noise SD 0.5,
 #' put both in one [design matrix](../../../glossary.md#design-matrix), and compute their VIFs with
 #' `variance_inflation`.
+
+#+ example_3
+weight <- stats::rnorm(100, 25, 3)
+lean <- 0.8 * weight + stats::rnorm(100, 0, 0.5)
+print(round(variance_inflation(cbind(intercept = 1, weight = weight, lean = lean)), 1))
+
+#' **What you see.** VIFs above 20 for both columns.
 #'
-#' **What you should see.** VIFs above 20 for both columns.
-
-#+ problem_3
-exercise({
-  weight <- stats::rnorm(100, 25, 3)
-  lean <- 0.8 * weight + stats::rnorm(100, 0, .___)
-  print(round(variance_inflation(cbind(intercept = 1, weight = weight, lean = .___)), 1))
-})
-## SOLUTION (uncomment to check)
-# weight <- stats::rnorm(100, 25, 3)
-# lean <- 0.8 * weight + stats::rnorm(100, 0, 0.5)
-# print(round(variance_inflation(cbind(intercept = 1, weight = weight, lean = lean)), 1))
-
-#' **Explanation.** Lean mass is 0.8 times weight (SD 2.4) plus noise of SD
+#' **Why.** Lean mass is 0.8 times weight (SD 2.4) plus noise of SD
 #' 0.5, so weight explains about 96% of its variance: $R^2 \approx 0.96$ and
 #' $\mathrm{VIF} \approx 1/(1 - 0.96) \approx 24$ (above 5 is a warning,
 #' above 10 serious). Put both in a model and neither coefficient is well
 #' determined; use one, or a combination such as their ratio.
 #'
+
 #' ## What to take away
 #'
 #' 1. A linear model is $\mathbf y = \mathbf X\boldsymbol\beta + \boldsymbol\varepsilon$;

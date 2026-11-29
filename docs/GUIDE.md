@@ -50,7 +50,7 @@ The R and Python tracks are **parallel but not identical**. They cover the same
 statistics, and where the two languages differ in an instructive way the
 modules say so - for example `nlme::lme` reports denominator degrees of
 freedom that `statsmodels.mixedlm` does not, which changes the answer when
-there are few clusters (`E1`).
+there are few clusters (`C1`).
 
 
 ## 2. Requirements
@@ -189,7 +189,7 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- foundations/               6 beginner modules       (F1 ... F6)
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
 |   +-- bioinformatics/            17 applied modules       (20-30, 41-46)
-|   +-- exercises/                 4 integrative problem sets (E1 ... E4)
+|   +-- exercises/                 4 integrative problem sets (C1 ... C4)
 |   +-- course.py                  shared helpers: setup, show, show_equations, ___, exercise, check
 |   +-- biostat/                   the course library, built from the modules (tools/build_library.py)
 |   +-- notebooks/                 generated, EXECUTED .ipynb, mirroring the above
@@ -200,7 +200,7 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- foundations/               6 beginner modules       (F1 ... F6)
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
 |   +-- bioinformatics/            17 applied modules       (20-30, 41-46)
-|   +-- exercises/                 4 integrative problem sets (E1 ... E4)
+|   +-- exercises/                 4 integrative problem sets (C1 ... C4)
 |   +-- course.R                   shared helpers in `course`: setup, show_plot, library; .___, exercise
 |   +-- biostat/                   the course library, built from the modules (tools/build_library.py)
 |   +-- notebooks/                 generated .Rmd + rendered .nb.html, mirroring the above
@@ -262,7 +262,7 @@ runr  statsR/core/08_multiple_testing.R
 | `28a` / `28b` | Topic 28 needs two modules: `28a` core machinery, `28b` applied |
 | `34` | the one module covering two topics, 34 and 35 |
 | `00` | setup and house rules; no topic of its own |
-| `E1`-`E4` | integrative exercises that combine several modules |
+| `C1`-`C4` | integrative exercises that combine several modules |
 
 **A module's number is its topic number.** Topic 24 is
 `bioinformatics/24_gwas_association`; Topic 36 is
@@ -354,7 +354,7 @@ same ideas, verified by simulation, before the biology is layered on.
    correlation - and re-run. Most modules are built so that one parameter
    controls whether the method works.
 4. **Do the PROBLEMS** at the end of the module ([§8](#8-how-to-solve-the-problems)).
-5. **After a block of modules, do the matching exercise** (`E1`-`E4`).
+5. **After a block of modules, do the matching exercise** (`C1`-`C4`).
 
 ### Suggested order
 
@@ -365,12 +365,12 @@ order. This is:
 | Stage | Modules, in order | Exercise |
 |---|---|---|
 | Absolute basics | `F1` `F2` `F3` `F4` `F5` `F6` | - |
-| Foundations | `00` `01` `02` `03` `04` `05` `06` `07` `08` `09` | `E1` design audit |
-| Models | `10` `11` `12` `13` `14` `15` | - |
-| High-dimensional | `16` `17` `18` `19` | - |
-| Inference and validation | `28a` `31` `32` `33` `34` | `E3` prediction audit, `E4` causal question |
+| Foundations | `00` `01` `02` `03` `04` `05` `06` `07` `47` `08` `09` | `C1` design audit |
+| Models | `10` `11` `12` `13` `48` `49` `14` `50` `15` | - |
+| High-dimensional | `16` `17` `18` `51` `19` | - |
+| Inference and validation | `28a` `31` `52` `32` `33` `34` | `C3` prediction audit, `C4` causal question |
 | Modern core methods | `36` `37` `38` `39` `40` | - |
-| Applied assays | `20` `21` `22` `23` `24` `25` `26` `27` `28b` `29` `30` | `E2` RNA-seq end to end |
+| Applied assays | `20` `21` `22` `23` `24` `53` `54` `57` `25` `26` `27` `28b` `29` `30` | `C2` RNA-seq end to end |
 | Advanced applied | `41` `42` `43` `44` `45` `46` | - |
 <!-- END crossref:reading-order -->
 
@@ -535,10 +535,10 @@ Topic 28, whose core half is `28a`.
 
 | # | Exercise | Combines | The brief |
 |---|---|---|---|
-| E1 | `design_audit` | 1, 7, 9, 14, 19 | A collaborator's *p* = 2e-12 from 120 cells. Find both errors. |
-| E2 | `rnaseq_end_to_end` | 8, 13, 20, 29 | Build a DE pipeline and check every step, including the negative control. |
-| E3 | `prediction_audit` | 18, 21, 31 | A signature with a large AUC and four leaks. Quantify each. |
-| E4 | `causal_question` | 11, 15, 32, 34 | Does the drug work? One of the covariates will make your answer worse. |
+| C1 | `design_audit` | 1, 7, 9, 14, 19 | A collaborator's *p* = 2e-12 from 120 cells. Find both errors. |
+| C2 | `rnaseq_end_to_end` | 8, 13, 20, 29 | Build a DE pipeline and check every step, including the negative control. |
+| C3 | `prediction_audit` | 18, 21, 31 | A signature with a large AUC and four leaks. Quantify each. |
+| C4 | `causal_question` | 11, 15, 32, 34 | Does the drug work? One of the covariates will make your answer worse. |
 
 
 ## 10. Running the tests

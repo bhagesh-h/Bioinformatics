@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 42: Deconvolution, batch integration, and zero-inflation
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -32,6 +33,8 @@
 # integration removes batch without removing biology; single-cell data are
 # "zero-inflated".
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -46,12 +49,14 @@
 # bulk samples into cell types, integrating batches (Module 19) and checking
 # whether counts really need zero-inflation (Module 13).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -124,6 +129,27 @@ show_table(pd.DataFrame({"RMSE": np.sqrt(((W_hat - W_true) ** 2).mean(0)),
 # **What you see.** The two cell types whose signatures correlate most have
 # by far the largest errors. Merge them, or report them jointly.
 #
+
+# %% [markdown]
+# ### Example 1: Deconvolution by hand
+#
+# **Goal.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
+# $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
+# sums to 1.
+
+# %%
+S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
+w2 = deconvolve(y2, S2)
+print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
+
+# %% [markdown]
+# **What you see.** $w = (0.3, 0.7)$.
+#
+# **Why.** The third gene is uninformative (equal in both types); the
+# first two identify the mixture exactly.
+#
+
+# %% [markdown]
 # ## 2. Batch integration with mutual nearest neighbours
 #
 # Eq. (42.3): for cell $i$ in one batch, with $\mathcal M_i$ its **mutual**
@@ -172,6 +198,26 @@ show(fig, "integration")
 # **and** a biology-preservation metric; if batch is confounded with biology,
 # no correction can tell them apart (Module 19).
 #
+
+# %% [markdown]
+# ### Example 2: One MNN shift vector
+#
+# **Goal.** A batch-2 cell has three mutual neighbours in batch 1 at
+# [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
+# $\delta_i$ (eq. (42.3)).
+
+# %%
+offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
+print("delta =", np.round(offsets.mean(axis=0), 2))
+
+# %% [markdown]
+# **What you see.** $(1, 2)$.
+#
+# **Why.** Averaging over several matches makes the local batch
+# estimate robust to any single mismatched pair.
+#
+
+# %% [markdown]
 # ## 3. Is there really zero-inflation?
 #
 # The zero-inflated NB (eq. (42.4)) adds structural zeros with probability
@@ -212,6 +258,27 @@ show(fig, "zero_inflation")
 # curve (their moment estimates of $\phi$ are also inflated, which partly hides
 # them; a proper ZINB [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) comparison is sharper).
 #
+
+# %% [markdown]
+# ### Example 3: Zeros predicted by the NB
+#
+# **Goal.** Using eq. (42.5), compute the probability of a zero for a gene
+# with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
+
+# %%
+mu1, phi1 = 0.1, 0.5
+r1 = 1 / phi1
+print(f"NB: {(r1 / (r1 + mu1)) ** r1:.3f};  Poisson: {np.exp(-mu1):.3f}")
+
+# %% [markdown]
+# **What you see.** NB 0.907, Poisson 0.905: both near 91% with no
+# inflation at all.
+#
+# **Why.** Low-expressed genes are mostly zero whatever the model;
+# only zeros beyond the fitted NB curve suggest inflation.
+#
+
+# %% [markdown]
 # ## 4. Cell-cell communication scores need a null
 #
 # Eq. (42.6): $C^{(a\to b)}_{LR} = f(\bar x^{(a)}_L, \bar x^{(b)}_R)$, a
@@ -242,72 +309,8 @@ show(fig, "communication")
 # is unremarkable against its null: raw scores rank abundance, not
 # specificity. Communication claims are hypotheses for experiments.
 #
-# # Problems
-#
-# ## Problem 1: Zeros predicted by the NB
-#
-# **Your task.** Using eq. (42.5), compute the probability of a zero for a gene
-# with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
-#
-# **What you should see.** NB 0.907, Poisson 0.905: both near 91% with no
-# inflation at all.
-
-# %%
-with exercise():
-    mu1, phi1 = 0.1, 0.5
-    r1 = 1 / phi1
-    print(f"NB: {(r1 / (r1 + mu1)) ** ___:.3f};  Poisson: {np.exp(-mu1):.3f}")
-## SOLUTION (uncomment to check)
-# mu1, phi1 = 0.1, 0.5
-# r1 = 1 / phi1
-# print(f"NB: {(r1 / (r1 + mu1)) ** r1:.3f};  Poisson: {np.exp(-mu1):.3f}")
 
 # %% [markdown]
-# **Explanation.** Low-expressed genes are mostly zero whatever the model;
-# only zeros beyond the fitted NB curve suggest inflation.
-#
-# ## Problem 2: Deconvolution by hand
-#
-# **Your task.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
-# $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
-# sums to 1.
-#
-# **What you should see.** $w = (0.3, 0.7)$.
-
-# %%
-with exercise():
-    S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
-    w2 = deconvolve(___, S2)
-    print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
-## SOLUTION (uncomment to check)
-# S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
-# w2 = deconvolve(y2, S2)
-# print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
-
-# %% [markdown]
-# **Explanation.** The third gene is uninformative (equal in both types); the
-# first two identify the mixture exactly.
-#
-# ## Problem 3: One MNN shift vector
-#
-# **Your task.** A batch-2 cell has three mutual neighbours in batch 1 at
-# [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
-# $\delta_i$ (eq. (42.3)).
-#
-# **What you should see.** $(1, 2)$.
-
-# %%
-with exercise():
-    offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
-    print("delta =", np.round(offsets.mean(axis=___), 2))
-## SOLUTION (uncomment to check)
-# offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
-# print("delta =", np.round(offsets.mean(axis=0), 2))
-
-# %% [markdown]
-# **Explanation.** Averaging over several matches makes the local batch
-# estimate robust to any single mismatched pair.
-#
 # ## What to take away
 #
 # 1. Deconvolution is constrained regression: collinear signatures give

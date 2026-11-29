@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 32: Causal inference for observational bioinformatics
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 33 Bayesian reasoning and shrinkage](33_bayesian_and_shrinkage.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -36,12 +37,14 @@
 # more than the treatment. Which variables to adjust for is decided by the causal
 # structure, not by the data or by [p-values](../../../glossary.md#p-value).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -119,6 +122,8 @@ show(fig, "adjust_or_not")
 # for $C$ creates bias (here it wipes out the effect: about 0). The same regression
 # command gives the right or wrong answer depending on the diagram.
 #
+
+# %% [markdown]
 # ## 2. Selecting samples on a collider
 #
 # Selection is conditioning. If samples enter a study (or pass QC) because of
@@ -144,6 +149,8 @@ show(fig, "collider_selection")
 # they are negatively correlated, so "severe cases have worse RNA" would be a
 # selection artefact.
 #
+
+# %% [markdown]
 # ## 3. Estimating an average treatment effect
 #
 # With potential outcomes $Y(1)$, $Y(0)$ (eq. (1.1)), the [estimands](../../../glossary.md#estimand) are
@@ -200,6 +207,29 @@ show(fig, "ate_estimates")
 # agree here because both models are correctly specified; AIPW's advantage shows
 # when one of them is wrong.
 #
+
+# %% [markdown]
+# ### Example 1: IPTW by hand
+#
+# **Goal.** Six patients with treatment $A$, fitted propensity $\hat e$ and
+# outcome $Y$ are below. Compute the weights $w_i$ and the IPTW estimate
+# (eq. (32.4)).
+
+# %%
+A6 = np.array([1, 1, 0, 0, 1, 0]); e6 = np.array([0.2, 0.5, 0.5, 0.8, 0.8, 0.2]); Y6 = np.array([5, 4, 2, 3, 6, 1])
+w6 = A6 / e6 + (1 - A6) / (1 - e6)
+print("weights:", w6)
+check(np.mean(w6 * (2 * A6 - 1) * Y6), 3.375, what="IPTW ATE")
+
+# %% [markdown]
+# **What you see.** Weights 5, 2, 2, 5, 1.25, 1.25 and ATE = 3.375.
+#
+# **Why.** A treated patient with $\hat e = 0.2$ is unusual for its
+# covariates, so it stands in for five similar patients; a control with
+# $\hat e = 0.8$ likewise counts five times.
+#
+
+# %% [markdown]
 # ## 4. Overlap and balance
 #
 # IPTW needs **positivity**: every kind of patient could have received either
@@ -241,6 +271,29 @@ show_table(bal)
 # propensities near 0 or 1, weights would explode; restrict to the region of
 # common support rather than extrapolate.
 #
+
+# %% [markdown]
+# ### Example 2: Is age balanced?
+#
+# **Goal.** Using the section 3 data, compute the unweighted SMD of age by
+# hand from the two group means and variances, and compare with `smd(age, A)`.
+
+# %%
+m_t, m_c = age[A == 1].mean(), age[A == 0].mean()
+v_t, v_c = age[A == 1].var(), age[A == 0].var()
+my_smd = (m_t - m_c) / np.sqrt((v_t + v_c) / 2)
+check(my_smd, smd(age, A), what="SMD of age")
+
+# %% [markdown]
+# **What you see.** The same number (about 0.75): age is badly imbalanced
+# before weighting.
+#
+# **Why.** An SMD of 0.75 means the treated are three quarters of a
+# [standard deviation](../../../glossary.md#standard-deviation) older on average: far above the 0.1 target. The SMD, unlike a
+# p-value, does not change with the sample size.
+#
+
+# %% [markdown]
 # ## 5. Mediation: splitting a total effect
 #
 # The total effect splits into a natural direct and indirect effect
@@ -277,6 +330,8 @@ print(f"a = {a_hat:.2f}, b = {b_hat:.2f}, NIE = ab = {a_hat * b_hat:.2f}, NDE = 
 # This decomposition is causal only if there is no unmeasured confounding of
 # $A$-$Y$, $A$-$M$ **and** $M$-$Y$, a strong assumption in omics.
 #
+
+# %% [markdown]
 # ## 6. Sensitivity to unmeasured confounding: the E-value
 #
 # The E-value (eq. (32.8)) is the minimum risk ratio that an unmeasured
@@ -304,79 +359,26 @@ show(fig, "evalue")
 # RR of 2 needs a confounder associated with both exposure and outcome by a
 # risk ratio of at least 3.41.
 #
-# # Problems
+
+# %% [markdown]
+# ### Example 3: E-values
 #
-# ## Problem 1: E-values
-#
-# **Your task.** Compute the E-value for an observed RR of 2 and for a
+# **Goal.** Compute the E-value for an observed RR of 2 and for a
 # protective RR of 0.5.
-#
-# **What you should see.** Both 3.41.
 
 # %%
-with exercise():
-    def e_value(RR):
-        RR = RR if RR >= 1 else 1 / RR           # protective effects: invert first
-        return RR + np.sqrt(RR * (___ - 1))
-    print(f"E-value(2) = {e_value(2):.2f};  E-value(0.5) = {e_value(0.5):.2f}")
-## SOLUTION (uncomment to check)
-# def e_value(RR):
-#     RR = RR if RR >= 1 else 1 / RR           # protective effects: invert first
-#     return RR + np.sqrt(RR * (RR - 1))
-# print(f"E-value(2) = {e_value(2):.2f};  E-value(0.5) = {e_value(0.5):.2f}")
+def e_value(RR):
+    RR = RR if RR >= 1 else 1 / RR           # protective effects: invert first
+    return RR + np.sqrt(RR * (RR - 1))
+print(f"E-value(2) = {e_value(2):.2f};  E-value(0.5) = {e_value(0.5):.2f}")
 
 # %% [markdown]
-# **Explanation.** A halving of risk is as hard to explain away as a doubling.
+# **What you see.** Both 3.41.
 #
-# ## Problem 2: IPTW by hand
+# **Why.** A halving of risk is as hard to explain away as a doubling.
 #
-# **Your task.** Six patients with treatment $A$, fitted propensity $\hat e$ and
-# outcome $Y$ are below. Compute the weights $w_i$ and the IPTW estimate
-# (eq. (32.4)).
-#
-# **What you should see.** Weights 5, 2, 2, 5, 1.25, 1.25 and ATE = 3.375.
-
-# %%
-A6 = np.array([1, 1, 0, 0, 1, 0]); e6 = np.array([0.2, 0.5, 0.5, 0.8, 0.8, 0.2]); Y6 = np.array([5, 4, 2, 3, 6, 1])
-with exercise():
-    w6 = A6 / e6 + (1 - A6) / (1 - ___)
-    print("weights:", w6)
-    check(np.mean(w6 * (2 * A6 - 1) * Y6), 3.375, what="IPTW ATE")
-## SOLUTION (uncomment to check)
-# w6 = A6 / e6 + (1 - A6) / (1 - e6)
-# print("weights:", w6)
-# check(np.mean(w6 * (2 * A6 - 1) * Y6), 3.375, what="IPTW ATE")
 
 # %% [markdown]
-# **Explanation.** A treated patient with $\hat e = 0.2$ is unusual for its
-# covariates, so it stands in for five similar patients; a control with
-# $\hat e = 0.8$ likewise counts five times.
-#
-# ## Problem 3: Is age balanced?
-#
-# **Your task.** Using the section 3 data, compute the unweighted SMD of age by
-# hand from the two group means and variances, and compare with `smd(age, A)`.
-#
-# **What you should see.** The same number (about 0.75): age is badly imbalanced
-# before weighting.
-
-# %%
-with exercise():
-    m_t, m_c = age[A == 1].mean(), age[A == 0].mean()
-    v_t, v_c = age[A == 1].var(), age[A == 0].var()
-    my_smd = (m_t - m_c) / np.sqrt((v_t + ___) / 2)
-    check(my_smd, smd(age, A), what="SMD of age")
-## SOLUTION (uncomment to check)
-# m_t, m_c = age[A == 1].mean(), age[A == 0].mean()
-# v_t, v_c = age[A == 1].var(), age[A == 0].var()
-# my_smd = (m_t - m_c) / np.sqrt((v_t + v_c) / 2)
-# check(my_smd, smd(age, A), what="SMD of age")
-
-# %% [markdown]
-# **Explanation.** An SMD of 0.75 means the treated are three quarters of a
-# [standard deviation](../../../glossary.md#standard-deviation) older on average: far above the 0.1 target. The SMD, unlike a
-# p-value, does not change with the sample size.
-#
 # ## What to take away
 #
 # 1. Draw the causal diagram first; it decides what to adjust for.

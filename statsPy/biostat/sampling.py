@@ -21,7 +21,6 @@ def mean_of_random_sample(values, n, rng):
     sample = rng.choice(values, n, replace=False)
     return np.mean(sample)
 
-
 def sampling_distribution(values, n, rng, n_repeats=1000):
     """Repeat the experiment "sample n values and take the mean" many times.
 

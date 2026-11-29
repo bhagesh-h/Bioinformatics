@@ -6,15 +6,7 @@ their full name, so you can always see where a function comes from:
     course.setup("F1_variables_populations_samples")   # make the results folder
     course.show(fig, "population")                     # show a figure and save it
     course.show_table(table)                           # show a table
-    course.check(my_answer, 42)                        # check a problem answer
-
-Two names are imported on their own, because the problems use them bare:
-
-    from course import ___, exercise
-
-    ___          a blank for you to fill in (three underscores)
-    exercise()   wraps a problem: if a ___ is still there you get a short
-                 reminder instead of an error that stops the notebook
+    course.check(by_hand, from_library)               # do two results agree?
 
 Everything else (numpy, pandas, matplotlib, scipy) each notebook imports
 itself, at the top, so every package call is written with its package name:
@@ -146,74 +138,18 @@ def show_table(table, digits=3):
             print(rounded.to_string() if hasattr(rounded, "to_string") else rounded)
 
 
-# --------------------------------------------------------------------------
-# Fill-in-the-blank machinery
-# --------------------------------------------------------------------------
-class BlankNotFilled(Exception):
-    """Raised when a ___ placeholder is used before it has been filled in."""
-
-
-class _Blank:
-    """The object called ___ . Any use of it (maths, calling, indexing,
-    printing, comparing) raises BlankNotFilled, which exercise() catches."""
-
-    def _stop(self, *args, **kwargs):
-        raise BlankNotFilled
-
-    def __getattr__(self, name):
-        if name.startswith("__"):
-            raise AttributeError(name)
-        raise BlankNotFilled
-
-    __call__ = __getitem__ = __iter__ = __len__ = _stop
-    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _stop
-    __truediv__ = __rtruediv__ = __floordiv__ = __pow__ = __rpow__ = _stop
-    __neg__ = __abs__ = __lt__ = __le__ = __gt__ = __ge__ = __eq__ = __ne__ = _stop
-    __hash__ = object.__hash__          # still usable as a dict key or in a set
-    __bool__ = __index__ = __int__ = __float__ = __array__ = _stop
-    __format__ = __str__ = _stop
-
-    def __repr__(self):
-        return "___"
-
-
-___ = _Blank()
-
-
-class exercise:
-    """Use as `with exercise():` around a problem. If a ___ is still there, you
-    get a one-line reminder and the rest of the notebook keeps running."""
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, kind, err, tb):
-        if kind is not None and issubclass(kind, BlankNotFilled):
-            print("  Not yet: replace every ___ in this cell, then run it again.")
-            return True
-        return False
-
-
-def _has_blank(x):
-    if x is ___:
-        return True
-    if isinstance(x, (list, tuple)):
-        return any(_has_blank(v) for v in x)
-    return False
-
-
-def check(got, want, tol=1e-6, what="your answer"):
-    """Print whether `got` matches `want` (numbers within tol, else equality)."""
-    if _has_blank(got):
-        raise BlankNotFilled
+def check(got, want, tol=1e-6, what="the result"):
+    """Print whether `got` agrees with `want` (numbers within tol, else
+    equality). Used to confirm that a value computed by hand matches the
+    library or a known answer."""
     try:
         ok = np.allclose(got, want, atol=tol, rtol=0)
     except TypeError:
         ok = got == want
     if ok:
-        print(f"  Correct: {what} = {got}")
+        print(f"  Agrees: {what} = {got}")
     else:
-        print(f"  Not quite: {what} = {got}, expected {want}")
+        print(f"  Differs: {what} = {got}, expected {want}")
     return ok
 
 
@@ -222,6 +158,5 @@ def check(got, want, tol=1e-6, what="your answer"):
 import scipy.stats as st  # noqa: E402
 COLORS = dict(blue="#2166ac", red="#b2182b", orange="#e08214", green="#1b7837",
               purple="#762a83", grey="#636363")
-__all__ = ["np", "pd", "plt", "st", "setup", "show", "show_table", "___",
-           "exercise", "check", "BlankNotFilled", "IN_NOTEBOOK", "ROOT", "OUT",
-           "COLORS"]
+__all__ = ["np", "pd", "plt", "st", "setup", "show", "show_table", "check",
+           "IN_NOTEBOOK", "ROOT", "OUT", "COLORS"]

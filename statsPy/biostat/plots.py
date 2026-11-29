@@ -18,7 +18,6 @@ PALETTE = {"blue": "#2166ac", "red": "#b2182b", "orange": "#e08214",
            "light": "#bdbdbd"}
 LINE_COLOURS = ["#b2182b", "#2166ac", "#e08214", "#1b7837", "#762a83"]
 
-
 def hist_with_lines(ax, values, lines=None, bins=40, color="#2166ac",
                     title="", xlabel="", ylabel="count", density=False):
     """Draw a histogram of `values` on `ax`, with labelled vertical lines.
@@ -47,7 +46,7 @@ def pvalue_histogram(ax, pvalues, bins=20, color="#2166ac", title=""):
     """Histogram of p-values with the flat line expected if no effect is real.
 
     Flat: no effects. Flat plus a spike near 0: some real effects. A slope or
-    a hump: the test is miscalibrated (see Foundations 3, Problem 3).
+    a hump: the test is miscalibrated (see Foundations 3, Example 3).
     """
     ax.hist(pvalues, bins=bins, range=(0, 1), color=color)
     ax.axhline(len(pvalues) / bins, color="black", linestyle="--", linewidth=1)
@@ -206,7 +205,6 @@ def heatmap(ax, matrix, row_labels=None, column_labels=None, cmap="coolwarm",
 UNIT_COLOURS = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
                 "#e6ab02", "#a6761d", "#666666", "#1f78b4", "#b15928"]
 
-
 def superplot(ax, values, units, groups=None, rng=None, point_size=6, title="", ylabel="value"):
     """SuperPlot (Lord et al. 2020): every measurement as a small dot coloured
     by its unit, and each unit's mean as a large outlined dot.
@@ -274,7 +272,6 @@ def ecdf_plot(ax, values, color="#2166ac", band=True, label="ECDF"):
 GROUP_COLOURS = ["#2166ac", "#b2182b", "#1b7837", "#e08214", "#762a83", "#636363",
                  "#1b9e77", "#e7298a"]
 
-
 def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
     """Mirrored kernel density of each group, side by side, with the median.
 
@@ -292,7 +289,6 @@ def violin(ax, groups, colors=None, width=0.4, title="", ylabel="value"):
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     return ax
-
 
 def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
     """Raincloud plot: half violin (cloud), box plot and jittered points (rain)."""
@@ -314,7 +310,6 @@ def raincloud(ax, groups, colors=None, rng=None, title="", ylabel="value"):
     ax.set_ylabel(ylabel)
     ax.set_title(title)
     return ax
-
 
 def ridgeline(ax, groups, colors=None, overlap=1.6, title="", xlabel="value"):
     """Densities of many groups stacked above each other (a ridgeline plot)."""

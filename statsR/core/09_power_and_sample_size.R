@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 10 Correlation and dependence](10_correlation_and_dependence.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 08 ended with a list of genes. How long that list could ever be was
@@ -30,6 +31,7 @@
 #' Each calculation becomes a library function, so later modules, and your own
 #' experiments, can be planned in one line.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -264,6 +266,7 @@ course$show_plot("observed_power", function() {
 #' and cannot explain a non-significant one. Plan power before the
 #' experiment, from an effect that would matter scientifically.
 #'
+
 #' ## 4. Pairing gains, nested measurements cost
 #'
 #' The design changes the noise, and with it the sample size. Module 04
@@ -453,6 +456,26 @@ cat("replicates for 80% power at mean count 100:", rnaseq_sample_size(100, 0.1, 
 #' well-expressed genes, and eq. (9.9) asks for 11.
 #'
 
+#' ### Example 1: The 16/d^2 rule
+#'
+#' **Goal.** Use the rule to find $n$ per group for $d = 1$ and $d = 2$,
+#' then check the exact power at that $n$ with `power_two_groups`.
+
+#+ example_1
+for (d in c(1, 2)) {
+  n <- ceiling(16 / d^2)
+  cat(sprintf("d = %.0f: n = %d per group, exact power %.3f\n", d, n, power_two_groups(d, n)))
+}
+
+#' **What you see.** 16 and 4 per group. At 16 the exact power is
+#' 78%, just short of 80%; at 4 it is only 66%.
+#'
+#' **Why.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution). With 4 per group
+#' the t-test has only 6 degrees of freedom, and the t distribution's heavier
+#' tails cost real power. For small $n$, add one or two, or let
+#' `sample_size_two_groups` count up exactly (it says 6).
+#'
+
 #' ## 7. Simulation for a design no formula covers
 #'
 #' Real designs are often messier than the formulas: cells nested in donors,
@@ -492,85 +515,47 @@ course$show_plot("single_cell_power", function() {
 #' simulated experiments analysed exactly as planned, which is the honest way
 #' to plan any design.
 #'
-#' ## Problems
-#'
-#' ## Problem 1: The 16/d^2 rule
-#'
-#' **Your task.** Use the rule to find $n$ per group for $d = 1$ and $d = 2$,
-#' then check the exact power at that $n$ with `power_two_groups`.
-#'
-#' **What you should see.** 16 and 4 per group. At 16 the exact power is
-#' 78%, just short of 80%; at 4 it is only 66%.
 
-#+ problem_1
-exercise({
-  for (d in c(1, 2)) {
-    n <- ceiling(16 / d^.___)
-    cat(sprintf("d = %.0f: n = %d per group, exact power %.3f\n", d, n, power_two_groups(d, .___)))
-  }
-})
-## SOLUTION (uncomment to check)
-# for (d in c(1, 2)) {
-#   n <- ceiling(16 / d^2)
-#   cat(sprintf("d = %.0f: n = %d per group, exact power %.3f\n", d, n, power_two_groups(d, n)))
-# }
-
-#' **Explanation.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution). With 4 per group
-#' the t-test has only 6 degrees of freedom, and the t distribution's heavier
-#' tails cost real power. For small $n$, add one or two, or let
-#' `sample_size_two_groups` count up exactly (it says 6).
+#' ### Example 2: Cells or donors?
 #'
-#' ## Problem 2: Cells or donors?
-#'
-#' **Your task.** With 4 donors per group, simulate the power for 10, 50 and
+#' **Goal.** With 4 donors per group, simulate the power for 10, 50 and
 #' 500 cells per donor, using `single_cell_experiment` from section 7.
-#'
-#' **What you should see.** Power rises a little from 10 to 50 cells and not
+
+#+ example_2
+for (m in c(10, 50, 500)) {
+  result <- simulated_power(single_cell_experiment, donors = 4, cells = m, shift = 0.6, n_simulations = 400)
+  cat(sprintf("%d cells per donor: power %.2f\n", m, result[["power"]]))
+}
+
+#' **What you see.** Power rises a little from 10 to 50 cells and not
 #' at all from 50 to 500; with 4 donors it stays near 30%.
-
-#+ problem_2
-exercise({
-  for (m in c(10, 50, 500)) {
-    result <- simulated_power(single_cell_experiment, donors = 4, cells = .___, shift = 0.6, n_simulations = 400)
-    cat(sprintf("%d cells per donor: power %.2f\n", m, result[["power"]]))
-  }
-})
-## SOLUTION (uncomment to check)
-# for (m in c(10, 50, 500)) {
-#   result <- simulated_power(single_cell_experiment, donors = 4, cells = m, shift = 0.6, n_simulations = 400)
-#   cat(sprintf("%d cells per donor: power %.2f\n", m, result[["power"]]))
-# }
-
-#' **Explanation.** As eq. (1.5) says, more cells shrink only the
+#'
+#' **Why.** As eq. (1.5) says, more cells shrink only the
 #' within-donor term $\sigma_e^2/(nm)$. The between-donor term $\sigma_b^2/n$
 #' stays, and only more donors reduce it.
 #'
-#' ## Problem 3: How many pairs?
+
+#' ### Example 3: How many pairs?
 #'
-#' **Your task.** A before/after measurement has $r = 0.6$. Use eq. (9.5),
+#' **Goal.** A before/after measurement has $r = 0.6$. Use eq. (9.5),
 #' with the unpaired $n$ from `sample_size_two_groups`, to find the pairs
 #' needed for $d = 0.8$; then check the power by simulation with
 #' `paired_experiment`.
-#'
-#' **What you should see.** 11 pairs, with simulated power of about 75%:
+
+#+ example_3
+pairs <- ceiling(sample_size_two_groups(0.8) * (1 - 0.6))
+result <- simulated_power(paired_experiment, n_pairs = pairs, d = 0.8, correlation = 0.6, n_simulations = 4000)
+cat(sprintf("%d pairs: simulated power %.2f\n", pairs, result[["power"]]))
+
+#' **What you see.** 11 pairs, with simulated power of about 75%:
 #' a little short of 80%.
-
-#+ problem_3
-exercise({
-  pairs <- ceiling(sample_size_two_groups(0.8) * (1 - .___))
-  result <- simulated_power(paired_experiment, n_pairs = pairs, d = 0.8, correlation = .___, n_simulations = 4000)
-  cat(sprintf("%d pairs: simulated power %.2f\n", pairs, result[["power"]]))
-})
-## SOLUTION (uncomment to check)
-# pairs <- ceiling(sample_size_two_groups(0.8) * (1 - 0.6))
-# result <- simulated_power(paired_experiment, n_pairs = pairs, d = 0.8, correlation = 0.6, n_simulations = 4000)
-# cat(sprintf("%d pairs: simulated power %.2f\n", pairs, result[["power"]]))
-
-#' **Explanation.** Eq. (9.5) is a normal approximation; with 11 pairs the
+#'
+#' **Why.** Eq. (9.5) is a normal approximation; with 11 pairs the
 #' t-test has 10 degrees of freedom, which still costs a little power, and
 #' one more pair reaches 80%. Even so, pairing with $r = 0.6$ needs fewer
 #' than half of the 26 mice per group.
 #'
+
 #' ## What to take away
 #'
 #' 1. Power is the share of experiments that detect a real effect. Simulation

@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 07: t-tests, rank tests, and permutation tests
 #
@@ -19,7 +18,7 @@
 # ([Topic 7](../../../stats.md#topic-7-t-tests-rank-tests-and-permutation-tests))
 # **Assumes:** `06`.
 #
-# **Next:** [Module 08 Multiple testing](08_multiple_testing.ipynb).
+# **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -66,7 +65,6 @@ import matplotlib.pyplot as plt          # matplotlib: figures
 from scipy import stats                  # scipy.stats: distributions and tests
 import statsmodels.formula.api as smf    # statsmodels: fit models from formulas
 import course                            # course helpers: course.show(), course.check()
-from course import ___, exercise         # the blank and the problem wrapper
 from biostat import distributions, plots, simulate   # course library
 
 course.setup("07_ttests_ranks_permutation")
@@ -263,7 +261,6 @@ course.show(fig, "mann_whitney")
 # Saved in the course library as biostat/testing.py
 import itertools
 
-
 def sign_flip_test(differences):
     """Exact two-sided sign-flip permutation test for paired differences
     (eq. (7.7a)). Enumerates all 2^n sign patterns, so keep n below about 20.
@@ -396,7 +393,6 @@ def chi_square_2x2(table):
     statistic = np.sum((table - expected) ** 2 / expected)
     return statistic, stats.chi2.sf(statistic, 1), expected
 
-
 def fisher_exact_2x2(table):
     """Fisher's exact test of a 2 x 2 table [[a, b], [c, d]] (eq. (7.10)).
 
@@ -450,58 +446,45 @@ course.show(fig, "fisher_exact")
 # [Module 08](08_multiple_testing.ipynb) asks what happens when you run one of
 # these tests on 20,000 genes at once.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Welch degrees of freedom
+# ### Example 1: Welch degrees of freedom
 #
-# **Your task.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10
+# **Goal.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10
 # with equal SD and (b) $n_1 = 5$ with SD 4 and $n_2 = 30$ with SD 1.
-#
-# **What you should see.** About 18 in (a); close to 4 in (b): Welch uses the
-# small, noisy group's
-# [degrees of freedom](../../../glossary.md#degrees-of-freedom).
 
 # %%
-with exercise():
-    df_a = welch_ttest(rng.normal(0, 1, 10), rng.normal(0, 1, 10))["df"]
-    df_b = welch_ttest(rng.normal(0, ___, 5), rng.normal(0, 1, ___))["df"]
-    print(f"(a) nu = {df_a:.1f};  (b) nu = {df_b:.1f}")
-## SOLUTION (uncomment to check)
-# df_a = welch_ttest(rng.normal(0, 1, 10), rng.normal(0, 1, 10))["df"]
-# df_b = welch_ttest(rng.normal(0, 4, 5), rng.normal(0, 1, 30))["df"]
-# print(f"(a) nu = {df_a:.1f};  (b) nu = {df_b:.1f}")
+df_a = welch_ttest(rng.normal(0, 1, 10), rng.normal(0, 1, 10))["df"]
+df_b = welch_ttest(rng.normal(0, 4, 5), rng.normal(0, 1, 30))["df"]
+print(f"(a) nu = {df_a:.1f};  (b) nu = {df_b:.1f}")
 
 # %% [markdown]
-# **Explanation.** When one group dominates the SE, its degrees of freedom
+# **What you see.** About 18 in (a); close to 4 in (b): Welch uses the
+# small, noisy group's
+# [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#
+# **Why.** When one group dominates the SE, its degrees of freedom
 # dominate $\nu$, and the critical value widens accordingly.
 
 # %% [markdown]
-# ## Problem 2: When does chi-squared go wrong?
+# ### Example 2: When does chi-squared go wrong?
 #
-# **Your task.** For the table [[3, 0], [1, 6]] (tiny counts), compute the
+# **Goal.** For the table [[3, 0], [1, 6]] (tiny counts), compute the
 # chi-squared and Fisher p-values with the library functions and print the
 # smallest expected count.
-#
-# **What you should see.** An expected count below 2, and a chi-squared p
-# much smaller than Fisher's: the approximation overstates the evidence.
 
 # %%
-with exercise():
-    tiny = np.array([[3, 0], [1, ___]])
-    statistic, p_chi_tiny, expected_tiny = chi_square_2x2(tiny)
-    p_fisher_tiny = fisher_exact_2x2(___)[0]
-    print(f"smallest expected count {expected_tiny.min():.2f};  chi-squared p {p_chi_tiny:.4f};  "
-          f"Fisher p {p_fisher_tiny:.4f}")
-## SOLUTION (uncomment to check)
-# tiny = np.array([[3, 0], [1, 6]])
-# statistic, p_chi_tiny, expected_tiny = chi_square_2x2(tiny)
-# p_fisher_tiny = fisher_exact_2x2(tiny)[0]
-# print(f"smallest expected count {expected_tiny.min():.2f};  chi-squared p {p_chi_tiny:.4f};  "
-#       f"Fisher p {p_fisher_tiny:.4f}")
+tiny = np.array([[3, 0], [1, 6]])
+statistic, p_chi_tiny, expected_tiny = chi_square_2x2(tiny)
+p_fisher_tiny = fisher_exact_2x2(tiny)[0]
+print(f"smallest expected count {expected_tiny.min():.2f};  chi-squared p {p_chi_tiny:.4f};  "
+      f"Fisher p {p_fisher_tiny:.4f}")
 
 # %% [markdown]
-# **Explanation.** With expected counts this small the chi-squared
+# **What you see.** An expected count below 2, and a chi-squared p
+# much smaller than Fisher's: the approximation overstates the evidence.
+#
+# **Why.** With expected counts this small the chi-squared
 # distribution is a poor approximation; Fisher's test uses the exact
 # hypergeometric probabilities and stays valid at any size.
 

@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Foundations 5: Confidence intervals and p-values
 #
@@ -67,7 +66,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import distributions, estimation, plots, probability, simulate   # course library
 
 course.setup("F5_confidence_intervals_and_pvalues")
@@ -111,7 +109,6 @@ rng = np.random.default_rng(4)
 # Saved in the course library as biostat/estimation.py
 from dataclasses import dataclass
 
-
 @dataclass
 class Interval:
     """A confidence interval: an estimate with a lower and an upper end."""
@@ -130,7 +127,6 @@ class Interval:
     def __str__(self):
         """How print() shows it, e.g. 50.88 (95% CI 44.81 to 56.95)."""
         return f"{self.estimate:.2f} ({100 * self.level:g}% CI {self.low:.2f} to {self.high:.2f})"
-
 
 def t_interval(values, level=0.95):
     """t confidence interval for the mean of `values` (eq. (0.36))."""
@@ -366,7 +362,7 @@ course.show(fig, "permutation")
 # the observed one, so $p$ is small, and the
 # [t-test](../../../glossary.md#t-test) agrees. Read the definition off the
 # picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
-# $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
+# $P(H_0 \mid \text{data})$ (F2 Section 7; Example 2 below).
 
 # %% [markdown]
 # ## 5. Several kinds of p-value for one comparison
@@ -374,7 +370,7 @@ course.show(fig, "permutation")
 # The permutation test is one way to get a p-value. There are many, and they
 # differ in what they assume. The function below runs five of them on the
 # same two groups and lists their assumptions. The bootstrap p-value resamples
-# each group with replacement (F4, Problem 3) and asks how often the
+# each group with replacement (F4, Example 3) and asks how often the
 # resampled difference falls on the other side of zero.
 #
 # `stats.ttest_ind(a, b)` is Student's t-test, `equal_var=False` makes it
@@ -403,7 +399,6 @@ def five_pvalues(group_a, group_b, rng):
               bootstrap_p],
     })
 
-
 kinds = five_pvalues(distributions.Normal(0, 1).sample(14, rng),
                      distributions.Normal(0.9, 1).sample(14, rng), rng)
 course.show_table(kinds, digits=4)
@@ -423,7 +418,7 @@ course.show(fig, "p_kinds")
 # when their assumptions do (skew, [outliers](../../../glossary.md#outlier),
 # structure in the data). A permutation must shuffle **within** the design's
 # structure (within batches, within pairs), or it builds the wrong null
-# (exercise E2).
+# (case study C2).
 
 # %% [markdown]
 # ## 6. One-sided tests and p-hacking
@@ -525,10 +520,9 @@ course.show(fig, "errors")
 # F6, the last foundation, moves from one [variable](../../../glossary.md#variable) to the relationship
 # between two.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Does the interval still work on ugly data?
+# ### Example 1: Does the interval still work on ugly data?
 #
 # The t-interval assumes the sample mean is roughly normal. Here is a
 # [skewed](../../../glossary.md#skewness)
@@ -547,123 +541,90 @@ plots.hist_with_lines(ax, draws[draws < 12], bins=80, color=plots.PALETTE["purpl
 course.show(fig, "skewed_population")
 
 # %% [markdown]
-# **Your task.** For $n$ = 5, 15, 50, 200, build 5,000 95% intervals with
+# **Goal.** For $n$ = 5, 15, 50, 200, build 5,000 95% intervals with
 # `t_interval` and record how often they contain `population_mean`.
-#
-# **Hint.** `t_interval(skewed.sample(n, rng)).contains(value)`.
-#
-# **What you should see.** Coverage well below 95% at small $n$ (about 80% at
-# $n = 5$), approaching 95% as $n$ grows: the
-# [CLT](../../../glossary.md#central-limit-theorem) at work.
 
 # %%
-with exercise():
-    rows = []
-    for n in [5, 15, 50, 200]:
-        hits = 0
-        for _ in range(5000):
-            if t_interval(skewed.sample(___, rng)).contains(___):
-                hits += 1
-        rows.append({"n": n, "coverage": hits / 5000})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for n in [5, 15, 50, 200]:
-#     hits = 0
-#     for _ in range(5000):
-#         if t_interval(skewed.sample(n, rng)).contains(population_mean):
-#             hits += 1
-#     rows.append({"n": n, "coverage": hits / 5000})
-# course.show_table(pd.DataFrame(rows))
+rows = []
+for n in [5, 15, 50, 200]:
+    hits = 0
+    for _ in range(5000):
+        if t_interval(skewed.sample(n, rng)).contains(population_mean):
+            hits += 1
+    rows.append({"n": n, "coverage": hits / 5000})
+course.show_table(pd.DataFrame(rows))
 
 # %% [markdown]
-# **Explanation.** With skewed data and small $n$ the sample mean is itself
+# **What you see.** Coverage well below 95% at small $n$ (about 80% at
+# $n = 5$), approaching 95% as $n$ grows: the
+# [CLT](../../../glossary.md#central-limit-theorem) at work.
+#
+# **Why.** With skewed data and small $n$ the sample mean is itself
 # skewed, so the symmetric interval misses too often, mostly on one side.
 # Remedies: analyse on the log scale, or use a
 # [bootstrap](../../../glossary.md#bootstrap) interval (Topic 5).
 
 # %% [markdown]
-# ## Problem 2: The p-value is not the probability you are wrong
+# ### Example 2: The p-value is not the probability you are wrong
 #
 # Suppose only 10% of the hypotheses a lab tests are true, and its
 # experiments have power 50%. This is the F2 screening test in disguise:
 # "has the disease" becomes "the effect is real", and "tests positive"
 # becomes "p < 0.05".
 #
-# **Your task.** Use `probability.screening_test` from the library with
+# **Goal.** Use `probability.screening_test` from the library with
 # prevalence 0.1, sensitivity 0.5 (the power) and [specificity](../../../glossary.md#sensitivity-and-specificity) 0.95 (one minus
 # $\alpha$). Among the significant results (`positive`), what fraction are
 # null (not `diseased`)?
-#
-# **What you should see.** About 47% of "significant" findings are false,
-# matching $\alpha(1-\pi)/[\alpha(1-\pi) + (1-\beta)\pi] = 0.045/0.095$ (Topic
-# 6, eq. (6.4)).
 
 # %%
-with exercise():
-    experiments = probability.screening_test(20_000, prevalence=___, sensitivity=0.5,
-                                             specificity=___, rng=rng)
-    significant = experiments[experiments["positive"]]
-    print(f"significant results: {len(significant)}")
-    print(f"fraction of significant results that are null: "
-          f"{np.mean(~significant['diseased']):.3f}")
-## SOLUTION (uncomment to check)
-# experiments = probability.screening_test(20_000, prevalence=0.1, sensitivity=0.5,
-#                                          specificity=0.95, rng=rng)
-# significant = experiments[experiments["positive"]]
-# print(f"significant results: {len(significant)}")
-# print(f"fraction of significant results that are null: "
-#       f"{np.mean(~significant['diseased']):.3f}")
+experiments = probability.screening_test(20_000, prevalence=0.1, sensitivity=0.5,
+                                         specificity=0.95, rng=rng)
+significant = experiments[experiments["positive"]]
+print(f"significant results: {len(significant)}")
+print(f"fraction of significant results that are null: "
+      f"{np.mean(~significant['diseased']):.3f}")
 
 # %% [markdown]
-# **Explanation.** $p < 0.05$ controls $P(\text{significant} \mid H_0)$, not
+# **What you see.** About 47% of "significant" findings are false,
+# matching $\alpha(1-\pi)/[\alpha(1-\pi) + (1-\beta)\pi] = 0.045/0.095$ (Topic
+# 6, eq. (6.4)).
+#
+# **Why.** $p < 0.05$ controls $P(\text{significant} \mid H_0)$, not
 # $P(H_0 \mid \text{significant})$. With low prior plausibility and modest
 # power, nearly half of significant findings are false: the screening-test
 # result of F2 again, with the same function doing the work.
 
 # %% [markdown]
-# ## Problem 3: Optional stopping
+# ### Example 3: Optional stopping
 #
 # A common practice: test after every 5 new samples per group and stop as
 # soon as $p < 0.05$ (or at 100 per group).
 #
-# **Your task.** Simulate 2,000 such studies with **no** real effect and
+# **Goal.** Simulate 2,000 such studies with **no** real effect and
 # report the fraction that end "significant".
 #
 # **Hints.** `np.append(x, rng.normal(0, 1, 5))` adds 5 values to a group.
 # A `while` loop repeats as long as its condition is True; `break` leaves it
 # early.
-#
-# **What you should see.** Far more than 5% (around 20 to 25%).
 
 # %%
-with exercise():
-    stopped_significant = 0
-    for _ in range(2000):
-        x = rng.normal(0, 1, 5)
-        y = rng.normal(0, 1, 5)
-        while len(x) <= 100:
-            if stats.ttest_ind(x, y).pvalue < ___:
-                stopped_significant += 1
-                break
-            x = np.append(x, rng.normal(0, 1, ___))
-            y = np.append(y, rng.normal(0, 1, 5))
-    print(f"false positive rate with optional stopping: {stopped_significant / 2000:.3f}")
-## SOLUTION (uncomment to check)
-# stopped_significant = 0
-# for _ in range(2000):
-#     x = rng.normal(0, 1, 5)
-#     y = rng.normal(0, 1, 5)
-#     while len(x) <= 100:
-#         if stats.ttest_ind(x, y).pvalue < 0.05:
-#             stopped_significant += 1
-#             break
-#         x = np.append(x, rng.normal(0, 1, 5))
-#         y = np.append(y, rng.normal(0, 1, 5))
-# print(f"false positive rate with optional stopping: {stopped_significant / 2000:.3f}")
+stopped_significant = 0
+for _ in range(2000):
+    x = rng.normal(0, 1, 5)
+    y = rng.normal(0, 1, 5)
+    while len(x) <= 100:
+        if stats.ttest_ind(x, y).pvalue < 0.05:
+            stopped_significant += 1
+            break
+        x = np.append(x, rng.normal(0, 1, 5))
+        y = np.append(y, rng.normal(0, 1, 5))
+print(f"false positive rate with optional stopping: {stopped_significant / 2000:.3f}")
 
 # %% [markdown]
-# **Explanation.** Each look is another chance to cross 0.05 by luck; 20
+# **What you see.** Far more than 5% (around 20 to 25%).
+#
+# **Why.** Each look is another chance to cross 0.05 by luck; 20
 # looks push the error rate to about 20%, and unlimited looks guarantee
 # significance eventually. Fix the sample size in advance, or use a design
 # built for interim looks.

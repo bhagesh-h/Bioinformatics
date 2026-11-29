@@ -15,6 +15,7 @@
 #' **The question.** Given a fixed budget, how many donors, how many cells per
 #' donor, and how deep? The answer depends on the [estimand](../../../glossary.md#estimand).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -28,11 +29,12 @@
 #' (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth
 #' for the question you actually care about.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -83,6 +85,23 @@ show_plot("variance_floor", function() {
 #' lowly expressed gene the floor is reached only after hundreds or thousands
 #' of cells, so cells still buy precision.
 #'
+
+#' ### Example 1: Evaluate eq. (44.1)
+#'
+#' **Goal.** $\sigma_d^2 = 0.1$, $\sigma_c^2 = 10$, $n = 8$, $m = 100$.
+#' Compute both terms and the total.
+
+#+ example_1
+s_d2 <- 0.1; s_c2 <- 10; n1 <- 8; m1 <- 100
+t1 <- s_d2 / n1; t2 <- s_c2 / (n1 * m1)
+cat(sprintf("%.4f + %.4f = %.4f\n", t1, t2, t1 + t2))
+
+#' **What you see.** 0.0125 + 0.0125 = 0.025.
+#'
+#' **Why.** At $m = 100$ the cell term still equals the donor term;
+#' more cells would still help this (noisy) gene.
+#'
+
 #' ## 2. Simulated power over donors x cells
 #'
 #' **What this cell does.** Simulates two conditions with $n$ donors each and
@@ -113,6 +132,22 @@ show_plot("power_grid", function() {
 #' gene, going right also helps a lot. "Donors, not cells" is a good default
 #' but not a rule.
 #'
+
+#' ### Example 2: The cost of a design
+#'
+#' **Goal.** 10 donors at 1,000 each, 2,000 cells per donor at 0.5 per
+#' cell. Compute the cost (eq. (44.2)).
+
+#+ example_2
+n2 <- 10; c_d <- 1000; m2 <- 2000; c_c <- 0.5
+cat(sprintf("cost = %s\n", format(n2 * (c_d + m2 * c_c), big.mark = ",")))
+
+#' **What you see.** 20,000.
+#'
+#' **Why.** Half the budget goes to donors and half to cells; moving
+#' money between them changes power differently for different questions.
+#'
+
 #' ## 3. Cost: moving along the budget line
 #'
 #' Eq. (44.2): $\text{cost} = n(c_d + m\,c_c)$, where $c_d$ is the cost per
@@ -142,6 +177,7 @@ show_plot("budget", function() {
 #' expressed one peaks earlier because each donor then needs more cells. Choose
 #' the primary estimand before the budget meeting.
 #'
+
 #' ## 4. Will a rare cell type be seen at all?
 #'
 #' For a cell type at frequency $q$, the chance it appears among $m$ cells
@@ -167,67 +203,22 @@ show_plot("rare_cell_type", function() {
 #' chance of one cell and far more for ten. Rare-type discovery is governed by
 #' cells per sample, the opposite of the DE question.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Evaluate eq. (44.1)
-#'
-#' **Your task.** $\sigma_d^2 = 0.1$, $\sigma_c^2 = 10$, $n = 8$, $m = 100$.
-#' Compute both terms and the total.
-#'
-#' **What you should see.** 0.0125 + 0.0125 = 0.025.
 
-#+ problem1
-exercise({
-  s_d2 <- 0.1; s_c2 <- 10; n1 <- 8; m1 <- 100
-  t1 <- s_d2 / n1; t2 <- s_c2 / (n1 * .___)
-  cat(sprintf("%.4f + %.4f = %.4f\n", t1, t2, t1 + t2))
-})
-## SOLUTION (uncomment to check)
-# s_d2 <- 0.1; s_c2 <- 10; n1 <- 8; m1 <- 100
-# t1 <- s_d2 / n1; t2 <- s_c2 / (n1 * m1)
-# cat(sprintf("%.4f + %.4f = %.4f\n", t1, t2, t1 + t2))
-
-#' **Explanation.** At $m = 100$ the cell term still equals the donor term;
-#' more cells would still help this (noisy) gene.
+#' ### Example 3: A rare population
 #'
-#' ## Problem 2: The cost of a design
-#'
-#' **Your task.** 10 donors at 1,000 each, 2,000 cells per donor at 0.5 per
-#' cell. Compute the cost (eq. (44.2)).
-#'
-#' **What you should see.** 20,000.
-
-#+ problem2
-exercise({
-  n2 <- 10; c_d <- 1000; m2 <- 2000; c_c <- 0.5
-  cat(sprintf("cost = %s\n", format(n2 * (c_d + m2 * .___), big.mark = ",")))
-})
-## SOLUTION (uncomment to check)
-# n2 <- 10; c_d <- 1000; m2 <- 2000; c_c <- 0.5
-# cat(sprintf("cost = %s\n", format(n2 * (c_d + m2 * c_c), big.mark = ",")))
-
-#' **Explanation.** Half the budget goes to donors and half to cells; moving
-#' money between them changes power differently for different questions.
-#'
-#' ## Problem 3: A rare population
-#'
-#' **Your task.** A cell type makes up 0.2% of cells. What is the chance of
+#' **Goal.** A cell type makes up 0.2% of cells. What is the chance of
 #' seeing at least one in 1,000 cells (eq. (44.3))?
+
+#+ example_3
+q3 <- 0.002; m3 <- 1000
+cat(sprintf("P(observed) = %.3f\n", 1 - (1 - q3)^m3))
+
+#' **What you see.** 0.865.
 #'
-#' **What you should see.** 0.865.
-
-#+ problem3
-exercise({
-  q3 <- 0.002; m3 <- 1000
-  cat(sprintf("P(observed) = %.3f\n", 1 - (1 - q3)^.___))
-})
-## SOLUTION (uncomment to check)
-# q3 <- 0.002; m3 <- 1000
-# cat(sprintf("P(observed) = %.3f\n", 1 - (1 - q3)^m3))
-
-#' **Explanation.** Even at 1,000 cells there is a 13% chance of missing the
+#' **Why.** Even at 1,000 cells there is a 13% chance of missing the
 #' population entirely, and seeing enough cells to analyse needs many more.
 #'
+
 #' ## What to take away
 #'
 #' 1. Name the estimand first: DE, rare-type discovery and low-expression

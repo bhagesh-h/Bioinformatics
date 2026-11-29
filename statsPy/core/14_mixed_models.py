@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 14: Mixed, multilevel, and repeated-measures models
 #
@@ -19,8 +18,10 @@
 # ([Topic 14](../../../stats.md#topic-14-mixed-multilevel-and-repeated-measures-models))
 # **Assumes:** `01`, `11`, `13`.
 #
-# **Next:** [Module 15 Missing data and censoring](15_missing_data_and_censoring.ipynb).
+# **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -36,12 +37,14 @@
 # models add [random effects](../../../glossary.md#fixed-and-random-effects), the formal fix for the [pseudoreplication](../../../glossary.md#pseudoreplication) of
 # Module 01. Module 15 deals with values that are missing or [censored](../../../glossary.md#censoring).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -105,6 +108,44 @@ show(fig, "clustered_data")
 # agree on a realistic SE. (The R [p-value](../../../glossary.md#p-value) uses 10 [degrees of freedom](../../../glossary.md#degrees-of-freedom), the number
 # of donors minus 2; `lmerTest` or Kenward-Roger would give the same.)
 #
+
+# %% [markdown]
+# ### Example 1: The ICC from variance components
+#
+# **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../glossary.md#design-effect)
+# $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
+
+# %%
+icc = sb2 / (sb2 + se2)
+de = 1 + (m - 1) * icc
+print(f"ICC {icc:.3f}; design effect {de:.1f}; naive SE too small by {np.sqrt(de):.2f}; observed ratio {mixed.bse['cond'] / naive.bse['cond']:.2f}")
+
+# %% [markdown]
+# **What you see.** An ICC around 0.25 and a design effect around 8: the
+# naive SE was too small by about $\sqrt 8 \approx 2.9$.
+#
+# **Why.** The mixed model's SE and the design effect tell the same story
+# as Module 01.
+#
+
+# %% [markdown]
+# ### Example 2: Shrinkage factor by hand
+#
+# **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
+# shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
+
+# %%
+for nj_ in [2, 10, 80]:
+    print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / nj_):.2f}")
+
+# %% [markdown]
+# **What you see.** About 0.18, 0.53 and 0.90.
+#
+# **Why.** The factor is the reliability of a donor's mean: little data,
+# little trust.
+#
+
+# %% [markdown]
 # ## 2. Partial pooling
 #
 # The predicted donor effect is shrunk toward 0 (eqs. (14.5)-(14.6)):
@@ -139,6 +180,8 @@ show(fig, "partial_pooling")
 # Bayes (Module 33) and the mechanism by which limma borrows strength across
 # genes.
 #
+
+# %% [markdown]
 # ## 3. Random slopes for repeated measures
 #
 # Each subject may have its own trajectory over time (Topic 28, eqs.
@@ -170,6 +213,8 @@ show(fig, "random_slopes")
 # too small (the subjects' slopes genuinely vary). Include random slopes for
 # any effect that varies across subjects and is tested.
 #
+
+# %% [markdown]
 # ## 4. GEE and the sandwich estimator
 #
 # GEE models only the mean and uses the sandwich for SEs (eq. (14.8)):
@@ -198,6 +243,7 @@ show_table(pd.DataFrame({"clusters": [6, 40], "GEE false positive rate": [gee_fp
 # **What you see.** With 6 clusters the sandwich-based test rejects far more than
 # 5%; with 40 it is close. With few donors prefer a mixed model (or donor means).
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the false positive rate of the cluster-robust
 # (sandwich) test with 6 and with 40 clusters. **Output:** a figure.
@@ -215,49 +261,8 @@ show(fig, "gee_clusters")
 # to 5%. (A fresh, smaller simulation than the table above, so the numbers
 # differ slightly.)
 #
-# # Problems
-#
-# ## Problem 1: The ICC from variance components
-#
-# **Your task.** From the section 1 fit, compute the ICC and the [design effect](../../../glossary.md#design-effect)
-# $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
-#
-# **What you should see.** An ICC around 0.25 and a design effect around 8: the
-# naive SE was too small by about $\sqrt 8 \approx 2.9$.
-
-# %%
-with exercise():
-    icc = sb2 / (sb2 + ___)
-    de = 1 + (m - 1) * ___
-    print(f"ICC {icc:.3f}; design effect {de:.1f}; naive SE too small by {np.sqrt(de):.2f}; observed ratio {mixed.bse['cond'] / naive.bse['cond']:.2f}")
-## SOLUTION (uncomment to check)
-# icc = sb2 / (sb2 + se2)
-# de = 1 + (m - 1) * icc
-# print(f"ICC {icc:.3f}; design effect {de:.1f}; naive SE too small by {np.sqrt(de):.2f}; observed ratio {mixed.bse['cond'] / naive.bse['cond']:.2f}")
 
 # %% [markdown]
-# **Explanation.** The mixed model's SE and the design effect tell the same story
-# as Module 01.
-#
-# ## Problem 2: Shrinkage factor by hand
-#
-# **Your task.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
-# shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
-#
-# **What you should see.** About 0.18, 0.53 and 0.90.
-
-# %%
-with exercise():
-    for nj_ in [2, 10, 80]:
-        print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / ___):.2f}")
-## SOLUTION (uncomment to check)
-# for nj_ in [2, 10, 80]:
-#     print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / nj_):.2f}")
-
-# %% [markdown]
-# **Explanation.** The factor is the reliability of a donor's mean: little data,
-# little trust.
-#
 # ## What to take away
 #
 # 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do not.
@@ -266,4 +271,4 @@ with exercise():
 # 4. Add random slopes for effects that vary across subjects.
 # 5. GEE/sandwich needs many clusters.
 #
-# **Next:** [Module 15](15_missing_data_and_censoring.ipynb).
+# **Next:** [Module 50](50_time_series_and_hidden_states.ipynb).

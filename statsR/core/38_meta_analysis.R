@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 39 Conformal prediction](39_conformal_prediction.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -26,11 +27,12 @@
 #' them is more than averaging: precise studies should count more, and when the
 #' studies disagree the question itself changes.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -91,6 +93,40 @@ forest <- function(est, se, m, title) {
   axis(2, at = c(y, 2, 1, 0), labels = c(paste("study", 1:k), "fixed effect", "random effects", "prediction interval"), las = 1, cex.axis = 0.8)
 }
 
+#' ### Example 1: Pool three studies by hand
+#'
+#' **Goal.** Estimates 0.2, 0.5, 0.3 with standard errors 0.1, 0.2, 0.1.
+#' Compute the fixed-effect estimate and its SE (eq. (38.1)).
+
+#+ example_1
+e1 <- c(0.2, 0.5, 0.3); s1 <- c(0.1, 0.2, 0.1)
+w1 <- 1 / s1^2
+fe1 <- sum(w1 * e1) / sum(w1)
+cat(sprintf("FE = %.3f, SE = %.3f\n", fe1, sqrt(1 / sum(w1))))
+check(fe1, meta(e1, s1)$fe, what = "FE estimate")
+
+#' **What you see.** 0.278 with SE 0.067.
+#'
+#' **Why.** The imprecise study (SE 0.2) gets a quarter of the weight of
+#' each precise one, so the pooled value sits near 0.25-0.3.
+#'
+
+#' ### Example 2: I-squared from Q
+#'
+#' **Goal.** A meta-analysis of $k = 8$ studies has $Q = 20$. Compute $I^2$
+#' (eq. (38.3)).
+
+#+ example_2
+Q2 <- 20; k2 <- 8
+I2 <- max(0, (Q2 - (k2 - 1)) / Q2)
+cat(sprintf("I2 = %.2f\n", I2))
+
+#' **What you see.** $I^2 = 0.65$.
+#'
+#' **Why.** $Q$ would average $k - 1 = 7$ without heterogeneity; the
+#' excess 13 out of 20 is attributed to real differences between studies.
+#'
+
 #' ## 2. Consistent studies
 #'
 #' **What this cell does.** Simulates 8 studies of the same effect
@@ -111,6 +147,7 @@ show_table(data.frame(n_per_arm = n_arm, estimate = est1, SE = se1, weight_share
 #' near 0, fixed and random effects coincide, and the pooled interval is much
 #' narrower than any single study's.
 #'
+
 #' ## 3. When the studies disagree
 #'
 #' **What this cell does.** Same design, but each study's true effect is drawn
@@ -153,6 +190,7 @@ show_plot("q_distribution", function() {
 #' misses it a fair fraction of the time: a non-significant $Q$ is not evidence
 #' of homogeneity. Report $\tau^2$, $I^2$ and the prediction interval instead.
 #'
+
 #' ## 4. Publication bias, and why random effects make it worse
 #'
 #' If small studies are published only when they find a large effect, the
@@ -188,6 +226,7 @@ show_plot("funnel", function() {
 #' estimates exceed the truth, and the random-effects one more so, because it
 #' gives the small biased studies more weight.
 #'
+
 #' ## 5. Combining p-values is a different question
 #'
 #' Fisher's method (eq. (38.7)) combines $k$ independent p-values:
@@ -235,74 +274,22 @@ show_plot("fisher_scenarios", function() {
 #' that disagree in sign. Fisher's method calls both significant; only the
 #' picture (and the meta-analysis with $I^2$) shows how different they are.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Pool three studies by hand
-#'
-#' **Your task.** Estimates 0.2, 0.5, 0.3 with standard errors 0.1, 0.2, 0.1.
-#' Compute the fixed-effect estimate and its SE (eq. (38.1)).
-#'
-#' **What you should see.** 0.278 with SE 0.067.
 
-#+ problem1
-exercise({
-  e1 <- c(0.2, 0.5, 0.3); s1 <- c(0.1, 0.2, 0.1)
-  w1 <- 1 / s1^.___
-  fe1 <- sum(w1 * e1) / sum(w1)
-  cat(sprintf("FE = %.3f, SE = %.3f\n", fe1, sqrt(1 / sum(w1))))
-  check(fe1, meta(e1, s1)$fe, what = "FE estimate")
-})
-## SOLUTION (uncomment to check)
-# e1 <- c(0.2, 0.5, 0.3); s1 <- c(0.1, 0.2, 0.1)
-# w1 <- 1 / s1^2
-# fe1 <- sum(w1 * e1) / sum(w1)
-# cat(sprintf("FE = %.3f, SE = %.3f\n", fe1, sqrt(1 / sum(w1))))
-# check(fe1, meta(e1, s1)$fe, what = "FE estimate")
+#' ### Example 3: Fisher's combined p-value
+#'
+#' **Goal.** Combine $p = 0.04, 0.10, 0.20$ with eq. (38.7).
 
-#' **Explanation.** The imprecise study (SE 0.2) gets a quarter of the weight of
-#' each precise one, so the pooled value sits near 0.25-0.3.
-#'
-#' ## Problem 2: I-squared from Q
-#'
-#' **Your task.** A meta-analysis of $k = 8$ studies has $Q = 20$. Compute $I^2$
-#' (eq. (38.3)).
-#'
-#' **What you should see.** $I^2 = 0.65$.
+#+ example_3
+p3 <- c(0.04, 0.10, 0.20)
+X2 <- -2 * sum(log(p3))
+cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3), pchisq(X2, 2 * length(p3), lower.tail = FALSE)))
 
-#+ problem2
-exercise({
-  Q2 <- 20; k2 <- 8
-  I2 <- max(0, (Q2 - (k2 - .___)) / Q2)
-  cat(sprintf("I2 = %.2f\n", I2))
-})
-## SOLUTION (uncomment to check)
-# Q2 <- 20; k2 <- 8
-# I2 <- max(0, (Q2 - (k2 - 1)) / Q2)
-# cat(sprintf("I2 = %.2f\n", I2))
-
-#' **Explanation.** $Q$ would average $k - 1 = 7$ without heterogeneity; the
-#' excess 13 out of 20 is attributed to real differences between studies.
+#' **What you see.** Statistic 14.26 on 6 df, combined $p = 0.027$.
 #'
-#' ## Problem 3: Fisher's combined p-value
-#'
-#' **Your task.** Combine $p = 0.04, 0.10, 0.20$ with eq. (38.7).
-#'
-#' **What you should see.** Statistic 14.26 on 6 df, combined $p = 0.027$.
-
-#+ problem3
-exercise({
-  p3 <- c(0.04, 0.10, 0.20)
-  X2 <- -2 * sum(log(.___))
-  cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3), pchisq(X2, 2 * length(p3), lower.tail = FALSE)))
-})
-## SOLUTION (uncomment to check)
-# p3 <- c(0.04, 0.10, 0.20)
-# X2 <- -2 * sum(log(p3))
-# cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3), pchisq(X2, 2 * length(p3), lower.tail = FALSE)))
-
-#' **Explanation.** Three individually weak results combine into evidence that
+#' **Why.** Three individually weak results combine into evidence that
 #' *something* is non-null, but not what or how large.
 #'
+
 #' ## What to take away
 #'
 #' 1. Pool with inverse-variance weights; precise studies count more.

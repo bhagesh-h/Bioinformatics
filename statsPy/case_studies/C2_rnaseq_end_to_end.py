@@ -13,15 +13,15 @@
 
 
 # %% [markdown]
-# # Exercise 2: A differential expression analysis, end to end
+# # Case study 2: A differential expression analysis, end to end
 #
 # **Curriculum link:** `stats.md` -> Topics 8, 13, 20, 29
 # ([Topic 20](../../../stats.md#topic-20-bulk-rna-seq-differential-expression))
 # **Core modules used:** 08, 13, 20, 29
 #
-# **Next:** [E3 Prediction audit](E3_prediction_audit.ipynb).
+# **Next:** [C3 Prediction audit](C3_prediction_audit.ipynb).
 #
-# **Where this fits.** E2 runs a complete RNA-seq analysis, checking every
+# **Where this fits.** C2 runs a complete RNA-seq analysis, checking every
 # step, using Applied 20 and Modules 08, 13 and 29.
 #
 # ## The brief
@@ -52,7 +52,7 @@ ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
             if (p / "stats.md").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
-OUT = setup("E2_rnaseq_end_to_end")
+OUT = setup("C2_rnaseq_end_to_end")
 rng = np.random.default_rng(202)
 G, n = 4000, 12; trt = np.repeat([0, 1], 6)
 base = np.exp(rng.normal(3.5, 1.8, G)); base[:5] = 20000
@@ -88,7 +88,7 @@ X = np.column_stack([np.ones(n), trt])
 print(f"{G} genes x {n} samples; library sizes {K.sum(0).min():,} to {K.sum(0).max():,}")
 
 # %% [markdown]
-# ## Q1: Normalisation
+# ## Step 1: Normalisation
 #
 # **What this cell does.** Plots each sample's total-count factor and
 # median-of-ratios factor (eq. (20.2)) against the true depth, all scaled to
@@ -106,29 +106,24 @@ ax.set_ylabel("size factor"); ax.legend(fontsize=8, ncol=3); ax.set_title("Treat
 show(fig, "size_factors")
 
 # %% [markdown]
-# **Your task.** Diagnose without the truth: what fraction of each library do
+# **Goal.** Diagnose without the truth: what fraction of each library do
 # the 5 largest genes take? Compute it per sample.
-#
-# **What you should see.** A few percent in controls and a much larger share
-# in treated samples: composition has changed, so total counts are the wrong
-# scaling.
 
 # %%
-with exercise():
-    top5 = np.argsort(-Kf.mean(1))[:5]
-    share = Kf[top5].sum(0) / Kf.sum(axis=___)
-    print("share of library in top 5 genes:", np.round(share, 3))
-## SOLUTION (uncomment to check)
-# top5 = np.argsort(-Kf.mean(1))[:5]
-# share = Kf[top5].sum(0) / Kf.sum(axis=0)
-# print("share of library in top 5 genes:", np.round(share, 3))
+top5 = np.argsort(-Kf.mean(1))[:5]
+share = Kf[top5].sum(0) / Kf.sum(axis=0)
+print("share of library in top 5 genes:", np.round(share, 3))
 
 # %% [markdown]
-# **Explanation.** Median-of-ratios is robust to a few genes that change
+# **What you see.** A few percent in controls and a much larger share
+# in treated samples: composition has changed, so total counts are the wrong
+# scaling.
+#
+# **Why.** Median-of-ratios is robust to a few genes that change
 # enormously; total counts are not, and would make every other gene look
 # down-regulated in treated samples.
 #
-# ## Q2: Dispersion
+# ## Step 2: Dispersion
 #
 # **What this cell does.** Estimates per-gene dispersions by moments and the
 # mean trend, and plots them. **Output:** a figure.
@@ -144,29 +139,24 @@ ax.set_xlabel("mean normalised count"); ax.set_ylabel("dispersion"); ax.legend(f
 show(fig, "dispersion")
 
 # %% [markdown]
-# **Your task.** Shrink each dispersion towards the trend with the weighted
+# **Goal.** Shrink each dispersion towards the trend with the weighted
 # average of eq. (20.6): $\tilde\phi = (d_0\,\phi^{\text{trend}} + d\,\hat\phi)/(d_0 + d)$.
-#
-# **What you should see.** [Shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) values much closer to the trend; their
-# spread (SD of log values) is far smaller than the raw ones'.
 
 # %%
-with exercise():
-    phi_shr = (d0 * trend + d * ___) / (d0 + d)
-    print(f"SD of log10 dispersion: raw {np.std(np.log10(np.maximum(raw, 1e-4))):.2f}, shrunken {np.std(np.log10(phi_shr)):.2f}")
-## SOLUTION (uncomment to check)
-# phi_shr = (d0 * trend + d * raw) / (d0 + d)
-# print(f"SD of log10 dispersion: raw {np.std(np.log10(np.maximum(raw, 1e-4))):.2f}, shrunken {np.std(np.log10(phi_shr)):.2f}")
+phi_shr = (d0 * trend + d * raw) / (d0 + d)
+print(f"SD of log10 dispersion: raw {np.std(np.log10(np.maximum(raw, 1e-4))):.2f}, shrunken {np.std(np.log10(phi_shr)):.2f}")
 
 # %% [markdown]
-# **Explanation.** With 10 [residual](../../../glossary.md#residual) [degrees of freedom](../../../glossary.md#degrees-of-freedom) a gene's dispersion is
+# **What you see.** [Shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) values much closer to the trend; their
+# spread (SD of log values) is far smaller than the raw ones'.
+#
+# **Why.** With 10 [residual](../../../glossary.md#residual) [degrees of freedom](../../../glossary.md#degrees-of-freedom) a gene's dispersion is
 # very uncertain; borrowing strength from all genes stabilises it.
 #
-# ## Q3: Testing and FDR
+# ## Step 3: Testing and FDR
 #
 # **What this cell does.** Fits the NB GLM per gene with the shrunken
-# dispersions (run Q2's solution first; if it is still blank, the trend is
-# used), applies BH and draws the [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram). **Output:** a figure.
+# dispersions (from Step 2), applies BH and draws the [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram). **Output:** a figure.
 
 # %%
 phi_use = globals().get("phi_shr", trend)
@@ -176,25 +166,21 @@ ax.hist(p, bins=30, color=COLORS["blue"]); ax.set_xlabel("p-value"); ax.set_ylab
 show(fig, "pvalues")
 
 # %% [markdown]
-# **Your task.** Count the discoveries at FDR 0.05, the true ones among them,
+# **Goal.** Count the discoveries at FDR 0.05, the true ones among them,
 # and the [false discovery proportion](../../../glossary.md#false-discovery-proportion).
-#
-# **What you should see.** Around two hundred discoveries with an FDP near or
-# below 0.05.
 
 # %%
-with exercise():
-    sig = padj < ___
-    print(f"{sig.sum()} discoveries, {np.sum(sig & truth_f)} true, FDP = {np.sum(sig & ~truth_f) / max(1, sig.sum()):.3f}")
-## SOLUTION (uncomment to check)
-# sig = padj < 0.05
-# print(f"{sig.sum()} discoveries, {np.sum(sig & truth_f)} true, FDP = {np.sum(sig & ~truth_f) / max(1, sig.sum()):.3f}")
+sig = padj < 0.05
+print(f"{sig.sum()} discoveries, {np.sum(sig & truth_f)} true, FDP = {np.sum(sig & ~truth_f) / max(1, sig.sum()):.3f}")
 
 # %% [markdown]
-# **Explanation.** BH controls the expected FDP; the realised FDP of one
+# **What you see.** Around two hundred discoveries with an FDP near or
+# below 0.05.
+#
+# **Why.** BH controls the expected FDP; the realised FDP of one
 # experiment scatters around it (Module 36).
 #
-# ## Q4: Enrichment against the right universe
+# ## Step 4: Enrichment against the right universe
 #
 # **What this cell does.** Defines 10 gene sets of 50 tested genes; set 1 is
 # built from truly changed genes (half of it), the others at random.
@@ -208,50 +194,38 @@ overlap = np.array([sig_q4[s].sum() for s in sets])
 show_table(pd.DataFrame({"set": [f"set {k + 1}" for k in range(10)], "significant genes in set": overlap}).set_index("set").T)
 
 # %% [markdown]
-# **Your task.** Compute ORA p-values (eq. (29.1)) with the universe equal to
+# **Goal.** Compute ORA p-values (eq. (29.1)) with the universe equal to
 # the number of **tested** genes.
-#
-# **What you should see.** Set 1 highly significant; the random sets not.
 
 # %%
-with exercise():
-    N_univ = ___
-    p_ora = [st.hypergeom.sf(k - 1, N_univ, 50, sig_q4.sum()) for k in overlap]
-    print(np.array2string(np.array(p_ora), precision=3))
-## SOLUTION (uncomment to check)
-# N_univ = len(idx_f)
-# p_ora = [st.hypergeom.sf(k - 1, N_univ, 50, sig_q4.sum()) for k in overlap]
-# print(np.array2string(np.array(p_ora), precision=3))
+N_univ = len(idx_f)
+p_ora = [st.hypergeom.sf(k - 1, N_univ, 50, sig_q4.sum()) for k in overlap]
+print(np.array2string(np.array(p_ora), precision=3))
 
 # %% [markdown]
-# **Explanation.** Using all 4,000 genes (including those filtered out) would
+# **What you see.** Set 1 highly significant; the random sets not.
+#
+# **Why.** Using all 4,000 genes (including those filtered out) would
 # make every p-value smaller; real pathways are also correlated, which calls
 # for competitive tests with a [correlation](../../../glossary.md#correlation) correction (Applied 29).
 #
-# ## Q5: The negative control
+# ## Step 5: The negative control
 #
-# **Your task.** Shuffle the sample labels (keeping 6 per group), rerun the
+# **Goal.** Shuffle the sample labels (keeping 6 per group), rerun the
 # dispersion and testing steps, and count discoveries. Repeat for 5 shuffles.
-#
-# **What you should see.** Almost always 0 (occasionally a handful when a
-# shuffle keeps much of the true grouping).
 
 # %%
-with exercise():
-    for rep in range(5):
-        lab = rng.permutation(___)
-        Xp = np.column_stack([np.ones(n), lab]); r_, t_, m_, d_, d0_ = dispersion(Kf, Xp, s_hat)
-        _, pp = nb_wald(Kf, Xp, s_hat, (d0_ * t_ + d_ * r_) / (d0_ + d_))
-        print(f"shuffle {rep + 1}: labels {lab}, discoveries {np.sum(bh(pp) < 0.05)}")
-## SOLUTION (uncomment to check)
-# for rep in range(5):
-#     lab = rng.permutation(trt)
-#     Xp = np.column_stack([np.ones(n), lab]); r_, t_, m_, d_, d0_ = dispersion(Kf, Xp, s_hat)
-#     _, pp = nb_wald(Kf, Xp, s_hat, (d0_ * t_ + d_ * r_) / (d0_ + d_))
-#     print(f"shuffle {rep + 1}: labels {lab}, discoveries {np.sum(bh(pp) < 0.05)}")
+for rep in range(5):
+    lab = rng.permutation(trt)
+    Xp = np.column_stack([np.ones(n), lab]); r_, t_, m_, d_, d0_ = dispersion(Kf, Xp, s_hat)
+    _, pp = nb_wald(Kf, Xp, s_hat, (d0_ * t_ + d_ * r_) / (d0_ + d_))
+    print(f"shuffle {rep + 1}: labels {lab}, discoveries {np.sum(bh(pp) < 0.05)}")
 
 # %% [markdown]
-# **Explanation.** A pipeline that finds hundreds of genes after shuffling
+# **What you see.** Almost always 0 (occasionally a handful when a
+# shuffle keeps much of the true grouping).
+#
+# **Why.** A pipeline that finds hundreds of genes after shuffling
 # has a bug or a leak. With 6 vs 6 some shuffles are close to the real
 # grouping; look at the labels printed next to any non-zero count.
 #
@@ -263,4 +237,4 @@ with exercise():
 # 4. The ORA universe is the tested genes.
 # 5. Always run a shuffled-label negative control.
 #
-# **Next:** [E3](E3_prediction_audit.ipynb).
+# **Next:** [C3](C3_prediction_audit.ipynb).

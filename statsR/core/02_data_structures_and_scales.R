@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 03 Exploratory data analysis](03_exploratory_data_analysis.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 01 decided what to estimate and from which units. This module looks
@@ -21,6 +22,7 @@
 #' fractions, intensities, shares? The kind decides the scale to work on and,
 #' later, the model.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -191,6 +193,29 @@ course$show_plot("assay_triple", function() {
 #' checks.
 #'
 
+#' ### Example 1: Match by name, not by position
+#'
+#' The sample table below arrived sorted by batch.
+
+#+ sorted_table
+course$show_table(sorted_table)
+
+#' **Goal.** Reorder `sorted_table` to match the columns of `counts`, and
+#' build an assay from the two with `new_assay`.
+
+#+ example_1
+matched <- sorted_table[colnames(counts), ]
+rebuilt <- new_assay(counts, matched)
+cat("accepted; S2 is", rebuilt$samples["S2", "condition"], "\n")
+
+#' **What you see.** The assay is accepted, and S2 is labelled ctrl
+#' again.
+#'
+#' **Why.** Indexing by names cannot be scrambled by sorting;
+#' indexing by position can. The constructor makes the check impossible to
+#' forget.
+#'
+
 #' ## 2. Wide and long tables
 #'
 #' The assay is a **wide** table: one row per gene, one column per sample.
@@ -295,6 +320,7 @@ course$show_plot("supports", function() {
 #' where a simpler model works, but it also changes what the numbers mean. The
 #' rest of this module looks at the four transformations biology uses most.
 #'
+
 #' ## 4. Log with a pseudocount
 #'
 #' Counts vary multiplicatively (F3) and can be 0, where the logarithm is not
@@ -366,6 +392,28 @@ course$show_plot("log_variance", function() {
 #' $c$ spreads the zeros far below the ones. The choice of $c$ is a modelling
 #' decision, which is one reason count models (Topic 20) are preferred for
 #' testing.
+#'
+
+#' ### Example 2: What the pseudocount does to zeros
+#'
+#' **Goal.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
+#' $c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
+
+#+ example_2
+small_counts <- c(0, 1, 2, 10, 100)
+with_one <- log2_pseudocount(small_counts, 1)
+with_tiny <- log2_pseudocount(small_counts, 0.01)
+course$show_table(data.frame(count = small_counts, c_1 = with_one, c_0.01 = with_tiny))
+cat("gap between 0 and 1:", with_one[2] - with_one[1], "vs",
+    round(with_tiny[2] - with_tiny[1], 2), "\n")
+
+#' **What you see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
+#' about 6.7: a single read looks like a 100-fold change.
+#'
+#' **Why.** With a tiny pseudocount, zeros become extreme
+#' [outliers](../../../glossary.md#outlier) on the log scale and dominate
+#' distances and [PCA](../../../glossary.md#principal-component-analysis)
+#' (Topic 17). Report $c$, and check that conclusions survive changing it.
 #'
 
 #' ## 5. Beta values and M-values
@@ -509,69 +557,7 @@ cat("covariances of type 1 with every type (sum):", round(sum(stats::cov(shares)
 #' [Module 03](03_exploratory_data_analysis.nb.html) looks at them: the plots
 #' and summaries to make before any test.
 #'
-#' # Problems
-#'
 
-#' ## Problem 1: Match by name, not by position
-#'
-#' The sample table below arrived sorted by batch.
-
-#+ sorted_table
-course$show_table(sorted_table)
-
-#' **Your task.** Reorder `sorted_table` to match the columns of `counts`, and
-#' build an assay from the two with `new_assay`.
-#'
-#' **Hint.** Select rows by the names in `colnames(counts)`.
-#'
-#' **What you should see.** The assay is accepted, and S2 is labelled ctrl
-#' again.
-
-#+ problem1
-exercise({
-  matched <- sorted_table[.___, ]
-  rebuilt <- new_assay(counts, matched)
-  cat("accepted; S2 is", rebuilt$samples["S2", "condition"], "\n")
-})
-## SOLUTION (uncomment to check)
-# matched <- sorted_table[colnames(counts), ]
-# rebuilt <- new_assay(counts, matched)
-# cat("accepted; S2 is", rebuilt$samples["S2", "condition"], "\n")
-
-#' **Explanation.** Indexing by names cannot be scrambled by sorting;
-#' indexing by position can. The constructor makes the check impossible to
-#' forget.
-#'
-#' ## Problem 2: What the pseudocount does to zeros
-#'
-#' **Your task.** For counts 0, 1, 2, 10, 100 compute `log2_pseudocount` with
-#' $c = 1$ and $c = 0.01$, and the gap between the transformed 0 and 1.
-#'
-#' **What you should see.** With $c = 1$ the gap is 1; with $c = 0.01$ it is
-#' about 6.7: a single read looks like a 100-fold change.
-
-#+ problem2
-exercise({
-  small_counts <- c(0, 1, 2, 10, 100)
-  with_one <- log2_pseudocount(small_counts, 1)
-  with_tiny <- log2_pseudocount(small_counts, .___)
-  course$show_table(data.frame(count = small_counts, c_1 = with_one, c_0.01 = with_tiny))
-  cat("gap between 0 and 1:", with_one[2] - with_one[1], "vs",
-      round(with_tiny[2] - with_tiny[.___], 2), "\n")
-})
-## SOLUTION (uncomment to check)
-# small_counts <- c(0, 1, 2, 10, 100)
-# with_one <- log2_pseudocount(small_counts, 1)
-# with_tiny <- log2_pseudocount(small_counts, 0.01)
-# course$show_table(data.frame(count = small_counts, c_1 = with_one, c_0.01 = with_tiny))
-# cat("gap between 0 and 1:", with_one[2] - with_one[1], "vs",
-#     round(with_tiny[2] - with_tiny[1], 2), "\n")
-
-#' **Explanation.** With a tiny pseudocount, zeros become extreme
-#' [outliers](../../../glossary.md#outlier) on the log scale and dominate
-#' distances and [PCA](../../../glossary.md#principal-component-analysis)
-#' (Topic 17). Report $c$, and check that conclusions survive changing it.
-#'
 #' ## What to take away
 #'
 #' 1. Keep assay, sample and feature tables aligned **by name** (eq. (2.1));

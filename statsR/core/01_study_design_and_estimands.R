@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 02 Data structures and scales](02_data_structures_and_scales.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' The foundations met the same warning three times: the SuperPlot of F1, the
@@ -27,6 +28,7 @@
 #' getting it wrong turns a 5% false-positive rate into 60% or more. If you
 #' take one module seriously, make it this one.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -357,6 +359,31 @@ course$show_plot("false_positives", function() {
 #' This is the mechanism behind the false discoveries of naive single-cell
 #' differential expression (Topic 21).
 #'
+
+#' ### Example 1: How many cells, how many donors?
+#'
+#' Section 2 showed the variance floor. Suppose you can afford 1,200 cells in
+#' total.
+#'
+#' **Goal.** For the designs 3 x 400, 6 x 200, 12 x 100 and 24 x 50
+#' (donors x cells), compute eq. (1.5) with $\sigma_b = \sigma_e = 1$ using
+#' `variance_of_grand_mean`, and the SE.
+
+#+ example_1
+donors <- c(3, 6, 12, 24)
+cells <- c(400, 200, 100, 50)
+variances <- variance_of_grand_mean(donors, cells, 1, 1)
+course$show_table(data.frame(donors = donors, cells_per_donor = cells,
+                             var_of_mean = variances, SE = sqrt(variances)))
+
+#' **What you see.** The same 1,200 cells give an SE of 0.58 with 3
+#' donors and 0.21 with 24.
+#'
+#' **Why.** The between-donor term dominates, so spreading the same
+#' cells across more donors is almost always better (Topic 9, eq. (9.7), and
+#' Topic 44).
+#'
+
 #' ## 5. Estimands and randomisation
 #'
 #' Getting $n$ right protects the standard error. A second decision protects
@@ -497,40 +524,8 @@ course$show_plot("design_matrices", function() {
 #' the data it produces: what kind of numbers they are, and what that means
 #' for the analysis.
 #'
-#' # Problems
-#'
-#' ## Problem 1: How many cells, how many donors?
-#'
-#' Section 2 showed the variance floor. Suppose you can afford 1,200 cells in
-#' total.
-#'
-#' **Your task.** For the designs 3 x 400, 6 x 200, 12 x 100 and 24 x 50
-#' (donors x cells), compute eq. (1.5) with $\sigma_b = \sigma_e = 1$ using
-#' `variance_of_grand_mean`, and the SE.
-#'
-#' **What you should see.** The same 1,200 cells give an SE of 0.58 with 3
-#' donors and 0.21 with 24.
 
-#+ problem1
-exercise({
-  donors <- c(3, 6, 12, 24)
-  cells <- c(400, 200, 100, 50)
-  variances <- variance_of_grand_mean(.___, .___, 1, 1)
-  course$show_table(data.frame(donors = donors, cells_per_donor = cells,
-                               var_of_mean = variances, SE = sqrt(variances)))
-})
-## SOLUTION (uncomment to check)
-# donors <- c(3, 6, 12, 24)
-# cells <- c(400, 200, 100, 50)
-# variances <- variance_of_grand_mean(donors, cells, 1, 1)
-# course$show_table(data.frame(donors = donors, cells_per_donor = cells,
-#                              var_of_mean = variances, SE = sqrt(variances)))
-
-#' **Explanation.** The between-donor term dominates, so spreading the same
-#' cells across more donors is almost always better (Topic 9, eq. (9.7), and
-#' Topic 44).
-#'
-#' ## Problem 2: Aggregate before testing
+#' ### Example 2: Aggregate before testing
 #'
 #' Here is one null dataset of 4 versus 4 donors with 300 cells each, drawn
 #' with the library SuperPlot. There is no group difference at all.
@@ -546,27 +541,22 @@ course$show_plot("problem2_cells", function() {
             main = "No true group difference", ylab = "cell value")
 }, width = 7, height = 3.6)
 
-#' **Your task.** Compute the per-cell p-value with `naive_ttest` and the
+#' **Goal.** Compute the per-cell p-value with `naive_ttest` and the
 #' donor-level p-value with `unit_level_ttest`.
-#'
-#' **What you should see.** The per-cell p-value is usually tiny; the
+
+#+ example_2
+p_cell <- naive_ttest(cell_values, cell_group)
+p_donor <- unit_level_ttest(cell_values, cell_donor, cell_group)
+cat(sprintf("per-cell p = %.2e;  donor-level p = %.3f\n", p_cell, p_donor))
+
+#' **What you see.** The per-cell p-value is usually tiny; the
 #' donor-level one is usually unremarkable.
-
-#+ problem2
-exercise({
-  p_cell <- naive_ttest(cell_values, cell_group)
-  p_donor <- unit_level_ttest(cell_values, .___, .___)
-  cat(sprintf("per-cell p = %.2e;  donor-level p = %.3f\n", p_cell, p_donor))
-})
-## SOLUTION (uncomment to check)
-# p_cell <- naive_ttest(cell_values, cell_group)
-# p_donor <- unit_level_ttest(cell_values, cell_donor, cell_group)
-# cat(sprintf("per-cell p = %.2e;  donor-level p = %.3f\n", p_cell, p_donor))
-
-#' **Explanation.** The donors differ by chance; the per-cell test mistakes
+#'
+#' **Why.** The donors differ by chance; the per-cell test mistakes
 #' that for a group effect because it thinks it has 2,400 independent values.
 #' The donor-level test knows it has 8.
 #'
+
 #' ## What to take away
 #'
 #' 1. $n$ is the number of **independent units**; measurements within a unit

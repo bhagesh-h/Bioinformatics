@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 06 Hypothesis tests and p-values](06_hypothesis_tests_and_pvalues.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 04 ended with the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood): a model gives an estimate, and the
@@ -21,6 +22,7 @@
 #' formula, or when the formula's assumptions fail? And how do you show that
 #' two things are *the same*, which a non-significant test never does?
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -199,6 +201,24 @@ course$show_plot("hedges", function() {
 #' $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8.
 #' Notice also the enormous spread: with $n = 4$ any single $d$ is very
 #' uncertain. Always report the raw difference too.
+#'
+
+#' ### Example 1: Hedges' J for different sample sizes
+#'
+#' **Goal.** Compute $J(\nu)$ with `hedges_j` and with the approximation
+#' $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
+
+#+ example_1
+n <- c(3, 5, 10, 30)
+nu <- 2 * n - 2
+course$show_table(data.frame(n_per_group = n, nu = nu, J_exact = hedges_j(nu),
+                             J_approx = 1 - 3 / (4 * nu - 1)), digits = 4)
+
+#' **What you see.** $J$ climbs from about 0.80 to 0.99; the
+#' approximation is accurate throughout.
+#'
+#' **Why.** The bias of $d$ matters mostly at the tiny sample sizes
+#' common in biology.
 #'
 
 #' ## 4. Ratio measures and the delta method
@@ -485,79 +505,39 @@ course$show_plot("tost", function() {
 #' half of the duality of Section 2, the hypothesis test, and asks what a
 #' p-value can and cannot tell you.
 #'
-#' # Problems
-#'
 
-#' ## Problem 1: Hedges' J for different sample sizes
-#'
-#' **Your task.** Compute $J(\nu)$ with `hedges_j` and with the approximation
-#' $1 - 3/(4\nu - 1)$ for $n$ = 3, 5, 10, 30 per group ($\nu = 2n - 2$).
-#'
-#' **What you should see.** $J$ climbs from about 0.80 to 0.99; the
-#' approximation is accurate throughout.
-
-#+ problem1
-exercise({
-  n <- c(3, 5, 10, 30)
-  nu <- 2 * n - .___
-  course$show_table(data.frame(n_per_group = n, nu = nu, J_exact = hedges_j(nu),
-                               J_approx = 1 - 3 / (4 * nu - .___)), digits = 4)
-})
-## SOLUTION (uncomment to check)
-# n <- c(3, 5, 10, 30)
-# nu <- 2 * n - 2
-# course$show_table(data.frame(n_per_group = n, nu = nu, J_exact = hedges_j(nu),
-#                              J_approx = 1 - 3 / (4 * nu - 1)), digits = 4)
-
-#' **Explanation.** The bias of $d$ matters mostly at the tiny sample sizes
-#' common in biology.
-#'
-#' ## Problem 2: A bootstrap interval for a median ratio
+#' ### Example 2: A bootstrap interval for a median ratio
 #'
 #' Two groups of 15 skewed measurements. The effect of interest is the ratio
 #' of their medians, which has no simple SE formula.
 #'
-#' **Your task.** Bootstrap the ratio of medians by hand: in each of 2,000
+#' **Goal.** Bootstrap the ratio of medians by hand: in each of 2,000
 #' rounds, resample each group on its own (each keeps its 15 values), compute
 #' the ratio of the two medians, and finally take the 2.5% and 97.5%
 #' quantiles of the 2,000 ratios.
-#'
-#' **Hint.** `sample(x, replace = TRUE)` resamples one group with
-#' replacement.
-#'
-#' **What you should see.** An estimate near 2 (the true ratio) with an
-#' interval that is not symmetric around it.
 
-#+ problem2
+#+ example_2
 group_1 <- distributions$log_normal_model(median = 20, sigma_log = 0.6)$draw(15)
 group_2 <- distributions$log_normal_model(median = 10, sigma_log = 0.6)$draw(15)
 
-exercise({
-  ratios <- numeric(2000)
-  for (b in 1:2000) {
-    resample_1 <- sample(group_1, replace = TRUE)
-    resample_2 <- sample(.___, replace = TRUE)
-    ratios[b] <- stats::median(resample_1) / stats::median(resample_2)
-  }
-  estimate <- stats::median(group_1) / stats::median(group_2)
-  limits <- stats::quantile(ratios, c(0.025, .___))
-  cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estimate, limits[1], limits[2]))
-})
-## SOLUTION (uncomment to check)
-# ratios <- numeric(2000)
-# for (b in 1:2000) {
-#   resample_1 <- sample(group_1, replace = TRUE)
-#   resample_2 <- sample(group_2, replace = TRUE)
-#   ratios[b] <- stats::median(resample_1) / stats::median(resample_2)
-# }
-# estimate <- stats::median(group_1) / stats::median(group_2)
-# limits <- stats::quantile(ratios, c(0.025, 0.975))
-# cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estimate, limits[1], limits[2]))
+ratios <- numeric(2000)
+for (b in 1:2000) {
+  resample_1 <- sample(group_1, replace = TRUE)
+  resample_2 <- sample(group_2, replace = TRUE)
+  ratios[b] <- stats::median(resample_1) / stats::median(resample_2)
+}
+estimate <- stats::median(group_1) / stats::median(group_2)
+limits <- stats::quantile(ratios, c(0.025, 0.975))
+cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estimate, limits[1], limits[2]))
 
-#' **Explanation.** Each group is resampled on its own, because the groups
+#' **What you see.** An estimate near 2 (the true ratio) with an
+#' interval that is not symmetric around it.
+#'
+#' **Why.** Each group is resampled on its own, because the groups
 #' were sampled independently and each must keep its size. The interval is
 #' asymmetric, like the odds ratio's, because ratios are skewed.
 #'
+
 #' ## What to take away
 #'
 #' 1. MSE = bias$^2$ + variance: shrinkage trades a little bias for less

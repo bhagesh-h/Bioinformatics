@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 28a: Longitudinal data and survival analysis
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 31 Prediction and validation](31_prediction_and_validation.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # models (14) and censoring (15) into longitudinal and survival analysis, used
 # again in Applied 28b and 45.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -62,6 +65,8 @@ rng = np.random.default_rng(28)
 # %% [markdown]
 # # Part A: longitudinal data
 #
+
+# %% [markdown]
 # ## 1. The estimand is the treatment x time interaction
 #
 # With a [random intercept](../../../glossary.md#fixed-and-random-effects) and slope per subject (eqs. (28.1)-(28.2)):
@@ -97,6 +102,8 @@ show(fig, "trajectories")
 # **What you see.** The interaction is about +0.4 per visit (the difference in
 # slopes); the treatment main effect is the baseline difference, about 0.
 #
+
+# %% [markdown]
 # ## 2. Between- versus within-person effects
 #
 # (eq. (28.3)): $y_{ij} = \beta_B\,\bar{t}_i + \beta_W\,(t_{ij}-\bar{t}_i) + \dots$,
@@ -123,6 +130,7 @@ print(f"between-person beta_B: {f2.params['xbar']:+.2f};  within-person beta_W: 
 #
 # # Part B: survival
 #
+
 # %% [markdown]
 # **What this cell does.** Plots 8 of the 40 people, each in its own colour
 # with its own within-person line, plus the line through the person means
@@ -144,6 +152,8 @@ show(fig, "between_within")
 # regression mixes the two; separating person means from deviations recovers
 # both.
 #
+
+# %% [markdown]
 # ## 3. Survival, hazard, censoring
 #
 # (eqs. (28.4)-(28.5)):
@@ -171,6 +181,7 @@ show_table(pd.DataFrame({"method": ["truth exp(-ln2)", "drop censored", "treat c
 # **What you see.** Each shortcut is [biased](../../../glossary.md#bias); Kaplan-Meier is close to the true
 # 0.5.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the Kaplan-Meier curve and the true survival
 # curve $S(t) = e^{-\ln 2\, t/5}$, and marks each method's estimate of $S(5)$.
@@ -191,6 +202,8 @@ show(fig, "censor_methods")
 # naive estimates of survival at 5 years land far from 0.5 in both directions,
 # because each mishandles the people whose follow-up ended early.
 #
+
+# %% [markdown]
 # ## 4. Kaplan-Meier and Greenwood by hand
 #
 # (eqs. (28.6)-(28.7)):
@@ -225,6 +238,8 @@ show(fig, "kaplan_meier")
 # **What you see.** The hand-made estimate equals the library's; the band widens
 # in the right tail where few patients remain at risk.
 #
+
+# %% [markdown]
 # ## 5. Log-rank test and Cox regression
 #
 # (eqs. (28.8)-(28.10)):
@@ -256,54 +271,48 @@ show(fig, "two_groups")
 # hazard ratio is near 0.5. A hazard ratio compares instantaneous event rates
 # among those still at risk; it is not a ratio of survival times.
 #
-# # Problems
-#
-# ## Problem 1: Restricted mean survival time
+
+# %% [markdown]
+# ### Example 1: Restricted mean survival time
 #
 # The RMST up to $\tau$ is the area under the survival curve (eq. (28.12)):
 # $\mathrm{RMST}(\tau) = \int_0^\tau S(t)\,dt$.
 #
-# **Your task.** Compute RMST(5) from `kmh` of section 4 by summing rectangles
+# **Goal.** Compute RMST(5) from `kmh` of section 4 by summing rectangles
 # under the step function, and compare with the exact value for the exponential,
 # $(1 - e^{-5\lambda})/\lambda$ with $\lambda = \ln 2 / 5$.
-#
-# **What you should see.** Both about 3.6 years.
 
 # %%
-with exercise():
-    tt = np.r_[0, kmh.time[kmh.time <= 5], 5]; ss = np.r_[1, kmh.S[kmh.time <= 5]]
-    rmst = np.sum(np.diff(tt) * ___)
-    lam_ = np.log(2) / 5
-    print(f"KM RMST(5) = {rmst:.3f};  exact {(1 - np.exp(-5 * lam_)) / ___:.3f}")
-## SOLUTION (uncomment to check)
-# tt = np.r_[0, kmh.time[kmh.time <= 5], 5]; ss = np.r_[1, kmh.S[kmh.time <= 5]]
-# rmst = np.sum(np.diff(tt) * ss)
-# lam_ = np.log(2) / 5
-# print(f"KM RMST(5) = {rmst:.3f};  exact {(1 - np.exp(-5 * lam_)) / lam_:.3f}")
+tt = np.r_[0, kmh.time[kmh.time <= 5], 5]; ss = np.r_[1, kmh.S[kmh.time <= 5]]
+rmst = np.sum(np.diff(tt) * ss)
+lam_ = np.log(2) / 5
+print(f"KM RMST(5) = {rmst:.3f};  exact {(1 - np.exp(-5 * lam_)) / lam_:.3f}")
 
 # %% [markdown]
-# **Explanation.** RMST is the average event-free time within the first 5 years:
+# **What you see.** Both about 3.6 years.
+#
+# **Why.** RMST is the average event-free time within the first 5 years:
 # interpretable in years and valid without proportional hazards.
 #
-# ## Problem 2: A hazard ratio from rates
-#
-# **Your task.** For exponential data the hazard is constant: events / total
-# follow-up time. Estimate it in each group of section 5 and take the ratio.
-#
-# **What you should see.** A ratio near 0.5, close to the Cox estimate.
-
-# %%
-with exercise():
-    rate = [e2[grp == g].sum() / ___ for g in (0, 1)]         # total follow-up time of group g
-    print(f"rates {np.round(rate, 3)};  ratio {rate[1] / rate[0]:.2f}")
-## SOLUTION (uncomment to check)
-# rate = [e2[grp == g].sum() / t2[grp == g].sum() for g in (0, 1)]
-# print(f"rates {np.round(rate, 3)};  ratio {rate[1] / rate[0]:.2f}")
 
 # %% [markdown]
-# **Explanation.** Censored patients contribute their follow-up time to the
+# ### Example 2: A hazard ratio from rates
+#
+# **Goal.** For exponential data the hazard is constant: events / total
+# follow-up time. Estimate it in each group of section 5 and take the ratio.
+
+# %%
+rate = [e2[grp == g].sum() / t2[grp == g].sum() for g in (0, 1)]
+print(f"rates {np.round(rate, 3)};  ratio {rate[1] / rate[0]:.2f}")
+
+# %% [markdown]
+# **What you see.** A ratio near 0.5, close to the Cox estimate.
+#
+# **Why.** Censored patients contribute their follow-up time to the
 # denominator, which is exactly what naive "proportion with an event" ignores.
 #
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. For repeated measures the question is the treatment x time interaction.

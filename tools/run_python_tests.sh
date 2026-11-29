@@ -5,7 +5,7 @@
 #   bash tools/run_python_tests.sh core       # only statsPy/core
 #   bash tools/run_python_tests.sh bioinformatics
 #   bash tools/run_python_tests.sh foundations
-#   bash tools/run_python_tests.sh exercises
+#   bash tools/run_python_tests.sh case_studies
 # =============================================================================
 set -uo pipefail
 IMAGE="${IMAGE:-learn-stats-py:1.0}"
@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILTER="${1:-}"
 cd "$ROOT"
 
-mapfile -t FILES < <(find statsPy \( -name '[0-9]*.py' -o -name 'E[0-9]*.py' -o -name 'F[0-9]*.py' \) | grep -v -e '/notebooks/' -e '/.ipynb_checkpoints/' | sort)
+mapfile -t FILES < <(find statsPy \( -name '[0-9]*.py' -o -name 'C[0-9]*.py' -o -name 'F[0-9]*.py' \) | grep -v -e '/notebooks/' -e '/.ipynb_checkpoints/' | sort)
 if [[ -n "$FILTER" ]]; then
   mapfile -t FILES < <(printf '%s\n' "${FILES[@]}" | grep "/$FILTER/")
 fi

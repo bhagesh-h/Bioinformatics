@@ -1,19 +1,19 @@
 #' ---
-#' title: "Exercise 1 - Audit a confounded, [pseudoreplicated](../../../glossary.md#pseudoreplication) experiment"
+#' title: "Case study 1 - Audit a confounded, [pseudoreplicated](../../../glossary.md#pseudoreplication) experiment"
 #' output: html_notebook
 #' ---
 #'
 
-#' # Exercise 1: Audit a confounded, pseudoreplicated experiment
+#' # Case study 1: Audit a confounded, pseudoreplicated experiment
 #'
 #' **Curriculum link:** `stats.md` -> Topics 1, 7, 9, 14, 19
 #' ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
 #' **Core modules used:** 01, 07, 09, 14, 19
 #'
-#' **Next:** [E2 RNA-seq end to end](E2_rnaseq_end_to_end.nb.html).
+#' **Next:** [C2 RNA-seq end to end](C2_rnaseq_end_to_end.nb.html).
 #'
-#' **Where this fits.** The four exercises apply the whole course to realistic
-#' briefs. E1 audits a design, using Modules 01, 07, 09, 14 and 19.
+#' **Where this fits.** The four case studies apply the whole course to realistic
+#' briefs. C1 audits a design, using Modules 01, 07, 09, 14 and 19.
 #'
 #' ## The brief
 #'
@@ -44,7 +44,7 @@ while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root 
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 suppressPackageStartupMessages(library(lme4))
 
-course_setup("E1_design_audit")
+course_setup("C1_design_audit")
 set.seed(101)
 mice <- 6; cells <- 20
 arm <- rep(c(0, 0, 0, 1, 1, 1), each = cells); mouse <- rep(1:mice, each = cells)
@@ -63,7 +63,7 @@ show_plot("cells_by_mouse", function() {
 #' and mouse means differ even within an arm. The treated mice are higher, but
 #' they were also imaged on a different day.
 #'
-#' ## Q1: How much of that p-value is real?
+#' ## Step 1: How much of that p-value is real?
 #'
 #' The cells within a mouse are correlated. With [intraclass correlation](../../../glossary.md#intraclass-correlation) $\rho$
 #' (eq. (1.7)) and $m$ cells per mouse, the [design effect](../../../glossary.md#design-effect) is
@@ -80,29 +80,23 @@ fit0 <- lmer(y ~ factor(arm) + (1 | mouse), df, REML = TRUE)
 vc <- as.data.frame(VarCorr(fit0)); var_mouse <- vc$vcov[1]; var_cell <- vc$vcov[2]
 show_table(data.frame(naive_t = t_naive$statistic, naive_p = t_naive$p.value, mouse_variance = var_mouse, cell_variance = var_cell, row.names = NULL))
 
-#' **Your task.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
+#' **Goal.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
 #' the design effect and the effective number of [independent observations](../../../glossary.md#independence-of-observations).
-#'
-#' **What you should see.** $\rho$ of roughly 0.1-0.3, a design effect of about
-#' 3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
-#' that was [randomised](../../../glossary.md#randomisation) is the mouse: 6).
 
 #+ q1
-exercise({
-  rho <- var_mouse / (var_mouse + .___)
-  deff <- 1 + (cells - 1) * rho
-  cat(sprintf("rho = %.2f;  design effect = %.1f;  effective N = %.0f\n", rho, deff, 120 / deff))
-})
-## SOLUTION (uncomment to check)
-# rho <- var_mouse / (var_mouse + var_cell)
-# deff <- 1 + (cells - 1) * rho
-# cat(sprintf("rho = %.2f;  design effect = %.1f;  effective N = %.0f\n", rho, deff, 120 / deff))
+rho <- var_mouse / (var_mouse + var_cell)
+deff <- 1 + (cells - 1) * rho
+cat(sprintf("rho = %.2f;  design effect = %.1f;  effective N = %.0f\n", rho, deff, 120 / deff))
 
-#' **Explanation.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
+#' **What you see.** $\rho$ of roughly 0.1-0.3, a design effect of about
+#' 3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
+#' that was [randomised](../../../glossary.md#randomisation) is the mouse: 6).
+#'
+#' **Why.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
 #' The naive [p-value](../../../glossary.md#p-value) treats 20 measurements of one mouse as 20 independent facts
 #' about the treatment.
 #'
-#' ## Q2: Analyse it at the level of the mouse
+#' ## Step 2: Analyse it at the level of the mouse
 #'
 #' **What this cell does.** Plots the six mouse means, the [experimental units](../../../glossary.md#unit-of-replication).
 #' **Output:** a figure.
@@ -115,26 +109,21 @@ show_plot("mouse_means", function() {
   axis(1, at = 0:1, labels = c("control (Mon)", "treated (Tue)"))
 }, width = 4.5, height = 3.8)
 
-#' **Your task.** Run a two-sample t-test on the mouse means (3 vs 3).
-#'
-#' **What you should see.** The same difference in means as the naive test,
-#' but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#' **Goal.** Run a two-sample t-test on the mouse means (3 vs 3).
 
 #+ q2
-exercise({
-  t_mouse <- t.test(mm$y[mm$arm == 1], mm$y[mm$arm == .___], var.equal = TRUE)
-  cat(sprintf("difference %.2f;  t = %.2f;  p = %.4f\n", diff(rev(t_mouse$estimate)), t_mouse$statistic, t_mouse$p.value))
-})
-## SOLUTION (uncomment to check)
-# t_mouse <- t.test(mm$y[mm$arm == 1], mm$y[mm$arm == 0], var.equal = TRUE)
-# cat(sprintf("difference %.2f;  t = %.2f;  p = %.4f\n", diff(rev(t_mouse$estimate)), t_mouse$statistic, t_mouse$p.value))
+t_mouse <- t.test(mm$y[mm$arm == 1], mm$y[mm$arm == 0], var.equal = TRUE)
+cat(sprintf("difference %.2f;  t = %.2f;  p = %.4f\n", diff(rev(t_mouse$estimate)), t_mouse$statistic, t_mouse$p.value))
 
-#' **Explanation.** With a balanced design and a [random intercept](../../../glossary.md#fixed-and-random-effects), the mixed
+#' **What you see.** The same difference in means as the naive test,
+#' but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#'
+#' **Why.** With a balanced design and a [random intercept](../../../glossary.md#fixed-and-random-effects), the mixed
 #' model gives the same estimate; with only 6 clusters its [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) is
 #' anti-conservative, while the t-test on means correctly uses 4 degrees of
 #' freedom (Module 14).
 #'
-#' ## Q3: Can the treatment effect be separated from the imaging day?
+#' ## Step 3: Can the treatment effect be separated from the imaging day?
 #'
 #' **What this cell does.** Builds the mouse-level [design matrix](../../../glossary.md#design-matrix) with
 #' intercept, treatment and day. **Output:** the matrix.
@@ -143,26 +132,22 @@ exercise({
 Xd <- cbind(intercept = 1, treated = mm$arm, Tuesday = mm$arm)            # day equals arm for every mouse
 show_table(Xd, digits = 0)
 
-#' **Your task.** Compute the rank of this matrix (eq. (19.3)). How many of the
+#' **Goal.** Compute the rank of this matrix (eq. (19.3)). How many of the
 #' three effects can be estimated?
-#'
-#' **What you should see.** Rank 2 of 3: treatment and day are aliased. The
-#' difference between arms is (treatment effect + day effect), and nothing in
-#' these data can split it.
 
 #+ q3
-exercise({
-  cat(sprintf("rank %d of %d columns\n", qr(.___)$rank, ncol(Xd)))
-})
-## SOLUTION (uncomment to check)
-# cat(sprintf("rank %d of %d columns\n", qr(Xd)$rank, ncol(Xd)))
+cat(sprintf("rank %d of %d columns\n", qr(Xd)$rank, ncol(Xd)))
 
-#' **Explanation.** Here the true treatment effect is 0.3 and the day shift
+#' **What you see.** Rank 2 of 3: treatment and day are aliased. The
+#' difference between arms is (treatment effect + day effect), and nothing in
+#' these data can split it.
+#'
+#' **Why.** Here the true treatment effect is 0.3 and the day shift
 #' 0.8: most of the observed difference is the day. [Confounding](../../../glossary.md#confounder) by design has
 #' no analytical remedy (Module 19); the experiment has to be repeated with
 #' both arms imaged on each day.
 #'
-#' ## Q4: What would a proper experiment need?
+#' ## Step 4: What would a proper experiment need?
 #'
 #' A mouse mean has variance $\sigma^2_m + \sigma^2_c/m$ (eq. (44.1) with one
 #' mouse). For a two-sample comparison of mouse means, the number of mice per
@@ -184,23 +169,17 @@ show_plot("mice_needed", function() {
   legend("topright", "floor: infinite cells", lty = 3, col = COL["grey"], bty = "n", cex = 0.8)
 }, width = 6, height = 3.8)
 
-#' **Your task.** Compute the mice per arm needed with 20 cells per mouse.
-#'
-#' **What you should see.** Roughly 10-25 mice per arm (depending on the
-#' estimated mouse variance), far more than 3.
+#' **Goal.** Compute the mice per arm needed with 20 cells per mouse.
 
 #+ q4
-exercise({
-  sigma2 <- var_mouse + var_cell / .___
-  n_mice <- 2 * (qnorm(0.975) + qnorm(0.8))^2 * sigma2 / 0.5^2
-  cat(sprintf("mice per arm: %.0f\n", ceiling(n_mice)))
-})
-## SOLUTION (uncomment to check)
-# sigma2 <- var_mouse + var_cell / 20
-# n_mice <- 2 * (qnorm(0.975) + qnorm(0.8))^2 * sigma2 / 0.5^2
-# cat(sprintf("mice per arm: %.0f\n", ceiling(n_mice)))
+sigma2 <- var_mouse + var_cell / 20
+n_mice <- 2 * (qnorm(0.975) + qnorm(0.8))^2 * sigma2 / 0.5^2
+cat(sprintf("mice per arm: %.0f\n", ceiling(n_mice)))
 
-#' **Explanation.** Beyond 20 cells per mouse almost nothing is gained: the
+#' **What you see.** Roughly 10-25 mice per arm (depending on the
+#' estimated mouse variance), far more than 3.
+#'
+#' **Why.** Beyond 20 cells per mouse almost nothing is gained: the
 #' floor is set by mouse-to-mouse variation.
 #'
 #' ## The audit, in four sentences
@@ -212,4 +191,4 @@ exercise({
 #' 4. A valid repeat needs both arms on every imaging day and many more mice,
 #'    not more cells.
 #'
-#' **Next:** [E2](E2_rnaseq_end_to_end.nb.html).
+#' **Next:** [C2](C2_rnaseq_end_to_end.nb.html).

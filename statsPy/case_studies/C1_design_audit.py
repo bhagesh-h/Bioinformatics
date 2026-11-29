@@ -13,16 +13,16 @@
 
 
 # %% [markdown]
-# # Exercise 1: Audit a confounded, pseudoreplicated experiment
+# # Case study 1: Audit a confounded, pseudoreplicated experiment
 #
 # **Curriculum link:** `stats.md` -> Topics 1, 7, 9, 14, 19
 # ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
 # **Core modules used:** 01, 07, 09, 14, 19
 #
-# **Next:** [E2 RNA-seq end to end](E2_rnaseq_end_to_end.ipynb).
+# **Next:** [C2 RNA-seq end to end](C2_rnaseq_end_to_end.ipynb).
 #
-# **Where this fits.** The four exercises apply the whole course to realistic
-# briefs. E1 audits a design, using Modules 01, 07, 09, 14 and 19.
+# **Where this fits.** The four case studies apply the whole course to realistic
+# briefs. C1 audits a design, using Modules 01, 07, 09, 14 and 19.
 #
 # ## The brief
 #
@@ -54,7 +54,7 @@ ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
 
-OUT = setup("E1_design_audit")
+OUT = setup("C1_design_audit")
 rng = np.random.default_rng(101)
 mice, cells = 6, 20
 arm = np.repeat([0, 0, 0, 1, 1, 1], cells); mouse = np.repeat(np.arange(mice), cells)
@@ -76,7 +76,7 @@ show(fig, "cells_by_mouse")
 # and mouse means differ even within an arm. The treated mice are higher, but
 # they were also imaged on a different day.
 #
-# ## Q1: How much of that p-value is real?
+# ## Step 1: How much of that p-value is real?
 #
 # The cells within a mouse are correlated. With [intraclass correlation](../../../glossary.md#intraclass-correlation) $\rho$
 # (eq. (1.7)) and $m$ cells per mouse, the [design effect](../../../glossary.md#design-effect) is
@@ -94,29 +94,24 @@ var_mouse, var_cell = float(fit0.cov_re.iloc[0, 0]), fit0.scale
 show_table(pd.DataFrame({"naive t": [t_naive.statistic], "naive p": [t_naive.pvalue], "mouse variance": [var_mouse], "cell variance": [var_cell]}))
 
 # %% [markdown]
-# **Your task.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
+# **Goal.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
 # the design effect and the effective number of [independent observations](../../../glossary.md#independence-of-observations).
-#
-# **What you should see.** $\rho$ of roughly 0.1-0.3, a design effect of about
-# 3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
-# that was [randomised](../../../glossary.md#randomisation) is the mouse: 6).
 
 # %%
-with exercise():
-    rho = var_mouse / (var_mouse + ___)
-    deff = 1 + (cells - 1) * rho
-    print(f"rho = {rho:.2f};  design effect = {deff:.1f};  effective N = {120 / deff:.0f}")
-## SOLUTION (uncomment to check)
-# rho = var_mouse / (var_mouse + var_cell)
-# deff = 1 + (cells - 1) * rho
-# print(f"rho = {rho:.2f};  design effect = {deff:.1f};  effective N = {120 / deff:.0f}")
+rho = var_mouse / (var_mouse + var_cell)
+deff = 1 + (cells - 1) * rho
+print(f"rho = {rho:.2f};  design effect = {deff:.1f};  effective N = {120 / deff:.0f}")
 
 # %% [markdown]
-# **Explanation.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
+# **What you see.** $\rho$ of roughly 0.1-0.3, a design effect of about
+# 3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
+# that was [randomised](../../../glossary.md#randomisation) is the mouse: 6).
+#
+# **Why.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
 # The naive [p-value](../../../glossary.md#p-value) treats 20 measurements of one mouse as 20 independent facts
 # about the treatment.
 #
-# ## Q2: Analyse it at the level of the mouse
+# ## Step 2: Analyse it at the level of the mouse
 #
 # **What this cell does.** Plots the six mouse means, the [experimental units](../../../glossary.md#unit-of-replication).
 # **Output:** a figure.
@@ -130,26 +125,22 @@ ax.set_title("n = 3 per arm")
 show(fig, "mouse_means")
 
 # %% [markdown]
-# **Your task.** Run a two-sample t-test on the mouse means (3 vs 3).
-#
-# **What you should see.** The same difference in means as the naive test,
-# but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+# **Goal.** Run a two-sample t-test on the mouse means (3 vs 3).
 
 # %%
-with exercise():
-    t_mouse = st.ttest_ind(mm.y[mm.arm == 1], mm.y[mm.arm == ___])
-    print(f"difference {mm.y[mm.arm == 1].mean() - mm.y[mm.arm == 0].mean():.2f};  t = {t_mouse.statistic:.2f};  p = {t_mouse.pvalue:.4f}")
-## SOLUTION (uncomment to check)
-# t_mouse = st.ttest_ind(mm.y[mm.arm == 1], mm.y[mm.arm == 0])
-# print(f"difference {mm.y[mm.arm == 1].mean() - mm.y[mm.arm == 0].mean():.2f};  t = {t_mouse.statistic:.2f};  p = {t_mouse.pvalue:.4f}")
+t_mouse = st.ttest_ind(mm.y[mm.arm == 1], mm.y[mm.arm == 0])
+print(f"difference {mm.y[mm.arm == 1].mean() - mm.y[mm.arm == 0].mean():.2f};  t = {t_mouse.statistic:.2f};  p = {t_mouse.pvalue:.4f}")
 
 # %% [markdown]
-# **Explanation.** With a balanced design and a [random intercept](../../../glossary.md#fixed-and-random-effects), the mixed
+# **What you see.** The same difference in means as the naive test,
+# but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#
+# **Why.** With a balanced design and a [random intercept](../../../glossary.md#fixed-and-random-effects), the mixed
 # model gives the same estimate; with only 6 clusters its [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) is
 # anti-conservative, while the t-test on means correctly uses 4 degrees of
 # freedom (Module 14).
 #
-# ## Q3: Can the treatment effect be separated from the imaging day?
+# ## Step 3: Can the treatment effect be separated from the imaging day?
 #
 # **What this cell does.** Builds the mouse-level [design matrix](../../../glossary.md#design-matrix) with
 # intercept, treatment and day. **Output:** the matrix.
@@ -159,26 +150,23 @@ Xd = np.column_stack([np.ones(6), mm.arm.values, mm.arm.values])          # day 
 show_table(pd.DataFrame(Xd, columns=["intercept", "treated", "Tuesday"]), digits=0)
 
 # %% [markdown]
-# **Your task.** Compute the rank of this matrix (eq. (19.3)). How many of the
+# **Goal.** Compute the rank of this matrix (eq. (19.3)). How many of the
 # three effects can be estimated?
-#
-# **What you should see.** Rank 2 of 3: treatment and day are aliased. The
-# difference between arms is (treatment effect + day effect), and nothing in
-# these data can split it.
 
 # %%
-with exercise():
-    print(f"rank {np.linalg.matrix_rank(___)} of {Xd.shape[1]} columns")
-## SOLUTION (uncomment to check)
-# print(f"rank {np.linalg.matrix_rank(Xd)} of {Xd.shape[1]} columns")
+print(f"rank {np.linalg.matrix_rank(Xd)} of {Xd.shape[1]} columns")
 
 # %% [markdown]
-# **Explanation.** Here the true treatment effect is 0.3 and the day shift
+# **What you see.** Rank 2 of 3: treatment and day are aliased. The
+# difference between arms is (treatment effect + day effect), and nothing in
+# these data can split it.
+#
+# **Why.** Here the true treatment effect is 0.3 and the day shift
 # 0.8: most of the observed difference is the day. [Confounding](../../../glossary.md#confounder) by design has
 # no analytical remedy (Module 19); the experiment has to be repeated with
 # both arms imaged on each day.
 #
-# ## Q4: What would a proper experiment need?
+# ## Step 4: What would a proper experiment need?
 #
 # A mouse mean has variance $\sigma^2_m + \sigma^2_c/m$ (eq. (44.1) with one
 # mouse). For a two-sample comparison of mouse means, the number of mice per
@@ -200,23 +188,18 @@ ax.set_title("Imaging more cells cannot replace mice")
 show(fig, "mice_needed")
 
 # %% [markdown]
-# **Your task.** Compute the mice per arm needed with 20 cells per mouse.
-#
-# **What you should see.** Roughly 10-25 mice per arm (depending on the
-# estimated mouse variance), far more than 3.
+# **Goal.** Compute the mice per arm needed with 20 cells per mouse.
 
 # %%
-with exercise():
-    sigma2 = var_mouse + var_cell / ___
-    n_mice = 2 * (st.norm.ppf(0.975) + st.norm.ppf(0.8)) ** 2 * sigma2 / 0.5 ** 2
-    print(f"mice per arm: {np.ceil(n_mice):.0f}")
-## SOLUTION (uncomment to check)
-# sigma2 = var_mouse + var_cell / 20
-# n_mice = 2 * (st.norm.ppf(0.975) + st.norm.ppf(0.8)) ** 2 * sigma2 / 0.5 ** 2
-# print(f"mice per arm: {np.ceil(n_mice):.0f}")
+sigma2 = var_mouse + var_cell / 20
+n_mice = 2 * (st.norm.ppf(0.975) + st.norm.ppf(0.8)) ** 2 * sigma2 / 0.5 ** 2
+print(f"mice per arm: {np.ceil(n_mice):.0f}")
 
 # %% [markdown]
-# **Explanation.** Beyond 20 cells per mouse almost nothing is gained: the
+# **What you see.** Roughly 10-25 mice per arm (depending on the
+# estimated mouse variance), far more than 3.
+#
+# **Why.** Beyond 20 cells per mouse almost nothing is gained: the
 # floor is set by mouse-to-mouse variation.
 #
 # ## The audit, in four sentences
@@ -228,4 +211,4 @@ with exercise():
 # 4. A valid repeat needs both arms on every imaging day and many more mice,
 #    not more cells.
 #
-# **Next:** [E2](E2_rnaseq_end_to_end.ipynb).
+# **Next:** [C2](C2_rnaseq_end_to_end.ipynb).

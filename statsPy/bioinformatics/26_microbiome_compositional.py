@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Applied 26: Microbiome and compositional data
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Applied 27 Spatial omics](27_spatial_omics.ipynb).
 #
+
+# %% [markdown]
 # ## Dataset card
 #
 # | | |
@@ -33,6 +34,8 @@
 # **Why this module is different.** We simulate the absolute truth first, so
 # we can see exactly what sequencing (which only measures shares) hides.
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -48,12 +51,14 @@
 # closure problem met briefly in Applied 21-22 becomes the central issue here,
 # handled with log-ratios and distance-based tests.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -108,6 +113,25 @@ show(fig, "composition")
 # **What you see.** In cases one taxon takes most of the reads, so every other
 # taxon's share shrinks, including the 89 that did not change at all.
 #
+
+# %% [markdown]
+# ### Example 1: Chao1
+#
+# **Goal.** A sample shows 30 taxa, 8 of them seen once and 4 seen twice.
+# Compute Chao1.
+
+# %%
+S_obs, f1, f2 = 30, 8, 4
+print(f"Chao1 = {S_obs + f1 ** 2 / (2 * f2):.0f}")
+
+# %% [markdown]
+# **What you see.** 38.
+#
+# **Why.** Many singletons relative to doubletons signal many taxa not
+# yet seen; Chao1 estimates that unseen part.
+#
+
+# %% [markdown]
 # ## 2. What closure does to an unchanged taxon
 #
 # **What this cell does.** Compares one unchanged taxon between groups on the
@@ -129,6 +153,8 @@ show(fig, "closure")
 # call it "depleted". Relative data cannot say whether taxon 1 bloomed or
 # everything else shrank.
 #
+
+# %% [markdown]
 # ## 3. Log-ratios, zeros, and spurious correlation
 #
 # The centred log-ratio (eq. (26.2)) and additive log-ratio (eq. (26.3)):
@@ -167,6 +193,26 @@ show(fig, "spurious_correlation")
 # a correlation network on relative abundances; use log-ratio based methods
 # (proportionality, SparCC, SPIEC-EASI).
 #
+
+# %% [markdown]
+# ### Example 2: clr by hand
+#
+# **Goal.** A sample has abundances 10, 20, 40. Compute the geometric
+# mean and the clr (eq. (26.2)).
+
+# %%
+x1 = np.array([10.0, 20.0, 40.0])
+g1 = np.exp(np.mean(np.log(x1)))
+print(f"g = {g1:.1f};  clr = {np.round(np.log(x1 / g1), 3)}")
+
+# %% [markdown]
+# **What you see.** $g = 20$; clr $= (-0.693, 0, 0.693)$.
+#
+# **Why.** Multiplying every abundance by the same factor (a different
+# depth) leaves the clr unchanged: that is why it suits relative data.
+#
+
+# %% [markdown]
 # ## 4. Differential abundance against the known truth
 #
 # ANCOM-BC's idea (eq. (26.4)):
@@ -205,6 +251,8 @@ show_table(res)
 # taxa changed; the absolute anchor answers the absolute question directly.
 # State whether your claim is about relative or absolute abundance.
 #
+
+# %% [markdown]
 # ## 5. Alpha diversity depends on depth
 #
 # Within-sample diversity (eq. (26.5)):
@@ -237,6 +285,25 @@ show(fig, "rarefaction")
 # stabilises after a few thousand reads. Compare richness only at a common
 # depth (rarefying is defensible here, not for differential abundance).
 #
+
+# %% [markdown]
+# ### Example 3: Shannon and Simpson
+#
+# **Goal.** Compute Shannon $H$ and Simpson's index for shares
+# $(0.5, 0.25, 0.25)$ (eq. (26.5)).
+
+# %%
+p2 = np.array([0.5, 0.25, 0.25])
+print(f"H = {-np.sum(p2 * np.log(p2)):.3f};  Simpson = {1 - np.sum(p2 ** 2):.3f}")
+
+# %% [markdown]
+# **What you see.** $H = 1.040$; Simpson $= 0.625$.
+#
+# **Why.** Simpson is the chance that two random reads come from
+# different taxa; Shannon weights rare taxa more.
+#
+
+# %% [markdown]
 # ## 6. PERMANOVA and the dispersion trap
 #
 # PERMANOVA (eq. (26.6)) tests group differences on a distance matrix:
@@ -286,67 +353,8 @@ show(fig, "permanova_dispersion")
 # (right). A significant PERMANOVA alone does not mean "the communities
 # differ in composition"; report both tests.
 #
-# # Problems
-#
-# ## Problem 1: clr by hand
-#
-# **Your task.** A sample has abundances 10, 20, 40. Compute the geometric
-# mean and the clr (eq. (26.2)).
-#
-# **What you should see.** $g = 20$; clr $= (-0.693, 0, 0.693)$.
-
-# %%
-with exercise():
-    x1 = np.array([10.0, 20.0, 40.0])
-    g1 = np.exp(np.mean(np.log(x1)))
-    print(f"g = {g1:.1f};  clr = {np.round(np.log(x1 / ___), 3)}")
-## SOLUTION (uncomment to check)
-# x1 = np.array([10.0, 20.0, 40.0])
-# g1 = np.exp(np.mean(np.log(x1)))
-# print(f"g = {g1:.1f};  clr = {np.round(np.log(x1 / g1), 3)}")
 
 # %% [markdown]
-# **Explanation.** Multiplying every abundance by the same factor (a different
-# depth) leaves the clr unchanged: that is why it suits relative data.
-#
-# ## Problem 2: Shannon and Simpson
-#
-# **Your task.** Compute Shannon $H$ and Simpson's index for shares
-# $(0.5, 0.25, 0.25)$ (eq. (26.5)).
-#
-# **What you should see.** $H = 1.040$; Simpson $= 0.625$.
-
-# %%
-with exercise():
-    p2 = np.array([0.5, 0.25, 0.25])
-    print(f"H = {-np.sum(p2 * np.log(p2)):.3f};  Simpson = {1 - np.sum(p2 ** ___):.3f}")
-## SOLUTION (uncomment to check)
-# p2 = np.array([0.5, 0.25, 0.25])
-# print(f"H = {-np.sum(p2 * np.log(p2)):.3f};  Simpson = {1 - np.sum(p2 ** 2):.3f}")
-
-# %% [markdown]
-# **Explanation.** Simpson is the chance that two random reads come from
-# different taxa; Shannon weights rare taxa more.
-#
-# ## Problem 3: Chao1
-#
-# **Your task.** A sample shows 30 taxa, 8 of them seen once and 4 seen twice.
-# Compute Chao1.
-#
-# **What you should see.** 38.
-
-# %%
-with exercise():
-    S_obs, f1, f2 = 30, 8, 4
-    print(f"Chao1 = {S_obs + f1 ** 2 / (2 * ___):.0f}")
-## SOLUTION (uncomment to check)
-# S_obs, f1, f2 = 30, 8, 4
-# print(f"Chao1 = {S_obs + f1 ** 2 / (2 * f2):.0f}")
-
-# %% [markdown]
-# **Explanation.** Many singletons relative to doubletons signal many taxa not
-# yet seen; Chao1 estimates that unseen part.
-#
 # ## What to take away
 #
 # 1. Sequencing measures shares; state whether a claim is relative or absolute.

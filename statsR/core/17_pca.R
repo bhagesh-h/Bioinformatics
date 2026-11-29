@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 18 Distances and clustering](18_distances_and_clustering.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' variation: the first plot of any omics study, and the tool that reveals
 #' [batch effects](../../../glossary.md#batch-effect) (19).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -81,6 +83,37 @@ show_plot("pca_scores", function() {
 #' captures the group difference and PC2 the batch; the PVE values are small
 #' because most of the 300 genes are noise.
 #'
+
+#' ### Example 1: PVE from singular values
+#'
+#' **Goal.** Compute the PVE of PC1 and PC2 from `d` (section 1) and check
+#' against `lam`.
+
+#+ example_1
+dd <- svd(scale(X, scale = FALSE))$d
+pve <- dd^2 / sum(dd^2)
+cat(sprintf("PVE PC1 %.3f, PC2 %.3f;  from lam: %.3f, %.3f\n", pve[1], pve[2], lam[1] / sum(lam), lam[2] / sum(lam)))
+
+#' **What you see.** PVE values identical to those computed from `lam`.
+#'
+#' **Why.** PVE uses squared singular values; the $n - 1$ cancels.
+#'
+
+#' ### Example 2: Loadings tell you what a PC means
+#'
+#' **Goal.** List the 10 genes with the largest absolute PC1 loadings. Which
+#' simulated block do they belong to?
+
+#+ example_2
+top <- order(-abs(pc$rotation[, 1]))[1:10]
+cat("top PC1 genes:", sort(top), "\n")
+
+#' **What you see.** Genes 0-29 (Python) / 1-30 (R): the group block.
+#'
+#' **Why.** Scores show sample structure; loadings say which features
+#' drive it.
+#'
+
 #' ## 2. Centring is mandatory; scaling is a decision
 #'
 #' (eq. (17.4)): [correlation](../../../glossary.md#correlation) PCA = covariance PCA on standardised features. With
@@ -118,6 +151,7 @@ show_plot("scaling", function() {
 #' 1 lets the 30 group genes define PC1. Whether to scale is a decision about
 #' what counts as signal.
 #'
+
 #' ## 3. How many components?
 #'
 #' For pure noise with $p/n \to \gamma$, eigenvalues of the correlation matrix do
@@ -150,6 +184,7 @@ show_plot("parallel_analysis", function() {
 #' the rest are noise. (With $p > n$ the MP edge from a fixed-$\gamma$ theory is a
 #' rough guide; parallel analysis is more reliable in practice.)
 #'
+
 #' ## 4. Which covariate explains each PC?
 #'
 #' (eq. (17.6)):
@@ -175,6 +210,7 @@ show_plot("pc_covariates", function() {
 #' **What you see.** PC1 is group, PC2 is batch, the random covariate explains
 #' nothing. Always report this table for every recorded covariate.
 #'
+
 #' ## 5. Separation in PCA is not evidence
 #'
 #' **What this cell does.** Pure noise (40 samples x 300 genes, no groups): selects
@@ -195,47 +231,7 @@ show_plot("double_dipping", function() {
 #' chosen to separate the labels. Never select features using the labels and then
 #' show "separation" as evidence (double dipping, Topic 18).
 #'
-#' # Problems
-#'
-#' ## Problem 1: PVE from singular values
-#'
-#' **Your task.** Compute the PVE of PC1 and PC2 from `d` (section 1) and check
-#' against `lam`.
-#'
-#' **What you should see.** PVE values identical to those computed from `lam`.
 
-#+ problem1
-exercise({
-  dd <- svd(scale(X, scale = FALSE))$d
-  pve <- dd^2 / sum(.___^2)
-  cat(sprintf("PVE PC1 %.3f, PC2 %.3f;  from lam: %.3f, %.3f\n", pve[1], pve[2], lam[1] / sum(lam), lam[2] / sum(lam)))
-})
-## SOLUTION (uncomment to check)
-# dd <- svd(scale(X, scale = FALSE))$d
-# pve <- dd^2 / sum(dd^2)
-# cat(sprintf("PVE PC1 %.3f, PC2 %.3f;  from lam: %.3f, %.3f\n", pve[1], pve[2], lam[1] / sum(lam), lam[2] / sum(lam)))
-
-#' **Explanation.** PVE uses squared singular values; the $n - 1$ cancels.
-#'
-#' ## Problem 2: Loadings tell you what a PC means
-#'
-#' **Your task.** List the 10 genes with the largest absolute PC1 loadings. Which
-#' simulated block do they belong to?
-#'
-#' **What you should see.** Genes 0-29 (Python) / 1-30 (R): the group block.
-
-#+ problem2
-exercise({
-  top <- order(-abs(pc$rotation[, .___]))[1:10]
-  cat("top PC1 genes:", sort(top), "\n")
-})
-## SOLUTION (uncomment to check)
-# top <- order(-abs(pc$rotation[, 1]))[1:10]
-# cat("top PC1 genes:", sort(top), "\n")
-
-#' **Explanation.** Scores show sample structure; loadings say which features
-#' drive it.
-#'
 #' ## What to take away
 #'
 #' 1. PCA = SVD of the centred data; eigenvalues = $d_j^2/(n-1)$.

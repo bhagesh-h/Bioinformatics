@@ -10,8 +10,9 @@
 #' ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
 #' **Assumes:** `11`, `13`.
 #'
-#' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).
+#' **Next:** [Module 52 Trees, forests, embeddings and NMF](52_trees_embeddings_and_nmf.nb.html).
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -27,11 +28,12 @@
 #' has never seen. Every section below is a different way to fool yourself about
 #' that number, followed by the honest version.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -84,6 +86,7 @@ show_plot("train_vs_test", function() {
 #' and rises again. Reporting training error is the first and simplest way to
 #' overstate performance.
 #'
+
 #' ## 2. Cross-validation, and leak number 1: selecting features on all the data
 #'
 #' K-fold cross-validation (eq. (31.3)) estimates the risk without new data:
@@ -174,6 +177,7 @@ cat(sprintf("mean AUC with leak %.2f, honest %.2f\n", mean(res[, "leak"]), mean(
 #' separate these particular 60 labels by chance; the leak lets the test fold's
 #' labels choose them.
 #'
+
 #' ## 3. Leak number 2: the same donor in training and test
 #'
 #' In single-cell or repeated-measure data the unit of prediction is the
@@ -205,6 +209,7 @@ show_plot("leak_donor", function() strip(list(res3[, "cell"], res3[, "donor"]),
 #' (about 0.5, with only 12 donors so it varies a lot). Split by the unit you will
 #' predict for: donor, patient, batch or study.
 #'
+
 #' ## 4. Leak number 3: tuning and reporting on the same folds
 #'
 #' Choosing a setting (here $k$, the number of features) by CV and reporting the
@@ -240,6 +245,7 @@ show_plot("nested_cv", function() strip(list(res4[, "naive"], res4[, "nested"]),
 #' **What you see.** The best-of-six score sits above 0.5 on pure noise; nested
 #' CV centres on 0.5. The bias grows with the number of settings you try.
 #'
+
 #' ## 5. Ridge, lasso and elastic net
 #'
 #' With many correlated features, [least squares](../../../glossary.md#least-squares) is unstable. Penalised regression
@@ -324,6 +330,7 @@ show_table(freq[, 1:2])
 #' finding. The elastic net keeps the correlated pair together more often. Report
 #' selection frequencies, not a single selected list.
 #'
+
 #' ## 6. Discrimination is not calibration, and neither is usefulness
 #'
 #' Three different questions about a risk model $\hat p$:
@@ -395,83 +402,64 @@ show_plot("calibration_decision", function() {
 #' has the higher net benefit even though the AUCs are equal. Report all three:
 #' discrimination, calibration and net benefit.
 #'
-#' # Problems
+
+#' ### Example 1: AUC by counting pairs
 #'
-#' ## Problem 1: AUC by counting pairs
-#'
-#' **Your task.** Eq. (31.8) says the AUC is the fraction of (case, control)
+#' **Goal.** Eq. (31.8) says the AUC is the fraction of (case, control)
 #' pairs in which the case scores higher. Compute it by comparing every case
 #' score with every control score, and check it against the rank formula in
 #' `auc`.
-#'
-#' **What you should see.** 17 of 20 pairs, AUC = 0.85 both ways.
-#'
-#' **Hint.** R: `outer(s_case, s_ctrl, ">")` builds the 4 x 5 table of comparisons.
 
-#+ problem1
+#+ example_1
 s_case <- c(0.9, 0.8, 0.6, 0.4); s_ctrl <- c(0.7, 0.5, 0.3, 0.2, 0.1)
-exercise({
-  wins <- outer(s_case, .___, ">")
-  cat(sprintf("%d of %d pairs;  AUC = %.2f\n", sum(wins), length(wins), mean(wins)))
-  check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-formula AUC")
-})
-## SOLUTION (uncomment to check)
-# wins <- outer(s_case, s_ctrl, ">")
-# cat(sprintf("%d of %d pairs;  AUC = %.2f\n", sum(wins), length(wins), mean(wins)))
-# check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-formula AUC")
+wins <- outer(s_case, s_ctrl, ">")
+cat(sprintf("%d of %d pairs;  AUC = %.2f\n", sum(wins), length(wins), mean(wins)))
+check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-formula AUC")
 
-#' **Explanation.** The rank formula is the same count done efficiently (it is
+#' **What you see.** 17 of 20 pairs, AUC = 0.85 both ways.
+#'
+#' **Why.** The rank formula is the same count done efficiently (it is
 #' the [Mann-Whitney](../../../glossary.md#mann-whitney-test) $U$ divided by $n_1 n_0$). Ties would count one half.
 #'
-#' ## Problem 2: Net benefit at one threshold
+
+#' ### Example 2: Net benefit at one threshold
 #'
-#' **Your task.** Of $n = 1000$ patients, a model flags those with
+#' **Goal.** Of $n = 1000$ patients, a model flags those with
 #' $\hat p \ge 0.2$; among them 150 are true positives and 250 false positives.
 #' The prevalence is 0.2. Compute the model's net benefit (eq. (31.12)) and that
 #' of "treat all".
+
+#+ example_2
+n_pat <- 1000; TP <- 150; FP <- 250; pt <- 0.2; prev <- 0.2
+odds <- pt / (1 - pt)
+nb_model <- TP / n_pat - FP / n_pat * odds
+nb_all <- prev - (1 - prev) * odds
+cat(sprintf("net benefit: model %.4f, treat all %.3f\n", nb_model, nb_all))
+
+#' **What you see.** Model 0.0875; treat all 0.000.
 #'
-#' **What you should see.** Model 0.0875; treat all 0.000.
-
-#+ problem2
-exercise({
-  n_pat <- 1000; TP <- 150; FP <- 250; pt <- 0.2; prev <- 0.2
-  odds <- pt / (1 - .___)
-  nb_model <- TP / n_pat - FP / n_pat * odds
-  nb_all <- prev - (1 - prev) * odds
-  cat(sprintf("net benefit: model %.4f, treat all %.3f\n", nb_model, nb_all))
-})
-## SOLUTION (uncomment to check)
-# n_pat <- 1000; TP <- 150; FP <- 250; pt <- 0.2; prev <- 0.2
-# odds <- pt / (1 - pt)
-# nb_model <- TP / n_pat - FP / n_pat * odds
-# nb_all <- prev - (1 - prev) * odds
-# cat(sprintf("net benefit: model %.4f, treat all %.3f\n", nb_model, nb_all))
-
-#' **Explanation.** The factor $p_t/(1-p_t)$ is the exchange rate: choosing
+#' **Why.** The factor $p_t/(1-p_t)$ is the exchange rate: choosing
 #' $p_t = 0.2$ says one true positive is worth four false positives. The model
 #' gives the benefit of 87.5 true positives per 1,000 with no false positives.
 #'
-#' ## Problem 3: Events per variable
+
+#' ### Example 3: Events per variable
 #'
-#' **Your task.** A study has 40 cases, 60 controls and 8 candidate predictors.
+#' **Goal.** A study has 40 cases, 60 controls and 8 candidate predictors.
 #' Compute EPV (eq. (31.12a)); then do the same for a transcriptome study with 30
 #' cases, 30 controls and 20,000 genes.
+
+#+ example_3
+epv <- function(cases, controls, predictors) min(cases, controls) / predictors
+cat(sprintf("clinical model EPV = %.1f;  transcriptome EPV = %.4f\n", epv(40, 60, 8), epv(30, 30, 20000)))
+
+#' **What you see.** 5.0 and 0.0015.
 #'
-#' **What you should see.** 5.0 and 0.0015.
-
-#+ problem3
-exercise({
-  epv <- function(cases, controls, predictors) min(cases, controls) / .___
-  cat(sprintf("clinical model EPV = %.1f;  transcriptome EPV = %.4f\n", epv(40, 60, 8), epv(30, 30, 20000)))
-})
-## SOLUTION (uncomment to check)
-# epv <- function(cases, controls, predictors) min(cases, controls) / predictors
-# cat(sprintf("clinical model EPV = %.1f;  transcriptome EPV = %.4f\n", epv(40, 60, 8), epv(30, 30, 20000)))
-
-#' **Explanation.** Even the clinical model is below the crude EPV $\ge 10$
+#' **Why.** Even the clinical model is below the crude EPV $\ge 10$
 #' heuristic; the transcriptome study is four orders of magnitude short, which
 #' is why sections 2 to 4 found so much apparent signal in noise.
 #'
+
 #' ## What to take away
 #'
 #' 1. Training error is not performance; estimate risk on unseen samples.
@@ -481,4 +469,4 @@ exercise({
 #' 4. Lasso-selected feature lists are unstable; report selection frequencies.
 #' 5. Report discrimination, calibration and net benefit, not AUC alone.
 #'
-#' **Next:** [Module 32](32_causal_inference.nb.html).
+#' **Next:** [Module 52](52_trees_embeddings_and_nmf.nb.html).

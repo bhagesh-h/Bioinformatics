@@ -43,7 +43,6 @@ def naive_ttest(values, groups):
     first, second = pd.unique(groups)[:2]
     return stats.ttest_ind(values[groups == first], values[groups == second], equal_var=False).pvalue
 
-
 def unit_level_ttest(values, units, groups):
     """Average the values of each unit, then Welch t-test on the unit means.
 
@@ -88,7 +87,6 @@ def fisher_combination(pvalues):
     statistic = -2 * np.sum(np.log(pvalues))
     return statistic, stats.chi2.sf(statistic, 2 * len(pvalues))
 
-
 def stouffer_combination(pvalues, weights=None):
     """Stouffer's weighted z method (eq. (6.7)): returns (Z, combined p)."""
     pvalues = np.asarray(pvalues, dtype=float)
@@ -122,7 +120,6 @@ def probability_of_superiority(group_1, group_2):
 
 # ---- built in 07_ttests_ranks_permutation, section 4. Exact permutation for paired data ----
 import itertools
-
 
 def sign_flip_test(differences):
     """Exact two-sided sign-flip permutation test for paired differences
@@ -158,7 +155,6 @@ def chi_square_2x2(table):
     statistic = np.sum((table - expected) ** 2 / expected)
     return statistic, stats.chi2.sf(statistic, 1), expected
 
-
 def fisher_exact_2x2(table):
     """Fisher's exact test of a 2 x 2 table [[a, b], [c, d]] (eq. (7.10)).
 
@@ -188,7 +184,6 @@ def bh_adjust(pvalues):
     adjusted[order] = np.minimum(running_min, 1)
     return adjusted
 
-
 def holm_adjust(pvalues):
     """Holm step-down adjusted p-values (eq. (8.4)); controls the FWER."""
     pvalues = np.asarray(pvalues, dtype=float)
@@ -207,7 +202,104 @@ def storey_pi0(pvalues, lam=0.5):
     pvalues = np.asarray(pvalues, dtype=float)
     return min(1.0, np.mean(pvalues > lam) / (1 - lam))
 
-
 def qvalues(pvalues, lam=0.5):
     """Storey q-values: pi0-hat times the BH-adjusted p-values (eq. (8.10))."""
     return np.minimum(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)
+
+
+# ---- built in 47_paired_and_categorical_tests, section 1. Before and after, with ranks: the signed-rank test ----
+def signed_rank_null(n):
+    """Exact null distribution of W+ for n non-zero differences without ties.
+    Returns the probabilities of W+ = 0, 1, ..., n(n+1)/2."""
+    ways = np.array([1.0])                      # one way to make a sum of 0 from no ranks
+    for rank in range(1, n + 1):
+        longer = np.zeros(len(ways) + rank)
+        longer[:len(ways)] += ways              # this rank left out
+        longer[rank:] += ways                   # this rank added to every earlier sum
+        ways = longer
+    return ways / 2 ** n
+
+def signed_rank_test(before, after):
+    """Wilcoxon signed-rank test of paired values (eq. (47.1)).
+    Returns W+, the exact two-sided p (no ties) and the normal-approximation p."""
+    differences = np.asarray(after, dtype=float) - np.asarray(before, dtype=float)
+    differences = differences[differences != 0]
+    n = len(differences)
+    ranks = stats.rankdata(np.abs(differences))
+    w_plus = np.sum(ranks[differences > 0])
+    null = signed_rank_null(n)
+    lower_tail = np.sum(null[:int(w_plus) + 1])
+    upper_tail = np.sum(null[int(np.ceil(w_plus)):])
+    p_exact = min(1.0, 2 * min(lower_tail, upper_tail))
+    z = (w_plus - n * (n + 1) / 4) / np.sqrt(n * (n + 1) * (2 * n + 1) / 24)
+    return {"W+": w_plus, "n": n, "p_exact": p_exact, "p_normal": 2 * stats.norm.sf(abs(z))}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 2. Only the direction: the sign test ----
+def sign_test(successes, n):
+    """Two-sided exact sign test: `successes` of `n` under Binomial(n, 1/2) (eq. (47.2))."""
+    smaller = min(successes, n - successes)
+    return min(1.0, 2 * stats.binom.cdf(smaller, n, 0.5))
+
+
+# ---- built in 47_paired_and_categorical_tests, section 3. Yes/no results on the same people: McNemar's test ----
+def mcnemar_test(table):
+    """McNemar test for a paired 2 x 2 table [[a, b], [c, d]] (eq. (47.3)).
+    Returns the chi-squared statistic, its p-value and the exact p-value."""
+    (a, b), (c, d) = np.asarray(table)
+    statistic = (b - c) ** 2 / (b + c)
+    return {"X2": statistic, "p": stats.chi2.sf(statistic, 1), "p_exact": sign_test(b, b + c)}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 4. Several conditions on the same donors: Friedman's test ----
+def friedman_test(table):
+    """Friedman test (eq. (47.4)). `table` has one row per block (donor) and one
+    column per condition. Returns Q and its chi-squared p-value (no tie correction)."""
+    table = np.asarray(table, dtype=float)
+    n, k = table.shape
+    ranks = np.apply_along_axis(stats.rankdata, 1, table)   # rank within each row
+    rank_sums = ranks.sum(axis=0)
+    q = 12 / (n * k * (k + 1)) * np.sum(rank_sums ** 2) - 3 * n * (k + 1)
+    return q, stats.chi2.sf(q, k - 1)
+
+
+# ---- built in 47_paired_and_categorical_tests, section 5. Which groups differ? Dunn's test after Kruskal-Wallis ----
+def dunn_test(groups):
+    """Dunn's pairwise comparisons after Kruskal-Wallis (eq. (47.5)), no tie correction.
+    `groups` is a dictionary name -> values. Returns a table with Holm-adjusted p."""
+    names = list(groups)
+    sizes = np.array([len(groups[name]) for name in names])
+    ranks = stats.rankdata(np.concatenate([groups[name] for name in names]))
+    n_total = len(ranks)
+    mean_ranks = [np.mean(r) for r in np.split(ranks, np.cumsum(sizes)[:-1])]
+    rows = []
+    for i, j in itertools.combinations(range(len(names)), 2):
+        se = np.sqrt(n_total * (n_total + 1) / 12 * (1 / sizes[i] + 1 / sizes[j]))
+        z = (mean_ranks[i] - mean_ranks[j]) / se
+        rows.append({"pair": f"{names[i]} vs {names[j]}", "z": z, "p": 2 * stats.norm.sf(abs(z))})
+    table = pd.DataFrame(rows)
+    table["p_holm"] = holm_adjust(table["p"])
+    return table
+
+
+# ---- built in 47_paired_and_categorical_tests, section 6. Tables bigger than 2 x 2 ----
+def chi_square_table(table):
+    """Chi-squared test of independence for an r x c table (eq. (47.6)).
+    Returns X^2, the degrees of freedom, the p-value and the expected counts."""
+    table = np.asarray(table, dtype=float)
+    expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / table.sum()
+    statistic = np.sum((table - expected) ** 2 / expected)
+    df = (table.shape[0] - 1) * (table.shape[1] - 1)
+    return {"X2": statistic, "df": df, "p": stats.chi2.sf(statistic, df), "expected": expected}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 7. Ordered columns: the trend test ----
+def trend_test(cases, totals, scores):
+    """Cochran-Armitage test for a trend in proportions across ordered columns
+    (eq. (47.7)). Returns Z and its two-sided p-value."""
+    cases, totals, scores = (np.asarray(v, dtype=float) for v in (cases, totals, scores))
+    p_bar = cases.sum() / totals.sum()
+    numerator = np.sum(scores * (cases - totals * p_bar))
+    variance = p_bar * (1 - p_bar) * (np.sum(totals * scores ** 2) - np.sum(totals * scores) ** 2 / totals.sum())
+    z = numerator / np.sqrt(variance)
+    return z, 2 * stats.norm.sf(abs(z))

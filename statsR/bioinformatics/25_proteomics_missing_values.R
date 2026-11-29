@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 26 Microbiome](26_microbiome_compositional.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -26,6 +27,7 @@
 #' if it dropped out for technical reasons unrelated to abundance, it is MAR.
 #' The two need different treatment.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -41,11 +43,12 @@
 #' on abundance (the censoring of Module 15) and batch structure by plex
 #' (Module 19) on top of the linear-model testing of Applied 20.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -90,6 +93,7 @@ show_plot("raw_intensities", function() {
 #' **What you see.** Sample medians wander (loading) and drift down with run
 #' order. About one value in five is missing.
 #'
+
 #' ## 2. Diagnose the missingness mechanism
 #'
 #' **What this cell does.** Plots each protein's missing rate against its mean
@@ -113,6 +117,7 @@ show_plot("missingness", function() {
 #' observed distribution lacks the left tail of the full one: the signature of
 #' left-censoring. Mean-imputation would pretend those values were average.
 #'
+
 #' ## 3. Median normalisation
 #'
 #' Eq. (25.2):
@@ -140,6 +145,21 @@ show_plot("normalisation", function() {
 #' **What you see.** Before, the medians fall with run order and jump between
 #' samples; after, they are flat.
 #'
+
+#' ### Example 1: Median normalisation by hand
+#'
+#' **Goal.** Three samples have medians 22.0, 22.6 and 21.7. Using
+#' eq. (25.2), how much is each shifted?
+
+#+ example_1
+meds <- c(22.0, 22.6, 21.7)
+cat("shifts:", round(median(meds) - meds, 2), "\n")
+
+#' **What you see.** 0.0, $-0.6$, $+0.3$.
+#'
+#' **Why.** Each sample moves to the common median; the scale is kept.
+#'
+
 #' ## 4. From peptides to proteins: median polish, not sums
 #'
 #' Eq. (25.3) models peptide $p$ of protein $i$ in sample $j$ as
@@ -170,6 +190,7 @@ show_plot("summarisation", function() {
 #' $-1$, 0 and $+1$. Summing is noisier, with [outliers](../../../glossary.md#outlier) where a dominant
 #' peptide went missing in some samples.
 #'
+
 #' ## 5. Imputation, then a moderated test with the plex as a block
 #'
 #' The test model (eq. (25.4)) is
@@ -237,6 +258,41 @@ show_table(res)
 #' more the result depends on the imputation model. Report the number of
 #' imputed values behind every significant protein.
 #'
+
+#' ### Example 2: The down-shift assumption
+#'
+#' **Goal.** A sample's observed values have mean 23 and SD 2. What
+#' distribution does the Perseus-style imputation draw from?
+
+#+ example_2
+m2 <- 23; s2_ <- 2
+cat(sprintf("impute from N(%.1f, %.1f^2)\n", m2 - 1.8 * s2_, 0.3 * s2_))
+
+#' **What you see.** Mean 19.4, SD 0.6.
+#'
+#' **Why.** 1.8 and 0.3 are conventions, not estimates: how far below
+#' the limit the missing values sit cannot be learned from the observed data.
+#' Check whether conclusions change when you vary them (Module 34).
+#'
+
+#' ### Example 3: A protein seen in 3 of 18 samples
+#'
+#' **Goal.** A protein is quantified in 3 of 9 control samples and 0 of 9
+#' treated. Does it pass the rule "quantified in at least 70% of samples of at
+#' least one condition"?
+
+#+ example_3
+seen <- c(control = 3, treated = 0); per_cond <- 9
+best <- max(seen) / per_cond
+cat(sprintf("best condition: %.0f%%;  passes: %s\n", 100 * best, best >= 0.7))
+
+#' **What you see.** Best condition 33%: it fails.
+#'
+#' **Why.** A "significant" protein resting on three measurements is a
+#' QC finding, not a biological one. Fix the evidence rule before testing and
+#' report how many proteins it removed.
+#'
+
 #' ## 6. Treat the detection limit as censoring
 #'
 #' Instead of inventing values, a censored model (eq. (15.8)) uses what is
@@ -269,69 +325,7 @@ show_plot("censoring", function() {
 #' censored likelihood centres on the truth (with more spread, because less is
 #' known).
 #'
-#' # Problems
-#'
-#' ## Problem 1: Median normalisation by hand
-#'
-#' **Your task.** Three samples have medians 22.0, 22.6 and 21.7. Using
-#' eq. (25.2), how much is each shifted?
-#'
-#' **What you should see.** 0.0, $-0.6$, $+0.3$.
 
-#+ problem1
-exercise({
-  meds <- c(22.0, 22.6, 21.7)
-  cat("shifts:", round(median(meds) - .___, 2), "\n")
-})
-## SOLUTION (uncomment to check)
-# meds <- c(22.0, 22.6, 21.7)
-# cat("shifts:", round(median(meds) - meds, 2), "\n")
-
-#' **Explanation.** Each sample moves to the common median; the scale is kept.
-#'
-#' ## Problem 2: The down-shift assumption
-#'
-#' **Your task.** A sample's observed values have mean 23 and SD 2. What
-#' distribution does the Perseus-style imputation draw from?
-#'
-#' **What you should see.** Mean 19.4, SD 0.6.
-
-#+ problem2
-exercise({
-  m2 <- 23; s2_ <- 2
-  cat(sprintf("impute from N(%.1f, %.1f^2)\n", m2 - 1.8 * .___, 0.3 * s2_))
-})
-## SOLUTION (uncomment to check)
-# m2 <- 23; s2_ <- 2
-# cat(sprintf("impute from N(%.1f, %.1f^2)\n", m2 - 1.8 * s2_, 0.3 * s2_))
-
-#' **Explanation.** 1.8 and 0.3 are conventions, not estimates: how far below
-#' the limit the missing values sit cannot be learned from the observed data.
-#' Check whether conclusions change when you vary them (Module 34).
-#'
-#' ## Problem 3: A protein seen in 3 of 18 samples
-#'
-#' **Your task.** A protein is quantified in 3 of 9 control samples and 0 of 9
-#' treated. Does it pass the rule "quantified in at least 70% of samples of at
-#' least one condition"?
-#'
-#' **What you should see.** Best condition 33%: it fails.
-
-#+ problem3
-exercise({
-  seen <- c(control = 3, treated = 0); per_cond <- 9
-  best <- max(seen) / .___
-  cat(sprintf("best condition: %.0f%%;  passes: %s\n", 100 * best, best >= 0.7))
-})
-## SOLUTION (uncomment to check)
-# seen <- c(control = 3, treated = 0); per_cond <- 9
-# best <- max(seen) / per_cond
-# cat(sprintf("best condition: %.0f%%;  passes: %s\n", 100 * best, best >= 0.7))
-
-#' **Explanation.** A "significant" protein resting on three measurements is a
-#' QC finding, not a biological one. Fix the evidence rule before testing and
-#' report how many proteins it removed.
-#'
 #' ## What to take away
 #'
 #' 1. Log-transform, normalise, then summarise with a robust method, checking

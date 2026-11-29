@@ -293,3 +293,118 @@ generalized_linear_model <- function(X, y, names = colnames(X), family = "poisso
   }
   model
 }
+
+
+# ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
+# Maximised log-likelihood of a linear model with normal errors.
+gaussian_loglik <- function(rss, n) -n / 2 * (log(2 * pi * rss / n) + 1)
+
+# AIC, small-sample AICc and BIC (eqs. (48.1)-(48.2)); lower is better.
+information_criteria <- function(loglik, n_parameters, n) {
+  k <- n_parameters
+  aic <- -2 * loglik + 2 * k
+  c(AIC = aic, AICc = aic + 2 * k * (k + 1) / (n - k - 1), BIC = -2 * loglik + k * log(n))
+}
+
+# Relative support for each model in a set (eq. (48.3)).
+akaike_weights <- function(aic) {
+  weights <- exp(-(aic - min(aic)) / 2)
+  weights / sum(weights)
+}
+
+# Mean squared prediction error of a least-squares fit, estimated by
+# n_folds-fold cross-validation (Module 31).
+cross_validated_error <- function(X, y, n_folds) {
+  folds <- split(sample(seq_along(y)), rep(seq_len(n_folds), length.out = length(y)))
+  errors <- vapply(folds, function(held_out) {
+    coef <- qr.solve(X[-held_out, , drop = FALSE], y[-held_out])
+    mean((y[held_out] - X[held_out, , drop = FALSE] %*% coef)^2)
+  }, numeric(1))
+  mean(errors)
+}
+
+
+# ---- built in 48_model_selection_and_ordinal, section 4. Ordered outcomes: the proportional-odds model ----
+# Matrix of second derivatives of `f` at `point`, by central differences.
+numerical_hessian <- function(f, point, step = 1e-4) {
+  k <- length(point)
+  hessian <- matrix(0, k, k)
+  for (i in seq_len(k)) {
+    for (j in seq_len(k)) {
+      shift_i <- replace(numeric(k), i, step)
+      shift_j <- replace(numeric(k), j, step)
+      hessian[i, j] <- (f(point + shift_i + shift_j) - f(point + shift_i - shift_j) -
+                          f(point - shift_i + shift_j) + f(point - shift_i - shift_j)) / (4 * step^2)
+    }
+  }
+  hessian
+}
+
+# Proportional-odds (ordinal logistic) model, eq. (48.4), by maximum likelihood.
+#   X         n x p matrix of predictors, without an intercept column
+#   y         the outcome coded 0, 1, ..., n_levels - 1
+# Returns a list: thresholds, beta, se (of beta), loglik and
+# probabilities(X_new), the probability of each level for new rows.
+proportional_odds <- function(X, y, n_levels) {
+  X <- as.matrix(X)
+  n_cuts <- n_levels - 1
+  level_probabilities <- function(thresholds, beta, X_rows) {
+    eta <- as.vector(X_rows %*% beta)
+    cumulative <- stats::plogis(outer(-eta, thresholds, "+"))          # P(Y <= j)
+    t(apply(cbind(0, cumulative, 1), 1, diff))
+  }
+  negative_loglik <- function(thresholds, beta) {
+    probabilities <- level_probabilities(thresholds, beta, X)[cbind(seq_along(y), y + 1)]
+    -sum(log(pmax(probabilities, 1e-300)))
+  }
+  unpack <- function(free) {                    # first threshold, then log gaps, then beta
+    list(thresholds = cumsum(c(free[1], exp(free[seq_len(n_cuts - 1) + 1]))), beta = free[-seq_len(n_cuts)])
+  }
+  shares <- cumsum(tabulate(y + 1, n_levels))[seq_len(n_cuts)] / length(y)
+  start_thresholds <- stats::qlogis(shares)
+  start <- c(start_thresholds[1], log(diff(start_thresholds)), numeric(ncol(X)))
+  fit <- stats::optim(start, function(free) do.call(negative_loglik, unpack(free)), method = "BFGS",
+                      control = list(reltol = 1e-12, maxit = 1000))
+  best <- unpack(fit$par)
+  natural <- c(best$thresholds, best$beta)
+  hessian <- numerical_hessian(function(v) negative_loglik(v[seq_len(n_cuts)], v[-seq_len(n_cuts)]), natural)
+  se <- sqrt(diag(solve(hessian)))
+  list(thresholds = best$thresholds, beta = best$beta, se = se[-seq_len(n_cuts)], loglik = -fit$value,
+       probabilities = function(X_new) level_probabilities(best$thresholds, best$beta, as.matrix(X_new)))
+}
+
+
+# ---- built in 49_dose_response_and_qpcr, section 1. The dose-response curve ----
+# The 4PL (Hill) dose-response curve, eq. (49.1).
+four_parameter_logistic <- function(dose, bottom, top, log10_ec50, hill) {
+  bottom + (top - bottom) / (1 + (dose / 10^log10_ec50)^hill)
+}
+
+# Least-squares fit of y = curve(x, parameters...) by Gauss-Newton steps
+# (eq. (49.2)), halving any step that makes the fit worse. Returns the
+# parameters, their standard errors, the residual SD and the path.
+gauss_newton <- function(curve, x, y, start, max_steps = 100) {
+  parameters <- start
+  path <- rbind(start)
+  fitted <- function(p) do.call(curve, c(list(x), as.list(p)))
+  rss <- sum((y - fitted(parameters))^2)
+  for (step in seq_len(max_steps)) {
+    residuals <- y - fitted(parameters)
+    jacobian <- sapply(seq_along(parameters), function(j) {
+      nudge <- replace(numeric(length(parameters)), j, 1e-6)       # slope of the curve in parameter j
+      (fitted(parameters + nudge) - fitted(parameters - nudge)) / 2e-6
+    })
+    move <- solve(t(jacobian) %*% jacobian, t(jacobian) %*% residuals)[, 1]
+    size <- 1
+    while (sum((y - fitted(parameters + size * move))^2) > rss && size > 1e-4) size <- size / 2
+    parameters <- parameters + size * move
+    path <- rbind(path, parameters)
+    new_rss <- sum((y - fitted(parameters))^2)
+    done <- abs(rss - new_rss) < 1e-12 * (1 + rss)
+    rss <- new_rss
+    if (done) break
+  }
+  sigma <- sqrt(rss / (length(y) - length(parameters)))
+  list(parameters = parameters, se = sigma * sqrt(diag(solve(t(jacobian) %*% jacobian))),
+       sigma = sigma, path = unname(path))
+}

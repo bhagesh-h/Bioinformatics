@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 08: Multiple testing and selective inference
 #
@@ -63,7 +62,6 @@ import matplotlib.pyplot as plt                        # matplotlib: figures
 from scipy import stats                                # scipy.stats: distributions and tests
 from statsmodels.stats.multitest import multipletests  # statsmodels: reference multiple testing
 import course                                          # course helpers: course.show(), course.check()
-from course import ___, exercise                       # the blank and the problem wrapper
 from biostat import plots                              # course library
 
 course.setup("08_multiple_testing")
@@ -162,7 +160,6 @@ def bh_adjust(pvalues):
     adjusted[order] = np.minimum(running_min, 1)
     return adjusted
 
-
 def holm_adjust(pvalues):
     """Holm step-down adjusted p-values (eq. (8.4)); controls the FWER."""
     pvalues = np.asarray(pvalues, dtype=float)
@@ -234,6 +231,22 @@ course.show(fig, "bh")
 # [power](../../../glossary.md#power), because they guard against *any*
 # error. BH: the false share stays below 5% while keeping far more power. BY
 # is safer and weaker. For discovery screens, control the FDR.
+
+# %% [markdown]
+# ### Example 1: Bonferroni by hand
+#
+# **Goal.** Count the genes with $p \le 0.05/G$, and check against
+# statsmodels' Bonferroni rejections.
+
+# %%
+n_bonferroni = np.sum(p <= 0.05 / G)
+print(f"by hand: {n_bonferroni};  statsmodels: {np.sum(multipletests(p, 0.05, method='bonferroni')[0])}")
+
+# %% [markdown]
+# **What you see.** The same count by hand and from statsmodels.
+#
+# **Why.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
+# which four samples per group can rarely reach.
 
 # %% [markdown]
 # ## 3. The volcano plot
@@ -341,7 +354,6 @@ def storey_pi0(pvalues, lam=0.5):
     """Storey's estimate of the fraction of true nulls (eq. (8.9))."""
     pvalues = np.asarray(pvalues, dtype=float)
     return min(1.0, np.mean(pvalues > lam) / (1 - lam))
-
 
 def qvalues(pvalues, lam=0.5):
     """Storey q-values: pi0-hat times the BH-adjusted p-values (eq. (8.10))."""
@@ -468,54 +480,27 @@ course.show(fig, "filtering")
 # [Module 09](09_power_and_sample_size.ipynb) asks the question that comes
 # before all of this: how many samples does a study need to find anything?
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: Bonferroni by hand
-#
-# **Your task.** Count the genes with $p \le 0.05/G$, and check against
-# statsmodels' Bonferroni rejections.
-#
-# **What you should see.** The same count by hand and from statsmodels.
-
-# %%
-with exercise():
-    n_bonferroni = np.sum(p <= 0.05 / ___)
-    print(f"by hand: {n_bonferroni};  statsmodels: {np.sum(multipletests(p, 0.05, method='bonferroni')[0])}")
-## SOLUTION (uncomment to check)
-# n_bonferroni = np.sum(p <= 0.05 / G)
-# print(f"by hand: {n_bonferroni};  statsmodels: {np.sum(multipletests(p, 0.05, method='bonferroni')[0])}")
-
-# %% [markdown]
-# **Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
-# which four samples per group can rarely reach.
-
-# %% [markdown]
-# ## Problem 2: How big is the family?
+# ### Example 2: How big is the family?
 #
 # A study tests 20,000 genes in 8 cell types for 3
 # [contrasts](../../../glossary.md#contrast).
 #
-# **Your task.** Compute the number of hypotheses, the Bonferroni threshold,
+# **Goal.** Compute the number of hypotheses, the Bonferroni threshold,
 # and the BY penalty $H_G$ for that many tests.
-#
-# **What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
-# $H_G \approx 13.6$.
 
 # %%
-with exercise():
-    family_size = 20_000 * 8 * ___
-    harmonic = np.sum(1 / np.arange(1, family_size + 1))
-    print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2e};  "
-          f"H_G = {harmonic:.2f} (ln G + 0.5772 = {np.log(family_size) + 0.5772:.2f})")
-## SOLUTION (uncomment to check)
-# family_size = 20_000 * 8 * 3
-# harmonic = np.sum(1 / np.arange(1, family_size + 1))
-# print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2e};  "
-#       f"H_G = {harmonic:.2f} (ln G + 0.5772 = {np.log(family_size) + 0.5772:.2f})")
+family_size = 20_000 * 8 * 3
+harmonic = np.sum(1 / np.arange(1, family_size + 1))
+print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2e};  "
+      f"H_G = {harmonic:.2f} (ln G + 0.5772 = {np.log(family_size) + 0.5772:.2f})")
 
 # %% [markdown]
-# **Explanation.** Defining the family is a scientific choice: adjusting
+# **What you see.** 480,000 tests, a threshold of about $10^{-7}$ and
+# $H_G \approx 13.6$.
+#
+# **Why.** Defining the family is a scientific choice: adjusting
 # within each cell type answers a different question from adjusting
 # globally. State which you did.
 

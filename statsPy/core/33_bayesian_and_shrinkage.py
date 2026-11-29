@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 33: Bayesian reasoning and hierarchical shrinkage
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 34 Diagnostics and reproducibility](34_diagnostics_and_reproducibility.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -37,12 +38,14 @@
 # the genes themselves, and pulling noisy estimates towards it (shrinkage) is
 # provably better.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -100,6 +103,26 @@ show(fig, "prior_posterior")
 # direct probability statement: "given the data and prior, $\theta$ is in this
 # range with probability 0.95".
 #
+
+# %% [markdown]
+# ### Example 1: A conjugate update
+#
+# **Goal.** Prior Beta(2, 2); 7 methylated reads out of 10. Write the
+# posterior parameters from eq. (33.2) and its mean $a'/(a'+b')$.
+
+# %%
+a0, b0, y1, n1 = 2, 2, 7, 10
+a_post, b_post = a0 + y1, b0 + n1 - y1
+check(a_post / (a_post + b_post), 9 / 14, what="posterior mean")
+
+# %% [markdown]
+# **What you see.** Beta(9, 5), mean 0.643.
+#
+# **Why.** The posterior mean 0.643 lies between the prior mean 0.5
+# and the data 0.7, closer to the data because 10 reads outweigh 4 pseudo-reads.
+#
+
+# %% [markdown]
 # ## 2. Normal-normal: the shrinkage weight
 #
 # With $y\mid\theta\sim\mathcal N(\theta,\sigma^2)$ and prior
@@ -127,6 +150,27 @@ show(fig, "shrinkage_weight")
 # **What you see.** Precise data ($\sigma^2 \ll \tau^2$) keep their value; noisy
 # data are pulled almost all the way to the prior mean.
 #
+
+# %% [markdown]
+# ### Example 2: The shrinkage weight
+#
+# **Goal.** A gene's [log fold change](../../../glossary.md#fold-change-and-log-fold-change) is $y = 2$ with noise variance
+# $\sigma^2 = 0.25$; the prior across genes is $\mathcal N(0, 1)$. Compute
+# $\lambda$ and the posterior mean (eq. (33.3)).
+
+# %%
+y2, s2_2, mu0, tau2 = 2.0, 0.25, 0.0, 1.0
+lam2 = tau2 / (tau2 + s2_2)
+check(lam2 * y2 + (1 - lam2) * mu0, 1.6, what="posterior mean")
+
+# %% [markdown]
+# **What you see.** $\lambda = 0.8$, posterior mean 1.6.
+#
+# **Why.** The estimate keeps 80% of its distance from the prior mean;
+# with $\sigma^2 = 4$ it would keep only 20%.
+#
+
+# %% [markdown]
 # ## 3. James-Stein: shrinkage beats the raw estimates
 #
 # For $G \ge 3$ means observed once each with noise $\sigma^2$, the James-Stein
@@ -168,6 +212,8 @@ show(fig, "james_stein")
 # extremes; shrinking pulls them back. Right: the total error drops from about
 # 50 to about 25. Individual genes can get worse, but the ensemble improves.
 #
+
+# %% [markdown]
 # ## 4. Empirical Bayes in practice: moderated variances
 #
 # With 3 replicates per group each gene's variance $s_g^2$ has only $d_g = 4$
@@ -214,6 +260,8 @@ show(fig, "moderated_t")
 # more truly changed genes (red) appear among the top-ranked genes with the
 # moderated $t$, the reason limma and DESeq2 shrink.
 #
+
+# %% [markdown]
 # ## 5. Posterior predictive check
 #
 # Simulate replicated data $\mathbf y^{\text{rep}}$ from the fitted model and
@@ -246,6 +294,8 @@ show(fig, "ppc_zeros")
 # ($p_{\text{post}} \approx 0$): it needs a [zero-inflation](../../../glossary.md#zero-inflation) or mixture component
 # (Topic 42). The check tells you *which* feature of the data the model misses.
 #
+
+# %% [markdown]
 # ## 6. MCMC: sampling a posterior, and checking it converged
 #
 # When there is no formula for the posterior we draw samples from it. The
@@ -297,6 +347,29 @@ show(fig, "mcmc_traces")
 # $\hat R \approx 1$. Always report $\hat R$, effective sample size and trace
 # plots.
 #
+
+# %% [markdown]
+# ### Example 3: R-hat by hand
+#
+# **Goal.** For the well-mixed chains of section 6, compute $W$, $B$ and
+# $\hat R$ from eq. (33.7a) and compare with `rhat`.
+
+# %%
+ch = runs[0.8]; m, nd_ = ch.shape
+W = ch.var(axis=1, ddof=1).mean()
+B = nd_ / (m - 1) * np.sum((ch.mean(axis=1) - ch.mean()) ** 2)
+R = np.sqrt(((nd_ - 1) / nd_ * W + B / nd_) / W)
+check(R, rhat(ch), what="R-hat")
+
+# %% [markdown]
+# **What you see.** A value close to 1, identical to the function.
+#
+# **Why.** When the chains agree, $B/n$ is small compared with $W$ and
+# $\hat R \to 1$. Modern software reports a rank-normalised split-$\hat R$,
+# which also catches chains that drift within themselves.
+#
+
+# %% [markdown]
 # ## 7. Bayes factors depend on the prior
 #
 # The Bayes factor (eq. (33.7)) is $\mathrm{BF}_{10} = p(y\mid H_1)/p(y\mid H_0)$,
@@ -326,77 +399,8 @@ show(fig, "lindley")
 # favouring $H_0$, for the same data (Lindley's paradox). Report the
 # sensitivity of any Bayes factor to the prior scale.
 #
-# # Problems
-#
-# ## Problem 1: A conjugate update
-#
-# **Your task.** Prior Beta(2, 2); 7 methylated reads out of 10. Write the
-# posterior parameters from eq. (33.2) and its mean $a'/(a'+b')$.
-#
-# **What you should see.** Beta(9, 5), mean 0.643.
-
-# %%
-with exercise():
-    a0, b0, y1, n1 = 2, 2, 7, 10
-    a_post, b_post = a0 + y1, b0 + ___ - y1
-    check(a_post / (a_post + b_post), 9 / 14, what="posterior mean")
-## SOLUTION (uncomment to check)
-# a0, b0, y1, n1 = 2, 2, 7, 10
-# a_post, b_post = a0 + y1, b0 + n1 - y1
-# check(a_post / (a_post + b_post), 9 / 14, what="posterior mean")
 
 # %% [markdown]
-# **Explanation.** The posterior mean 0.643 lies between the prior mean 0.5
-# and the data 0.7, closer to the data because 10 reads outweigh 4 pseudo-reads.
-#
-# ## Problem 2: The shrinkage weight
-#
-# **Your task.** A gene's [log fold change](../../../glossary.md#fold-change-and-log-fold-change) is $y = 2$ with noise variance
-# $\sigma^2 = 0.25$; the prior across genes is $\mathcal N(0, 1)$. Compute
-# $\lambda$ and the posterior mean (eq. (33.3)).
-#
-# **What you should see.** $\lambda = 0.8$, posterior mean 1.6.
-
-# %%
-with exercise():
-    y2, s2_2, mu0, tau2 = 2.0, 0.25, 0.0, 1.0
-    lam2 = tau2 / (tau2 + ___)
-    check(lam2 * y2 + (1 - lam2) * mu0, 1.6, what="posterior mean")
-## SOLUTION (uncomment to check)
-# y2, s2_2, mu0, tau2 = 2.0, 0.25, 0.0, 1.0
-# lam2 = tau2 / (tau2 + s2_2)
-# check(lam2 * y2 + (1 - lam2) * mu0, 1.6, what="posterior mean")
-
-# %% [markdown]
-# **Explanation.** The estimate keeps 80% of its distance from the prior mean;
-# with $\sigma^2 = 4$ it would keep only 20%.
-#
-# ## Problem 3: R-hat by hand
-#
-# **Your task.** For the well-mixed chains of section 6, compute $W$, $B$ and
-# $\hat R$ from eq. (33.7a) and compare with `rhat`.
-#
-# **What you should see.** A value close to 1, identical to the function.
-
-# %%
-with exercise():
-    ch = runs[0.8]; m, nd_ = ch.shape
-    W = ch.var(axis=1, ddof=1).mean()
-    B = nd_ / (m - 1) * np.sum((ch.mean(axis=1) - ch.mean()) ** 2)
-    R = np.sqrt(((nd_ - 1) / nd_ * W + B / ___) / W)
-    check(R, rhat(ch), what="R-hat")
-## SOLUTION (uncomment to check)
-# ch = runs[0.8]; m, nd_ = ch.shape
-# W = ch.var(axis=1, ddof=1).mean()
-# B = nd_ / (m - 1) * np.sum((ch.mean(axis=1) - ch.mean()) ** 2)
-# R = np.sqrt(((nd_ - 1) / nd_ * W + B / nd_) / W)
-# check(R, rhat(ch), what="R-hat")
-
-# %% [markdown]
-# **Explanation.** When the chains agree, $B/n$ is small compared with $W$ and
-# $\hat R \to 1$. Modern software reports a rank-normalised split-$\hat R$,
-# which also catches chains that drift within themselves.
-#
 # ## What to take away
 #
 # 1. Posterior $\propto$ likelihood x prior; conjugate cases show the prior as

@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 01: Statistical thinking: units, estimands, and pseudoreplication
 #
@@ -65,7 +64,6 @@ import pandas as pd                 # pandas: tables
 import matplotlib.pyplot as plt     # matplotlib: figures
 from scipy import stats             # scipy.stats: distributions and tests
 import course                       # course helpers: course.show(), course.check()
-from course import ___, exercise    # the blank and the problem wrapper
 from biostat import plots, simulate # course library
 
 course.setup("01_study_design_and_estimands")
@@ -99,7 +97,6 @@ rng = np.random.default_rng(101)
 # Saved in the course library as biostat/plots.py
 UNIT_COLOURS = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
                 "#e6ab02", "#a6761d", "#666666", "#1f78b4", "#b15928"]
-
 
 def superplot(ax, values, units, groups=None, rng=None, point_size=6, title="", ylabel="value"):
     """SuperPlot (Lord et al. 2020): every measurement as a small dot coloured
@@ -168,7 +165,6 @@ def variance_of_grand_mean(n_units, per_unit, sigma_between, sigma_within):
     """Eq. (1.5): variance of the mean of n_units x per_unit clustered values."""
     return sigma_between ** 2 / n_units + sigma_within ** 2 / (n_units * per_unit)
 
-
 def naive_variance_of_mean(n_units, per_unit, sigma_between, sigma_within):
     """What you get by pretending all n_units x per_unit values are independent."""
     return (sigma_between ** 2 + sigma_within ** 2) / (n_units * per_unit)
@@ -187,7 +183,6 @@ def simulated_variance(n_units, per_unit, rng, sigma_between=1.0, sigma_within=1
     noise = rng.normal(0, sigma_within, (n_experiments, n_units, per_unit))
     grand_means = np.mean(donor_effects + noise, axis=(1, 2))
     return np.var(grand_means, ddof=1)
-
 
 rows = []
 for n, m in [(3, 1), (3, 10), (3, 100), (3, 1000), (30, 1), (30, 100)]:
@@ -241,11 +236,9 @@ def intraclass_correlation(sigma_between, sigma_within):
     """Eq. (1.7): the share of the variance that lies between units."""
     return sigma_between ** 2 / (sigma_between ** 2 + sigma_within ** 2)
 
-
 def design_effect(per_unit, rho):
     """Eq. (1.8): how much clustering inflates the variance of a mean."""
     return 1 + (per_unit - 1) * rho
-
 
 def effective_sample_size(n_units, per_unit, rho):
     """Eq. (1.9): how many independent values n_units x per_unit measurements are worth."""
@@ -304,7 +297,6 @@ def naive_ttest(values, groups):
     first, second = pd.unique(groups)[:2]
     return stats.ttest_ind(values[groups == first], values[groups == second], equal_var=False).pvalue
 
-
 def unit_level_ttest(values, units, groups):
     """Average the values of each unit, then Welch t-test on the unit means.
 
@@ -336,7 +328,6 @@ def false_positive_rates(sigma_between, sigma_within, per_unit, rng, units_per_g
         unit_hits += unit_level_ttest(values, unit, group) < 0.05
     return naive_hits / n_studies, unit_hits / n_studies
 
-
 rows = []
 for sigma_between, per_unit in [(0.5, 200), (1.0, 200), (1.0, 1000)]:
     naive_rate, unit_rate = false_positive_rates(sigma_between, 1.0, per_unit, rng)
@@ -364,6 +355,32 @@ course.show(fig, "false_positives")
 # rejects in most null studies: it is not "slightly liberal", it is broken.
 # This is the mechanism behind the false discoveries of naive single-cell
 # differential expression (Topic 21).
+
+# %% [markdown]
+# ### Example 1: How many cells, how many donors?
+#
+# Section 2 showed the variance floor. Suppose you can afford 1,200 cells in
+# total.
+#
+# **Goal.** For the designs 3 x 400, 6 x 200, 12 x 100 and 24 x 50
+# (donors x cells), compute eq. (1.5) with $\sigma_b = \sigma_e = 1$ using
+# `variance_of_grand_mean`, and the SE.
+
+# %%
+rows = []
+for n, m in [(3, 400), (6, 200), (12, 100), (24, 50)]:
+    variance = variance_of_grand_mean(n, m, 1, 1)
+    rows.append({"donors": n, "cells per donor": m, "Var of mean": variance,
+                 "SE": np.sqrt(variance)})
+course.show_table(pd.DataFrame(rows))
+
+# %% [markdown]
+# **What you see.** The same 1,200 cells give an SE of 0.58 with 3
+# donors and 0.21 with 24.
+#
+# **Why.** The between-donor term dominates, so spreading the same
+# cells across more donors is almost always better (Topic 9, eq. (9.7), and
+# Topic 44).
 
 # %% [markdown]
 # ## 5. Estimands and randomisation
@@ -398,11 +415,9 @@ def potential_outcomes(n, effect, rng):
     y0 = 10 + 3 * severity + rng.normal(0, 1, n)
     return pd.DataFrame({"severity": severity, "y0": y0, "y1": y0 + effect})
 
-
 def observed_outcome(patients, treated):
     """Eq. (1.1): we see y1 for the treated and y0 for the others."""
     return np.where(treated == 1, patients["y1"], patients["y0"])
-
 
 patients = potential_outcomes(20_000, effect=2.0, rng=rng)
 patients["A_random"] = rng.binomial(1, 0.5, len(patients))
@@ -421,7 +436,6 @@ course.show_table(patients.head())
 # %%
 def difference_in_means(outcome, treated):
     return np.mean(outcome[treated == 1]) - np.mean(outcome[treated == 0])
-
 
 predictors = np.column_stack([np.ones(len(patients)), patients["A_observed"], patients["severity"]])
 adjusted_effect = np.linalg.lstsq(predictors, patients["Y_observed"], rcond=None)[0][1]
@@ -498,44 +512,9 @@ course.show(fig, "design_matrices")
 # the data it produces: what kind of numbers they are, and what that means for
 # the analysis.
 #
-# # Problems
 
 # %% [markdown]
-# ## Problem 1: How many cells, how many donors?
-#
-# Section 2 showed the variance floor. Suppose you can afford 1,200 cells in
-# total.
-#
-# **Your task.** For the designs 3 x 400, 6 x 200, 12 x 100 and 24 x 50
-# (donors x cells), compute eq. (1.5) with $\sigma_b = \sigma_e = 1$ using
-# `variance_of_grand_mean`, and the SE.
-#
-# **What you should see.** The same 1,200 cells give an SE of 0.58 with 3
-# donors and 0.21 with 24.
-
-# %%
-with exercise():
-    rows = []
-    for n, m in [(3, 400), (6, 200), (12, 100), (24, 50)]:
-        variance = variance_of_grand_mean(___, ___, 1, 1)
-        rows.append({"donors": n, "cells per donor": m, "Var of mean": variance,
-                     "SE": np.sqrt(variance)})
-    course.show_table(pd.DataFrame(rows))
-## SOLUTION (uncomment to check)
-# rows = []
-# for n, m in [(3, 400), (6, 200), (12, 100), (24, 50)]:
-#     variance = variance_of_grand_mean(n, m, 1, 1)
-#     rows.append({"donors": n, "cells per donor": m, "Var of mean": variance,
-#                  "SE": np.sqrt(variance)})
-# course.show_table(pd.DataFrame(rows))
-
-# %% [markdown]
-# **Explanation.** The between-donor term dominates, so spreading the same
-# cells across more donors is almost always better (Topic 9, eq. (9.7), and
-# Topic 44).
-
-# %% [markdown]
-# ## Problem 2: Aggregate before testing
+# ### Example 2: Aggregate before testing
 #
 # Here is one null dataset of 4 versus 4 donors with 300 cells each, drawn
 # with the library SuperPlot. There is no group difference at all.
@@ -550,24 +529,19 @@ superplot(ax, cell_values, cell_donor, cell_group, point_size=2,
 course.show(fig, "problem2_cells")
 
 # %% [markdown]
-# **Your task.** Compute the per-cell p-value with `naive_ttest` and the
+# **Goal.** Compute the per-cell p-value with `naive_ttest` and the
 # donor-level p-value with `unit_level_ttest`.
-#
-# **What you should see.** The per-cell p-value is usually tiny; the
-# donor-level one is usually unremarkable.
 
 # %%
-with exercise():
-    p_cell = naive_ttest(cell_values, cell_group)
-    p_donor = unit_level_ttest(cell_values, ___, ___)
-    print(f"per-cell p = {p_cell:.2e};  donor-level p = {p_donor:.3f}")
-## SOLUTION (uncomment to check)
-# p_cell = naive_ttest(cell_values, cell_group)
-# p_donor = unit_level_ttest(cell_values, cell_donor, cell_group)
-# print(f"per-cell p = {p_cell:.2e};  donor-level p = {p_donor:.3f}")
+p_cell = naive_ttest(cell_values, cell_group)
+p_donor = unit_level_ttest(cell_values, cell_donor, cell_group)
+print(f"per-cell p = {p_cell:.2e};  donor-level p = {p_donor:.3f}")
 
 # %% [markdown]
-# **Explanation.** The donors differ by chance; the per-cell test mistakes
+# **What you see.** The per-cell p-value is usually tiny; the
+# donor-level one is usually unremarkable.
+#
+# **Why.** The donors differ by chance; the per-cell test mistakes
 # that for a group effect because it thinks it has 2,400 independent values.
 # The donor-level test knows it has 8.
 

@@ -16,6 +16,7 @@
 #' between them is changed by the first treatment and drives the decision about
 #' the second. What is the effect of treatment on the outcome?
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -30,11 +31,12 @@
 #' decision. Here treatment and confounders change over time (Module 28a),
 #' which needs the g-methods of this module.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -114,6 +116,23 @@ show_plot("two_regressions", function() {
 #' adjusting for $L_1$ cuts the effect of $A_0$ down to its direct part (0.2).
 #' No single regression gets both right.
 #'
+
+#' ### Example 1: The total effect of the first treatment
+#'
+#' **Goal.** In the simulation $A_0$ affects $Y$ directly by 0.2 and
+#' through $L_1$ by $0.8\times1.0$. Compute the total effect, and explain the
+#' adjusted-regression estimate of section 2.
+
+#+ example_1
+direct <- 0.2; a0_to_l1 <- 0.8; l1_to_y <- 1.0
+cat(sprintf("total effect of A0 = %.1f\n", direct + a0_to_l1 * l1_to_y))
+
+#' **What you see.** 1.0; adjusting for $L_1$ keeps only the direct 0.2.
+#'
+#' **Why.** This is the product-of-coefficients decomposition of
+#' Module 32 applied to the first treatment.
+#'
+
 #' ## 3. A marginal structural model fitted by weighting
 #'
 #' The MSM (eq. (45.2)) models the counterfactual mean under a treatment
@@ -152,6 +171,23 @@ show_plot("msm", function() {
 #' pseudo-population in which $L_1$ no longer predicts $A_1$, so $A_1$ is
 #' unconfounded while $L_1$'s role as a mediator of $A_0$ is untouched.
 #'
+
+#' ### Example 2: A stabilised weight by hand
+#'
+#' **Goal.** Given its $A_0$, a patient had probability 0.5 of receiving
+#' $A_1$ without considering $L_1$, and 0.8 given its $L_1$. Compute its weight
+#' if it received $A_1$, and if it did not (eq. (45.3)).
+
+#+ example_2
+p_num <- 0.5; p_den <- 0.8
+cat(sprintf("treated: SW = %.3f;  untreated: SW = %.2f\n", p_num / p_den, (1 - p_num) / (1 - p_den)))
+
+#' **What you see.** 0.625 and 2.5.
+#'
+#' **Why.** Untreated patients with a high $L_1$ are rare, so each
+#' stands in for 2.5 similar patients.
+#'
+
 #' ## 4. The weights are the weak point
 #'
 #' Weights multiply over time and explode when some patients were very unlikely
@@ -187,6 +223,23 @@ show_plot("weights", function() {
 #' unstable. Truncation reduces the [variance](../../../glossary.md#variance) but introduces [bias](../../../glossary.md#bias). Always report
 #' the weight distribution and any truncation rule.
 #'
+
+#' ### Example 3: Effective sample size
+#'
+#' **Goal.** Four patients have weights 1, 1, 1, 5. Compute
+#' $(\sum w)^2/\sum w^2$.
+
+#+ example_3
+w3 <- c(1, 1, 1, 5)
+cat(sprintf("ESS = %.2f\n", sum(w3)^2 / sum(w3^2)))
+
+#' **What you see.** 2.29: four patients carry the information of about
+#' two.
+#'
+#' **Why.** One heavily weighted patient dominates; report the ESS with
+#' any weighted analysis.
+#'
+
 #' ## 5. Multi-state models
 #'
 #' When patients move between states (healthy, relapse, death), the
@@ -222,68 +275,7 @@ show_plot("multistate", function() {
 #' estimator turns the hazards into probabilities of being in each state over
 #' time.
 #'
-#' # Problems
-#'
-#' ## Problem 1: A stabilised weight by hand
-#'
-#' **Your task.** Given its $A_0$, a patient had probability 0.5 of receiving
-#' $A_1$ without considering $L_1$, and 0.8 given its $L_1$. Compute its weight
-#' if it received $A_1$, and if it did not (eq. (45.3)).
-#'
-#' **What you should see.** 0.625 and 2.5.
 
-#+ problem1
-exercise({
-  p_num <- 0.5; p_den <- 0.8
-  cat(sprintf("treated: SW = %.3f;  untreated: SW = %.2f\n", p_num / p_den, (1 - p_num) / (1 - .___)))
-})
-## SOLUTION (uncomment to check)
-# p_num <- 0.5; p_den <- 0.8
-# cat(sprintf("treated: SW = %.3f;  untreated: SW = %.2f\n", p_num / p_den, (1 - p_num) / (1 - p_den)))
-
-#' **Explanation.** Untreated patients with a high $L_1$ are rare, so each
-#' stands in for 2.5 similar patients.
-#'
-#' ## Problem 2: The total effect of the first treatment
-#'
-#' **Your task.** In the simulation $A_0$ affects $Y$ directly by 0.2 and
-#' through $L_1$ by $0.8\times1.0$. Compute the total effect, and explain the
-#' adjusted-regression estimate of section 2.
-#'
-#' **What you should see.** 1.0; adjusting for $L_1$ keeps only the direct 0.2.
-
-#+ problem2
-exercise({
-  direct <- 0.2; a0_to_l1 <- 0.8; l1_to_y <- 1.0
-  cat(sprintf("total effect of A0 = %.1f\n", direct + a0_to_l1 * .___))
-})
-## SOLUTION (uncomment to check)
-# direct <- 0.2; a0_to_l1 <- 0.8; l1_to_y <- 1.0
-# cat(sprintf("total effect of A0 = %.1f\n", direct + a0_to_l1 * l1_to_y))
-
-#' **Explanation.** This is the product-of-coefficients decomposition of
-#' Module 32 applied to the first treatment.
-#'
-#' ## Problem 3: Effective sample size
-#'
-#' **Your task.** Four patients have weights 1, 1, 1, 5. Compute
-#' $(\sum w)^2/\sum w^2$.
-#'
-#' **What you should see.** 2.29: four patients carry the information of about
-#' two.
-
-#+ problem3
-exercise({
-  w3 <- c(1, 1, 1, 5)
-  cat(sprintf("ESS = %.2f\n", sum(w3)^2 / sum(w3^.___)))
-})
-## SOLUTION (uncomment to check)
-# w3 <- c(1, 1, 1, 5)
-# cat(sprintf("ESS = %.2f\n", sum(w3)^2 / sum(w3^2)))
-
-#' **Explanation.** One heavily weighted patient dominates; report the ESS with
-#' any weighted analysis.
-#'
 #' ## What to take away
 #'
 #' 1. A covariate that is affected by earlier treatment and drives later

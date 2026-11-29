@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 36: Multiple testing beyond Benjamini-Hochberg
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 37 Measurement error](37_measurement_error_and_regression.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -36,12 +37,14 @@
 # likely to be real, or tests are correlated, or features are selected in a
 # regression, there are better tools.
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -92,6 +95,8 @@ show(fig, "p_by_covariate")
 # but the spike near 0 grows with expression: the low band carries almost no
 # detectable signal and only adds to the multiple-testing burden.
 #
+
+# %% [markdown]
 # ## 2. Filtering and weighting
 #
 # **Weighted BH.** Give hypothesis $i$ a weight $w_i \ge 0$ with (eq. (36.1))
@@ -145,6 +150,28 @@ show_table(tab)
 # and their FDP stays near or below 0.05. Weighting keeps the low-expression
 # genes in play with a small weight instead of discarding them.
 #
+
+# %% [markdown]
+# ### Example 1: Normalise weights
+#
+# **Goal.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
+# satisfy eq. (36.1) and compute the weighted p-values for
+# $p = (0.01, 0.02, 0.03, 0.04)$.
+
+# %%
+raw = np.array([1, 2, 3, 4.0]); p1 = np.array([0.01, 0.02, 0.03, 0.04])
+w1 = raw / raw.mean()
+print("weights:", w1, " weighted p:", p1 / w1)
+
+# %% [markdown]
+# **What you see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
+# 0.025.
+#
+# **Why.** Dividing by the mean makes the average weight 1, so the
+# weights redistribute the error budget without enlarging it.
+#
+
+# %% [markdown]
 # ## 3. The trap: weights that peek at the p-values
 #
 # **What this cell does.** On data with **no** real effects (1,000 genes, all
@@ -176,6 +203,8 @@ print(fdr)
 # p-values under the null (mean expression, not [fold change](../../../glossary.md#fold-change-and-log-fold-change) or [variance](../../../glossary.md#variance)
 # computed with the group labels).
 #
+
+# %% [markdown]
 # ## 4. Under dependence, the FDP is a lottery
 #
 # BH controls the *expected* FDP (the FDR) under [independence](../../../glossary.md#independence-of-observations) and positive
@@ -207,6 +236,8 @@ show(fig, "fdp_dependence")
 # have a large one; the average still looks fine. An FDR guarantee is about the
 # average over experiments, not about yours.
 #
+
+# %% [markdown]
 # ## 5. E-values and e-BH
 #
 # An **e-value** is a non-negative statistic whose mean under the null is at
@@ -249,6 +280,26 @@ show(fig, "ebh")
 # e-values stay above the threshold curve; it finds fewer genes than BH here:
 # the price of a guarantee that holds under any dependence.
 #
+
+# %% [markdown]
+# ### Example 2: The cost of converting a p-value to an e-value
+#
+# **Goal.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
+# $p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
+
+# %%
+p2 = 0.001
+e2 = 0.5 * p2 ** (-0.5)
+print(f"e = {e2:.1f};  significant at 0.05: {e2 >= 1 / 0.05}")
+
+# %% [markdown]
+# **What you see.** $e = 15.8$, below 20: not significant as an e-value.
+#
+# **Why.** Calibrated e-values are much more conservative than
+# p-values; e-values built directly as likelihood ratios (section 5) lose less.
+#
+
+# %% [markdown]
 # ## 6. Knockoffs: FDR control for feature selection
 #
 # For regression-style selection, create a **knockoff** copy $\tilde X_j$ of
@@ -296,75 +347,28 @@ show(fig, "knockoffs")
 # rerun gives a slightly different set; derandomised knockoffs combine many
 # runs through e-values.
 #
-# # Problems
-#
-# ## Problem 1: Normalise weights
-#
-# **Your task.** Four hypotheses have raw weights 1, 2, 3, 4. Rescale them to
-# satisfy eq. (36.1) and compute the weighted p-values for
-# $p = (0.01, 0.02, 0.03, 0.04)$.
-#
-# **What you should see.** Weights 0.4, 0.8, 1.2, 1.6; weighted p-values all
-# 0.025.
-
-# %%
-with exercise():
-    raw = np.array([1, 2, 3, 4.0]); p1 = np.array([0.01, 0.02, 0.03, 0.04])
-    w1 = raw / ___                 # divide by the mean weight
-    print("weights:", w1, " weighted p:", p1 / w1)
-## SOLUTION (uncomment to check)
-# raw = np.array([1, 2, 3, 4.0]); p1 = np.array([0.01, 0.02, 0.03, 0.04])
-# w1 = raw / raw.mean()
-# print("weights:", w1, " weighted p:", p1 / w1)
 
 # %% [markdown]
-# **Explanation.** Dividing by the mean makes the average weight 1, so the
-# weights redistribute the error budget without enlarging it.
+# ### Example 3: The knockoff+ ratio
 #
-# ## Problem 2: The cost of converting a p-value to an e-value
-#
-# **Your task.** A valid p-to-e calibrator is $e = \tfrac12 p^{-1/2}$. Convert
-# $p = 0.001$ and decide whether $e \ge 1/\alpha$ at $\alpha = 0.05$.
-#
-# **What you should see.** $e = 15.8$, below 20: not significant as an e-value.
-
-# %%
-with exercise():
-    p2 = 0.001
-    e2 = 0.5 * p2 ** (-___)
-    print(f"e = {e2:.1f};  significant at 0.05: {e2 >= 1 / 0.05}")
-## SOLUTION (uncomment to check)
-# p2 = 0.001
-# e2 = 0.5 * p2 ** (-0.5)
-# print(f"e = {e2:.1f};  significant at 0.05: {e2 >= 1 / 0.05}")
-
-# %% [markdown]
-# **Explanation.** Calibrated e-values are much more conservative than
-# p-values; e-values built directly as likelihood ratios (section 5) lose less.
-#
-# ## Problem 3: The knockoff+ ratio
-#
-# **Your task.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
+# **Goal.** At a threshold $t$, 12 features have $W_j \ge t$ and 1 has
 # $W_j \le -t$. Compute the knockoff+ estimate of the FDP (eq. (36.6)); is it
 # $\le 0.1$? What is the smallest number of selections that could ever pass
 # at $\alpha = 0.1$?
-#
-# **What you should see.** 0.167, not accepted; at least 10 selections.
 
 # %%
-with exercise():
-    n_pos, n_neg, alpha = 12, 1, 0.1
-    ratio = (1 + ___) / n_pos
-    print(f"ratio = {ratio:.3f}, accepted: {ratio <= alpha};  minimum selections = {int(np.ceil(1 / alpha))}")
-## SOLUTION (uncomment to check)
-# n_pos, n_neg, alpha = 12, 1, 0.1
-# ratio = (1 + n_neg) / n_pos
-# print(f"ratio = {ratio:.3f}, accepted: {ratio <= alpha};  minimum selections = {int(np.ceil(1 / alpha))}")
+n_pos, n_neg, alpha = 12, 1, 0.1
+ratio = (1 + n_neg) / n_pos
+print(f"ratio = {ratio:.3f}, accepted: {ratio <= alpha};  minimum selections = {int(np.ceil(1 / alpha))}")
 
 # %% [markdown]
-# **Explanation.** The "+1" makes knockoff+ valid but means it can never select
+# **What you see.** 0.167, not accepted; at least 10 selections.
+#
+# **Why.** The "+1" makes knockoff+ valid but means it can never select
 # fewer than $1/\alpha$ features: with few real signals it may select nothing.
 #
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. Use a covariate that predicts [power](../../../glossary.md#power) but is independent of the null

@@ -10,8 +10,9 @@
 #' ([Topic 24](../../../stats.md#topic-24-genotypes-gwas-and-statistical-genetics))
 #' **Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 31 ([leakage](../../../glossary.md#data-leakage)), 32 (instruments)
 #'
-#' **Next:** [Applied 25 Proteomics](25_proteomics_missing_values.nb.html).
+#' **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -25,6 +26,7 @@
 #' so, for non-genetic reasons, can the trait. Every SNP whose frequency differs
 #' between populations then "associates" with the trait.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -41,11 +43,12 @@
 #' confounds everything unless PCA (Module 17) is used to adjust. Applied 43
 #' continues with [fine-mapping](../../../glossary.md#fine-mapping-and-credible-set) and [heritability](../../../glossary.md#heritability).
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -145,6 +148,7 @@ cat(sprintf("SNPs removed by QC: %d (of which bad calls: %d of 15)\n", sum(!keep
 #' effect). Test HWE within ancestry groups (and in controls only for case/control
 #' studies).
 #'
+
 #' ## 3. The naive scan and genomic inflation
 #'
 #' For each SNP fit the additive model (eq. (24.1)),
@@ -185,6 +189,23 @@ show_plot("naive_scan", function() {
 #' from the start ($\lambda_{GC}$ far above 1): the signature of [confounding](../../../glossary.md#confounder) by
 #' ancestry, not of biology.
 #'
+
+#' ### Example 1: Genomic inflation
+#'
+#' **Goal.** A GWAS reports a median $\chi^2$ of 0.52. Compute
+#' $\lambda_{GC}$ (eq. (24.4)).
+
+#+ example_1
+median_chi2 <- 0.52
+cat(sprintf("lambda_GC = %.3f\n", median_chi2 / 0.4549))
+
+#' **What you see.** 1.143: clear inflation (structure, or strong
+#' polygenicity; LD score regression tells them apart).
+#'
+#' **Why.** 0.4549 is the median of $\chi^2_1$ (check:
+#' `qchisq(0.5, 1)`).
+#'
+
 #' ## 4. Adjusting for ancestry with principal components
 #'
 #' The top principal components of the standardised genotype matrix (Module 17)
@@ -217,6 +238,7 @@ show_plot("pc_adjusted_scan", function() {
 #' triangles), and $\lambda_{GC}$ is close to 1. The remaining hits come in
 #' towers because of LD.
 #'
+
 #' ## 5. LD: hits come in blocks
 #'
 #' For alleles $A$ and $B$ at two SNPs (eq. (24.6)):
@@ -260,6 +282,23 @@ cat(sprintf("%d genome-wide significant SNPs clump into %d loci at positions %s\
 #' Clumping reduces the tower to a single locus. Fine-mapping (Applied 43) then
 #' asks which SNP in the block is causal.
 #'
+
+#' ### Example 2: LD from haplotype frequencies
+#'
+#' **Goal.** $p_A = 0.6$, $p_B = 0.3$, and 25% of chromosomes carry both.
+#' Compute $D$ and $r^2$ (eq. (24.6)).
+
+#+ example_2
+pA <- 0.6; pB <- 0.3; pAB <- 0.25
+D <- pAB - pA * pB
+cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
+
+#' **What you see.** $D = 0.07$, $r^2 = 0.097$.
+#'
+#' **Why.** The pair co-occurs more than chance ($D > 0$) but $r^2$ is
+#' small: one SNP is a poor proxy for the other.
+#'
+
 #' ## 6. Polygenic scores and the leakage trap
 #'
 #' A polygenic score (eq. (24.8)) is $\mathrm{PGS}_i = \sum_j \hat\beta_j g_{ij}$,
@@ -293,74 +332,27 @@ show_plot("pgs_leakage", function() {
 #' $R^2$. Scores trained in one ancestry also lose much of their $R^2$ in
 #' another (portability).
 #'
-#' # Problems
-#'
-#' ## Problem 1: Genomic inflation
-#'
-#' **Your task.** A GWAS reports a median $\chi^2$ of 0.52. Compute
-#' $\lambda_{GC}$ (eq. (24.4)).
-#'
-#' **What you should see.** 1.143: clear inflation (structure, or strong
-#' polygenicity; LD score regression tells them apart).
 
-#+ problem1
-exercise({
-  median_chi2 <- 0.52
-  cat(sprintf("lambda_GC = %.3f\n", median_chi2 / .___))
-})
-## SOLUTION (uncomment to check)
-# median_chi2 <- 0.52
-# cat(sprintf("lambda_GC = %.3f\n", median_chi2 / 0.4549))
-
-#' **Explanation.** 0.4549 is the median of $\chi^2_1$ (check:
-#' `qchisq(0.5, 1)`).
+#' ### Example 3: A Mendelian randomisation estimate
 #'
-#' ## Problem 2: LD from haplotype frequencies
-#'
-#' **Your task.** $p_A = 0.6$, $p_B = 0.3$, and 25% of chromosomes carry both.
-#' Compute $D$ and $r^2$ (eq. (24.6)).
-#'
-#' **What you should see.** $D = 0.07$, $r^2 = 0.097$.
-
-#+ problem2
-exercise({
-  pA <- 0.6; pB <- 0.3; pAB <- 0.25
-  D <- pAB - pA * .___
-  cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
-})
-## SOLUTION (uncomment to check)
-# pA <- 0.6; pB <- 0.3; pAB <- 0.25
-# D <- pAB - pA * pB
-# cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
-
-#' **Explanation.** The pair co-occurs more than chance ($D > 0$) but $r^2$ is
-#' small: one SNP is a poor proxy for the other.
-#'
-#' ## Problem 3: A Mendelian randomisation estimate
-#'
-#' **Your task.** Three independent SNPs have effects on the exposure
+#' **Goal.** Three independent SNPs have effects on the exposure
 #' $\hat\beta_X = (0.10, 0.20, 0.15)$ and on the outcome
 #' $\hat\beta_Y = (0.05, 0.09, 0.08)$, all with $\sigma_Y = 0.02$. Compute the
 #' IVW estimate (eq. (24.9)).
+
+#+ example_3
+bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
+ivw <- sum(bX * bY / sY^2) / sum(bX^2 / sY^2)
+cat(sprintf("IVW estimate = %.3f\n", ivw))
+
+#' **What you see.** 0.483.
 #'
-#' **What you should see.** 0.483.
-
-#+ problem3
-exercise({
-  bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
-  ivw <- sum(bX * bY / sY^2) / sum(.___^2 / sY^2)
-  cat(sprintf("IVW estimate = %.3f\n", ivw))
-})
-## SOLUTION (uncomment to check)
-# bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
-# ivw <- sum(bX * bY / sY^2) / sum(bX^2 / sY^2)
-# cat(sprintf("IVW estimate = %.3f\n", ivw))
-
-#' **Explanation.** IVW is a weighted regression of $\hat\beta_Y$ on
+#' **Why.** IVW is a weighted regression of $\hat\beta_Y$ on
 #' $\hat\beta_X$ through the origin. It is valid only if the SNPs affect the
 #' outcome solely through the exposure (exclusion restriction), which cannot be
 #' tested; MR-Egger and weighted-median estimates are sensitivity analyses.
 #'
+
 #' ## What to take away
 #'
 #' 1. QC first: [MAF](../../../glossary.md#minor-allele-frequency), call rate, HWE within ancestry groups.
@@ -370,4 +362,4 @@ exercise({
 #' 4. Evaluate polygenic scores only in independent people, and report ancestry.
 #' 5. [Mendelian randomisation](../../../glossary.md#instrumental-variable-and-mendelian-randomisation) rests on an untestable exclusion restriction.
 #'
-#' **Next:** [Applied 25](25_proteomics_missing_values.nb.html).
+#' **Next:** [Module 53](53_ewas_start_to_finish.nb.html).

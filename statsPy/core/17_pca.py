@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 17: Principal component analysis
 #
@@ -21,6 +20,8 @@
 #
 # **Next:** [Module 18 Distances and clustering](18_distances_and_clustering.ipynb).
 #
+
+# %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
@@ -36,12 +37,14 @@
 # variation: the first plot of any omics study, and the tool that reveals
 # [batch effects](../../../glossary.md#batch-effect) (19).
 #
+
+# %% [markdown]
 # ## 0. Setup
 #
 # **What this cell does.** Finds the repository folder, loads the shared
 # helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show`, and the fill-in
-# tools `___`, `exercise` and `check`), creates this module's results folder
+# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
+# `check`), creates this module's results folder
 # for saved figures, and fixes the random seed so every number below is
 # reproducible. **Output:** nothing printed.
 
@@ -96,6 +99,41 @@ show(fig, "pca_scores")
 # captures the group difference and PC2 the batch; the PVE values are small
 # because most of the 300 genes are noise.
 #
+
+# %% [markdown]
+# ### Example 1: PVE from singular values
+#
+# **Goal.** Compute the PVE of PC1 and PC2 from `d` (section 1) and check
+# against `lam`.
+
+# %%
+pve = d ** 2 / np.sum(d ** 2)
+print(f"PVE PC1 {pve[0]:.3f}, PC2 {pve[1]:.3f};  from lam: {lam[0] / lam.sum():.3f}, {lam[1] / lam.sum():.3f}")
+
+# %% [markdown]
+# **What you see.** PVE values identical to those computed from `lam`.
+#
+# **Why.** PVE uses squared singular values; the $n - 1$ cancels.
+#
+
+# %% [markdown]
+# ### Example 2: Loadings tell you what a PC means
+#
+# **Goal.** List the 10 genes with the largest absolute PC1 loadings. Which
+# simulated block do they belong to?
+
+# %%
+top = np.argsort(-np.abs(Vt[0]))[:10]
+print("top PC1 genes:", np.sort(top))
+
+# %% [markdown]
+# **What you see.** Genes 0-29 (Python) / 1-30 (R): the group block.
+#
+# **Why.** Scores show sample structure; loadings say which features
+# drive it.
+#
+
+# %% [markdown]
 # ## 2. Centring is mandatory; scaling is a decision
 #
 # (eq. (17.4)): [correlation](../../../glossary.md#correlation) PCA = covariance PCA on standardised features. With
@@ -121,6 +159,7 @@ print("top PC1 genes, correlation PCA:", pc1_top(X2, True), " <- group genes (0-
 # scaling lets the group signal lead. For log-expression, scaling is usually not
 # done (variance is informative); for mixed units it must be.
 #
+
 # %% [markdown]
 # **What this cell does.** Draws the absolute PC1 loadings of every gene under
 # covariance PCA and correlation PCA, with the five artificially inflated
@@ -145,6 +184,8 @@ show(fig, "scaling")
 # 1 lets the 30 group genes define PC1. Whether to scale is a decision about
 # what counts as signal.
 #
+
+# %% [markdown]
 # ## 3. How many components?
 #
 # For pure noise with $p/n \to \gamma$, eigenvalues of the correlation matrix do
@@ -180,6 +221,8 @@ show(fig, "parallel_analysis")
 # the rest are noise. (With $p > n$ the MP edge from a fixed-$\gamma$ theory is a
 # rough guide; parallel analysis is more reliable in practice.)
 #
+
+# %% [markdown]
 # ## 4. Which covariate explains each PC?
 #
 # (eq. (17.6)):
@@ -208,6 +251,8 @@ show(fig, "pc_covariates")
 # **What you see.** PC1 is group, PC2 is batch, the random covariate explains
 # nothing. Always report this table for every recorded covariate.
 #
+
+# %% [markdown]
 # ## 5. Separation in PCA is not evidence
 #
 # **What this cell does.** Pure noise (40 samples x 300 genes, no groups): selects
@@ -229,45 +274,8 @@ show(fig, "double_dipping")
 # chosen to separate the labels. Never select features using the labels and then
 # show "separation" as evidence (double dipping, Topic 18).
 #
-# # Problems
-#
-# ## Problem 1: PVE from singular values
-#
-# **Your task.** Compute the PVE of PC1 and PC2 from `d` (section 1) and check
-# against `lam`.
-#
-# **What you should see.** PVE values identical to those computed from `lam`.
-
-# %%
-with exercise():
-    pve = d ** 2 / np.sum(___ ** 2)
-    print(f"PVE PC1 {pve[0]:.3f}, PC2 {pve[1]:.3f};  from lam: {lam[0] / lam.sum():.3f}, {lam[1] / lam.sum():.3f}")
-## SOLUTION (uncomment to check)
-# pve = d ** 2 / np.sum(d ** 2)
-# print(f"PVE PC1 {pve[0]:.3f}, PC2 {pve[1]:.3f};  from lam: {lam[0] / lam.sum():.3f}, {lam[1] / lam.sum():.3f}")
 
 # %% [markdown]
-# **Explanation.** PVE uses squared singular values; the $n - 1$ cancels.
-#
-# ## Problem 2: Loadings tell you what a PC means
-#
-# **Your task.** List the 10 genes with the largest absolute PC1 loadings. Which
-# simulated block do they belong to?
-#
-# **What you should see.** Genes 0-29 (Python) / 1-30 (R): the group block.
-
-# %%
-with exercise():
-    top = np.argsort(-np.abs(Vt[___]))[:10]
-    print("top PC1 genes:", np.sort(top))
-## SOLUTION (uncomment to check)
-# top = np.argsort(-np.abs(Vt[0]))[:10]
-# print("top PC1 genes:", np.sort(top))
-
-# %% [markdown]
-# **Explanation.** Scores show sample structure; loadings say which features
-# drive it.
-#
 # ## What to take away
 #
 # 1. PCA = SVD of the centred data; eigenvalues = $d_j^2/(n-1)$.

@@ -28,15 +28,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Reading order is a teaching decision, not a numeric fact.  Stated once, here.
 READING_ORDER = [
     ("Absolute basics", ["F1", "F2", "F3", "F4", "F5", "F6"], "-"),
-    ("Foundations", ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09"],
-     "`E1` design audit"),
-    ("Models", ["10", "11", "12", "13", "14", "15"], "-"),
-    ("High-dimensional", ["16", "17", "18", "19"], "-"),
-    ("Inference and validation", ["28a", "31", "32", "33", "34"],
-     "`E3` prediction audit, `E4` causal question"),
+    ("Foundations", ["00", "01", "02", "03", "04", "05", "06", "07", "47", "08", "09"],
+     "`C1` design audit"),
+    ("Models", ["10", "11", "12", "13", "48", "49", "14", "50", "15"], "-"),
+    ("High-dimensional", ["16", "17", "18", "51", "19"], "-"),
+    ("Inference and validation", ["28a", "31", "52", "32", "33", "34"],
+     "`C3` prediction audit, `C4` causal question"),
     ("Modern core methods", ["36", "37", "38", "39", "40"], "-"),
-    ("Applied assays", ["20", "21", "22", "23", "24", "25", "26", "27", "28b",
-                        "29", "30"], "`E2` RNA-seq end to end"),
+    ("Applied assays", ["20", "21", "22", "23", "24", "53", "54", "57", "25", "26", "27", "28b",
+                        "29", "30"], "`C2` RNA-seq end to end"),
     ("Advanced applied", ["41", "42", "43", "44", "45", "46"], "-"),
 ]
 
@@ -57,7 +57,7 @@ def topics_from_stats_md():
 def modules():
     """module id -> dict(slug, dir, topics, title)."""
     out = {}
-    for sub in ("foundations", "core", "bioinformatics", "exercises"):
+    for sub in ("foundations", "core", "bioinformatics", "case_studies"):
         d = os.path.join(ROOT, "statsPy", sub)
         if not os.path.isdir(d):
             continue
@@ -71,7 +71,7 @@ def modules():
             spec = m.group(1).strip() if m else ""
             head = re.sub(r"\(\d+\.\d+\)", "", spec.split("equation")[0])
             topics = [int(x) for x in re.findall(r"\b(\d+)\b", head)]
-            m = re.search(r"^#+ #+ (?:Module|Applied|Exercise|Foundations?)[^:]*:\s*(.+)",
+            m = re.search(r"^#+ #+ (?:Module|Applied|Case study|Exercise|Foundations?)[^:]*:\s*(.+)",
                           txt, re.M)
             title = m.group(1).strip() if m else stem
             sections = re.findall(r"§[\d.]+(?:\s*-\s*§[\d.]+)?", spec)
@@ -85,7 +85,7 @@ def table_concordance(tops, mods):
             "|---|---|---|"]
     by_topic = {}
     for mid, m in mods.items():
-        if m["dir"] in ("foundations", "exercises"):
+        if m["dir"] in ("foundations", "case_studies"):
             continue
         for t in m["topics"]:
             by_topic.setdefault(t, []).append(mid)
@@ -119,7 +119,7 @@ def table_track(mods, sub, header):
             continue
         if sub == "foundations":
             tcell = m["sections"] or "Part 0"
-        elif sub == "exercises":
+        elif sub == "case_studies":
             tcell = ", ".join(str(t) for t in m["topics"])
         else:
             tcell = ", ".join(str(t) for t in m["topics"]) or "-"
@@ -147,7 +147,7 @@ def rewrite_topic_module_lines(tops, mods):
     directory, so a reader can open it without consulting a table."""
     by_topic = {}
     for mid, m in mods.items():
-        if m["dir"] in ("foundations", "exercises"):
+        if m["dir"] in ("foundations", "case_studies"):
             continue
         for t in m["topics"]:
             by_topic.setdefault(t, []).append(mid)
@@ -185,8 +185,8 @@ def main():
         "reading-order": table_reading_order(mods),
         "foundations": table_track(mods, "foundations",
                                   "| # | Module | Covers |"),
-        "exercises": table_track(mods, "exercises",
-                                 "| # | Exercise | Topics combined |"),
+        "case-studies": table_track(mods, "case_studies",
+                                    "| # | Case study | Topics combined |"),
     }
     touched = []
     if rewrite_topic_module_lines(tops, mods):

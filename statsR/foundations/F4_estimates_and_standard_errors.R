@@ -12,6 +12,7 @@
 #'
 #' **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' F1 showed that a sample [mean](../../../glossary.md#mean) changes from experiment to experiment. F2
@@ -27,6 +28,7 @@
 #' of our own functions and objects. This notebook opens it up: how R loads
 #' code from a file, what a **package** is, and how to add to the library.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -154,6 +156,7 @@ course$show_table(distributions$compare_with_simulation(waiting))
 #' written in F3, `compare_with_simulation`, because it carries the same
 #' "[distribution](../../../glossary.md#distribution)" label and the same parts as every other distribution.
 #'
+
 #' ## 2. Estimator vs estimate
 #'
 #' Now the statistics. In every notebook so far we computed a sample mean and
@@ -193,6 +196,7 @@ course$show_plot("one_estimate", function() {
 #' on, the dashed truth. A different sample would put it somewhere else.
 #' Where can it land?
 #'
+
 #' ## 3. The sampling distribution; its spread is the standard error
 #'
 #' Repeat the experiment many times and the estimates form a distribution,
@@ -257,7 +261,7 @@ course$show_plot("sampling_distribution", function() {
 #'
 #' $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mathrm{SE}}(\bar y) = \frac{s}{\sqrt n}$$
 #'
-#' where $y_i$ are the $n$ observations and $\bar y$ their mean (Problem 1
+#' where $y_i$ are the $n$ observations and $\bar y$ their mean (Example 1
 #' explains the $n - 1$). A 95% [confidence interval](../../../glossary.md#confidence-interval) (F5) reaches about
 #' $t_{0.975,\,n-1} \times \widehat{\mathrm{SE}}$ either side of the mean,
 #' where $t_{0.975,\,n-1}$ is the t cut-off of F3 (2.26 for $n = 10$).
@@ -410,8 +414,9 @@ course$show_plot("se_estimates", function() {
 #' without repeating anything. The variation *within* one sample tells you how
 #' much the estimate would vary *between* samples. This works because the
 #' variances of independent values add (F2). If the values are not
-#' independent, $s/\sqrt n$ estimates the wrong thing (Problem 2).
+#' independent, $s/\sqrt n$ estimates the wrong thing (Example 2).
 #'
+
 #' ## 6. The central limit theorem
 #'
 #' Every sampling distribution so far has been a bell, even in F2 where the
@@ -523,112 +528,82 @@ course$show_plot("se_cost", function() {
 #' F5 turns the SE into the two tools every paper uses: the confidence
 #' interval and the [p-value](../../../glossary.md#p-value).
 #'
-#' # Problems
-#'
-#' ## Problem 1: Why divide by $n - 1$?
+
+#' ### Example 1: Why divide by $n - 1$?
 #'
 #' The sample variance divides by $n - 1$, not $n$. The reason: the distances
 #' are measured from $\bar y$, which is computed from the same data and so
 #' sits closer to the data than the true $\mu$ does.
 #'
-#' **Your task.** For each $n$, simulate 100,000 samples from
+#' **Goal.** For each $n$, simulate 100,000 samples from
 #' $\mathcal{N}(20, 4^2)$ (true variance 16) and average the variance computed
 #' both ways.
 #'
 #' **Hints.** For a matrix `m`, the sum of squared distances of each row from
 #' its own mean is `rowSums((m - rowMeans(m))^2)`. Divide it by `n` for one
 #' version and by `n - 1` for the other.
-#'
-#' **What you should see.** Dividing by $n$ is too small by the factor
+
+#+ example_1
+result <- data.frame()
+for (n in c(2, 3, 5, 10, 50)) {
+  m <- many_samples(population, n, 100000)
+  sum_of_squares <- rowSums((m - rowMeans(m))^2)
+  result <- rbind(result, data.frame(n = n,
+                                     divide_by_n = mean(sum_of_squares / n),
+                                     divide_by_n_minus_1 = mean(sum_of_squares / (n - 1)),
+                                     truth = 16))
+}
+course$show_table(result)
+
+#' **What you see.** Dividing by $n$ is too small by the factor
 #' $(n-1)/n$ (8 instead of 16 at $n = 2$); dividing by $n - 1$ is right at
 #' every $n$.
-
-#+ problem1
-exercise({
-  result <- data.frame()
-  for (n in c(2, 3, 5, 10, 50)) {
-    m <- many_samples(population, n, 100000)
-    sum_of_squares <- rowSums((m - rowMeans(m))^2)
-    result <- rbind(result, data.frame(n = n,
-                                       divide_by_n = mean(sum_of_squares / .___),
-                                       divide_by_n_minus_1 = mean(sum_of_squares / .___),
-                                       truth = 16))
-  }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# for (n in c(2, 3, 5, 10, 50)) {
-#   m <- many_samples(population, n, 100000)
-#   sum_of_squares <- rowSums((m - rowMeans(m))^2)
-#   result <- rbind(result, data.frame(n = n,
-#                                      divide_by_n = mean(sum_of_squares / n),
-#                                      divide_by_n_minus_1 = mean(sum_of_squares / (n - 1)),
-#                                      truth = 16))
-# }
-# course$show_table(result)
-
-#' **Explanation.** Measuring distances from $\bar y$ uses up one piece of
+#'
+#' **Why.** Measuring distances from $\bar y$ uses up one piece of
 #' information (one [degree of freedom](../../../glossary.md#degrees-of-freedom)),
 #' so the sum of squares is on average $(n - 1)\sigma^2$, not $n\sigma^2$. The
 #' bias matters most in exactly the small samples biology uses.
 #'
-#' ## Problem 2: Does $s/\sqrt{n}$ survive correlated observations?
+
+#' ### Example 2: Does $s/\sqrt{n}$ survive correlated observations?
 #'
 #' Section 5 relied on independence. The library's
 #' `simulate$clustered_sample` (F2) makes data without it.
 #'
-#' **Your task.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
+#' **Goal.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
 #' [intraclass correlation](../../../glossary.md#intraclass-correlation)
 #' $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with eq.
 #' (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 #'
 #' **Hints.** With total variance 1, the between-unit SD is $\sqrt\rho$ and
 #' the within-unit SD is $\sqrt{1 - \rho}$.
-#'
-#' **What you should see.** At $\rho = 0$ all three agree; at $\rho = 0.6$ the
-#' naive value is about 2.5 times too small.
 
-#+ problem2
-exercise({
-  result <- data.frame()
-  for (rho in c(0, 0.1, 0.3, 0.6)) {
-    means <- numeric(4000)
-    naive <- numeric(4000)
-    for (r in 1:4000) {
-      values <- simulate$clustered_sample(5, 10, sqrt(rho), sqrt(.___))$values
-      means[r] <- mean(values)
-      naive[r] <- stats::sd(values) / sqrt(50)
-    }
-    result <- rbind(result, data.frame(rho = rho, true_se = stats::sd(means),
-                                       naive_se = mean(naive),
-                                       eq_0.33 = sqrt((1 + (10 - 1) * .___) / 50)))
+#+ example_2
+result <- data.frame()
+for (rho in c(0, 0.1, 0.3, 0.6)) {
+  means <- numeric(4000)
+  naive <- numeric(4000)
+  for (r in 1:4000) {
+    values <- simulate$clustered_sample(5, 10, sqrt(rho), sqrt(1 - rho))$values
+    means[r] <- mean(values)
+    naive[r] <- stats::sd(values) / sqrt(50)
   }
-  course$show_table(result)
-})
-## SOLUTION (uncomment to check)
-# result <- data.frame()
-# for (rho in c(0, 0.1, 0.3, 0.6)) {
-#   means <- numeric(4000)
-#   naive <- numeric(4000)
-#   for (r in 1:4000) {
-#     values <- simulate$clustered_sample(5, 10, sqrt(rho), sqrt(1 - rho))$values
-#     means[r] <- mean(values)
-#     naive[r] <- stats::sd(values) / sqrt(50)
-#   }
-#   result <- rbind(result, data.frame(rho = rho, true_se = stats::sd(means),
-#                                      naive_se = mean(naive),
-#                                      eq_0.33 = sqrt((1 + (10 - 1) * rho) / 50)))
-# }
-# course$show_table(result)
+  result <- rbind(result, data.frame(rho = rho, true_se = stats::sd(means),
+                                     naive_se = mean(naive),
+                                     eq_0.33 = sqrt((1 + (10 - 1) * rho) / 50)))
+}
+course$show_table(result)
 
-#' **Explanation.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
+#' **What you see.** At $\rho = 0$ all three agree; at $\rho = 0.6$ the
+#' naive value is about 2.5 times too small.
+#'
+#' **Why.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
 #' the data carry far less information. Eq. (0.33) gets it right because it
 #' includes the [design effect](../../../glossary.md#design-effect)
 #' $1 + (m - 1)\rho$.
 #'
 
-#' ## Problem 3: A standard error with no formula: the bootstrap
+#' ### Example 3: A standard error with no formula: the bootstrap
 #'
 #' $s/\sqrt n$ is the SE of a *mean*. The
 #' [median](../../../glossary.md#median) has no simple formula. The
@@ -669,44 +644,32 @@ course$show_plot("bootstrap_data", function() {
                         main = "One sample of 60 skewed values", xlab = "value")
 }, width = 7, height = 3.4)
 
-#' **Your task.** Apply `bootstrap_se` to the mean and the median, and compare
+#' **Goal.** Apply `bootstrap_se` to the mean and the median, and compare
 #' with the true SEs (from repeating the whole experiment, which only a
 #' simulation can do).
-#'
-#' **Hint.** Pass the function itself: `bootstrap_se(data, stats::median)`.
-#'
-#' **What you should see.** For the mean, the bootstrap SE is close to
+
+#+ example_3
+repeats <- many_samples(skewed_population, 60, 4000)
+truth_mean <- stats::sd(rowMeans(repeats))
+truth_median <- stats::sd(apply(repeats, 1, stats::median))
+course$show_table(data.frame(
+  statistic = c("mean", "median"),
+  formula_se = c(stats::sd(data) / sqrt(60), NA),
+  bootstrap_se = c(bootstrap_se(data, mean), bootstrap_se(data, stats::median)),
+  true_se = c(truth_mean, truth_median)))
+
+#' **What you see.** For the mean, the bootstrap SE is close to
 #' $s/\sqrt{60}$ and to the truth; for the median, the bootstrap is close to
 #' the truth although no formula exists.
-
-#+ problem3
-exercise({
-  repeats <- many_samples(skewed_population, 60, 4000)
-  truth_mean <- stats::sd(rowMeans(repeats))
-  truth_median <- stats::sd(apply(repeats, 1, stats::median))
-  course$show_table(data.frame(
-    statistic = c("mean", "median"),
-    formula_se = c(stats::sd(data) / sqrt(60), NA),
-    bootstrap_se = c(bootstrap_se(data, mean), bootstrap_se(data, .___)),
-    true_se = c(truth_mean, .___)))
-})
-## SOLUTION (uncomment to check)
-# repeats <- many_samples(skewed_population, 60, 4000)
-# truth_mean <- stats::sd(rowMeans(repeats))
-# truth_median <- stats::sd(apply(repeats, 1, stats::median))
-# course$show_table(data.frame(
-#   statistic = c("mean", "median"),
-#   formula_se = c(stats::sd(data) / sqrt(60), NA),
-#   bootstrap_se = c(bootstrap_se(data, mean), bootstrap_se(data, stats::median)),
-#   true_se = c(truth_mean, truth_median)))
-
-#' **Explanation.** Resampling the data mimics drawing new samples from the
+#'
+#' **Why.** Resampling the data mimics drawing new samples from the
 #' population, because the sample is our best picture of the population. It
 #' works for any statistic, but it inherits every flaw of the sample: resample
 #' the **independent units** ([donors](../../../glossary.md#donor), not
 #' cells), or the bootstrap repeats the
 #' [pseudoreplication](../../../glossary.md#pseudoreplication) error (Topic 5).
 #'
+
 #' ## What to take away
 #'
 #' 1. Properties belong to the **estimator** (the recipe), not the estimate.

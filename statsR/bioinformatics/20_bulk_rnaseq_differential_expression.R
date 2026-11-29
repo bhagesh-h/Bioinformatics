@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.nb.html).
 #'
+
 #' ## Dataset card
 #'
 #' | | |
@@ -24,6 +25,7 @@
 #' **The biological question.** Which genes respond to dexamethasone in airway
 #' smooth muscle cells, given that the four donors differ from each other?
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -40,11 +42,12 @@
 #' [multiple testing](../../../glossary.md#multiple-testing) (08, 36) separately; bulk RNA-seq is where they meet. Later
 #' applied modules reuse this pipeline in some form.
 #'
+
 #' ## 0. Setup
 #'
 #' **What this cell does.** Finds the repository folder, loads the shared
 #' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+#' `show_plot`, `show_table` and the checker
 #' `check`), creates this module's results folder for saved figures, and fixes
 #' the random seed so every number below is reproducible. **Output:** nothing
 #' printed.
@@ -106,6 +109,24 @@ show_plot("libraries", function() {
 #' are near zero: the reason RNA-seq needs count models, not [t-tests](../../../glossary.md#t-test) on raw
 #' values.
 #'
+
+#' ### Example 1: More reads or more donors?
+#'
+#' **Goal.** For NB counts the squared [coefficient of variation](../../../glossary.md#coefficient-of-variation) is
+#' $\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
+#' at $\mu = 10$, 100 and 10,000 reads.
+
+#+ example_1
+phi2 <- 0.1
+for (m2 in c(10, 100, 10000)) cat(sprintf("mu = %5d: CV = %.3f\n", m2, sqrt(1 / m2 + phi2)))
+
+#' **What you see.** 0.447, 0.332, 0.316: beyond about 100 reads the
+#' biological term $\phi$ dominates.
+#'
+#' **Why.** Deeper sequencing only shrinks $1/\mu$; the biological
+#' variability between donors ($\phi$) is reduced only by more donors.
+#'
+
 #' ## 2. Filtering low counts, before testing
 #'
 #' Genes with almost no reads cannot be significant but still count towards the
@@ -135,6 +156,7 @@ cat(sprintf("kept %d genes, %d of them truly changed (of %d)\n", sum(keep), sum(
 #' **What you see.** The removed genes are those with average expression
 #' around a few CPM or less; few truly changed genes are lost.
 #'
+
 #' ## 3. Normalisation: median-of-ratios size factors
 #'
 #' DESeq2's size factor for sample $j$ (eq. (20.2)):
@@ -168,6 +190,7 @@ show_plot("size_factors", function() {
 #' reads from everything else, so without correction every other gene would look
 #' down-regulated in treated samples. That is **composition bias**.
 #'
+
 #' ## 4. Dispersion: estimate per gene, then shrink
 #'
 #' With 8 samples and 5 coefficients, each gene has only $d = 3$ [residual](../../../glossary.md#residual) degrees
@@ -209,6 +232,7 @@ show_plot("dispersion", function() {
 #' trend (blue), which rises at low counts (extra technical noise) and flattens
 #' at the biological dispersion of about 0.05 at high counts.
 #'
+
 #' ## 5. Fitting the NB GLM and testing
 #'
 #' For each gene, eq. (20.1) is fitted by **iteratively reweighted [least squares](../../../glossary.md#least-squares)
@@ -270,6 +294,28 @@ show_plot("ma_plot", function() {
 #' p-value histogram has the healthy shape: a flat floor of nulls and a spike
 #' near 0. The [FDP](../../../glossary.md#false-discovery-proportion) in the table is close to or below 0.05.
 #'
+
+#' ### Example 2: Testing against a threshold
+#'
+#' **Goal.** A gene has $\hat\beta = 0.9$ (log2 fold change) with SE 0.2.
+#' Compare the p-value for $H_0: \beta = 0$ with the threshold test of
+#' eq. (20.7a) for $\tau = \log_2 1.5 = 0.585$, using DESeq2's rule
+#' $p = \min\{1,\ 2\Pr(Z > (|\hat\beta| - \tau)/\mathrm{SE})\}$.
+
+#+ example_2
+b3 <- 0.9; se3 <- 0.2; tau <- log2(1.5)
+p_zero <- 2 * pnorm(-abs(b3) / se3)
+p_thr <- min(1, 2 * pnorm(-(abs(b3) - tau) / se3))
+cat(sprintf("p (beta = 0) = %.1e;  p (|beta| <= tau) = %.3f\n", p_zero, p_thr))
+
+#' **What you see.** $p = 6.8\times10^{-6}$ against 0, but $p = 0.115$
+#' against the threshold.
+#'
+#' **Why.** The gene is clearly changed, but not clearly changed by more
+#' than 1.5-fold. Filtering a $\beta = 0$ list by $|\hat\beta| > \tau$ would
+#' have reported it without any error control for that claim.
+#'
+
 #' ## 6. Shrink the fold change for ranking, not for testing
 #'
 #' At low counts the estimated log fold change is extremely noisy. Eq. (20.7)
@@ -305,6 +351,7 @@ show_plot("lfc_shrinkage", function() {
 #' shrunken fold change puts more real changes at the top. Use shrunken values
 #' for ranking and plots; keep the unshrunken [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) for p-values.
 #'
+
 #' ## 7. Why the paired design matters
 #'
 #' **What this cell does.** Plots the first two principal components of
@@ -341,81 +388,26 @@ show_table(cmp)
 #' (Bioconductor `airway` in R, or the GEO series GSE52778); every function
 #' above takes a genes x samples count matrix and a design matrix.
 #'
-#' # Problems
+
+#' ### Example 3: Size factors by hand
 #'
-#' ## Problem 1: Size factors by hand
-#'
-#' **Your task.** Three genes in two samples have counts (10, 20), (100, 200)
+#' **Goal.** Three genes in two samples have counts (10, 20), (100, 200)
 #' and (30, 90). Compute each gene's geometric mean, the ratios, and the median
 #' ratio per sample (eq. (20.2)).
+
+#+ example_3
+K1 <- rbind(c(10, 20), c(100, 200), c(30, 90))
+geo <- exp(rowMeans(log(K1)))                      # geometric mean per gene
+ratios <- K1 / geo
+cat("size factors:", round(apply(ratios, 2, median), 3), "\n")
+
+#' **What you see.** Size factors 0.707 and 1.414.
 #'
-#' **What you should see.** Size factors 0.707 and 1.414.
-
-#+ problem1
-exercise({
-  K1 <- rbind(c(10, 20), c(100, 200), c(30, 90))
-  geo <- exp(rowMeans(log(K1)))                      # geometric mean per gene
-  ratios <- K1 / geo
-  cat("size factors:", round(apply(.___, 2, median), 3), "\n")
-})
-## SOLUTION (uncomment to check)
-# K1 <- rbind(c(10, 20), c(100, 200), c(30, 90))
-# geo <- exp(rowMeans(log(K1)))                      # geometric mean per gene
-# ratios <- K1 / geo
-# cat("size factors:", round(apply(ratios, 2, median), 3), "\n")
-
-#' **Explanation.** Two of three genes say sample 2 is sequenced twice as
+#' **Why.** Two of three genes say sample 2 is sequenced twice as
 #' deeply; the third gene (3-fold) is outvoted by the median, which is exactly
 #' what makes (20.2) robust to genes that really change.
 #'
-#' ## Problem 2: More reads or more donors?
-#'
-#' **Your task.** For NB counts the squared [coefficient of variation](../../../glossary.md#coefficient-of-variation) is
-#' $\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
-#' at $\mu = 10$, 100 and 10,000 reads.
-#'
-#' **What you should see.** 0.447, 0.332, 0.316: beyond about 100 reads the
-#' biological term $\phi$ dominates.
 
-#+ problem2
-exercise({
-  phi2 <- 0.1
-  for (m2 in c(10, 100, 10000)) cat(sprintf("mu = %5d: CV = %.3f\n", m2, sqrt(1 / m2 + .___)))
-})
-## SOLUTION (uncomment to check)
-# phi2 <- 0.1
-# for (m2 in c(10, 100, 10000)) cat(sprintf("mu = %5d: CV = %.3f\n", m2, sqrt(1 / m2 + phi2)))
-
-#' **Explanation.** Deeper sequencing only shrinks $1/\mu$; the biological
-#' variability between donors ($\phi$) is reduced only by more donors.
-#'
-#' ## Problem 3: Testing against a threshold
-#'
-#' **Your task.** A gene has $\hat\beta = 0.9$ (log2 fold change) with SE 0.2.
-#' Compare the p-value for $H_0: \beta = 0$ with the threshold test of
-#' eq. (20.7a) for $\tau = \log_2 1.5 = 0.585$, using DESeq2's rule
-#' $p = \min\{1,\ 2\Pr(Z > (|\hat\beta| - \tau)/\mathrm{SE})\}$.
-#'
-#' **What you should see.** $p = 6.8\times10^{-6}$ against 0, but $p = 0.115$
-#' against the threshold.
-
-#+ problem3
-exercise({
-  b3 <- 0.9; se3 <- 0.2; tau <- log2(1.5)
-  p_zero <- 2 * pnorm(-abs(b3) / se3)
-  p_thr <- min(1, 2 * pnorm(-(abs(b3) - .___) / se3))
-  cat(sprintf("p (beta = 0) = %.1e;  p (|beta| <= tau) = %.3f\n", p_zero, p_thr))
-})
-## SOLUTION (uncomment to check)
-# b3 <- 0.9; se3 <- 0.2; tau <- log2(1.5)
-# p_zero <- 2 * pnorm(-abs(b3) / se3)
-# p_thr <- min(1, 2 * pnorm(-(abs(b3) - tau) / se3))
-# cat(sprintf("p (beta = 0) = %.1e;  p (|beta| <= tau) = %.3f\n", p_zero, p_thr))
-
-#' **Explanation.** The gene is clearly changed, but not clearly changed by more
-#' than 1.5-fold. Filtering a $\beta = 0$ list by $|\hat\beta| > \tau$ would
-#' have reported it without any error control for that claim.
-#'
 #' ## What to take away
 #'
 #' 1. Model raw counts with an NB GLM and put depth in the offset (20.1).

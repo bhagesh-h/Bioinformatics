@@ -192,3 +192,112 @@ storey_pi0 <- function(pvalues, lam = 0.5) {
 qvalues <- function(pvalues, lam = 0.5) {
   pmin(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)
 }
+
+
+# ---- built in 47_paired_and_categorical_tests, section 1. Before and after, with ranks: the signed-rank test ----
+# Exact null distribution of W+ for n non-zero differences without ties:
+# the probabilities of W+ = 0, 1, ..., n(n+1)/2.
+signed_rank_null <- function(n) {
+  ways <- 1                                    # one way to make a sum of 0 from no ranks
+  for (rank in seq_len(n)) {
+    longer <- numeric(length(ways) + rank)
+    longer[seq_along(ways)] <- longer[seq_along(ways)] + ways            # this rank left out
+    longer[rank + seq_along(ways)] <- longer[rank + seq_along(ways)] + ways   # this rank added
+    ways <- longer
+  }
+  ways / 2^n
+}
+
+# Wilcoxon signed-rank test of paired values (eq. (47.1)). Returns W+, the
+# exact two-sided p (no ties) and the normal-approximation p.
+signed_rank_test <- function(before, after) {
+  differences <- after - before
+  differences <- differences[differences != 0]
+  n <- length(differences)
+  ranks <- rank(abs(differences))
+  w_plus <- sum(ranks[differences > 0])
+  null <- signed_rank_null(n)                  # null[k + 1] is P(W+ = k)
+  lower_tail <- sum(null[seq_len(floor(w_plus) + 1)])
+  upper_tail <- sum(null[(ceiling(w_plus) + 1):length(null)])
+  z <- (w_plus - n * (n + 1) / 4) / sqrt(n * (n + 1) * (2 * n + 1) / 24)
+  list(w_plus = w_plus, n = n, p_exact = min(1, 2 * min(lower_tail, upper_tail)),
+       p_normal = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 2. Only the direction: the sign test ----
+# Two-sided exact sign test: `successes` of `n` under Binomial(n, 1/2) (eq. (47.2)).
+sign_test <- function(successes, n) {
+  min(1, 2 * stats::pbinom(min(successes, n - successes), n, 0.5))
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 3. Yes/no results on the same people: McNemar's test ----
+# McNemar test for a paired 2 x 2 table [[a, b], [c, d]] (eq. (47.3)).
+# Returns the chi-squared statistic, its p-value and the exact p-value.
+mcnemar_test <- function(table) {
+  b <- table[1, 2]
+  c <- table[2, 1]
+  statistic <- (b - c)^2 / (b + c)
+  list(X2 = statistic, p = stats::pchisq(statistic, 1, lower.tail = FALSE), p_exact = sign_test(b, b + c))
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 4. Several conditions on the same donors: Friedman's test ----
+# Friedman test (eq. (47.4)). `table` has one row per block (donor) and one
+# column per condition. Returns Q and its chi-squared p-value (no tie correction).
+friedman_test <- function(table) {
+  n <- nrow(table)
+  k <- ncol(table)
+  ranks <- t(apply(table, 1, rank))              # rank within each row
+  rank_sums <- colSums(ranks)
+  q <- 12 / (n * k * (k + 1)) * sum(rank_sums^2) - 3 * n * (k + 1)
+  c(Q = q, p = stats::pchisq(q, k - 1, lower.tail = FALSE))
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 5. Which groups differ? Dunn's test after Kruskal-Wallis ----
+# Dunn's pairwise comparisons after Kruskal-Wallis (eq. (47.5)), no tie
+# correction. `groups` is a named list of values. Returns a table with
+# Holm-adjusted p-values.
+dunn_test <- function(groups) {
+  sizes <- lengths(groups)
+  ranks <- rank(unlist(groups))
+  n_total <- length(ranks)
+  mean_ranks <- tapply(ranks, rep(seq_along(groups), sizes), mean)
+  pairs <- utils::combn(length(groups), 2)
+  rows <- lapply(seq_len(ncol(pairs)), function(k) {
+    i <- pairs[1, k]
+    j <- pairs[2, k]
+    se <- sqrt(n_total * (n_total + 1) / 12 * (1 / sizes[i] + 1 / sizes[j]))
+    z <- (mean_ranks[i] - mean_ranks[j]) / se
+    data.frame(pair = paste(names(groups)[i], "vs", names(groups)[j]), z = unname(z),
+               p = unname(2 * stats::pnorm(abs(z), lower.tail = FALSE)))
+  })
+  table <- do.call(rbind, rows)
+  table$p_holm <- holm_adjust(table$p)
+  table
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 6. Tables bigger than 2 x 2 ----
+# Chi-squared test of independence for an r x c table (eq. (47.6)). Returns
+# X^2, the degrees of freedom, the p-value and the expected counts.
+chi_square_table <- function(table) {
+  expected <- outer(rowSums(table), colSums(table)) / sum(table)
+  statistic <- sum((table - expected)^2 / expected)
+  df <- (nrow(table) - 1) * (ncol(table) - 1)
+  list(X2 = statistic, df = df, p = stats::pchisq(statistic, df, lower.tail = FALSE), expected = expected)
+}
+
+
+# ---- built in 47_paired_and_categorical_tests, section 7. Ordered columns: the trend test ----
+# Cochran-Armitage test for a trend in proportions across ordered columns
+# (eq. (47.7)). Returns Z and its two-sided p-value.
+trend_test <- function(cases, totals, scores) {
+  p_bar <- sum(cases) / sum(totals)
+  numerator <- sum(scores * (cases - totals * p_bar))
+  variance <- p_bar * (1 - p_bar) * (sum(totals * scores^2) - sum(totals * scores)^2 / sum(totals))
+  z <- numerator / sqrt(variance)
+  c(Z = z, p = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}

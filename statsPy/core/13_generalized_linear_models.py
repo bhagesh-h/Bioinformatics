@@ -11,7 +11,6 @@
 #     name: python3
 # ---
 
-
 # %% [markdown]
 # # Module 13: Generalised linear models
 #
@@ -19,7 +18,7 @@
 # ([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
 # **Assumes:** `F3`, `04`, `11`, `12`.
 #
-# **Next:** [Module 14 Mixed models](14_mixed_models.ipynb).
+# **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -69,7 +68,6 @@ import matplotlib.pyplot as plt                        # matplotlib: figures
 from scipy import stats                                # scipy.stats: distributions and tests
 import statsmodels.api as sm                           # statsmodels: reference GLM fits
 import course                                          # course helpers: course.show(), course.check()
-from course import ___, exercise                       # the blank and the problem wrapper
 from biostat import plots, estimation, simulate        # course library
 
 course.setup("13_generalized_linear_models")
@@ -158,7 +156,6 @@ course.show(fig, "variance_functions")
 # Saved in the course library as biostat/models.py
 from scipy import special
 
-
 FAMILIES = {
     "poisson": {"link": np.log,
                 "inverse": np.exp,
@@ -169,7 +166,6 @@ FAMILIES = {
                  "derivative": lambda mu: 1 / (mu * (1 - mu)),       # slope of the logit
                  "start": lambda y: (y + 0.5) / 2},
 }
-
 
 class GeneralizedLinearModel:
     """A GLM fitted by iteratively reweighted least squares (eqs. (13.3)-(13.5)).
@@ -290,6 +286,24 @@ course.show(fig, "irls_path")
 # multiplies the expected count by $e^{0.8} \approx 2.2$.
 
 # %% [markdown]
+# ### Example 1: Pearson dispersion by hand
+#
+# **Goal.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
+# eq. (13.9) and compare with the class's `pearson_dispersion`.
+
+# %%
+mu_hat = poisson_fit.fitted
+phi_hat = np.sum((counts - mu_hat) ** 2 / mu_hat) / (n - 2)
+print(f"by hand {phi_hat:.3f};  the class {poisson_fit.pearson_dispersion:.3f}")
+
+# %% [markdown]
+# **What you see.** 0.865 twice, close to 1: those counts really are
+# Poisson.
+#
+# **Why.** For the Poisson $V(\mu) = \mu$, and the model has 2
+# coefficients. A value far above 1 would call for the negative binomial.
+
+# %% [markdown]
 # ## 3. Yes/no outcomes: logistic regression
 #
 # For a yes/no outcome the mean is a probability $\pi_i$, and the logit
@@ -327,7 +341,7 @@ course.show(fig, "logistic")
 # non-responders at 0, jittered); the S-curve is the fitted probability. The
 # odds ratio is about 3.3 per unit of marker: each unit multiplies the
 # *odds* of responding by 3.3, not the probability. Odds ratios and risk
-# ratios agree only when the outcome is rare (Problem 1). Odds ratios have
+# ratios agree only when the outcome is rare (Example 2). Odds ratios have
 # a second surprise: adding a [covariate](../../../glossary.md#covariate) changes them even when that
 # covariate is unrelated to the marker (they are "non-collapsible"), so a
 # shift in an odds ratio is not by itself a sign of [confounding](../../../glossary.md#confounder).
@@ -354,6 +368,27 @@ print(f"its standard error: {runaway.se[1]:.3g}")
 # where $\ell$ is the log-likelihood and $\mathcal I$ the Fisher information
 # (Topic 4). Separation is common with small samples and strong markers;
 # Firth regression (R package `logistf`) is the standard remedy.
+
+# %% [markdown]
+# ### Example 2: Odds ratio versus risk ratio
+#
+# **Goal.** At a baseline risk of 40%, compute the risk after
+# multiplying the odds by 2, and the resulting risk ratio.
+
+# %%
+p0 = 0.4
+odds0 = p0 / (1 - p0)
+odds1 = odds0 * 2
+p1 = odds1 / (1 + odds1)
+print(f"new risk {p1:.3f};  risk ratio {p1 / p0:.2f}")
+
+# %% [markdown]
+# **What you see.** A new risk of 0.571 and a risk ratio of 1.43: an
+# odds ratio of 2 is not a doubling of risk.
+#
+# **Why.** Odds and probabilities agree only for rare outcomes: at
+# a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
+# doubling. At 40% it is far from one.
 
 # %% [markdown]
 # ## 4. Counts per exposure: offsets
@@ -526,84 +561,22 @@ course.show(fig, "ratio_forest")
 # others well away from it.
 
 # %% [markdown]
-# ## Problems
-
-# %% [markdown]
-# ## Problem 1: Odds ratio versus risk ratio
+# ### Example 3: Does the offset matter for a real difference?
 #
-# **Your task.** At a baseline risk of 40%, compute the risk after
-# multiplying the odds by 2, and the resulting risk ratio.
-#
-# **Hint.** odds = p / (1 - p), and back: p = odds / (1 + odds).
-#
-# **What you should see.** A new risk of 0.571 and a risk ratio of 1.43: an
-# odds ratio of 2 is not a doubling of risk.
-
-# %%
-with exercise():
-    p0 = 0.4
-    odds0 = p0 / (1 - p0)
-    odds1 = odds0 * ___
-    p1 = odds1 / (1 + ___)
-    print(f"new risk {p1:.3f};  risk ratio {p1 / p0:.2f}")
-## SOLUTION (uncomment to check)
-# p0 = 0.4
-# odds0 = p0 / (1 - p0)
-# odds1 = odds0 * 2
-# p1 = odds1 / (1 + odds1)
-# print(f"new risk {p1:.3f};  risk ratio {p1 / p0:.2f}")
-
-# %% [markdown]
-# **Explanation.** Odds and probabilities agree only for rare outcomes: at
-# a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
-# doubling. At 40% it is far from one.
-
-# %% [markdown]
-# ## Problem 2: Pearson dispersion by hand
-#
-# **Your task.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
-# eq. (13.9) and compare with the class's `pearson_dispersion`.
-#
-# **What you should see.** 0.865 twice, close to 1: those counts really are
-# Poisson.
-
-# %%
-with exercise():
-    mu_hat = poisson_fit.fitted
-    phi_hat = np.sum((counts - mu_hat) ** 2 / ___) / (n - ___)
-    print(f"by hand {phi_hat:.3f};  the class {poisson_fit.pearson_dispersion:.3f}")
-## SOLUTION (uncomment to check)
-# mu_hat = poisson_fit.fitted
-# phi_hat = np.sum((counts - mu_hat) ** 2 / mu_hat) / (n - 2)
-# print(f"by hand {phi_hat:.3f};  the class {poisson_fit.pearson_dispersion:.3f}")
-
-# %% [markdown]
-# **Explanation.** For the Poisson $V(\mu) = \mu$, and the model has 2
-# coefficients. A value far above 1 would call for the negative binomial.
-
-# %% [markdown]
-# ## Problem 3: Does the offset matter for a real difference?
-#
-# **Your task.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
+# **Goal.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
 # depth), keep B's deeper sequencing, and fit the model with the offset.
-#
-# **What you should see.** A rate ratio near the true 1.5 (sampling noise
-# moves it a little), with an interval that excludes 1.
 
 # %%
-with exercise():
-    rate = np.where(group_b == 1, 20 * ___, 20)
-    reads_real = rng.poisson(rate * depth)
-    fit_real = GeneralizedLinearModel(X_groups, reads_real, ["intercept", "B vs A"], offset=np.log(___))
-    print("rate ratio B/A:", fit_real.ratio_intervals()[1])
-## SOLUTION (uncomment to check)
-# rate = np.where(group_b == 1, 20 * 1.5, 20)
-# reads_real = rng.poisson(rate * depth)
-# fit_real = GeneralizedLinearModel(X_groups, reads_real, ["intercept", "B vs A"], offset=np.log(depth))
-# print("rate ratio B/A:", fit_real.ratio_intervals()[1])
+rate = np.where(group_b == 1, 20 * 1.5, 20)
+reads_real = rng.poisson(rate * depth)
+fit_real = GeneralizedLinearModel(X_groups, reads_real, ["intercept", "B vs A"], offset=np.log(depth))
+print("rate ratio B/A:", fit_real.ratio_intervals()[1])
 
 # %% [markdown]
-# **Explanation.** With the offset the model compares counts per unit of
+# **What you see.** A rate ratio near the true 1.5 (sampling noise
+# moves it a little), with an interval that excludes 1.
+#
+# **Why.** With the offset the model compares counts per unit of
 # depth, so it recovers the true 1.5. Without it, it would report about 3
 # (1.5 for the rate times 2 for the depth).
 
@@ -619,4 +592,4 @@ with exercise():
 # 6. Prefer the likelihood-ratio test; the deviance is the GLM's residual
 #    sum of squares.
 #
-# **Next:** [Module 14 Mixed models](14_mixed_models.ipynb).
+# **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.ipynb).

@@ -12,6 +12,7 @@
 #'
 #' **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.nb.html).
 #'
+
 #' ## Where we are
 #'
 #' Module 02 laid the data out and put them on a sensible scale. Before any
@@ -20,6 +21,7 @@
 #' at the large patterns across samples. What we see here decides the
 #' probability model of Module 04 and every analysis after it.
 #'
+
 #' ## What you will learn
 #'
 #' | Statistics | R |
@@ -358,6 +360,28 @@ course$show_plot("mad_qc", function() {
 #' stays anchored to the good cells and catches almost all.
 #'
 
+#' ### Example 1: Build the MAD rule yourself
+#'
+#' **Goal.** Using `log_counts` from Section 3, compute the MAD by its
+#' definition (eq. (3.3)), rescale it (eq. (3.4)) and count the cells flagged
+#' with $k = 5$. Compare with the library function `mad_sigma`.
+
+#+ example_1
+centre <- stats::median(log_counts)
+mad <- stats::median(abs(log_counts - centre))
+sigma_hat <- 1.4826 * mad
+n_flagged <- sum(abs(log_counts - centre) > 5 * sigma_hat)
+cat(sprintf("MAD = %.3f, sigma_hat = %.3f (library: %.3f), flagged with k = 5: %d\n",
+            mad, sigma_hat, mad_sigma(log_counts), n_flagged))
+
+#' **What you see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of
+#' the good cells), the same as `mad_sigma`, and roughly 90 cells flagged.
+#'
+#' **Why.** The median and MAD ignore the damaged tail, so the
+#' threshold reflects the good cells. $k = 5$ is more lenient than 3; report
+#' which you used.
+#'
+
 #' ## 4. The mean-variance plot is the assay's fingerprint
 #'
 #' One picture tells you which probability model an assay needs: for each
@@ -426,6 +450,26 @@ course$show_plot("mean_variance", function() {
 #' plot tells you which
 #' [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
 #' use; edgeR and DESeq2 fit exactly this curve (Topic 20).
+#'
+
+#' ### Example 2: Read the dispersion off the mean-variance plot
+#'
+#' **Goal.** From the simulated `counts` of Section 4, estimate $\phi$
+#' for genes with mean above 100 by the moment formula
+#' $\hat\phi = (s^2 - \bar y)/\bar y^2$, and take the median.
+
+#+ example_2
+gene_mean <- rowMeans(counts)
+gene_variance <- row_variances(counts)
+high <- gene_mean > 100
+phi_hat <- stats::median((gene_variance[high] - gene_mean[high]) / gene_mean[high]^2)
+cat(sprintf("median moment estimate of phi: %.3f (truth 0.15)\n", phi_hat))
+
+#' **What you see.** About 0.15, the value used to simulate.
+#'
+#' **Why.** With 6 samples each gene's estimate is noisy (the median
+#' is slightly below the truth because the distribution of $s^2$ is skewed),
+#' which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
 #'
 
 #' ## 5. Why "test for normality first, then choose the test" fails
@@ -549,66 +593,7 @@ course$show_plot("qc_battery", function() {
 #' such as counts that vary more than a [Poisson](../../../glossary.md#poisson-distribution) allows, and builds probability
 #' models for it.
 #'
-#' # Problems
-#'
-#' ## Problem 1: Build the MAD rule yourself
-#'
-#' **Your task.** Using `log_counts` from Section 3, compute the MAD by its
-#' definition (eq. (3.3)), rescale it (eq. (3.4)) and count the cells flagged
-#' with $k = 5$. Compare with the library function `mad_sigma`.
-#'
-#' **What you should see.** $\hat\sigma_{\mathrm{MAD}} \approx 0.4$ (the SD of
-#' the good cells), the same as `mad_sigma`, and roughly 90 cells flagged.
 
-#+ problem1
-exercise({
-  centre <- stats::median(log_counts)
-  mad <- stats::median(abs(log_counts - .___))
-  sigma_hat <- .___ * mad
-  n_flagged <- sum(abs(log_counts - centre) > 5 * sigma_hat)
-  cat(sprintf("MAD = %.3f, sigma_hat = %.3f (library: %.3f), flagged with k = 5: %d\n",
-              mad, sigma_hat, mad_sigma(log_counts), n_flagged))
-})
-## SOLUTION (uncomment to check)
-# centre <- stats::median(log_counts)
-# mad <- stats::median(abs(log_counts - centre))
-# sigma_hat <- 1.4826 * mad
-# n_flagged <- sum(abs(log_counts - centre) > 5 * sigma_hat)
-# cat(sprintf("MAD = %.3f, sigma_hat = %.3f (library: %.3f), flagged with k = 5: %d\n",
-#             mad, sigma_hat, mad_sigma(log_counts), n_flagged))
-
-#' **Explanation.** The median and MAD ignore the damaged tail, so the
-#' threshold reflects the good cells. $k = 5$ is more lenient than 3; report
-#' which you used.
-#'
-
-#' ## Problem 2: Read the dispersion off the mean-variance plot
-#'
-#' **Your task.** From the simulated `counts` of Section 4, estimate $\phi$
-#' for genes with mean above 100 by the moment formula
-#' $\hat\phi = (s^2 - \bar y)/\bar y^2$, and take the median.
-#'
-#' **What you should see.** About 0.15, the value used to simulate.
-
-#+ problem2
-exercise({
-  gene_mean <- rowMeans(counts)
-  gene_variance <- row_variances(counts)
-  high <- gene_mean > .___
-  phi_hat <- stats::median((gene_variance[high] - gene_mean[high]) / gene_mean[high]^.___)
-  cat(sprintf("median moment estimate of phi: %.3f (truth 0.15)\n", phi_hat))
-})
-## SOLUTION (uncomment to check)
-# gene_mean <- rowMeans(counts)
-# gene_variance <- row_variances(counts)
-# high <- gene_mean > 100
-# phi_hat <- stats::median((gene_variance[high] - gene_mean[high]) / gene_mean[high]^2)
-# cat(sprintf("median moment estimate of phi: %.3f (truth 0.15)\n", phi_hat))
-
-#' **Explanation.** With 6 samples each gene's estimate is noisy (the median
-#' is slightly below the truth because the distribution of $s^2$ is skewed),
-#' which is why DESeq2 and edgeR borrow strength across genes (Topic 20).
-#'
 #' ## What to take away
 #'
 #' 1. With small $n$ the ECDF band is wide: shape tells you little.

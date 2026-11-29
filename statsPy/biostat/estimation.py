@@ -29,7 +29,7 @@ def skewness(values):
     return np.mean(distance ** 3) / np.mean(distance ** 2) ** 1.5
 
 
-# ---- built in F4_estimates_and_standard_errors, section Problem 3: A standard error with no formula: the bootstrap ----
+# ---- built in F4_estimates_and_standard_errors, section 7. Precision is expensive ----
 def bootstrap_se(values, statistic, rng, n_resamples=4000):
     """Bootstrap standard error of `statistic` (a function such as np.median).
 
@@ -47,7 +47,6 @@ def bootstrap_se(values, statistic, rng, n_resamples=4000):
 
 # ---- built in F5_confidence_intervals_and_pvalues, section 1. Building a confidence interval ----
 from dataclasses import dataclass
-
 
 @dataclass
 class Interval:
@@ -68,7 +67,6 @@ class Interval:
         """How print() shows it, e.g. 50.88 (95% CI 44.81 to 56.95)."""
         return f"{self.estimate:.2f} ({100 * self.level:g}% CI {self.low:.2f} to {self.high:.2f})"
 
-
 def t_interval(values, level=0.95):
     """t confidence interval for the mean of `values` (eq. (0.36))."""
     summary = describe_sample(values)
@@ -82,12 +80,10 @@ def t_interval(values, level=0.95):
 # ---- built in 05_estimation_and_intervals, section 3. Standardised effect sizes ----
 from scipy import special
 
-
 def hedges_j(degrees_of_freedom):
     """Small-sample correction factor J(nu) of eq. (5.6)."""
     nu = degrees_of_freedom
     return special.gamma(nu / 2) / (np.sqrt(nu / 2) * special.gamma((nu - 1) / 2))
-
 
 def standardised_effect(group_1, group_2):
     """Cohen's d and Hedges' g for group_1 minus group_2 (eqs. (5.5)-(5.6))."""
@@ -139,3 +135,13 @@ def bootstrap_interval(values, statistic, rng, units=None, n_resamples=2000, lev
     if method == "basic":
         return Interval(float(estimate), float(2 * estimate - upper_q), float(2 * estimate - lower_q), level)
     return Interval(float(estimate), float(lower_q), float(upper_q), level)
+
+
+# ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
+def delta_method_sd(function, values, sds, step=1e-6):
+    """SD of function(values) when each input has an independent error with the
+    given SD, by the delta method (eq. (5.10)), with a numerical gradient."""
+    values = np.asarray(values, dtype=float)
+    gradient = np.array([(function(values + e * step) - function(values - e * step)) / (2 * step)
+                         for e in np.eye(len(values))])
+    return np.sqrt(np.sum((gradient * np.asarray(sds)) ** 2))

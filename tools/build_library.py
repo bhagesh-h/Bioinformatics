@@ -37,7 +37,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ORDER = ["foundations", "core", "bioinformatics", "exercises"]
+ORDER = ["foundations", "core", "bioinformatics", "case_studies"]
 MARK = re.compile(r"^# Saved in the course library as biostat/(\w+)\.(py|R)\s*$")
 
 PY_HEADER = '''"""biostat.{name}: part of the course library.
@@ -73,7 +73,7 @@ def module_files(lang):
 
 
 def sort_key(path):
-    """Course order: F1..F6, 00..46 (28a before 28b), E1..E4."""
+    """Course order: F1..F6, 00..46 (28a before 28b), C1..C4."""
     stem = path.stem.split("_")[0]
     m = re.match(r"([A-Z]?)(\d+)([a-z]?)", stem)
     return (m.group(1), int(m.group(2)), m.group(3)) if m else (stem, 0, "")
