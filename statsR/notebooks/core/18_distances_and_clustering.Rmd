@@ -8,8 +8,9 @@ output: html_notebook
 **Curriculum link:** `stats.md` -> Topic 18, equations (18.1)-(18.14)
 ([Topic 18](../../../stats.md#topic-18-distances-clustering-and-embeddings))
 **Assumes:** `16`, `17`.
+**Reading order:** step 31 of 70, about 30 minutes.
 
-**Next:** [Module 19 Batch effects](19_batch_effects.nb.html).
+**Next:** [Module 51 Mixtures, the EM algorithm, and information](51_mixtures_and_information.nb.html).
 
 ## What you will learn
 
@@ -31,7 +32,7 @@ biological.
 
 **What this cell does.** Finds the repository folder, loads the shared
 helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`show_plot`, `show_table` and the checker
 `check`), creates this module's results folder for saved figures, and fixes
 the random seed so every number below is reproducible. **Output:** nothing
 printed.
@@ -79,6 +80,34 @@ show_plot("distances", function() {
 correlation distance cares about shape, so A is closer to B. For co-expression
 (same pattern) use correlation; for samples whose overall level matters,
 Euclidean on log scale. On z-scored profiles the two are equivalent.
+
+### Example 1: Correlation distance by hand
+
+**Goal.** Compute the correlation distance between B and C and explain the
+value.
+
+```{r example_1}
+cat(sprintf("d_corr(B, C) = %.3f\n", 1 - cor(B, C)))
+```
+
+**Why.** Correlation distance runs from 0 (same shape) to 2 (mirror
+image), whatever the levels.
+
+### Example 2: Bray-Curtis for abundances
+
+**Goal.** For two samples of 4 taxa, (10, 0, 5, 5) and (8, 2, 5, 0),
+compute Bray-Curtis (eq. (18.4)).
+
+```{r example_2}
+s1 <- c(10, 0, 5, 5); s2 <- c(8, 2, 5, 0)
+bc <- sum(abs(s1 - s2)) / sum(s1 + s2)
+cat(sprintf("Bray-Curtis = %.3f\n", bc))
+```
+
+**What you see.** 9 / 35 = 0.257.
+
+**Why.** Bray-Curtis compares abundances relative to their total; it is
+the standard beta-diversity distance (Topic 26).
 
 ## 2. The curse of dimensionality
 
@@ -193,46 +222,6 @@ show_plot("double_dipping", function() {
 the clusters were defined by those same genes. Marker-gene p-values between
 clusters found on the same data are not valid.
 
-# Problems
-
-## Problem 1: Correlation distance by hand
-
-**Your task.** Compute the correlation distance between B and C and explain the
-value.
-
-**What you should see.** About 2: perfectly opposite shapes ($r = -1$).
-
-```{r problem1}
-exercise({ cat(sprintf("d_corr(B, C) = %.3f\n", 1 - cor(B, .___))) })
-## SOLUTION (uncomment to check)
-# cat(sprintf("d_corr(B, C) = %.3f\n", 1 - cor(B, C)))
-```
-
-**Explanation.** Correlation distance runs from 0 (same shape) to 2 (mirror
-image), whatever the levels.
-
-## Problem 2: Bray-Curtis for abundances
-
-**Your task.** For two samples of 4 taxa, (10, 0, 5, 5) and (8, 2, 5, 0),
-compute Bray-Curtis (eq. (18.4)).
-
-**What you should see.** 9 / 35 = 0.257.
-
-```{r problem2}
-exercise({
-  s1 <- c(10, 0, 5, 5); s2 <- c(8, 2, 5, 0)
-  bc <- sum(abs(s1 - s2)) / sum(s1 + .___)
-  cat(sprintf("Bray-Curtis = %.3f\n", bc))
-})
-## SOLUTION (uncomment to check)
-# s1 <- c(10, 0, 5, 5); s2 <- c(8, 2, 5, 0)
-# bc <- sum(abs(s1 - s2)) / sum(s1 + s2)
-# cat(sprintf("Bray-Curtis = %.3f\n", bc))
-```
-
-**Explanation.** Bray-Curtis compares abundances relative to their total; it is
-the standard beta-diversity distance (Topic 26).
-
 ## What to take away
 
 1. Choose the distance for the question: shape (correlation) or level
@@ -242,4 +231,4 @@ the standard beta-diversity distance (Topic 26).
 4. Clustering always returns clusters; the silhouette helps judge them.
 5. Never test features that defined the clusters on the same data.
 
-**Next:** [Module 19](19_batch_effects.nb.html).
+**Next:** [Module 51](51_mixtures_and_information.nb.html).

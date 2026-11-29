@@ -9,6 +9,7 @@ output: html_notebook
 ([0.2 Variables](../../../stats.md#02-variables-the-things-you-measure),
 [0.3 Populations and samples](../../../stats.md#03-populations-and-samples))
 **Assumes:** nothing. This is the first module; it also teaches the first
+**Reading order:** step 1 of 70, about 135 minutes.
 pieces of R.
 
 **Next:** [F2 Probability basics](F2_probability_basics.nb.html).
@@ -47,8 +48,8 @@ Ctrl+Shift+Enter inside it). Each chunk has a short note above it (what it
 does) and below it (what you see). Figures are also saved to
 `results/r/F1_variables_populations_samples/`.
 
-The **problems** at the end have blanks, `.___`. Replace each blank with the
-right code and run the chunk. The worked solution is in the comment under it.
+The **worked examples** at the end use the same ideas once more, step by
+step, with every result shown.
 ## 0. Setup
 
 R comes with many functions built in. They are grouped into **packages**.
@@ -523,7 +524,7 @@ can easily miss by 2 g; with $n = 100$ it almost never misses by more than
 
 **Bias and precision are different things.** An estimate can be unbiased
 but useless (centred on the truth, very wide), or precise but wrong
-(narrow, centred somewhere else). Problem 1 builds the second case. It is
+(narrow, centred somewhere else). Example 2 builds the second case. It is
 the dangerous one, because a narrow answer looks trustworthy.
 
 ## 8. What is $n$? One mouse, many cells
@@ -607,6 +608,46 @@ is the point: the variation that decides whether the drug did anything is
 the variation *between mice*, and there are only 4 mice per group. 160 cells
 make the plot look crowded with evidence, but the evidence is 8 large dots.
 
+### Example 1: What is the unit?
+
+For each study below, decide what one row of the analysis table should be,
+and so what $n$ is. The big numbers are tempting.
+
+````{r designs}
+designs <- data.frame(
+  study = c("A: 6 mice per group, one blood sample each",
+            "B: 6 mice per group, 20 cells imaged per mouse",
+            "C: 3 flasks per condition, each split into 3 wells",
+            "D: 200 patients, one biopsy each, 20,000 genes measured",
+            "E: 4 patients, 5,000 single cells sequenced per patient"),
+  rows_in_raw_data = c(6, 120, 9, 200 * 20000, 20000)
+)
+course$show_table(designs)
+````
+
+**Goal.** Find $n$, the number of *independent units*: per group or
+condition for A to C, in total for D and E.
+
+````{r example_1}
+n_units <- c(6, 6, 3, 200, 4)
+cat("n for designs A to E:", n_units, "\n")
+````
+
+**Why.**
+
+- **A:** 6 mice, one value each: $n = 6$.
+- **B:** 120 cells, but cells share a mouse; average them to 6 mouse
+  values: $n = 6$. This is the SuperPlot of Section 8.
+- **C:** the wells are technical replicates of their flask: $n = 3$.
+- **D:** the 20,000 genes are *variables*, not units: $n = 200$. There are
+  also 20,000 tests, which is the
+  [multiple testing](../../../glossary.md#multiple-testing) problem (Topic 8).
+- **E:** 20,000 cells from 4 people: $n = 4$. This is the single-cell
+  version of pseudoreplication (Topic 21).
+
+In D and E the big number is not $n$, and the two lead to different
+problems with opposite fixes.
+
 ## 9. The size of the sample matters; the fraction sampled does not
 
 Having settled what $n$ counts, one more surprise about it. Almost
@@ -676,14 +717,7 @@ The fix is to write those lines once, give them a name, and call the name
 whenever we need them. That is a **function**, and it is where
 [F2](F2_probability_basics.nb.html) starts.
 
-# Problems
-
-Each problem starts with a figure or table that sets it up. Replace every
-`.___` and run the chunk. If a blank is left, the chunk prints a reminder
-instead of an error. The solution is below each problem, commented out; to
-use it, delete the `# ` at the start of each line.
-
-## Problem 1: Does a bigger sample fix a biased one?
+### Example 2: Does a bigger sample fix a biased one?
 
 Suppose your mice are not chosen at random. Without meaning to, you always
 pick from the heaviest 60%, because the big mice are the easiest to catch.
@@ -715,42 +749,27 @@ course$show_plot("biased_frame", function() {
 })
 ````
 
-**Your task.** Complete the loop so that, for each $n$, it computes the
+**Goal.** Complete the loop so that, for each $n$, it computes the
 mean of a *random* sample of the whole population and of a sample taken
 only from the heaviest 60%.
 
-**Hint.** A random sample of size `n` from a vector `x` is `sample(x, n)`.
-
-**What you should see.** Both columns settle down as $n$ grows, but the
-biased column settles on the wrong number, about 1.3 g too heavy.
-
-````{r problem1}
-exercise({
-  sizes <- c(10, 100, 1000, 10000)
-  fair_mean <- numeric(4)
-  biased_mean <- numeric(4)
-  for (i in 1:4) {
-    fair_mean[i] <- mean(sample(population, sizes[i]))
-    biased_mean[i] <- mean(sample(.___, sizes[i]))
-  }
-  course$show_table(data.frame(n = sizes, random_sample = fair_mean,
-                               heaviest_60_sample = biased_mean))
-  cat(sprintf("truth mu = %.3f\n", mu))
-})
-## SOLUTION (uncomment to check)
-# sizes <- c(10, 100, 1000, 10000)
-# fair_mean <- numeric(4)
-# biased_mean <- numeric(4)
-# for (i in 1:4) {
-#   fair_mean[i] <- mean(sample(population, sizes[i]))
-#   biased_mean[i] <- mean(sample(heavy_mice, sizes[i]))
-# }
-# course$show_table(data.frame(n = sizes, random_sample = fair_mean,
-#                              heaviest_60_sample = biased_mean))
-# cat(sprintf("truth mu = %.3f\n", mu))
+````{r example_2}
+sizes <- c(10, 100, 1000, 10000)
+fair_mean <- numeric(4)
+biased_mean <- numeric(4)
+for (i in 1:4) {
+  fair_mean[i] <- mean(sample(population, sizes[i]))
+  biased_mean[i] <- mean(sample(heavy_mice, sizes[i]))
+}
+course$show_table(data.frame(n = sizes, random_sample = fair_mean,
+                             heaviest_60_sample = biased_mean))
+cat(sprintf("truth mu = %.3f\n", mu))
 ````
 
-**Explanation.** The random column closes in on $\mu$. The biased column
+**What you see.** Both columns settle down as $n$ grows, but the
+biased column settles on the wrong number, about 1.3 g too heavy.
+
+**Why.** The random column closes in on $\mu$. The biased column
 closes in just as tightly, on the wrong number. More data makes a biased
 estimate *more precisely wrong*, which gives you more confidence in a false
 answer. Sample size fixes **noise**; it does nothing about **bias**. How
@@ -758,7 +777,7 @@ you choose units matters more than how many you choose. That is why
 [randomisation](../../../glossary.md#randomisation) is the most valuable
 single step in an experiment (Topic 1).
 
-## Problem 2: The median and a typo
+### Example 3: The median and a typo
 
 Here are 20 weights from the population as a dot plot. Now suppose one of
 them was typed as 240 instead of 24.0, a misplaced decimal point.
@@ -782,36 +801,26 @@ course$show_plot("clean_sample", function() {
 }, width = 7.5, height = 2.2)
 ````
 
-**Your task.** Add the typo (240) to the sample, then compute the mean,
+**Goal.** Add the typo (240) to the sample, then compute the mean,
 median and SD of both versions.
 
 **Hints.** `c(x, 240)` returns `x` with 240 added at the end. The median is
 `stats::median(x)`. The sample SD is `stats::sd(x)`.
 
-**What you should see.** The mean jumps by about 10 g, the SD by much more,
-and the median hardly moves.
-
-````{r problem2}
-exercise({
-  dirty <- c(clean, .___)
-  course$show_table(data.frame(
-    data = c("clean (n = 20)", "with the typo (n = 21)"),
-    mean = c(mean(clean), mean(dirty)),
-    median = c(stats::median(clean), .___),
-    SD = c(stats::sd(clean), stats::sd(dirty))
-  ), digits = 2)
-})
-## SOLUTION (uncomment to check)
-# dirty <- c(clean, 240)
-# course$show_table(data.frame(
-#   data = c("clean (n = 20)", "with the typo (n = 21)"),
-#   mean = c(mean(clean), mean(dirty)),
-#   median = c(stats::median(clean), stats::median(dirty)),
-#   SD = c(stats::sd(clean), stats::sd(dirty))
-# ), digits = 2)
+````{r example_3}
+dirty <- c(clean, 240)
+course$show_table(data.frame(
+  data = c("clean (n = 20)", "with the typo (n = 21)"),
+  mean = c(mean(clean), mean(dirty)),
+  median = c(stats::median(clean), stats::median(dirty)),
+  SD = c(stats::sd(clean), stats::sd(dirty))
+), digits = 2)
 ````
 
-**Explanation.** One wrong value moves the mean by roughly
+**What you see.** The mean jumps by about 10 g, the SD by much more,
+and the median hardly moves.
+
+**Why.** One wrong value moves the mean by roughly
 $(240 - 24)/21 \approx 10$ g, because the mean adds up every value. The
 median moves by at most half the gap between two neighbouring values: it is
 **robust** to the typo. The SD moves most of all, because it *squares*
@@ -822,58 +831,6 @@ the mean.
 This is why you always plot data before analysing it (Topic 3). The median
 is not "better" than the mean; it answers a different question (a typical
 value rather than an average).
-
-## Problem 3: What is the unit?
-
-For each study below, decide what one row of the analysis table should be,
-and so what $n$ is. The big numbers are tempting.
-
-````{r designs}
-designs <- data.frame(
-  study = c("A: 6 mice per group, one blood sample each",
-            "B: 6 mice per group, 20 cells imaged per mouse",
-            "C: 3 flasks per condition, each split into 3 wells",
-            "D: 200 patients, one biopsy each, 20,000 genes measured",
-            "E: 4 patients, 5,000 single cells sequenced per patient"),
-  rows_in_raw_data = c(6, 120, 9, 200 * 20000, 20000)
-)
-course$show_table(designs)
-````
-
-**Your task.** Fill in $n$, the number of *independent units*: per group or
-condition for A to C, in total for D and E.
-
-**Hint.** The unit is what was randomised, or what varies independently.
-Everything measured inside one unit is a sub-sample of it, like the cells
-in the SuperPlot.
-
-**What you should see.** `Correct` printed. If not, the message shows your
-answer next to the expected one.
-
-````{r problem3}
-exercise({
-  n_units <- c(.___, .___, .___, .___, .___)      # studies A, B, C, D, E
-  course$check(n_units, c(6, 6, 3, 200, 4), what = "n for A-E")
-})
-## SOLUTION (uncomment to check)
-# n_units <- c(6, 6, 3, 200, 4)
-# course$check(n_units, c(6, 6, 3, 200, 4), what = "n for A-E")
-````
-
-**Explanation.**
-
-- **A:** 6 mice, one value each: $n = 6$.
-- **B:** 120 cells, but cells share a mouse; average them to 6 mouse
-  values: $n = 6$. This is the SuperPlot of Section 8.
-- **C:** the wells are technical replicates of their flask: $n = 3$.
-- **D:** the 20,000 genes are *variables*, not units: $n = 200$. There are
-  also 20,000 tests, which is the
-  [multiple testing](../../../glossary.md#multiple-testing) problem (Topic 8).
-- **E:** 20,000 cells from 4 people: $n = 4$. This is the single-cell
-  version of pseudoreplication (Topic 21).
-
-In D and E the big number is not $n$, and the two lead to different
-problems with opposite fixes.
 
 ## What to take away
 

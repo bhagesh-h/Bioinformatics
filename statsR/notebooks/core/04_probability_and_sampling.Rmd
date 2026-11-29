@@ -8,6 +8,7 @@ output: html_notebook
 **Curriculum link:** `stats.md` -> Topic 4, equations (4.1)-(4.12)
 ([Topic 4](../../../stats.md#topic-4-probability-models-and-sampling-distributions))
 **Assumes:** `F2`-`F4`, `03`.
+**Reading order:** step 12 of 70, about 75 minutes.
 
 **Next:** [Module 05 Estimation and intervals](05_estimation_and_intervals.nb.html).
 
@@ -115,6 +116,28 @@ course$show_plot("pairing", function() {
 variance of a comparison between independent groups: pairing cancels the
 part of the variation each mouse carries into both measurements.
 
+### Example 1: How much does pairing buy?
+
+**Goal.** With $\sigma = 2$ and $n = 10$ mice, compute the SE of the
+treatment effect for two independent groups of 10 ($\sqrt{2\sigma^2/10}$)
+and for 10 paired mice ($\sqrt{2\sigma^2(1-r)/10}$) at $r = 0.7$.
+
+```{r example_1}
+sigma <- 2
+n <- 10
+r <- 0.7
+se_independent <- sqrt(2 * sigma^2 / n)
+se_paired <- sqrt(2 * sigma^2 * (1 - r) / n)
+cat(sprintf("independent groups: SE %.2f;  paired: SE %.2f;  ratio of variances %.2f\n",
+            se_independent, se_paired, (se_paired / se_independent)^2))
+```
+
+**What you see.** 0.89 versus 0.49: pairing needs about 30% of the
+mice for the same precision (Topic 9, eq. (9.5)).
+
+**Why.** The variance ratio is $1 - r = 0.3$. The same logic is why
+blocking by donor or batch is so powerful.
+
 ## 2. The law of total variance
 
 The second pattern: cells from several donors have a spread that is
@@ -174,7 +197,7 @@ variance in Section 4, is this identity.
 
 ## 3. How fast does the CLT work?
 
-F4 showed that averages become normal; Problem 2 of F3 showed it can be
+F4 showed that averages become normal; Example 2 of F3 showed it can be
 slow. How slow can be bounded (eqs. (4.5)-(4.6)):
 
 $$\sqrt{n}\,\frac{\bar{Y}_n - \mu}{\sigma} \stackrel{d}{\to} \mathcal{N}(0,1), \qquad \sup_t \Big|\Pr\Big(\tfrac{\sqrt n(\bar Y_n - \mu)}{\sigma} \le t\Big) - \Phi(t)\Big| \le \frac{C\,\mathbb{E}|Y - \mu|^3}{\sigma^3\sqrt{n}}$$
@@ -333,6 +356,30 @@ experiments. Every [GLM](../../../glossary.md#generalised-linear-model)
 [standard error](../../../glossary.md#standard-error) in this course comes
 from this curvature (Topic 13).
 
+### Example 2: Maximum likelihood for a proportion
+
+Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
+$\hat\pi = k/n$ and the Fisher information is
+$\mathcal I(\pi) = n/[\pi(1-\pi)]$.
+
+**Goal.** Write the binomial log-likelihood with
+`stats::dbinom(12, 50, p, log = TRUE)`, fit it with `maximum_likelihood`
+between 0.01 and 0.99, and compare its SE with $\sqrt{\hat\pi(1-\hat\pi)/n}$.
+
+```{r example_2}
+binomial_log_likelihood <- function(p) stats::dbinom(12, 50, p, log = TRUE)
+proportion_fit <- maximum_likelihood(binomial_log_likelihood, bounds = c(0.01, 0.99))
+estimate <- proportion_fit$estimate
+cat(sprintf("MLE %.3f;  SE from curvature %.4f;  formula %.4f\n", estimate, proportion_fit$se,
+            sqrt(estimate * (1 - estimate) / 50)))
+```
+
+**What you see.** Estimate 0.24 and both SEs about 0.060.
+
+**Why.** $1/\sqrt{\mathcal I}$ is the SE the logistic-regression
+and Wald machinery uses (Topic 13). The same function fitted a Poisson
+rate and a proportion: only the log-likelihood changed.
+
 ## 6. Permutation p-values and the +1
 
 Likelihood gives SEs from a model. The permutation test of F5 gives
@@ -384,72 +431,6 @@ number of shuffles can justify.
 [Module 05](05_estimation_and_intervals.nb.html) builds on Section 5: once
 a model gives an estimate and an SE, how do we report an effect and its
 uncertainty well?
-
-# Problems
-
-## Problem 1: How much does pairing buy?
-
-**Your task.** With $\sigma = 2$ and $n = 10$ mice, compute the SE of the
-treatment effect for two independent groups of 10 ($\sqrt{2\sigma^2/10}$)
-and for 10 paired mice ($\sqrt{2\sigma^2(1-r)/10}$) at $r = 0.7$.
-
-**What you should see.** 0.89 versus 0.49: pairing needs about 30% of the
-mice for the same precision (Topic 9, eq. (9.5)).
-
-```{r problem1}
-exercise({
-  sigma <- 2
-  n <- 10
-  r <- 0.7
-  se_independent <- sqrt(2 * sigma^2 / n)
-  se_paired <- sqrt(2 * sigma^2 * (1 - .___) / .___)
-  cat(sprintf("independent groups: SE %.2f;  paired: SE %.2f;  ratio of variances %.2f\n",
-              se_independent, se_paired, (se_paired / se_independent)^2))
-})
-## SOLUTION (uncomment to check)
-# sigma <- 2
-# n <- 10
-# r <- 0.7
-# se_independent <- sqrt(2 * sigma^2 / n)
-# se_paired <- sqrt(2 * sigma^2 * (1 - r) / n)
-# cat(sprintf("independent groups: SE %.2f;  paired: SE %.2f;  ratio of variances %.2f\n",
-#             se_independent, se_paired, (se_paired / se_independent)^2))
-```
-
-**Explanation.** The variance ratio is $1 - r = 0.3$. The same logic is why
-blocking by donor or batch is so powerful.
-
-## Problem 2: Maximum likelihood for a proportion
-
-Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
-$\hat\pi = k/n$ and the Fisher information is
-$\mathcal I(\pi) = n/[\pi(1-\pi)]$.
-
-**Your task.** Write the binomial log-likelihood with
-`stats::dbinom(12, 50, p, log = TRUE)`, fit it with `maximum_likelihood`
-between 0.01 and 0.99, and compare its SE with $\sqrt{\hat\pi(1-\hat\pi)/n}$.
-
-**What you should see.** Estimate 0.24 and both SEs about 0.060.
-
-```{r problem2}
-exercise({
-  binomial_log_likelihood <- function(p) stats::dbinom(12, 50, .___, log = TRUE)
-  proportion_fit <- maximum_likelihood(binomial_log_likelihood, bounds = c(.___, 0.99))
-  estimate <- proportion_fit$estimate
-  cat(sprintf("MLE %.3f;  SE from curvature %.4f;  formula %.4f\n", estimate, proportion_fit$se,
-              sqrt(estimate * (1 - estimate) / 50)))
-})
-## SOLUTION (uncomment to check)
-# binomial_log_likelihood <- function(p) stats::dbinom(12, 50, p, log = TRUE)
-# proportion_fit <- maximum_likelihood(binomial_log_likelihood, bounds = c(0.01, 0.99))
-# estimate <- proportion_fit$estimate
-# cat(sprintf("MLE %.3f;  SE from curvature %.4f;  formula %.4f\n", estimate, proportion_fit$se,
-#             sqrt(estimate * (1 - estimate) / 50)))
-```
-
-**Explanation.** $1/\sqrt{\mathcal I}$ is the SE the logistic-regression
-and Wald machinery uses (Topic 13). The same function fitted a Poisson
-rate and a proportion: only the log-likelihood changed.
 
 ## What to take away
 

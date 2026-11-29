@@ -1,17 +1,18 @@
 ---
-title: "Exercise 4 - Answer a causal question from observational data"
+title: "Case study 4 - Answer a causal question from observational data"
 output: html_notebook
 ---
 
-# Exercise 4: Answer a causal question from observational data
+# Case study 4: Answer a causal question from observational data
 
 **Curriculum link:** `stats.md` -> Topics 11, 15, 32, 34
 ([Topic 32](../../../stats.md#topic-32-causal-inference-for-observational-bioinformatics))
 **Core modules used:** 11, 32, 34, 28b
 
-**Next:** back to the [curriculum overview](../../../README.md), or revisit any module.
+**Reading order:** step 41 of 70, about 30 minutes.
+**Next:** [Case study 5: Real data, real problems](C5_messy_real_data.nb.html).
 
-**Where this fits.** E4 answers a causal question from observational data
+**Where this fits.** C4 answers a causal question from observational data
 with the tools of Module 32, and ends the course.
 
 ## The brief
@@ -38,7 +39,7 @@ root <- getwd()
 while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-course_setup("E4_causal_question")
+course_setup("C4_causal_question")
 set.seed(404)
 n <- 4000
 severity <- rnorm(n); age <- rnorm(n, 60, 10); frailty <- rnorm(n)
@@ -56,28 +57,23 @@ show_plot("severity_by_treatment", function() {
 }, width = 6, height = 3.6)
 ```
 
-## Q1: The naive answer
+## Step 1: The naive answer
 
-**Your task.** Compute the difference in mean outcome, treated minus
+**Goal.** Compute the difference in mean outcome, treated minus
 untreated.
 
-**What you should see.** A negative number: the drug looks harmful, because
-treated patients were sicker. The truth is +1.0.
-
 ```{r q1}
-exercise({
-  naive <- mean(biomarker_1[treated == 1]) - mean(biomarker_1[treated == .___])
-  cat(sprintf("naive difference = %.2f\n", naive))
-})
-## SOLUTION (uncomment to check)
-# naive <- mean(biomarker_1[treated == 1]) - mean(biomarker_1[treated == 0])
-# cat(sprintf("naive difference = %.2f\n", naive))
+naive <- mean(biomarker_1[treated == 1]) - mean(biomarker_1[treated == 0])
+cat(sprintf("naive difference = %.2f\n", naive))
 ```
 
-**Explanation.** Confounding by indication. With 4,000 patients the wrong
+**What you see.** A negative number: the drug looks harmful, because
+treated patients were sicker. The truth is +1.0.
+
+**Why.** Confounding by indication. With 4,000 patients the wrong
 answer is precise: precision is not accuracy.
 
-## Q2: Adjust for the confounders (and only them)
+## Step 2: Adjust for the confounders (and only them)
 
 **What this cell does.** Fits the outcome regression with the baseline
 confounders, and an IPTW estimate from a propensity model (Module 32).
@@ -91,33 +87,24 @@ iptw <- mean(w * (2 * treated - 1) * biomarker_1)
 show_table(data.frame(estimate = c(reg, iptw), row.names = c("regression on baseline confounders", "IPTW (32.4)")))
 ```
 
-**Your task.** Check balance: the standardised mean difference of severity
+**Goal.** Check balance: the standardised mean difference of severity
 (Module 32, section 4) before and after weighting.
 
-**What you should see.** Large before (well above 0.1), near 0 after.
-
 ```{r q2}
-exercise({
-  smd <- function(z, wt) {
-    m1 <- weighted.mean(z[treated == 1], wt[treated == 1]); m0 <- weighted.mean(z[treated == 0], wt[treated == 0])
-    v1 <- weighted.mean((z[treated == 1] - m1)^2, wt[treated == 1]); v0 <- weighted.mean((z[treated == 0] - m0)^2, wt[treated == 0])
-    (m1 - m0) / sqrt((v1 + v0) / 2)
-  }
-  cat(sprintf("SMD of severity: before %.2f, after weighting %.2f\n", smd(severity, rep(1, n)), smd(severity, .___)))
-})
-## SOLUTION (uncomment to check)
-# smd <- function(z, wt) {
-#   m1 <- weighted.mean(z[treated == 1], wt[treated == 1]); m0 <- weighted.mean(z[treated == 0], wt[treated == 0])
-#   v1 <- weighted.mean((z[treated == 1] - m1)^2, wt[treated == 1]); v0 <- weighted.mean((z[treated == 0] - m0)^2, wt[treated == 0])
-#   (m1 - m0) / sqrt((v1 + v0) / 2)
-# }
-# cat(sprintf("SMD of severity: before %.2f, after weighting %.2f\n", smd(severity, rep(1, n)), smd(severity, w)))
+smd <- function(z, wt) {
+  m1 <- weighted.mean(z[treated == 1], wt[treated == 1]); m0 <- weighted.mean(z[treated == 0], wt[treated == 0])
+  v1 <- weighted.mean((z[treated == 1] - m1)^2, wt[treated == 1]); v0 <- weighted.mean((z[treated == 0] - m0)^2, wt[treated == 0])
+  (m1 - m0) / sqrt((v1 + v0) / 2)
+}
+cat(sprintf("SMD of severity: before %.2f, after weighting %.2f\n", smd(severity, rep(1, n)), smd(severity, w)))
 ```
 
-**Explanation.** Both [estimators](../../../glossary.md#estimator) are close to +1.0 because both rest on the
+**What you see.** Large before (well above 0.1), near 0 after.
+
+**Why.** Both [estimators](../../../glossary.md#estimator) are close to +1.0 because both rest on the
 same assumption: all confounders are measured and correctly modelled.
 
-## Q3: What adjusting for toxicity does
+## Step 3: What adjusting for toxicity does
 
 **What this cell does.** Compares the estimates from four models, including
 one that also adjusts for the post-treatment toxicity flag. **Output:** a
@@ -134,53 +121,43 @@ show_plot("estimates", function() {
 }, width = 6.5, height = 3.4)
 ```
 
-**Your task.** How far from the truth is the model with toxicity, compared
+**Goal.** How far from the truth is the model with toxicity, compared
 with the baseline-confounder model?
 
-**What you should see.** The toxicity model is off by several tenths; the
-baseline model by a few hundredths.
-
 ```{r q3}
-exercise({
-  cat(sprintf("bias with toxicity: %+.2f;  bias without: %+.2f\n", est[["confounders + toxicity"]] - 1, est[["baseline confounders"]] - .___))
-})
-## SOLUTION (uncomment to check)
-# cat(sprintf("bias with toxicity: %+.2f;  bias without: %+.2f\n", est[["confounders + toxicity"]] - 1, est[["baseline confounders"]] - 1))
+cat(sprintf("bias with toxicity: %+.2f;  bias without: %+.2f\n", est[["confounders + toxicity"]] - 1, est[["baseline confounders"]] - 1))
 ```
 
-**Explanation.** Toxicity is caused by the drug and by frailty, which also
+**What you see.** The toxicity model is off by several tenths; the
+baseline model by a few hundredths.
+
+**Why.** Toxicity is caused by the drug and by frailty, which also
 lowers the outcome. Conditioning on toxicity makes treatment and frailty
 associated among patients with the same toxicity status (a collider,
 Module 32), so the drug's coefficient absorbs part of frailty's effect.
 Never adjust for variables measured after treatment that the treatment
 affects.
 
-## Q4: How robust is the answer to an unmeasured confounder?
+## Step 4: How robust is the answer to an unmeasured confounder?
 
 The [E-value](../../../glossary.md#e-value-sensitivity-analysis) (eq. (32.8)) is for risk ratios; for a continuous outcome a
 common approximation converts the standardised effect $d$ (effect divided by
 the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$.
 
-**Your task.** Compute $d$ for the baseline estimate, the approximate RR, and
+**Goal.** Compute $d$ for the baseline estimate, the approximate RR, and
 the E-value $\mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR}-1)}$.
 
-**What you should see.** $d$ roughly 0.4-0.5, RR about 1.5, E-value about
+```{r q4}
+d_std <- est[["baseline confounders"]] / sd(biomarker_1)
+RR <- exp(0.91 * d_std)
+cat(sprintf("d = %.2f;  RR = %.2f;  E-value = %.2f\n", d_std, RR, RR + sqrt(RR * (RR - 1))))
+```
+
+**What you see.** $d$ roughly 0.4-0.5, RR about 1.5, E-value about
 2.3: an unmeasured confounder would need risk ratios above about 2 with both
 treatment and outcome to explain the effect away.
 
-```{r q4}
-exercise({
-  d_std <- est[["baseline confounders"]] / sd(biomarker_1)
-  RR <- exp(0.91 * d_std)
-  cat(sprintf("d = %.2f;  RR = %.2f;  E-value = %.2f\n", d_std, RR, RR + sqrt(RR * (RR - .___))))
-})
-## SOLUTION (uncomment to check)
-# d_std <- est[["baseline confounders"]] / sd(biomarker_1)
-# RR <- exp(0.91 * d_std)
-# cat(sprintf("d = %.2f;  RR = %.2f;  E-value = %.2f\n", d_std, RR, RR + sqrt(RR * (RR - 1))))
-```
-
-**Explanation.** Frailty here is unmeasured but does not confound the
+**Why.** Frailty here is unmeasured but does not confound the
 treatment decision, so the baseline analysis is valid; in a real registry you
 cannot know that, which is why the E-value is reported.
 
@@ -193,4 +170,4 @@ cannot know that, which is why the E-value is reported.
 4. The conclusion depends on "no unmeasured confounding"; the E-value says
    how strong a violation would need to be.
 
-**Next:** back to the [curriculum overview](../../../README.md).
+**Next:** [Case study 5](C5_messy_real_data.nb.html).

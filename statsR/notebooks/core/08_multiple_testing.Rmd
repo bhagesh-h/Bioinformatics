@@ -8,6 +8,7 @@ output: html_notebook
 **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11a)
 ([Topic 8](../../../stats.md#topic-8-multiple-testing-and-selective-inference))
 **Assumes:** `06`, `07`.
+**Reading order:** step 17 of 70, about 90 minutes.
 
 **Next:** [Module 09 Power and sample size](09_power_and_sample_size.nb.html).
 
@@ -215,6 +216,21 @@ and Holm: almost no false positives but low
 [power](../../../glossary.md#power), because they guard against *any*
 error. BH: the false share stays below 5% while keeping far more power. BY
 is safer and weaker. For discovery screens, control the FDR.
+
+### Example 1: Bonferroni by hand
+
+**Goal.** Count the genes with $p \le 0.05/G$, and check against
+`stats::p.adjust(p, "bonferroni")`.
+
+```{r example_1}
+n_bonferroni <- sum(p <= 0.05 / G)
+cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
+```
+
+**What you see.** The same count by hand and from R.
+
+**Why.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
+which 8 samples per group reach only for the largest effects.
 
 ## 3. The volcano plot
 
@@ -442,54 +458,25 @@ null genes that happened to have small p-values (far more than 5% below
 [Module 09](09_power_and_sample_size.nb.html) asks the question that comes
 before all of this: how many samples does a study need to find anything?
 
-# Problems
-
-## Problem 1: Bonferroni by hand
-
-**Your task.** Count the genes with $p \le 0.05/G$, and check against
-`stats::p.adjust(p, "bonferroni")`.
-
-**What you should see.** The same count by hand and from R.
-
-```{r problem1}
-exercise({
-  n_bonferroni <- sum(p <= 0.05 / .___)
-  cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
-})
-## SOLUTION (uncomment to check)
-# n_bonferroni <- sum(p <= 0.05 / G)
-# cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p, "bonferroni") <= 0.05)))
-```
-
-**Explanation.** With 10,000 tests the threshold is $5 \times 10^{-6}$,
-which 8 samples per group reach only for the largest effects.
-
-## Problem 2: How big is the family?
+### Example 2: How big is the family?
 
 A study tests 20,000 genes in 8 cell types for 3
 [contrasts](../../../glossary.md#contrast).
 
-**Your task.** Compute the number of hypotheses, the Bonferroni threshold,
+**Goal.** Compute the number of hypotheses, the Bonferroni threshold,
 and the BY penalty $H_G$ for that many tests.
 
-**What you should see.** 480,000 tests, a threshold of about $10^{-7}$ and
-$H_G \approx 13.6$.
-
-```{r problem2}
-exercise({
-  family_size <- 20000 * 8 * .___
-  harmonic <- sum(1 / seq_len(family_size))
-  cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
-              format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
-})
-## SOLUTION (uncomment to check)
-# family_size <- 20000 * 8 * 3
-# harmonic <- sum(1 / seq_len(family_size))
-# cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
-#             format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
+```{r example_2}
+family_size <- 20000 * 8 * 3
+harmonic <- sum(1 / seq_len(family_size))
+cat(sprintf("hypotheses %s;  Bonferroni threshold %.2e;  H_G = %.2f (ln G + 0.5772 = %.2f)\n",
+            format(family_size, big.mark = ","), 0.05 / family_size, harmonic, log(family_size) + 0.5772))
 ```
 
-**Explanation.** Defining the family is a scientific choice: adjusting
+**What you see.** 480,000 tests, a threshold of about $10^{-7}$ and
+$H_G \approx 13.6$.
+
+**Why.** Defining the family is a scientific choice: adjusting
 within each cell type answers a different question from adjusting
 globally. State which you did.
 

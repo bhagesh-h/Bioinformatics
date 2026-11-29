@@ -5,9 +5,10 @@ output: html_notebook
 
 # Module 12: ANOVA, factorial designs, and contrasts
 
-**Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.7)
+**Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.8)
 ([Topic 12](../../../stats.md#topic-12-anova-factorial-designs-and-contrasts))
 **Assumes:** `07`, `11`.
+**Reading order:** step 22 of 70, about 105 minutes.
 
 **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 
@@ -196,6 +197,24 @@ $F$ comes out of Module 11's nested model test (the intercept-only model
 against the model with dose), and `stats::anova` agrees. Dose accounts for
 a sizeable share of the variation ($\omega^2$ a little below $\eta^2$).
 
+### Example 1: F equals t squared
+
+**Goal.** With only the control and high groups, check that the
+ANOVA $F$ from `one_way_anova` equals the square of the pooled t
+statistic.
+
+```{r example_1}
+keep <- dose == "control" | dose == "high"
+t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
+cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[keep])$F))
+```
+
+**What you see.** $t^2$ and $F$ equal to every printed decimal.
+
+**Why.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
+same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq.
+(B.6)).
+
 ## 3. One precise question: contrasts
 
 A significant $F$ says *some* means differ, not which or how. A
@@ -287,6 +306,45 @@ coding reports deviations from the average of the four group means, and
 cell-means coding reports the means themselves; all three predict exactly
 the same thing for every mouse. Always say which coding produced a
 reported coefficient.
+
+### Example 2: A contrast of your own
+
+**Goal.** Test "mid and high together against control and low
+together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
+cell-means model.
+
+```{r example_2}
+result <- model_contrast(means_model, c(-0.5, -0.5, 0.5, 0.5))
+cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
+            estimation$interval_text(result$interval)))
+```
+
+**What you see.** A positive estimate between 1 and 2 with a
+small p-value.
+
+**Why.** The weights add up to 0, so the contrast compares groups
+rather than measuring a level, and they define exactly one question. Its
+SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
+
+### Example 3: Which coding answers which question?
+
+**Goal.** From the sum-coded fit (`fits$sum`), recover the high
+dose's deviation from the grand mean. Sum coding leaves out the last
+level, whose deviation is minus the sum of the others.
+
+```{r example_3}
+high_effect <- -sum(fits$sum$coef[-1])
+cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
+            means_model$coef[4] - mean(means_model$coef)))
+```
+
+**What you see.** The same number as the high group's mean minus
+the average of the four group means.
+
+**Why.** Sum coding forces the four deviations to add up to 0, so
+the one it does not report is fixed by the other three. Under sum coding a
+"main effect" is a deviation from the average of the groups, not a
+difference from control.
 
 ## 4. Two factors: factorial designs and interaction
 
@@ -518,82 +576,46 @@ whole bootstrap distribution behind it. A dose whose interval stays above
 0 is clearly higher than control; one whose interval covers 0 might not
 differ at all.
 
-## Problems
+## 6. "Significant in men, not in women" is not a difference
 
-## Problem 1: A contrast of your own
+A common sentence in papers: "the drug lowered the marker in men
+($p = 0.01$) but not in women ($p = 0.2$), so the effect is sex-specific".
+That conclusion does not follow: the difference between "significant" and
+"not significant" is not itself significant (Gelman and Stern 2006). To ask
+whether the effects differ, test the difference directly (eq. (12.8)):
 
-**Your task.** Test "mid and high together against control and low
-together" with weights $(-\tfrac12, -\tfrac12, \tfrac12, \tfrac12)$ on the
-cell-means model.
+$$z = \frac{\hat\beta_{\text{men}} - \hat\beta_{\text{women}}}{\sqrt{\text{SE}_{\text{men}}^2 + \text{SE}_{\text{women}}^2}}$$
 
-**What you should see.** A positive estimate between 1 and 2 with a
-small p-value.
+where $\hat\beta$ is the drug effect estimated within each sex and SE its
+standard error (from independent groups). In one model this is the
+drug-by-sex **interaction** of Section 4.
 
-```{r problem_1}
-exercise({
-  result <- model_contrast(means_model, c(-0.5, -0.5, .___, 0.5))
-  cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
-              estimation$interval_text(result$interval)))
-})
-## SOLUTION (uncomment to check)
-# result <- model_contrast(means_model, c(-0.5, -0.5, 0.5, 0.5))
-# cat(sprintf("L = %.3f, SE = %.3f, p = %.4f, %s\n", result$estimate, result$SE, result$p,
-#             estimation$interval_text(result$interval)))
+How often does the misleading sentence appear when the drug works equally
+well in both sexes? We simulate 2,000 studies, 30 people per arm and sex,
+with the same true effect (half an SD) for everyone.
+
+```{r significant_in_one}
+effect_by_sex <- function(n_per_arm, effect) {     # within-sex effects and the test of eq. (12.8)
+  by_sex <- lapply(c("men", "women"), function(sex) {
+    control <- stats::rnorm(n_per_arm)
+    treated <- stats::rnorm(n_per_arm, -effect)
+    estimate <- mean(treated) - mean(control)
+    se <- sqrt(stats::var(treated) / n_per_arm + stats::var(control) / n_per_arm)
+    c(estimate = estimate, se = se, p = 2 * stats::pt(abs(estimate / se), 2 * n_per_arm - 2, lower.tail = FALSE))
+  })
+  z <- (by_sex[[1]][["estimate"]] - by_sex[[2]][["estimate"]]) / sqrt(by_sex[[1]][["se"]]^2 + by_sex[[2]][["se"]]^2)
+  c(p_men = by_sex[[1]][["p"]], p_women = by_sex[[2]][["p"]], p_difference = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+studies <- t(replicate(2000, effect_by_sex(30, 0.5)))
+cat(sprintf("same true effect in both sexes: significant in exactly one sex in %.0f%% of studies; the direct test of the difference is significant in %.1f%%\n",
+            100 * mean((studies[, "p_men"] < 0.05) != (studies[, "p_women"] < 0.05)), 100 * mean(studies[, "p_difference"] < 0.05)))
 ```
 
-**Explanation.** The weights add up to 0, so the contrast compares groups
-rather than measuring a level, and they define exactly one question. Its
-SE is $\hat\sigma\sqrt{\sum c_j^2/n_j} = \hat\sigma\sqrt{4 \times 0.25/8}$.
-
-## Problem 2: F equals t squared
-
-**Your task.** With only the control and high groups, check that the
-ANOVA $F$ from `one_way_anova` equals the square of the pooled t
-statistic.
-
-**What you should see.** $t^2$ and $F$ equal to every printed decimal.
-
-```{r problem_2}
-exercise({
-  keep <- dose == "control" | dose == .___
-  t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
-  cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[.___])$F))
-})
-## SOLUTION (uncomment to check)
-# keep <- dose == "control" | dose == "high"
-# t_value <- stats::t.test(response[dose == "high"], response[dose == "control"], var.equal = TRUE)$statistic
-# cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], dose[keep])$F))
-```
-
-**Explanation.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
-same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq.
-(B.6)).
-
-## Problem 3: Which coding answers which question?
-
-**Your task.** From the sum-coded fit (`fits$sum`), recover the high
-dose's deviation from the grand mean. Sum coding leaves out the last
-level, whose deviation is minus the sum of the others.
-
-**What you should see.** The same number as the high group's mean minus
-the average of the four group means.
-
-```{r problem_3}
-exercise({
-  high_effect <- -sum(fits$sum$coef[-.___])
-  cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
-              means_model$coef[4] - mean(.___)))
-})
-## SOLUTION (uncomment to check)
-# high_effect <- -sum(fits$sum$coef[-1])
-# cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
-#             means_model$coef[4] - mean(means_model$coef)))
-```
-
-**Explanation.** Sum coding forces the four deviations to add up to 0, so
-the one it does not report is fixed by the other three. Under sum coding a
-"main effect" is a deviation from the average of the groups, not a
-difference from control.
+**What you see.** With the same effect in both sexes, about half of all
+studies find it "significant" in one sex and not the other, purely because
+each subgroup has modest [power](../../../glossary.md#power). The direct test of the difference rejects
+at about the promised 5%. Always test the interaction (or the difference
+in effects) before claiming that an effect differs between groups.
 
 ## What to take away
 
@@ -606,5 +628,7 @@ difference from control.
    within each level. In unbalanced designs the order of terms matters.
 5. For all pairs use Tukey's intervals, and show comparisons with an
    estimation plot rather than a table of p-values.
+6. "Significant in one group, not in the other" is not evidence of a
+   difference; test the difference (the interaction) directly.
 
 **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).

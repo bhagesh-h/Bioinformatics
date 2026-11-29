@@ -7,6 +7,7 @@ output: html_notebook
 
 **Curriculum link:** `stats.md` -> Topic 35 (Reproducible statistical workflows)
 **Assumes:** the foundations `F1`-`F6`.
+**Reading order:** step 8 of 70, about 60 minutes.
 
 **Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.nb.html).
 
@@ -268,9 +269,7 @@ With the tools checked, [Module 01](01_study_design_and_estimands.nb.html)
 goes back to the start of any study: deciding exactly what you want to
 estimate, before collecting a single number.
 
-# Problems
-
-## Problem 1: Does the seed really fix the answer?
+### Example 1: Does the seed really fix the answer?
 
 A simulation result depends on the seed only through noise. Here is the
 mean of 1,000 standard-normal draws for one seed:
@@ -280,44 +279,28 @@ set.seed(1)
 cat(sprintf("seed 1: mean = %+.4f\n", mean(stats::rnorm(1000))))
 ```
 
-**Your task.** Compute the same mean for seeds 1 to 20, confirm that seed 1
+**Goal.** Compute the same mean for seeds 1 to 20, confirm that seed 1
 gives the value above, and plot the 20 means.
 
-**Hint.** Call `set.seed(seed)` inside the loop, just before drawing.
+```{r example_1}
+means <- numeric(20)
+for (seed in 1:20) {
+  set.seed(seed)
+  means[seed] <- mean(stats::rnorm(1000))
+}
+cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
+course$show_plot("problem1_seeds", function() {
+  graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
+                 ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
+  graphics::abline(h = 0)
+}, width = 6, height = 3.4)
+```
 
-**What you should see.** Seed 1 reproduces the value exactly; the 20 means
+**What you see.** Seed 1 reproduces the value exactly; the 20 means
 scatter around 0 with SD about $1/\sqrt{1000} = 0.03$. The *conclusion*
 ("the mean is about 0") does not depend on the seed.
 
-```{r problem1}
-exercise({
-  means <- numeric(20)
-  for (seed in 1:20) {
-    set.seed(.___)
-    means[seed] <- mean(stats::rnorm(1000))
-  }
-  cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
-  course$show_plot("problem1_seeds", function() {
-    graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
-                   ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
-    graphics::abline(h = 0)
-  }, width = 6, height = 3.4)
-})
-## SOLUTION (uncomment to check)
-# means <- numeric(20)
-# for (seed in 1:20) {
-#   set.seed(seed)
-#   means[seed] <- mean(stats::rnorm(1000))
-# }
-# cat(sprintf("seed 1 again: %+.4f;  SD of the 20 means: %.4f\n", means[1], stats::sd(means)))
-# course$show_plot("problem1_seeds", function() {
-#   graphics::plot(1:20, means, pch = 19, col = plots$PALETTE[["blue"]], xlab = "seed",
-#                  ylab = "mean of 1000 draws", main = "Different seeds, same conclusion")
-#   graphics::abline(h = 0)
-# }, width = 6, height = 3.4)
-```
-
-**Explanation.** A seed fixes the numbers, not the truth. If a conclusion
+**Why.** A seed fixes the numbers, not the truth. If a conclusion
 changes when you change the seed, the simulation was too small: that is the
 [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic
 40.

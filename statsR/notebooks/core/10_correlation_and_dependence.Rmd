@@ -5,9 +5,10 @@ output: html_notebook
 
 # Module 10: Correlation and dependence
 
-**Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.10)
+**Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.12)
 ([Topic 10](../../../stats.md#topic-10-correlation-and-dependence))
 **Assumes:** `F6`, `05`, `09`.
+**Reading order:** step 20 of 70, about 120 minutes.
 
 **Next:** [Module 11 Linear models](11_linear_models.nb.html).
 
@@ -233,6 +234,24 @@ as a 95% interval should: the coverage over 5,000 repeats is close to
 0.95. With only 20 pairs an observed $r$ around 0.8 is compatible with
 anything from about 0.55 to 0.92.
 
+### Example 1: Is r = 0.6 with n = 10 convincing?
+
+**Goal.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
+$n = 100$.
+
+```{r example_1}
+for (n in c(10, 100)) {
+  cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, n))))
+}
+```
+
+**What you see.** About $-0.04$ to $0.89$ for $n = 10$, which
+includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
+
+**Why.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
+pairs, 0.10 for 100. Correlations from small samples are very imprecise,
+so always report the interval.
+
 ## 4. Direct or indirect? Partial correlation
 
 Two genes can correlate strongly without touching each other, because a
@@ -299,6 +318,25 @@ course$show_plot("partial_correlation", function() {
 $Z$: with $Z$ held fixed their partial correlation is about 0. The
 regulator keeps strong direct links to both. The two formulas, (10.5) for
 one pair and (10.6) for the whole matrix, give the same number.
+
+### Example 2: Partial correlation as leftovers
+
+**Goal.** Using `gene_x`, `gene_y` and `regulator` from section 4,
+remove the regulator from each gene with a straight-line fit and correlate
+the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
+
+```{r example_2}
+left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
+left_y <- stats::residuals(stats::lm(gene_y ~ regulator))
+cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
+            partial_correlation(gene_x, gene_y, regulator)))
+```
+
+**What you see.** The same number twice.
+
+**Why.** A partial correlation is the correlation of what is left
+after removing $Z$ from both variables: the same "holding fixed" idea as
+adjusting for a variable in a regression (F6, Module 11).
 
 ## 5. Repeated measures and Simpson's paradox
 
@@ -431,6 +469,24 @@ directly. The differences average about 3 units and grow with the level (a
 proportional bias), so the limits of agreement are wide and a single bias
 correction would not fix it.
 
+### Example 3: Perfect correlation, poor agreement
+
+**Goal.** A second reader always scores 2 units higher than the first.
+Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
+using `truth` from section 6.
+
+```{r example_3}
+first <- truth
+second <- truth + 2
+cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, second)))
+```
+
+**What you see.** $r = 1$ exactly, but a CCC clearly below 1.
+
+**Why.** Shifting every value by the same amount leaves the
+straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
+CCC's denominator is what notices the shift.
+
 ## 7. Many genes at once
 
 With 30 genes there are 435 correlations. A heatmap shows them all, and
@@ -560,90 +616,112 @@ cannot be inverted); the shrunk one's smallest eigenvalue is 0.5, so
 network methods can use it. Topic 33 shows how to choose $\lambda$ from
 the data. `upper.tri` picks the entries above the diagonal, each pair once.
 
-## Problems
+## 8. Comparing two correlations, and a robust correlation
 
-## Problem 1: Is r = 0.6 with n = 10 convincing?
+A clinical paper finds that a lipid marker correlates with plaque
+thickness in women ($r = 0.45$, $n = 150$) but less in men ($r = 0.25$,
+$n = 140$), and writes "the association is stronger in women". Is the
+difference itself real? On the Fisher $z$ scale of Section 1 each
+correlation is nearly normal with variance $1/(n - 3)$, so the two are
+compared with a z test (eq. (10.11)):
 
-**Your task.** Use `fisher_interval` for $r = 0.6$ with $n = 10$ and with
-$n = 100$.
+$$z = \frac{\operatorname{atanh}(r_1) - \operatorname{atanh}(r_2)}{\sqrt{\dfrac{c}{n_1 - 3} + \dfrac{c}{n_2 - 3}}}$$
 
-**What you should see.** About $-0.04$ to $0.89$ for $n = 10$, which
-includes no correlation at all, and about $0.46$ to $0.71$ for $n = 100$.
+where $r_1, r_2$ are the two correlations from independent groups of
+sizes $n_1, n_2$, and $c = 1$ for Pearson's $r$. For Spearman's
+correlation the variance is a little larger; a common correction uses
+$c = 1.06$ (Fieller, Hartley and Pearson).
 
-```{r problem_1}
-exercise({
-  for (n in c(10, 100)) {
-    cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, .___))))
+```{r compare_correlations_function}
+# Saved in the course library as biostat/association.R
+# z test for two correlations from independent groups (eq. (10.11)).
+compare_correlations <- function(r1, n1, r2, n2, spearman = FALSE) {
+  c_factor <- if (spearman) 1.06 else 1
+  z <- (atanh(r1) - atanh(r2)) / sqrt(c_factor / (n1 - 3) + c_factor / (n2 - 3))
+  c(z = z, p = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+
+```
+```{r compare_correlations}
+test <- compare_correlations(0.45, 150, 0.25, 140, spearman = TRUE)
+cat(sprintf("women r = 0.45 (n = 150), men r = 0.25 (n = 140): z = %.2f, p = %.3f\n", test[["z"]], test[["p"]]))
+```
+
+**What you see.** A difference of 0.20 in Spearman's correlation between
+groups of this size is not clearly beyond chance ($p$ above 0.05). "Stronger
+in women" needs this test, not two separate [p-values](../../../glossary.md#p-value).
+
+**A different $r$ is not a different slope.** The correlation depends on
+how spread out $x$ is (range restriction, Module 54). If men's marker
+values vary less, their $r$ is smaller even when the marker changes
+plaque by exactly the same amount in both sexes (2,000 people each, so the
+slopes are well estimated):
+
+```{r slope_vs_r}
+women_x <- stats::rnorm(2000, 0, 1)
+men_x <- stats::rnorm(2000, 0, 0.5)
+women_y <- 0.5 * women_x + stats::rnorm(2000, 0, 0.8)
+men_y <- 0.5 * men_x + stats::rnorm(2000, 0, 0.8)
+for (group in list(list("women", women_x, women_y), list("men", men_x, men_y))) {
+  cat(sprintf("%5s: r = %.2f, slope = %.2f, SD of the marker = %.2f\n", group[[1]], pearson(group[[2]], group[[3]]),
+              stats::coef(stats::lm(group[[3]] ~ group[[2]]))[[2]], stats::sd(group[[2]])))
+}
+```
+
+**What you see.** Both sexes have a slope near the true 0.5, but the
+correlation in men is much lower, only because their marker varies less.
+To ask whether the *effect* differs, compare slopes (an [interaction](../../../glossary.md#interaction) in a
+[linear model](../../../glossary.md#linear-regression), Module 12), not correlations.
+
+**A robust correlation.** Pearson's $r$ can be dragged by a single
+extreme sample. Spearman's correlation uses ranks. The **biweight
+midcorrelation** (bicor), used by WGCNA and in GrimAge, keeps the values
+but down-weights points far from the median (eq. (10.12)):
+
+$$u_i = \frac{x_i - \operatorname{med}(x)}{9\,\operatorname{MAD}(x)}, \quad w_i = (1 - u_i^2)^2\,\mathbb 1(|u_i| < 1), \quad \tilde x_i = (x_i - \operatorname{med}(x))\,w_i, \qquad \text{bicor} = \frac{\sum_i \tilde x_i \tilde y_i}{\sqrt{\sum_i \tilde x_i^2 \sum_i \tilde y_i^2}}$$
+
+where MAD is the raw median absolute deviation and $\tilde y_i$ is built
+from $y$ in the same way. Points more than 9 MADs from the median get
+weight 0.
+
+```{r bicor_function}
+# Saved in the course library as biostat/association.R
+# Biweight midcorrelation (eq. (10.12)).
+biweight_midcorrelation <- function(x, y) {
+  weighted <- function(values) {
+    centre <- stats::median(values)
+    u <- (values - centre) / (9 * stats::median(abs(values - centre)))
+    (values - centre) * (1 - u^2)^2 * (abs(u) < 1)
   }
-})
-## SOLUTION (uncomment to check)
-# for (n in c(10, 100)) {
-#   cat(sprintf("n = %d: %s\n", n, estimation$interval_text(fisher_interval(0.6, n))))
-# }
+  a <- weighted(x)
+  b <- weighted(y)
+  sum(a * b) / sqrt(sum(a^2) * sum(b^2))
+}
+
+```
+```{r bicor}
+x_clean <- stats::rnorm(40)
+y_clean <- stats::rnorm(40)                       # no relation
+x_out <- c(x_clean, 12)                            # one extreme sample
+y_out <- c(y_clean, 12)
+course$show_table(data.frame(
+  data = c("40 unrelated samples", "plus one extreme sample"),
+  pearson = c(pearson(x_clean, y_clean), pearson(x_out, y_out)),
+  spearman = c(spearman(x_clean, y_clean), spearman(x_out, y_out)),
+  bicor = c(biweight_midcorrelation(x_clean, y_clean), biweight_midcorrelation(x_out, y_out))), digits = 3)
 ```
 
-**Explanation.** The SE on the $z$ scale is $1/\sqrt{n - 3}$: 0.38 for 10
-pairs, 0.10 for 100. Correlations from small samples are very imprecise,
-so always report the interval.
-
-## Problem 2: Partial correlation as leftovers
-
-**Your task.** Using `gene_x`, `gene_y` and `regulator` from section 4,
-remove the regulator from each gene with a straight-line fit and correlate
-the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
-
-**Hint.** The residuals of a straight-line fit of `y` on `z` are
-`stats::residuals(stats::lm(y ~ z))`.
-
-**What you should see.** The same number twice.
-
-```{r problem_2}
-exercise({
-  left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
-  left_y <- stats::residuals(stats::lm(.___ ~ regulator))
-  cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
-              partial_correlation(gene_x, gene_y, regulator)))
-})
-## SOLUTION (uncomment to check)
-# left_x <- stats::residuals(stats::lm(gene_x ~ regulator))
-# left_y <- stats::residuals(stats::lm(gene_y ~ regulator))
-# cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_x, left_y),
-#             partial_correlation(gene_x, gene_y, regulator)))
-```
-
-**Explanation.** A partial correlation is the correlation of what is left
-after removing $Z$ from both variables: the same "holding fixed" idea as
-adjusting for a variable in a regression (F6, Module 11).
-
-## Problem 3: Perfect correlation, poor agreement
-
-**Your task.** A second reader always scores 2 units higher than the first.
-Compute $r$ and Lin's CCC for `first = truth` and `second = truth + 2`,
-using `truth` from section 6.
-
-**What you should see.** $r = 1$ exactly, but a CCC clearly below 1.
-
-```{r problem_3}
-exercise({
-  first <- truth
-  second <- truth + .___
-  cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, .___)))
-})
-## SOLUTION (uncomment to check)
-# first <- truth
-# second <- truth + 2
-# cat(sprintf("r = %.3f, CCC = %.3f\n", pearson(first, second), concordance_correlation(first, second)))
-```
-
-**Explanation.** Shifting every value by the same amount leaves the
-straight line, and so $r$, untouched. The $(\mu_X - \mu_Y)^2$ term in the
-CCC's denominator is what notices the shift.
+**What you see.** Without the extreme sample all three are near 0. One
+extreme sample makes Pearson's $r$ large; Spearman's changes much less, and
+bicor ignores the point entirely, because it lies far beyond 9 MADs.
 
 ## What to take away
 
 1. $r$ measures how well a straight line fits; plot first, and use
    Spearman or Kendall for curved or outlier-prone data.
 2. Report $r$ with its Fisher-z interval; small samples give wide ones.
+   Compare two correlations with a z test, and remember that $r$ depends
+   on the spread of $x$: compare slopes to compare effects.
 3. Partial correlation separates direct links from links through a third
    variable; the precision matrix gives them all at once.
 4. Do not pool repeated measures (Simpson's paradox), and do not use $r$

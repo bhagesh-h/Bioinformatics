@@ -8,8 +8,9 @@ output: html_notebook
 **Curriculum link:** `stats.md` -> Topic 13, equations (13.1)-(13.12)
 ([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
 **Assumes:** `F3`, `04`, `11`, `12`.
+**Reading order:** step 23 of 70, about 105 minutes.
 
-**Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
+**Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.nb.html).
 
 ## Where we are
 
@@ -257,6 +258,23 @@ true values because of sampling noise. On the log scale a dose
 coefficient of 0.8 means that one more unit of dose multiplies the
 expected count by $e^{0.8} \approx 2.2$.
 
+### Example 1: Pearson dispersion by hand
+
+**Goal.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
+eq. (13.9) and compare with the model's `pearson_dispersion`.
+
+```{r example_1}
+mu_hat <- poisson_fit$fitted
+phi_hat <- sum((counts - mu_hat)^2 / mu_hat) / (n - 2)
+cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
+```
+
+**What you see.** The same number twice, close to 1: those counts
+really are Poisson.
+
+**Why.** For the Poisson $V(\mu) = \mu$, and the model has 2
+coefficients. A value far above 1 would call for the negative binomial.
+
 ## 3. Yes/no outcomes: logistic regression
 
 For a yes/no outcome the mean is a probability $\pi_i$, and the logit
@@ -295,7 +313,7 @@ non-responders at 0, jittered); the S-curve is the fitted probability.
 The odds ratio is about 3.4 per unit of marker (the true value is
 $e^{1.2} = 3.32$): each unit multiplies the *odds* of responding by 3.4,
 not the probability. Odds ratios and risk ratios agree only when the
-outcome is rare (Problem 1). Odds ratios have a second surprise: adding a
+outcome is rare (Example 2). Odds ratios have a second surprise: adding a
 [covariate](../../../glossary.md#covariate) changes them even when that covariate is unrelated to the
 marker (they are "non-collapsible"), so a shift in an odds ratio is not
 by itself a sign of [confounding](../../../glossary.md#confounder).
@@ -323,6 +341,26 @@ $$\ell^{*}(\boldsymbol\beta) = \ell(\boldsymbol\beta) + \tfrac12\log\big|\mathca
 where $\ell$ is the log-likelihood and $\mathcal I$ the Fisher information
 (Topic 4). Separation is common with small samples and strong markers;
 Firth regression (package `logistf`) is the standard remedy.
+
+### Example 2: Odds ratio versus risk ratio
+
+**Goal.** At a baseline risk of 40%, compute the risk after
+multiplying the odds by 2, and the resulting risk ratio.
+
+```{r example_2}
+p0 <- 0.4
+odds0 <- p0 / (1 - p0)
+odds1 <- odds0 * 2
+p1 <- odds1 / (1 + odds1)
+cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
+```
+
+**What you see.** A new risk of 0.571 and a risk ratio of 1.43: an
+odds ratio of 2 is not a doubling of risk.
+
+**Why.** Odds and probabilities agree only for rare outcomes: at
+a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
+doubling. At 40% it is far from one.
 
 ## 4. Counts per exposure: offsets
 
@@ -493,84 +531,22 @@ on a log scale an effect and its inverse (2 and 0.5) sit the same
 distance from 1, which is why ratios are always plotted that way. The
 offset model's interval sits on 1, the others well away from it.
 
-## Problems
+### Example 3: Does the offset matter for a real difference?
 
-## Problem 1: Odds ratio versus risk ratio
-
-**Your task.** At a baseline risk of 40%, compute the risk after
-multiplying the odds by 2, and the resulting risk ratio.
-
-**Hint.** odds = p / (1 - p), and back: p = odds / (1 + odds).
-
-**What you should see.** A new risk of 0.571 and a risk ratio of 1.43: an
-odds ratio of 2 is not a doubling of risk.
-
-```{r problem_1}
-exercise({
-  p0 <- 0.4
-  odds0 <- p0 / (1 - p0)
-  odds1 <- odds0 * .___
-  p1 <- odds1 / (1 + .___)
-  cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
-})
-## SOLUTION (uncomment to check)
-# p0 <- 0.4
-# odds0 <- p0 / (1 - p0)
-# odds1 <- odds0 * 2
-# p1 <- odds1 / (1 + odds1)
-# cat(sprintf("new risk %.3f;  risk ratio %.2f\n", p1, p1 / p0))
-```
-
-**Explanation.** Odds and probabilities agree only for rare outcomes: at
-a baseline risk of 1%, doubling the odds gives a risk of 1.98%, almost a
-doubling. At 40% it is far from one.
-
-## Problem 2: Pearson dispersion by hand
-
-**Your task.** For `poisson_fit` of section 2, compute $\hat\varphi$ by
-eq. (13.9) and compare with the model's `pearson_dispersion`.
-
-**What you should see.** The same number twice, close to 1: those counts
-really are Poisson.
-
-```{r problem_2}
-exercise({
-  mu_hat <- poisson_fit$fitted
-  phi_hat <- sum((counts - mu_hat)^2 / .___) / (n - .___)
-  cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
-})
-## SOLUTION (uncomment to check)
-# mu_hat <- poisson_fit$fitted
-# phi_hat <- sum((counts - mu_hat)^2 / mu_hat) / (n - 2)
-# cat(sprintf("by hand %.3f;  the model %.3f\n", phi_hat, poisson_fit$pearson_dispersion))
-```
-
-**Explanation.** For the Poisson $V(\mu) = \mu$, and the model has 2
-coefficients. A value far above 1 would call for the negative binomial.
-
-## Problem 3: Does the offset matter for a real difference?
-
-**Your task.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
+**Goal.** Make group B's true rate 1.5 times A's (`20 * 1.5` per unit
 depth), keep B's deeper sequencing, and fit the model with the offset.
 
-**What you should see.** A rate ratio near the true 1.5 (sampling noise
-moves it a little), with an interval that excludes 1.
-
-```{r problem_3}
-exercise({
-  rate <- ifelse(group_b == 1, 20 * .___, 20)
-  reads_real <- stats::rpois(100, rate * depth)
-  fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(.___))
-  cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
-})
-## SOLUTION (uncomment to check)
-# rate <- ifelse(group_b == 1, 20 * 1.5, 20)
-# reads_real <- stats::rpois(100, rate * depth)
-# fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(depth))
-# cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
+```{r example_3}
+rate <- ifelse(group_b == 1, 20 * 1.5, 20)
+reads_real <- stats::rpois(100, rate * depth)
+fit_real <- generalized_linear_model(X_groups, reads_real, offset = log(depth))
+cat("rate ratio B/A:", estimation$interval_text(fit_real$ratio_intervals()[[2]]), "\n")
 ```
 
-**Explanation.** With the offset the model compares counts per unit of
+**What you see.** A rate ratio near the true 1.5 (sampling noise
+moves it a little), with an interval that excludes 1.
+
+**Why.** With the offset the model compares counts per unit of
 depth, so it recovers the true 1.5. Without it, it would report about 3
 (1.5 for the rate times 2 for the depth).
 
@@ -585,4 +561,4 @@ depth, so it recovers the true 1.5. Without it, it would report about 3
 6. Prefer the likelihood-ratio test; the deviance is the GLM's residual
    sum of squares.
 
-**Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
+**Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.nb.html).

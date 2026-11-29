@@ -9,6 +9,7 @@ output: html_notebook
 ([Topic 34](../../../stats.md#topic-34-model-diagnostics-and-sensitivity-analysis),
 [Topic 35](../../../stats.md#topic-35-reproducible-statistical-workflows))
 **Assumes:** `11`, `13`.
+**Reading order:** step 39 of 70, about 60 minutes.
 
 **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.nb.html).
 
@@ -32,7 +33,7 @@ the code find nothing when there is nothing?
 
 **What this cell does.** Finds the repository folder, loads the shared
 helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-`show_plot`, `show_table`, and the fill-in tools `.___`, `exercise` and
+`show_plot`, `show_table` and the checker
 `check`), creates this module's results folder for saved figures, and fixes
 the random seed so every number below is reproducible. **Output:** nothing
 printed.
@@ -123,6 +124,22 @@ show_plot("dfbeta", function() {
 dfbeta dwarfs the others. Report the result with and without it, and find out
 why that sample is different; do not silently delete it.
 
+### Example 1: dfbeta for one sample
+
+**Goal.** Recompute the dfbeta of sample 21 in section 2 by refitting the
+slope without it.
+
+```{r example_1}
+b_without <- slope(xa[1:20], ya[1:20])
+my_dfb <- b_all - b_without
+check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
+```
+
+**What you see.** The same value as the red bar.
+
+**Why.** A dfbeta comparable to the slope itself means that one sample
+creates the result.
+
 ## 3. Multiverse: would a different defensible analysis agree?
 
 List every defensible choice, fit all combinations (eq. (34.3)):
@@ -172,6 +189,21 @@ cat(sprintf("%.0f%% of specifications have a CI above 0\n", 100 * mean(spec$lo >
 which choices it used. If the sign and significance hold across the curve, the
 finding is robust; if they depend on one choice (for example the log
 transform), that choice is the finding and must be justified in advance.
+
+### Example 2: How big is the multiverse?
+
+**Goal.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
+transforms and two tests. Compute $S$ (eq. (34.3)).
+
+```{r example_2}
+options <- c(2, 3, 2, 2, 2)
+check(prod(options), 48, what = "S")
+```
+
+**What you see.** $S = 48$.
+
+**Why.** Choices multiply. Even a modest list gives dozens of
+analyses; picking the one that "works" after the fact is p-hacking.
 
 ## 4. Negative control: does the pipeline find nothing in noise?
 
@@ -244,6 +276,24 @@ uncertainty in $s$); the $t$ interval is right for normal data; with skewed
 data even the $t$ interval undercovers until $n$ is large. The error bars
 show the simulation's own uncertainty.
 
+### Example 3: Is 93% coverage a real problem?
+
+**Goal.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
+nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
+below 0.95 the result is.
+
+```{r example_3}
+B3 <- 2000; c_hat <- 0.93
+mcse <- sqrt(0.95 * (1 - 0.95) / B3)
+cat(sprintf("MC SE = %.4f;  (0.95 - 0.93) / SE = %.1f\n", mcse, (0.95 - c_hat) / mcse))
+```
+
+**What you see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
+is real.
+
+**Why.** Always report the Monte Carlo error of a simulation result;
+without it you cannot tell a real defect from simulation noise (Topic 40).
+
 ## 6. Tests for statistical code, and seeds
 
 Analysis code deserves tests like any other software. Useful properties:
@@ -272,74 +322,6 @@ for (nm in names(tests)) cat(if (tests[[nm]]) "PASS" else "FAIL", "", nm, "\n")
 that runs automatically (this repository's `tools/run_python_tests.sh` and
 `tools/run_r_tests.sh`), and the seed, package versions and container image
 are recorded with the results (Topic 35).
-
-# Problems
-
-## Problem 1: How big is the multiverse?
-
-**Your task.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
-transforms and two tests. Compute $S$ (eq. (34.3)).
-
-**What you should see.** $S = 48$.
-
-```{r problem1}
-exercise({
-  options <- c(2, 3, 2, 2, .___)
-  check(prod(options), 48, what = "S")
-})
-## SOLUTION (uncomment to check)
-# options <- c(2, 3, 2, 2, 2)
-# check(prod(options), 48, what = "S")
-```
-
-**Explanation.** Choices multiply. Even a modest list gives dozens of
-analyses; picking the one that "works" after the fact is p-hacking.
-
-## Problem 2: dfbeta for one sample
-
-**Your task.** Recompute the dfbeta of sample 21 in section 2 by refitting the
-slope without it.
-
-**What you should see.** The same value as the red bar.
-
-```{r problem2}
-exercise({
-  b_without <- slope(xa[1:20], ya[1:20])
-  my_dfb <- b_all - .___
-  check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
-})
-## SOLUTION (uncomment to check)
-# b_without <- slope(xa[1:20], ya[1:20])
-# my_dfb <- b_all - b_without
-# check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
-```
-
-**Explanation.** A dfbeta comparable to the slope itself means that one sample
-creates the result.
-
-## Problem 3: Is 93% coverage a real problem?
-
-**Your task.** A simulation with $B = 2000$ runs gives coverage 0.93 for a
-nominal 95% interval. Compute the Monte Carlo SE at 0.95 and how many SEs
-below 0.95 the result is.
-
-**What you should see.** SE 0.0049; about 4.1 SEs below, so the undercoverage
-is real.
-
-```{r problem3}
-exercise({
-  B3 <- 2000; c_hat <- 0.93
-  mcse <- sqrt(0.95 * (1 - 0.95) / .___)
-  cat(sprintf("MC SE = %.4f;  (0.95 - 0.93) / SE = %.1f\n", mcse, (0.95 - c_hat) / mcse))
-})
-## SOLUTION (uncomment to check)
-# B3 <- 2000; c_hat <- 0.93
-# mcse <- sqrt(0.95 * (1 - 0.95) / B3)
-# cat(sprintf("MC SE = %.4f;  (0.95 - 0.93) / SE = %.1f\n", mcse, (0.95 - c_hat) / mcse))
-```
-
-**Explanation.** Always report the Monte Carlo error of a simulation result;
-without it you cannot tell a real defect from simulation noise (Topic 40).
 
 ## What to take away
 

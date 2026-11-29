@@ -1,17 +1,18 @@
 ---
-title: "Exercise 2 - A differential expression analysis, end to end"
+title: "Case study 2 - A differential expression analysis, end to end"
 output: html_notebook
 ---
 
-# Exercise 2: A differential expression analysis, end to end
+# Case study 2: A differential expression analysis, end to end
 
 **Curriculum link:** `stats.md` -> Topics 8, 13, 20, 29
 ([Topic 20](../../../stats.md#topic-20-bulk-rna-seq-differential-expression))
 **Core modules used:** 08, 13, 20, 29
 
-**Next:** [E3 Prediction audit](E3_prediction_audit.nb.html).
+**Reading order:** step 62 of 70, about 30 minutes.
+**Next:** [C3 Prediction audit](C3_prediction_audit.nb.html).
 
-**Where this fits.** E2 runs a complete RNA-seq analysis, checking every
+**Where this fits.** C2 runs a complete RNA-seq analysis, checking every
 step, using Applied 20 and Modules 08, 13 and 29.
 
 ## The brief
@@ -41,7 +42,7 @@ root <- getwd()
 while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
-course_setup("E2_rnaseq_end_to_end")
+course_setup("C2_rnaseq_end_to_end")
 set.seed(202)
 G <- 4000; n <- 12; trt <- rep(0:1, each = 6)
 base <- exp(rnorm(G, 3.5, 1.8)); base[1:5] <- 20000
@@ -74,7 +75,7 @@ X <- cbind(1, trt)
 cat(sprintf("%d genes x %d samples; library sizes %s to %s\n", G, n, format(min(colSums(K)), big.mark = ","), format(max(colSums(K)), big.mark = ",")))
 ```
 
-## Q1: Normalisation
+## Step 1: Normalisation
 
 **What this cell does.** Plots each sample's total-count factor and
 median-of-ratios factor (eq. (20.2)) against the true depth, all scaled to
@@ -90,30 +91,24 @@ show_plot("size_factors", function() {
 }, width = 7, height = 3.6)
 ```
 
-**Your task.** Diagnose without the truth: what fraction of each library do
+**Goal.** Diagnose without the truth: what fraction of each library do
 the 5 largest genes take? Compute it per sample.
 
-**What you should see.** A few percent in controls and a much larger share
+```{r q1}
+top5 <- order(-rowMeans(Kf))[1:5]
+share <- colSums(Kf[top5, ]) / colSums(Kf)
+cat("share of library in top 5 genes:", round(share, 3), "\n")
+```
+
+**What you see.** A few percent in controls and a much larger share
 in treated samples: composition has changed, so total counts are the wrong
 scaling.
 
-```{r q1}
-exercise({
-  top5 <- order(-rowMeans(Kf))[1:5]
-  share <- colSums(Kf[top5, ]) / colSums(.___)
-  cat("share of library in top 5 genes:", round(share, 3), "\n")
-})
-## SOLUTION (uncomment to check)
-# top5 <- order(-rowMeans(Kf))[1:5]
-# share <- colSums(Kf[top5, ]) / colSums(Kf)
-# cat("share of library in top 5 genes:", round(share, 3), "\n")
-```
-
-**Explanation.** Median-of-ratios is robust to a few genes that change
+**Why.** Median-of-ratios is robust to a few genes that change
 enormously; total counts are not, and would make every other gene look
 down-regulated in treated samples.
 
-## Q2: Dispersion
+## Step 2: Dispersion
 
 **What this cell does.** Estimates per-gene dispersions by moments and the
 mean trend, and plots them. **Output:** a figure.
@@ -130,30 +125,24 @@ show_plot("dispersion", function() {
 }, width = 6.5, height = 4)
 ```
 
-**Your task.** Shrink each dispersion towards the trend with the weighted
+**Goal.** Shrink each dispersion towards the trend with the weighted
 average of eq. (20.6): $\tilde\phi = (d_0\,\phi^{\text{trend}} + d\,\hat\phi)/(d_0 + d)$.
 
-**What you should see.** [Shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) values much closer to the trend; their
-spread (SD of log values) is far smaller than the raw ones'.
-
 ```{r q2}
-exercise({
-  phi_shr <- (dsp$d0 * dsp$trend + dsp$d * .___) / (dsp$d0 + dsp$d)
-  cat(sprintf("SD of log10 dispersion: raw %.2f, shrunken %.2f\n", sd(log10(pmax(dsp$raw, 1e-4))), sd(log10(phi_shr))))
-})
-## SOLUTION (uncomment to check)
-# phi_shr <- (dsp$d0 * dsp$trend + dsp$d * dsp$raw) / (dsp$d0 + dsp$d)
-# cat(sprintf("SD of log10 dispersion: raw %.2f, shrunken %.2f\n", sd(log10(pmax(dsp$raw, 1e-4))), sd(log10(phi_shr))))
+phi_shr <- (dsp$d0 * dsp$trend + dsp$d * dsp$raw) / (dsp$d0 + dsp$d)
+cat(sprintf("SD of log10 dispersion: raw %.2f, shrunken %.2f\n", sd(log10(pmax(dsp$raw, 1e-4))), sd(log10(phi_shr))))
 ```
 
-**Explanation.** With 10 [residual](../../../glossary.md#residual) [degrees of freedom](../../../glossary.md#degrees-of-freedom) a gene's dispersion is
+**What you see.** [Shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) values much closer to the trend; their
+spread (SD of log values) is far smaller than the raw ones'.
+
+**Why.** With 10 [residual](../../../glossary.md#residual) [degrees of freedom](../../../glossary.md#degrees-of-freedom) a gene's dispersion is
 very uncertain; borrowing strength from all genes stabilises it.
 
-## Q3: Testing and FDR
+## Step 3: Testing and FDR
 
 **What this cell does.** Fits the NB GLM per gene with the shrunken
-dispersions (run Q2's solution first; if it is still blank, the trend is
-used), applies BH and draws the [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram). **Output:** a figure.
+dispersions (from Step 2), applies BH and draws the [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram). **Output:** a figure.
 
 ```{r q3plot}
 phi_use <- if (exists("phi_shr")) phi_shr else dsp$trend
@@ -163,26 +152,21 @@ show_plot("pvalues", function() {
 }, width = 6, height = 3.6)
 ```
 
-**Your task.** Count the discoveries at FDR 0.05, the true ones among them,
+**Goal.** Count the discoveries at FDR 0.05, the true ones among them,
 and the [false discovery proportion](../../../glossary.md#false-discovery-proportion).
 
-**What you should see.** Around two hundred discoveries with an FDP near or
-below 0.05.
-
 ```{r q3}
-exercise({
-  sig <- padj < .___
-  cat(sprintf("%d discoveries, %d true, FDP = %.3f\n", sum(sig), sum(sig & truth_f), sum(sig & !truth_f) / max(1, sum(sig))))
-})
-## SOLUTION (uncomment to check)
-# sig <- padj < 0.05
-# cat(sprintf("%d discoveries, %d true, FDP = %.3f\n", sum(sig), sum(sig & truth_f), sum(sig & !truth_f) / max(1, sum(sig))))
+sig <- padj < 0.05
+cat(sprintf("%d discoveries, %d true, FDP = %.3f\n", sum(sig), sum(sig & truth_f), sum(sig & !truth_f) / max(1, sum(sig))))
 ```
 
-**Explanation.** BH controls the expected FDP; the realised FDP of one
+**What you see.** Around two hundred discoveries with an FDP near or
+below 0.05.
+
+**Why.** BH controls the expected FDP; the realised FDP of one
 experiment scatters around it (Module 36).
 
-## Q4: Enrichment against the right universe
+## Step 4: Enrichment against the right universe
 
 **What this cell does.** Defines 10 gene sets of 50 tested genes; set 1 is
 built from truly changed genes (half of it), the others at random.
@@ -196,52 +180,38 @@ overlap <- sapply(sets, function(s) sum(sig_q4[s]))
 show_table(t(data.frame(significant_genes_in_set = overlap, row.names = paste("set", 1:10))))
 ```
 
-**Your task.** Compute ORA p-values (eq. (29.1)) with the universe equal to
+**Goal.** Compute ORA p-values (eq. (29.1)) with the universe equal to
 the number of **tested** genes.
 
-**What you should see.** Set 1 highly significant; the random sets not.
-
 ```{r q4}
-exercise({
-  N_univ <- .___
-  print(signif(phyper(overlap - 1, 50, N_univ - 50, sum(sig_q4), lower.tail = FALSE), 3))
-})
-## SOLUTION (uncomment to check)
-# N_univ <- nf
-# print(signif(phyper(overlap - 1, 50, N_univ - 50, sum(sig_q4), lower.tail = FALSE), 3))
+N_univ <- nf
+print(signif(phyper(overlap - 1, 50, N_univ - 50, sum(sig_q4), lower.tail = FALSE), 3))
 ```
 
-**Explanation.** Using all 4,000 genes (including those filtered out) would
+**What you see.** Set 1 highly significant; the random sets not.
+
+**Why.** Using all 4,000 genes (including those filtered out) would
 make every p-value smaller; real pathways are also correlated, which calls
 for competitive tests with a [correlation](../../../glossary.md#correlation) correction (Applied 29).
 
-## Q5: The negative control
+## Step 5: The negative control
 
-**Your task.** Shuffle the sample labels (keeping 6 per group), rerun the
+**Goal.** Shuffle the sample labels (keeping 6 per group), rerun the
 dispersion and testing steps, and count discoveries. Repeat for 5 shuffles.
 
-**What you should see.** Almost always 0 (occasionally a handful when a
-shuffle keeps much of the true grouping).
-
 ```{r q5}
-exercise({
-  for (rep in 1:5) {
-    lab <- sample(.___)
-    Xp <- cbind(1, lab); dp <- dispersion(Kf, Xp, s_hat)
-    pp <- nb_wald(Kf, Xp, s_hat, (dp$d0 * dp$trend + dp$d * dp$raw) / (dp$d0 + dp$d))$p
-    cat(sprintf("shuffle %d: labels %s, discoveries %d\n", rep, paste(lab, collapse = ""), sum(p.adjust(pp, "BH") < 0.05)))
-  }
-})
-## SOLUTION (uncomment to check)
-# for (rep in 1:5) {
-#   lab <- sample(trt)
-#   Xp <- cbind(1, lab); dp <- dispersion(Kf, Xp, s_hat)
-#   pp <- nb_wald(Kf, Xp, s_hat, (dp$d0 * dp$trend + dp$d * dp$raw) / (dp$d0 + dp$d))$p
-#   cat(sprintf("shuffle %d: labels %s, discoveries %d\n", rep, paste(lab, collapse = ""), sum(p.adjust(pp, "BH") < 0.05)))
-# }
+for (rep in 1:5) {
+  lab <- sample(trt)
+  Xp <- cbind(1, lab); dp <- dispersion(Kf, Xp, s_hat)
+  pp <- nb_wald(Kf, Xp, s_hat, (dp$d0 * dp$trend + dp$d * dp$raw) / (dp$d0 + dp$d))$p
+  cat(sprintf("shuffle %d: labels %s, discoveries %d\n", rep, paste(lab, collapse = ""), sum(p.adjust(pp, "BH") < 0.05)))
+}
 ```
 
-**Explanation.** A pipeline that finds hundreds of genes after shuffling
+**What you see.** Almost always 0 (occasionally a handful when a
+shuffle keeps much of the true grouping).
+
+**Why.** A pipeline that finds hundreds of genes after shuffling
 has a bug or a leak. With 6 vs 6 some shuffles are close to the real
 grouping; look at the labels printed next to any non-zero count.
 
@@ -253,4 +223,4 @@ grouping; look at the labels printed next to any non-zero count.
 4. The ORA universe is the tested genes.
 5. Always run a shuffled-label negative control.
 
-**Next:** [E3](E3_prediction_audit.nb.html).
+**Next:** [C3](C3_prediction_audit.nb.html).

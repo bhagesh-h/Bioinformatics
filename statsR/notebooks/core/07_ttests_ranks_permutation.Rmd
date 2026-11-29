@@ -8,8 +8,9 @@ output: html_notebook
 **Curriculum link:** `stats.md` -> Topic 7, equations (7.1)-(7.10)
 ([Topic 7](../../../stats.md#topic-7-t-tests-rank-tests-and-permutation-tests))
 **Assumes:** `06`.
+**Reading order:** step 15 of 70, about 75 minutes.
 
-**Next:** [Module 08 Multiple testing](08_multiple_testing.nb.html).
+**Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.nb.html).
 
 ## Where we are
 
@@ -424,58 +425,42 @@ are the tables at least as unlikely as the observed 7.
 [Module 08](08_multiple_testing.nb.html) asks what happens when you run one
 of these tests on 20,000 genes at once.
 
-# Problems
+### Example 1: Welch degrees of freedom
 
-## Problem 1: Welch degrees of freedom
-
-**Your task.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10
+**Goal.** Using `welch_ttest`, compute $\nu$ for (a) two groups of 10
 with equal SD and (b) $n_1 = 5$ with SD 4 and $n_2 = 30$ with SD 1.
 
-**What you should see.** About 18 in (a); close to 4 in (b): Welch uses
+```{r example_1}
+df_a <- welch_ttest(stats::rnorm(10), stats::rnorm(10))$df
+df_b <- welch_ttest(stats::rnorm(5, 0, 4), stats::rnorm(30, 0, 1))$df
+cat(sprintf("(a) nu = %.1f;  (b) nu = %.1f\n", df_a, df_b))
+```
+
+**What you see.** About 18 in (a); close to 4 in (b): Welch uses
 the small, noisy group's
 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
 
-```{r problem1}
-exercise({
-  df_a <- welch_ttest(stats::rnorm(10), stats::rnorm(10))$df
-  df_b <- welch_ttest(stats::rnorm(5, 0, .___), stats::rnorm(.___, 0, 1))$df
-  cat(sprintf("(a) nu = %.1f;  (b) nu = %.1f\n", df_a, df_b))
-})
-## SOLUTION (uncomment to check)
-# df_a <- welch_ttest(stats::rnorm(10), stats::rnorm(10))$df
-# df_b <- welch_ttest(stats::rnorm(5, 0, 4), stats::rnorm(30, 0, 1))$df
-# cat(sprintf("(a) nu = %.1f;  (b) nu = %.1f\n", df_a, df_b))
-```
-
-**Explanation.** When one group dominates the SE, its degrees of freedom
+**Why.** When one group dominates the SE, its degrees of freedom
 dominate $\nu$, and the critical value widens accordingly.
 
-## Problem 2: When does chi-squared go wrong?
+### Example 2: When does chi-squared go wrong?
 
-**Your task.** For the table [[3, 0], [1, 6]] (tiny counts), compute the
+**Goal.** For the table [[3, 0], [1, 6]] (tiny counts), compute the
 chi-squared and Fisher p-values with the library functions and print the
 smallest expected count.
 
-**What you should see.** An expected count below 2, and a chi-squared p
-much smaller than Fisher's: the approximation overstates the evidence.
-
-```{r problem2}
-exercise({
-  tiny <- matrix(c(3, 0, 1, .___), nrow = 2, byrow = TRUE)
-  chi_tiny <- chi_square_2x2(tiny)
-  fisher_tiny <- fisher_exact_2x2(.___)
-  cat(sprintf("smallest expected count %.2f;  chi-squared p %.4f;  Fisher p %.4f\n",
-              min(chi_tiny$expected), chi_tiny$p, fisher_tiny$p))
-})
-## SOLUTION (uncomment to check)
-# tiny <- matrix(c(3, 0, 1, 6), nrow = 2, byrow = TRUE)
-# chi_tiny <- chi_square_2x2(tiny)
-# fisher_tiny <- fisher_exact_2x2(tiny)
-# cat(sprintf("smallest expected count %.2f;  chi-squared p %.4f;  Fisher p %.4f\n",
-#             min(chi_tiny$expected), chi_tiny$p, fisher_tiny$p))
+```{r example_2}
+tiny <- matrix(c(3, 0, 1, 6), nrow = 2, byrow = TRUE)
+chi_tiny <- chi_square_2x2(tiny)
+fisher_tiny <- fisher_exact_2x2(tiny)
+cat(sprintf("smallest expected count %.2f;  chi-squared p %.4f;  Fisher p %.4f\n",
+            min(chi_tiny$expected), chi_tiny$p, fisher_tiny$p))
 ```
 
-**Explanation.** With expected counts this small the chi-squared
+**What you see.** An expected count below 2, and a chi-squared p
+much smaller than Fisher's: the approximation overstates the evidence.
+
+**Why.** With expected counts this small the chi-squared
 distribution is a poor approximation; Fisher's test uses the exact
 hypergeometric probabilities and stays valid at any size.
 
