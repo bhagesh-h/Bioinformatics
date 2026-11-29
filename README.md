@@ -56,7 +56,8 @@ start takes longer. To stop, press **Ctrl+C**. Your work stays in the folder.
 | here for one kind of data (RNA-seq, single-cell, methylation, GWAS, ...) | `core/01`, `08`, `13`, `19`, then your notebook in `bioinformatics/` |
 
 Python notebooks are in `statsPy/notebooks/`, R notebooks in
-`statsR/notebooks/`. [`STUDY.md`](STUDY.md) suggests how to work through a
+`statsR/notebooks/`. To get every notebook as a web page (in `html/`, open
+`html/index.html`), run `bash tools/make_html.sh`. [`STUDY.md`](STUDY.md) suggests how to work through a
 notebook and a 12-week plan.
 
 
