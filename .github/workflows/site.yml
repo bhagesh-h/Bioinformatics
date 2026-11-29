@@ -1,0 +1,74 @@
+name: site
+
+# Builds the course web site and publishes it on GitHub Pages:
+# the course map as the home page, every notebook in Python and R as a web
+# page, and the reading material (stats.md, glossary.md, ...).
+#
+# The Python notebooks are committed with their results, so they are only
+# converted. The R notebooks are not committed, so they are run here, in the
+# same R image the course uses. The images are cached between runs.
+#
+# One-time setting: Settings -> Pages -> Source: "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the Python image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.python
+          tags: learn-stats-py:1.0
+          load: true
+          cache-from: type=gha,scope=python
+          cache-to: type=gha,scope=python,mode=max
+
+      - name: Build the R image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.r
+          tags: learn-stats-r:1.0
+          load: true
+          cache-from: type=gha,scope=r
+          cache-to: type=gha,scope=r,mode=max
+
+      - name: Run the R notebooks
+        run: JOBS=4 bash tools/build_notebooks.sh r
+
+      - name: Build the site
+        run: python3 tools/build_html.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

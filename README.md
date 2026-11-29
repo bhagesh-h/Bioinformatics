@@ -7,6 +7,10 @@ built step by step in code, shown in a figure, and explained in plain words.
 
 You do not need to know Python, R or statistics to start.
 
+**Read it online:** <https://bhagesh-h.github.io/Bioinformatics/>. Every
+notebook is there in Python and R, already run, with nothing to install. To
+run and change the code yourself, follow the three steps below.
+
 
 ## Start in three steps
 
@@ -56,9 +60,10 @@ start takes longer. To stop, press **Ctrl+C**. Your work stays in the folder.
 | here for one kind of data (RNA-seq, single-cell, methylation, GWAS, ...) | `core/01`, `08`, `13`, `19`, then your notebook in `bioinformatics/` |
 
 Python notebooks are in `statsPy/notebooks/`, R notebooks in
-`statsR/notebooks/`. To get every notebook as a web page (in `html/`, open
-`html/index.html`), run `bash tools/make_html.sh`. [`STUDY.md`](STUDY.md) suggests how to work through a
-notebook and a 12-week plan.
+`statsR/notebooks/`. To build the web site on your own computer (in `html/`,
+open `html/index.html`), run `bash tools/make_html.sh`.
+[`STUDY.md`](STUDY.md) suggests how to work through a notebook and a 12-week
+plan.
 
 
 ## Reading material

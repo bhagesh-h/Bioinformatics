@@ -72,7 +72,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .key:hover{text-decoration:underline; text-underline-offset:3px}
 .key[aria-pressed="false"]{opacity:.3; text-decoration:line-through}
 .dot{width:14px; height:14px; display:inline-block; border:1.3px solid var(--ink)}
-/* track patterns, shared by the legend, the list and the map */
+/* track patterns, shared by the legend and the list */
 .t-foundations{background:var(--ink)}
 .t-core{background:#8a8a86}
 .t-bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
@@ -90,8 +90,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .find:focus{outline:none; border-bottom-width:2.5px}
 
 /* ---------------------------------------------------------------- contents */
-.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,26vw,420px);
-  gap:clamp(24px,2.6vw,48px); align-items:start; padding:26px 0 70px}
+.layout{padding:26px 0 70px}
 .contents{column-width:420px; column-gap:44px; min-width:0}
 .grp{margin:0 0 24px}
 .grp h3{font-size:13.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
@@ -118,46 +117,24 @@ li.faded .row{opacity:.32}
 li.hidden, .grp.hidden{display:none}
 .none{font-size:14px; margin:0}
 
-/* the topic card inside the list (narrow screens) */
+/* the topic card, opened under the chosen row */
 .inline{display:none}
 .inline.open{display:block; background:#fff; border:1px solid var(--ink);
   padding:2px 14px 6px; margin:6px 0 14px}
 
-/* ---------------------------------------------------------------- side card */
-.panel{position:sticky; top:14px; max-height:calc(100vh - 28px); overflow:auto;
-  padding:14px 8px 10px 2px}
-.card{position:relative; background:#fff; border:1px solid var(--ink);
-  padding:22px clamp(16px,1.5vw,24px) 18px; box-shadow:3px 3px 0 rgba(0,0,0,.13);
-  transform:rotate(.35deg)}
-.card::before{content:""; position:absolute; top:-11px; left:50%; width:96px; height:22px;
-  margin-left:-48px; background:rgba(120,120,116,.28); transform:rotate(-2deg);
-  border-left:1px dashed rgba(0,0,0,.18); border-right:1px dashed rgba(0,0,0,.18)}
-.label{font-size:12.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
-  margin:0 0 10px}
-#map{display:block; width:100%; height:auto}
-.tile{cursor:pointer}
-.tile rect.b{fill:#fff; stroke:var(--ink); stroke-width:1}
-.tile text{font-family:'Courier Prime',monospace; font-size:9.4px; font-weight:700;
-  fill:var(--ink); text-anchor:middle}
-.tile:hover rect.b{stroke-width:2}
-.tile.sel rect.b{fill:var(--ink)}
-.tile.sel text{fill:#fff}
-.tile.rel rect.b{stroke-width:1.9}
-.tile.fade{opacity:.22}
-.tile.hide{opacity:.07}
-.medge{fill:none; stroke:var(--ink); stroke-width:1.3}
-.rowlab{font-family:'Courier Prime',monospace; font-size:9px; fill:var(--ink2)}
-.stages{list-style:none; margin:10px 0 0; padding:0; columns:2; column-gap:14px;
-  font-size:12px; line-height:1.55; color:var(--ink2)}
-.stages b{color:var(--ink)}
-.hint{font-size:14px; margin:14px 0 0}
 
-/* the topic details: same markup in the side card and inside the list */
+/* the topic details */
 .info{margin-top:16px; border-top:1px dashed var(--hair); padding-top:14px}
 .inline .info{margin-top:10px; border-top:0; padding-top:0}
 .info h2{font-size:17px; font-weight:700; margin:0 0 4px; line-height:1.3}
 .info .t{font-size:13px; color:var(--ink2); margin-bottom:10px}
 .info p{margin:0 0 14px; font-size:14px}
+.info .read{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px}
+.info .read a{font-size:13.5px; color:var(--ink); text-decoration:none;
+  border:1.3px solid var(--ink); padding:4px 10px}
+.info .read a:first-child{background:var(--ink); color:var(--paper)}
+.info .read a:hover, .info .read a:focus-visible{text-decoration:underline; text-underline-offset:3px}
+.meta a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
 .info .files{font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:break-all}
 .info .rel{margin-top:14px; font-size:13.5px}
 .info .rel > div{margin-bottom:12px}
@@ -167,8 +144,6 @@ li.hidden, .grp.hidden{display:none}
   background:none; border:0; padding:2px 0; text-align:left; cursor:pointer}
 .info .rel button:hover{color:var(--ink); text-decoration:underline}
 .info .rel span{display:block; color:var(--ink2)}
-.tomap{font:inherit; font-size:13.5px; color:var(--ink); background:none; border:1.3px solid var(--ink);
-  padding:4px 10px; margin:4px 0 10px; cursor:pointer}
 
 footer{display:flex; justify-content:space-between; align-items:center; gap:16px;
   flex-wrap:wrap; border-top:2px solid var(--rule); padding:18px 0 56px;
@@ -176,12 +151,6 @@ footer{display:flex; justify-content:space-between; align-items:center; gap:16px
 footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
 .pageno{font-family:'Special Elite',monospace; letter-spacing:.1em}
 
-@media (max-width:1039px){
-  .layout{grid-template-columns:1fr; gap:22px}
-  .panel{position:static; max-height:none; overflow:visible; order:-1; padding:14px 0 0}
-  .card{transform:none}
-  .panel .info{display:none}
-}
 @media (max-width:720px){
   header{padding:28px 0 14px}
   .head{grid-template-columns:auto minmax(0,1fr)}
@@ -214,8 +183,12 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
      where every claim is demonstrated by a script you can run. Each module simulates data from
      a known truth, does the wrong thing first, measures how wrong it is, then does it properly
      and measures that too.</p>
-  <p class="meta" id="meta">Every node below exists twice, once as <code>.py</code> and once as
-     <code>.R</code>, each with an executed notebook.</p>
+  <p class="meta" id="meta">Pick a topic, then read it as a Python or R notebook, already run,
+     right here in the browser. New to statistics? Start with
+     <a href="python/foundations/F1_variables_populations_samples.html">F1</a>.
+     Reading: <a href="stats.html">the maths</a> &middot; <a href="glossary.html">glossary</a>
+     &middot; <a href="cheatsheet.html">cheat sheet</a> &middot; <a href="study.html">how to study</a>
+     &middot; <a href="guide.html">guide</a>.</p>
 </header>
 
 <div class="bar" id="bar">
@@ -234,15 +207,6 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 
 <div class="layout">
   <main class="contents" id="contents" aria-label="Course contents"></main>
-  <aside class="panel" aria-label="Course map and topic details">
-    <div class="card">
-      <p class="label">Course map</p>
-      <svg id="map" role="img" aria-label="Course map: one row per reading stage, one tile per module"></svg>
-      <ol class="stages" id="stages"></ol>
-      <p class="hint" id="hint">Pick a topic from the contents or the map to see what it needs and what builds on it.</p>
-      <div id="info" aria-live="polite"></div>
-    </div>
-  </aside>
 </div>
 
 <footer>
@@ -268,9 +232,6 @@ const nMod = DATA.nodes.length;             // counts come from the data, so the
 document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
 
 const contents = document.getElementById("contents");
-const info = document.getElementById("info");
-const hint = document.getElementById("hint");
-const narrow = matchMedia("(max-width: 1039px)");
 const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
 let sel = null, groupBy = "stage", query = "";
@@ -302,40 +263,6 @@ function renderList() {
   applyView(); renderInfo();
 }
 
-// ---------------------------------------------------------------- course map
-const TW = 25, TH = 19, GX = 3, GY = 7, LAB = 13;
-const map = document.getElementById("map");
-const tilePos = {};
-(function buildMap() {
-  const cols = Math.max(...STAGES.map(s => s.ids.length));
-  const W = LAB + cols * (TW + GX) - GX, H = STAGES.length * (TH + GY) - GY;
-  map.setAttribute("viewBox", `0 0 ${W} ${H + 1}`);
-  let h = `<defs>
-    <pattern id="mp-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
-    <pattern id="mp-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
-    <pattern id="mp-bioinformatics" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.3" height="3" fill="#141414"/></pattern>
-    <pattern id="mp-case_studies" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#141414"/></pattern>
-  </defs><g id="medges"></g>`;
-  STAGES.forEach((s, r) => {
-    const y = r * (TH + GY);
-    h += `<text class="rowlab" x="0" y="${y + TH / 2 + 3}">${r + 1}</text>`;
-    s.ids.forEach((id, c) => {
-      const x = LAB + c * (TW + GX), n = byId[id];
-      tilePos[id] = { x: x + TW / 2, y: y + TH / 2 };
-      h += `<g class="tile" data-id="${id}" transform="translate(${x},${y})"><title>${n.key}  ${n.title}</title>
-        <rect class="b" width="${TW}" height="${TH}" rx="1.5"></rect>
-        <rect x=".5" y=".5" width="4" height="${TH - 1}" fill="url(#mp-${n.track})"></rect>
-        <text x="${TW / 2 + 2}" y="${TH / 2 + 3}">${n.key}</text></g>`;
-    });
-  });
-  map.innerHTML = h;
-  map.querySelectorAll(".tile").forEach(t => t.addEventListener("click", () => {
-    select(t.dataset.id === sel ? null : t.dataset.id);
-    if (sel) scrollToRow(sel);
-  }));
-  document.getElementById("stages").innerHTML =
-    STAGES.map((s, i) => `<li><b>${i + 1}</b> ${s.name}</li>`).join("");
-})();
 
 // ---------------------------------------------------------------- selection
 function closure(id, dir) {
@@ -365,21 +292,6 @@ function applyView() {
   contents.querySelectorAll(".grp").forEach(g =>
     g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)")));
   document.getElementById("none").hidden = shown > 0;
-  map.querySelectorAll(".tile").forEach(t => {
-    const id = t.dataset.id, n = byId[id];
-    t.classList.toggle("sel", id === sel);
-    t.classList.toggle("rel", !!sel && (needs.has(id) || usedBy.has(id)));
-    t.classList.toggle("fade", !!related && !related.has(id));
-    t.classList.toggle("hide", off.has(n.track) || !matches(n));
-  });
-  // only the selected topic's direct links are drawn, under the tiles
-  let e = "";
-  if (sel) [...needs].map(a => [a, sel]).concat([...usedBy].map(b => [sel, b])).forEach(([a, b]) => {
-    const p = tilePos[a], q = tilePos[b], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
-    const bow = p.y === q.y ? -14 : 0, bx = p.y === q.y ? 0 : (q.y - p.y) * 0.18;
-    e += `<path class="medge" d="M${p.x} ${p.y} Q${mx + bx} ${my + bow} ${q.x} ${q.y}"></path>`;
-  });
-  document.getElementById("medges").innerHTML = e;
 }
 function names(ids) {
   return ids.length
@@ -392,30 +304,27 @@ function infoHTML(id) {
      <h2>${n.key} &nbsp;${n.title}</h2>
      <div class="t">${n.topic} &nbsp;/ ${LABEL[n.track]}</div>
      <p>${n.desc || ""}</p>
+     <div class="read"><a href="python/${n.track}/${n.id}.html">Read in Python</a><a href="r/${n.track}/${n.id}.html">Read in R</a>${n.math ? `<a href="stats.html#${n.math}">The maths</a>` : ""}</div>
      <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>
        <div><b>Needed by</b>${names(down[id])}</div>
-     </div>${narrow.matches ? `<button type="button" class="tomap">Back to the map</button>` : ""}</div>`;
+     </div></div>`;
 }
 function renderInfo() {
   contents.querySelectorAll(".inline").forEach(d => { d.classList.remove("open"); d.innerHTML = ""; });
-  info.innerHTML = "";
-  hint.hidden = !!sel;
   if (!sel) return;
-  const target = narrow.matches ? document.getElementById(`inline-${sel}`) : info;
+  const target = document.getElementById(`inline-${sel}`);
   if (!target) return;
   target.innerHTML = infoHTML(sel);
   target.classList.add("open");
-  const tm = target.querySelector(".tomap");
-  if (tm) tm.addEventListener("click", () => map.scrollIntoView({ block: "start", behavior: smooth }));
   target.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
     select(b.dataset.go); scrollToRow(b.dataset.go);
   }));
 }
 function scrollToRow(id) {
   const row = contents.querySelector(`.row[data-id="${id}"]`);
-  if (row && !row.closest(".hidden")) row.scrollIntoView({ block: narrow.matches ? "start" : "nearest", behavior: smooth });
+  if (row && !row.closest(".hidden")) row.scrollIntoView({ block: "nearest", behavior: smooth });
 }
 function select(id) {
   sel = id;
@@ -437,7 +346,6 @@ document.querySelectorAll("[data-group]").forEach(b => b.addEventListener("click
   renderList();
 }));
 document.getElementById("find").addEventListener("input", e => { query = e.target.value.trim(); applyView(); });
-narrow.addEventListener("change", renderInfo);
 
 renderList();
 const fromHash = byKey[decodeURIComponent(location.hash.slice(1))];   // e.g. index.html#20

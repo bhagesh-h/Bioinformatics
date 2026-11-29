@@ -10,7 +10,7 @@
 #' **Assumes:** `02`, `03`, `13`, `15`, `31`, `50`.
 #' **Reading order:** step 70 of 70, about 45 minutes.
 #'
-#' **Next:** this is the last case study. Return to the [course map](../../../docs/index.html).
+#' **Next:** this is the last case study. Return to the [course map](https://bhagesh-h.github.io/Bioinformatics/).
 #'
 #' ## Where we are
 #'
@@ -207,4 +207,4 @@ course$show_plot("air_quality", function() {
 #' 5. Transform skewed outcomes, and check residuals in time order for
 #'    [autocorrelation](../../../glossary.md#autocorrelation).
 #'
-#' **Next:** this is the last case study. Return to the [course map](../../../docs/index.html).
+#' **Next:** this is the last case study. Return to the [course map](https://bhagesh-h.github.io/Bioinformatics/).

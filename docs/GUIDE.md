@@ -43,10 +43,10 @@ rebuild things.
 | [`cheatsheet.md`](../cheatsheet.md) | Definitions and equations on one page (generated) |
 | [`STUDY.md`](../STUDY.md) | How to study: a routine per notebook, a 12-week plan, the eight recurring ideas, method-choice scenarios |
 | [`CURRICULUM.md`](../CURRICULUM.md) | The design of the curriculum: what each topic is for and how topics depend on each other |
-| `docs/` | The course map web page (`index.html`, generated) and the figures used in `stats.md` and the glossary |
+| `docs/` | This guide, the design of the web site's home page (`_template.html`) and the figures used in `stats.md` and the glossary |
 | `data/real/` | Two small real datasets used by case study C5 |
 | `docker/`, `env/` | The software images and their package lists |
-| `tools/` | Test runners and the generators for notebooks, the library, the map and tables |
+| `tools/` | Test runners and the generators for notebooks, the library, the web site and tables |
 
 Each module exists twice, once in Python and once in R, with the same
 sections, the same story and the same figures. The scripts are the source;
@@ -103,9 +103,9 @@ docker run --rm -p 127.0.0.1:8888:8888 --user "$(id -u):$(id -g)" \
     learn-stats-py:1.0 jupyter lab --ip=0.0.0.0 --no-browser
 ```
 
-To read without running anything, open the `.ipynb` files on GitHub (they
-show all results), or the web pages in `html/` after building them
-([section 8](#8-rebuilding-notebooks-and-web-pages)).
+To read without running anything, use the web site,
+<https://bhagesh-h.github.io/Bioinformatics/>: every notebook in both
+languages, already run, plus the reading material.
 
 
 ## 4. Running a module as a script
@@ -189,7 +189,7 @@ python3 tools/build_crossref.py           # reading order, tables, facts, header
 python3 tools/link_glossary.py            # glossary links in stats.md
 python3 tools/link_glossary.py --modules  # glossary links in the modules
 python3 tools/build_cheatsheet.py         # cheatsheet.md
-python3 tools/build_site.py               # docs/index.html
+python3 tools/build_site.py               # the site's home page, html/index.html
 ```
 
 
@@ -200,13 +200,22 @@ bash tools/build_notebooks.sh                    # both languages, executed
 bash tools/build_notebooks.sh python             # one language
 bash tools/build_notebooks.sh r 13_              # modules whose name contains "13_"
 bash tools/build_notebooks.sh all "" --no-execute   # convert only (fast)
-python3 tools/build_html.py                      # all notebooks as web pages, in html/
+JOBS=4 bash tools/build_notebooks.sh r            # four notebooks at a time
+python3 tools/build_html.py                      # the web site, in html/
 bash tools/make_html.sh                          # both steps in one: notebooks, then html/
 ```
 
 Python notebooks (`.ipynb`) are committed with their results. The R notebook
-pages (`.nb.html`) and the `html/` folder are built on your computer and kept
-out of git to keep the repository small; the R `.Rmd` sources are committed.
+pages (`.nb.html`) and the `html/` folder are built, not committed, to keep the
+repository small; the R `.Rmd` sources are committed.
+
+**The web site.** `tools/build_html.py` writes the whole site into `html/`:
+the home page (the list of topics, from `docs/_template.html`), every
+notebook in Python and R, and `stats.md`, the glossary, the cheat sheet,
+`STUDY.md`, `CURRICULUM.md` and this guide as pages. On every push to `main`,
+the `site` workflow (`.github/workflows/site.yml`) runs the R notebooks,
+builds the site the same way and publishes it on GitHub Pages. In the
+repository settings, Pages must use "GitHub Actions" as its source.
 
 
 ## 9. The software environment

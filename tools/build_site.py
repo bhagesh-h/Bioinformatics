@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Regenerate docs/index.html from the module headers.
+"""Write the course map, the home page of the web site, from the module headers.
 
-The site is a view of the modules, the same way the notebooks are. Every node,
+The map is a view of the modules, the same way the notebooks are. Every node,
 title, description and dependency edge is read out of the `.py` headers, so the
-page cannot drift from the code. Run this after adding or renaming a module:
+page cannot drift from the code. The design lives in docs/_template.html.
+tools/build_html.py calls this to write html/index.html; on its own:
 
-    python3 tools/build_site.py
+    python3 tools/build_site.py            # writes html/index.html
+    python3 tools/build_site.py --check    # only check that the headers parse
 
-It needs nothing but the standard library, so it runs on the host as well as in
-the container.
+It needs nothing but the standard library.
 """
 import glob
 import html
@@ -61,9 +62,9 @@ def describe(header):
             keep = []
             for l in lines:
                 t = l.strip()
-                if not t or t in ("-", "*") or t.startswith(("|", ">", "#")):
+                if not t or t in ("-", "*") or t.startswith(("|", ">", "#", "(")):
                     continue
-                if re.match(r"\*?\*?(Curriculum link|Assumes|Core modules used)", t):
+                if re.match(r"\*?\*?(Curriculum link|Assumes|Core modules used|Reading order|Next)", t):
                     continue
                 if t.startswith(("- ", "* ")):
                     if strict:
@@ -98,8 +99,35 @@ def shorten(text, limit):
     return text.rstrip(" ,;:").rstrip()
 
 
+def slug(heading):
+    """The anchor GitHub and pandoc give a heading: lower case, punctuation
+    dropped, spaces turned into hyphens."""
+    text = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    return text.replace(" ", "-")
+
+
+def math_anchors():
+    """Map 'Topic 13' and '0.4' to the anchor of that heading in stats.md."""
+    out = {}
+    for line in open(f"{ROOT}/stats.md", encoding="utf-8"):
+        m = re.match(r"^## ((Topic (\d+))|(0\.\d+))\b", line)
+        if m:
+            out[m.group(2) or m.group(4)] = slug(line[3:])
+    return out
+
+
+def math_link(topic, anchors):
+    """The stats.md anchor for the first topic or section a header names."""
+    m = re.search(r"Topics? (\d+)", topic)
+    if m and f"Topic {m.group(1)}" in anchors:
+        return anchors[f"Topic {m.group(1)}"]
+    m = re.search(r"§(0\.\d+)", topic)
+    return anchors.get(m.group(1), "") if m else ""
+
+
 def collect():
     nodes, by_key = [], {}
+    anchors = math_anchors()
     for track in TRACKS:
         for order, path in enumerate(sorted(glob.glob(f"{ROOT}/statsPy/{track}/*.py"))):
             base = os.path.basename(path)[:-3]
@@ -111,7 +139,8 @@ def collect():
             mt = re.search(r"\*\*Curriculum link:\*\*\s*(.+)$", txt, re.M)
             topic = clean(mt.group(1)) if mt else ""
             topic = re.sub(r",?\s*equations.*$", "", topic).replace("stats.md -> ", "").strip()
-            cell = txt.split("# %%")[1] if "# %%" in txt else txt
+            # the header cell and the "Where we are" cell after it
+            cell = "\n".join(txt.split("# %%")[1:3]) if "# %%" in txt else txt
             cell = "\n".join(re.sub(r"^#\s?", "", l) for l in cell.split("\n")
                               if l.startswith("#"))
             desc = describe(cell)
@@ -123,7 +152,8 @@ def collect():
                 # 28a / 28b are module ids too, so the suffix must be allowed.
                 deps = re.findall(r"\b([CF]\d|\d{2}[ab]?)\b", blob)
             nodes.append(dict(key=key, id=base, track=track, order=order, title=title,
-                              topic=topic, desc=desc, _deps=deps))
+                              topic=topic, desc=desc, math=math_link(topic, anchors),
+                              _deps=deps))
             by_key[key] = base
 
     valid = _valid_keys()
@@ -152,13 +182,25 @@ def collect():
     return {"nodes": nodes, "edges": edges, "stages": stages}
 
 
-def main():
+def write(path):
     data = collect()
     tpl = open(f"{ROOT}/docs/_template.html", encoding="utf-8").read()
     out = tpl.replace("__DATA__", json.dumps(data, separators=(",", ":")))
-    open(f"{ROOT}/docs/index.html", "w", encoding="utf-8").write(out)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(out)
     deps = sum(e["kind"] == "dep" for e in data["edges"])
-    print(f"docs/index.html: {len(data['nodes'])} modules, {deps} dependency edges")
+    print(f"{os.path.relpath(path, ROOT)}: {len(data['nodes'])} modules, {deps} dependency edges")
+
+
+def main():
+    if "--check" in sys.argv:
+        data = collect()
+        missing = [n["key"] for n in data["nodes"] if not n["math"]]
+        if missing:
+            raise SystemExit(f"no stats.md section found for: {missing}")
+        print(f"course map: {len(data['nodes'])} modules parse")
+        return
+    write(f"{ROOT}/html/index.html")
 
 
 if __name__ == "__main__":

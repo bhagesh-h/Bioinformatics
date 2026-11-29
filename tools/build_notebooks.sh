@@ -29,6 +29,7 @@
 #   tools/build_notebooks.sh python             # one language
 #   tools/build_notebooks.sh r F4               # one language, modules matching F4
 #   tools/build_notebooks.sh all "" --no-execute   # convert only (fast)
+#   JOBS=4 tools/build_notebooks.sh r          # four notebooks at a time
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LANG_FILTER="${1:-all}"
@@ -37,57 +38,58 @@ EXECUTE=1
 for a in "$@"; do [ "$a" = "--no-execute" ] && EXECUTE=0; done
 PY_IMAGE="learn-stats-py:1.0"
 R_IMAGE="learn-stats-r:1.0"
-AS_ME=(--user "$(id -u):$(id -g)" -e HOME=/tmp -e MPLCONFIGDIR=/tmp)
-built=0; failed=0
+JOBS="${JOBS:-1}"          # notebooks built at the same time (JOBS=4 bash ...)
+export ROOT EXECUTE PY_IMAGE R_IMAGE
 
 keep() { [ -z "$MATCH" ] || [[ "$(basename "$1")" == *"$MATCH"* ]]; }
 
-if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = python ]; then
-  echo "Python: .py -> .ipynb$([ $EXECUTE = 1 ] && echo ' (executed)')"
-  for sub in foundations core bioinformatics case_studies; do
-    [ -d "$ROOT/statsPy/$sub" ] || continue
-    mkdir -p "$ROOT/statsPy/notebooks/$sub"
-    for f in "$ROOT/statsPy/$sub"/*.py; do
-      [ -e "$f" ] || continue; keep "$f" || continue
-      rel="${f#$ROOT/}"; base="$(basename "${f%.py}")"
-      out="statsPy/notebooks/$sub/$base.ipynb"
-      cmd="jupytext --to ipynb --output '$out' '$rel' >/dev/null"
-      [ $EXECUTE = 1 ] && cmd="$cmd && jupyter nbconvert --to notebook --execute --inplace \
-        --ExecutePreprocessor.timeout=1800 '$out' >/dev/null 2>&1"
-      if docker run --rm "${AS_ME[@]}" -v "$ROOT":/work -w /work "$PY_IMAGE" \
-           bash -c "$cmd" >/dev/null 2>&1; then
-        printf '  %-58s -> %s\n' "$rel" "$out"; built=$((built + 1))
-      else
-        printf '  %-58s    FAILED\n' "$rel"; failed=$((failed + 1))
-      fi
-    done
-  done
-fi
+# Build one notebook. $1 is python or r, $2 the module script.
+build_one() {
+  local lang="$1" f="$2" rel base sub cmd out rmd render
+  local as_me=(--user "$(id -u):$(id -g)" -e HOME=/tmp -e MPLCONFIGDIR=/tmp)
+  rel="${f#$ROOT/}"; sub="$(basename "$(dirname "$f")")"
+  if [ "$lang" = python ]; then
+    base="$(basename "${f%.py}")"; out="statsPy/notebooks/$sub/$base.ipynb"
+    cmd="jupytext --to ipynb --output '$out' '$rel' >/dev/null"
+    [ "$EXECUTE" = 1 ] && cmd="$cmd && jupyter nbconvert --to notebook --execute --inplace \
+      --ExecutePreprocessor.timeout=1800 '$out' >/dev/null 2>&1"
+    docker run --rm "${as_me[@]}" -v "$ROOT":/work -w /work "$PY_IMAGE" \
+      bash -c "$cmd" >/dev/null 2>&1
+  else
+    base="$(basename "${f%.R}")"; out="statsR/notebooks/$sub/$base.Rmd"
+    render=""
+    [ "$EXECUTE" = 1 ] && render="rmarkdown::render('$out', output_format = \
+      rmarkdown::html_notebook(toc = TRUE, fig_retina = 1), quiet = TRUE, \
+      envir = new.env());"
+    docker run --rm "${as_me[@]}" -v "$ROOT":/work -w /work "$R_IMAGE" Rscript -e \
+      "knitr::spin('$rel', knit = FALSE, format = 'Rmd'); \
+       invisible(file.rename(sub('[.]R\$', '.Rmd', '$rel'), '$out')); $render" \
+      >/dev/null 2>&1
+  fi
+  if [ $? -eq 0 ]; then printf '  %-58s -> %s\n' "$rel" "$out"
+  else printf '  %-58s    FAILED\n' "$rel"; fi
+}
+export -f build_one
 
-if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = r ]; then
-  echo "R: .R -> .Rmd$([ $EXECUTE = 1 ] && echo ' -> .nb.html (executed)')"
+# List the scripts to build, one "lang path" per line, in course order.
+list=""
+for lang in python r; do
+  [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = "$lang" ] || continue
+  dir=statsPy; ext=py; [ "$lang" = r ] && { dir=statsR; ext=R; }
   for sub in foundations core bioinformatics case_studies; do
-    [ -d "$ROOT/statsR/$sub" ] || continue
-    mkdir -p "$ROOT/statsR/notebooks/$sub"
-    for f in "$ROOT/statsR/$sub"/*.R; do
+    [ -d "$ROOT/$dir/$sub" ] || continue
+    mkdir -p "$ROOT/$dir/notebooks/$sub"
+    for f in "$ROOT/$dir/$sub"/*.$ext; do
       [ -e "$f" ] || continue; keep "$f" || continue
-      rel="${f#$ROOT/}"; base="$(basename "${f%.R}")"
-      rmd="statsR/notebooks/$sub/$base.Rmd"
-      render=""
-      [ $EXECUTE = 1 ] && render="rmarkdown::render('$rmd', output_format = \
-        rmarkdown::html_notebook(toc = TRUE, fig_retina = 1), quiet = TRUE, \
-        envir = new.env());"
-      if docker run --rm "${AS_ME[@]}" -v "$ROOT":/work -w /work "$R_IMAGE" Rscript -e \
-           "knitr::spin('$rel', knit = FALSE, format = 'Rmd'); \
-            invisible(file.rename(sub('[.]R\$', '.Rmd', '$rel'), '$rmd')); $render" \
-           >/dev/null 2>&1; then
-        printf '  %-58s -> %s\n' "$rel" "$rmd"; built=$((built + 1))
-      else
-        printf '  %-58s    FAILED\n' "$rel"; failed=$((failed + 1))
-      fi
+      list+="$lang $f"$'\n'
     done
   done
-fi
+done
+
+echo "Building notebooks$([ $EXECUTE = 1 ] && echo ', executed'), $JOBS at a time"
+log="$(mktemp)"
+printf '%s' "$list" | xargs -r -P "$JOBS" -L 1 bash -c 'build_one "$0" "$1"' | tee "$log"
+built=$(grep -c -- '->' "$log"); failed=$(grep -c 'FAILED' "$log"); rm -f "$log"
 
 echo "------------------------------------------------------------------------"
 printf 'notebooks: %d built, %d failed\n' "$built" "$failed"

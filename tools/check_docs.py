@@ -9,7 +9,7 @@ mistakes in seconds:
   2. every in-document heading link resolves
   3. every footnote reference has a definition
   4. every relative file link points at a file that exists
-  5. docs/index.html is in sync with the module headers
+  5. the course map (the home page of the site) can be built from the module headers
 """
 import glob
 import os
@@ -85,16 +85,10 @@ def check_cheatsheet():
 
 
 def check_site():
-    page = os.path.join(ROOT, "docs/index.html")
-    if not os.path.exists(page):
-        return ["docs/index.html: missing"]
-    before = open(page, encoding="utf-8").read()
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_site.py")],
-                   check=True, capture_output=True)
-    after = open(page, encoding="utf-8").read()
-    if before != after:
-        return ["docs/index.html is stale: run python3 tools/build_site.py"]
-    return []
+    """The course map (html/index.html, built by CI) reads every module header."""
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_site.py"), "--check"],
+                       capture_output=True, text=True)
+    return [] if r.returncode == 0 else [r.stderr.strip() or r.stdout.strip()]
 
 
 def check_crossref():
