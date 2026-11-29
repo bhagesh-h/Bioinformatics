@@ -99,10 +99,6 @@ course$show_plot("factor_and_target", function() {
 #' clearly positive (about 0.75).
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.1", "10.2")
-
 #' ## 2. What $r$ measures, and what it misses
 #'
 #' $r$ measures how well a *straight line* fits. A perfect curve that goes up
@@ -178,10 +174,6 @@ cat(sprintf("Spearman:      ours %.4f, stats::cor %.4f\n", spearman(curve_data[[
 #' `stats::cor`.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.4")
-
 #' ## 3. How sure are we about $r$?
 #'
 #' With 40 samples $r = 0.75$ looks convincing, but $r$ from small samples
@@ -238,10 +230,6 @@ course$show_plot("correlation_intervals", function() {
 #' 0.95. With only 20 pairs an observed $r$ around 0.8 is compatible with
 #' anything from about 0.55 to 0.92.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.3")
 
 #' ## 4. Direct or indirect? Partial correlation
 #'
@@ -309,10 +297,6 @@ course$show_plot("partial_correlation", function() {
 #' one pair and (10.6) for the whole matrix, give the same number.
 #'
 
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.5", "10.6")
-
 #' ## 5. Repeated measures and Simpson's paradox
 #'
 #' Eight people, each measured ten times. Within each person $y$ falls when
@@ -367,10 +351,6 @@ course$show_plot("repeated_measures", function() {
 #' differences, "when my $x$ rises, does my $y$ fall?" is about within-person
 #' change. Pooling answers neither.
 #'
-
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.7")
 
 #' ## 6. Correlation is not agreement
 #'
@@ -444,10 +424,6 @@ course$show_plot("agreement", function() {
 #' proportional bias), so the limits of agreement are wide and a single bias
 #' correction would not fix it.
 #'
-
-#+ watch_6
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.8", "10.9")
 
 #' ## 7. Many genes at once
 #'
@@ -573,10 +549,6 @@ course$show_plot("shrinkage", function() {
 #' network methods can use it. Topic 33 shows how to choose $\lambda$ from
 #' the data. `upper.tri` picks the entries above the diagonal, each pair once.
 #'
-
-#+ watch_7
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.10")
 
 #' ## Problems
 #'

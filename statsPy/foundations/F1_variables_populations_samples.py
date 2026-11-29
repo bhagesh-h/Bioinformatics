@@ -325,10 +325,6 @@ course.show(fig, "variable_types")
 # The line `for ax in axes:` is a **loop**: it runs the indented line once for
 # each panel. Loops are how we will repeat whole experiments below.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.1", "0.2")
-
 # %% [markdown]
 # ## 5. Inventing a population
 #
@@ -569,14 +565,6 @@ course.show(fig, "sampling_distributions")
 # centred somewhere else). Problem 1 builds the second case. It is the
 # dangerous one, because a narrow answer looks trustworthy.
 
-# %%
-# Watch the sampling distribution build up, one experiment at a time.
-course.show_animation("sampling_distribution")
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.28")
-
 # %% [markdown]
 # ## 8. What is $n$? One mouse, many cells
 #
@@ -706,10 +694,6 @@ course.show(fig, "fraction_sampled")
 # depends on how many independent units you measure, not on what share of the
 # population they are. This is why a poll of 1,000 people works about as well
 # in a small country as in a huge one.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.32")
 
 # %% [markdown]
 # ## 10. Looking back: we kept repeating ourselves

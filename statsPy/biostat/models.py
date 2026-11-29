@@ -230,3 +230,91 @@ def tukey_intervals(values, groups, level=0.95):
             result.append((f"{labels[j]} - {labels[i]}",
                            estimation.Interval(difference, difference - half, difference + half, level)))
     return result
+
+
+# ---- built in 13_generalized_linear_models, section 2. Fitting a GLM: a loop of weighted least squares ----
+from scipy import special
+
+
+FAMILIES = {
+    "poisson": {"link": np.log,
+                "inverse": np.exp,
+                "derivative": lambda mu: 1 / mu,                     # slope of log(mu)
+                "start": lambda y: y + 0.1},                         # first guess at the means
+    "binomial": {"link": special.logit,                              # log(mu / (1 - mu))
+                 "inverse": lambda eta: np.clip(special.expit(eta), 1e-10, 1 - 1e-10),
+                 "derivative": lambda mu: 1 / (mu * (1 - mu)),       # slope of the logit
+                 "start": lambda y: (y + 0.5) / 2},
+}
+
+
+class GeneralizedLinearModel:
+    """A GLM fitted by iteratively reweighted least squares (eqs. (13.3)-(13.5)).
+
+    family      "poisson" (log link; variance mu + dispersion * mu^2, so a
+                dispersion phi > 0 gives the negative binomial) or "binomial"
+                (logit link, y = 0 or 1)
+    dispersion  phi of the negative binomial, known (0 for the Poisson)
+    offset      log exposure added to the linear predictor (eq. (13.8))
+    After fitting: coef, se, fitted (the means), history (the coefficients
+    after every step), pearson_dispersion, loglik, deviance.
+    """
+
+    def __init__(self, X, y, names, family="poisson", dispersion=0.0, offset=None, max_steps=25):
+        self.X, self.y = np.asarray(X, dtype=float), np.asarray(y, dtype=float)
+        self.names, self.family, self.dispersion = list(names), family, dispersion
+        self.n, self.p = self.X.shape
+        self.offset = np.zeros(self.n) if offset is None else np.asarray(offset, dtype=float)
+        parts = FAMILIES[family]
+        mu = parts["start"](self.y)                    # start from the data, as R's glm() does
+        eta = parts["link"](mu)
+        coef = np.full(self.p, np.nan)
+        self.history = []
+        for _ in range(max_steps):
+            slope = parts["derivative"](mu)
+            z = eta - self.offset + (self.y - mu) * slope                      # eq. (13.3)
+            w = 1 / (slope ** 2 * self.variance(mu))
+            new = np.linalg.solve(self.X.T @ (w[:, None] * self.X), self.X.T @ (w * z))   # eq. (13.4)
+            self.history.append(new)
+            converged = np.max(np.abs(new - coef)) < 1e-10
+            coef = new
+            eta = self.offset + self.X @ coef
+            mu = parts["inverse"](eta)
+            if converged:
+                break
+        self.coef = coef
+        self.fitted = mu
+        weights = 1 / (parts["derivative"](mu) ** 2 * self.variance(mu))
+        self.covariance = np.linalg.inv(self.X.T @ (weights[:, None] * self.X))   # eq. (13.5)
+        self.se = np.sqrt(np.diag(self.covariance))
+        self.pearson_dispersion = np.sum((self.y - mu) ** 2 / self.variance(mu)) / (self.n - self.p)   # eq. (13.9)
+        self.loglik = self.log_likelihood(mu)
+        self.deviance = 2 * (self.log_likelihood(np.clip(self.y, 1e-12, None)) - self.loglik)       # eq. (13.12)
+
+    def variance(self, mu):
+        """The variance function V(mu) of the family (eq. (13.2))."""
+        if self.family == "binomial":
+            return mu * (1 - mu)
+        return mu + self.dispersion * mu ** 2
+
+    def log_likelihood(self, mu):
+        """Log-likelihood of the data when the means are mu."""
+        if self.family == "binomial":
+            return np.sum(special.xlogy(self.y, mu) + special.xlogy(1 - self.y, 1 - mu))
+        if self.dispersion == 0:
+            return np.sum(special.xlogy(self.y, mu) - mu - special.gammaln(self.y + 1))
+        size = 1 / self.dispersion
+        return np.sum(stats.nbinom.logpmf(self.y, size, size / (size + mu)))
+
+    def table(self):
+        """Estimates, SEs, Wald z values and p-values (eq. (13.11))."""
+        z = self.coef / self.se
+        return pd.DataFrame({"estimate": self.coef, "SE": self.se, "z": z, "p": 2 * stats.norm.sf(np.abs(z))},
+                            index=self.names)
+
+    def ratio_intervals(self, level=0.95):
+        """exp(coefficient) with its interval, as Interval objects: rate ratios
+        for the log link, odds ratios for the logit link."""
+        cutoff = stats.norm.ppf(1 - (1 - level) / 2)
+        return [estimation.Interval(np.exp(b), np.exp(b - cutoff * s), np.exp(b + cutoff * s), level)
+                for b, s in zip(self.coef, self.se)]

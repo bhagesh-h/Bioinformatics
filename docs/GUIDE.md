@@ -34,16 +34,15 @@ skill, and troubleshooting.
 | [`cheatsheet.md`](../cheatsheet.md) | 1 reference card | Notation, 206 definitions and 392 key equations with their symbols explained, generated from `stats.md` and `glossary.md` by `tools/build_cheatsheet.py` |
 | `stats.md` | Part 0 + 46 topics, 409 numbered equations | The mathematical companion. **Part 0 starts from zero and assumes no maths at all**; Topics 1-46 are the full treatment. Every equation is followed by a "where" clause defining each symbol, and key terms link to the glossary |
 | [`glossary.md`](../glossary.md) | 206 entries | Plain-language definitions with a formula, a worked example and (for many) a figure: variance, p-value, negative binomial, dispersion, pseudobulk, and the coding terms used in the modules |
-| `statsPy/course.py`, `statsR/course.R` | 2 helper files | The small shared toolkit every module loads: `setup`, `show` / `show_plot` (draw a figure inline **and** save it), `show_table`, `show_equations` / `show_animation` (play the animations), and the fill-in-the-blank machinery (`___`, `exercise`, `check`) |
+| `statsPy/course.py`, `statsR/course.R` | 2 helper files | The small shared toolkit every module loads: `setup`, `show` / `show_plot` (draw a figure inline **and** save it), `show_table` and the fill-in-the-blank machinery (`___`, `exercise`, `check`) |
 | `statsPy/biostat/`, `statsR/biostat/` | 13 files each | The **course library**: every function the modules build (sampling, plots, tests, models, transforms...), saved from marked notebook cells by `tools/build_library.py` and reused by later modules |
-| [`animations/`](../animations/README.md) | 409 equation videos + concept videos | A short video for every numbered equation of `stats.md` (question, equation, a moving picture coloured like its symbols, takeaway), made with [manimgx](https://manimgx.academa.ai) inside the Python image by `tools/build_animations.sh`; the notebooks play them, and they stay in `animations/rendered/` for reuse |
 | `statsPy/foundations/`, `statsR/foundations/` | 6 modules each | Statistics from scratch for absolute beginners: variables, probability, distributions, standard errors, p-values, causal roles |
 | `statsPy/core/`, `statsR/core/` | 30 modules each | Statistical foundations, from study design to reproducibility, then modern multiple testing, measurement error, meta-analysis, conformal prediction and simulation design |
 | `statsPy/bioinformatics/`, `statsR/bioinformatics/` | 17 modules each | Applied analyses: RNA-seq, single-cell, methylation, GWAS, proteomics, microbiome, spatial, survival, enrichment, networks, trajectories, deconvolution, statistical genetics, omics design, longitudinal causal inference, interpretability |
 | `statsPy/exercises/`, `statsR/exercises/` | 4 exercises each | Integrative problem sets combining several topics, with full worked solutions |
 | `statsPy/notebooks/`, `statsR/notebooks/` | 57 each | **Executed** notebooks generated from every script: `.ipynb` with all tables and figures embedded; `.Rmd` plus a rendered R Notebook (`.nb.html`) |
 | `statsPy/html/`, `statsR/html/` | 57 pages each + index | The executed notebooks as plain web pages, made by `tools/build_html.py`; open `index.html` in any browser |
-| `tools/` | 21 scripts | Test runners, solution checker, notebook, web-page and library builders, animation tools, site and logo builders, cross-reference generator, cheatsheet and figure builders, glossary linker, skill builder, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](../data/README.md)) |
+| `tools/` | 21 scripts | Test runners, solution checker, notebook, web-page and library builders, site and logo builders, cross-reference generator, cheatsheet and figure builders, glossary linker, skill builder, fast doc checks, public-dataset fetcher (`fetch_data.py`, see [`data/README.md`](../data/README.md)) |
 | `docs/` | 1 page + figures | A single-page map of all 57 modules and their dependencies, for GitHub Pages; `docs/figures/` holds the 96 figures used in `stats.md` and `glossary.md` (built by `tools/build_figures.py`) |
 | `env/`, `docker/` | - | Pinned environment manifests and Dockerfiles |
 
@@ -202,17 +201,11 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- core/                      30 statistics modules    (00-19, 28a, 31-40)
 |   +-- bioinformatics/            17 applied modules       (20-30, 41-46)
 |   +-- exercises/                 4 integrative problem sets (E1 ... E4)
-|   +-- course.R                   shared helpers in `course`: setup, show_plot, show_equations, library; .___, exercise
+|   +-- course.R                   shared helpers in `course`: setup, show_plot, library; .___, exercise
 |   +-- biostat/                   the course library, built from the modules (tools/build_library.py)
 |   +-- notebooks/                 generated .Rmd + rendered .nb.html, mirroring the above
 |   |   +-- foundations/  core/  bioinformatics/  exercises/
 |   \-- html/                      the notebooks as web pages, with index.html
-|
-+-- animations/
-|   +-- README.md                  index of every video (tools/list_animations.py)
-|   +-- scenes/                    manimgx scene code: equations.py, visuals*.py, visual_specs.py
-|   +-- equations/equations.json   the numbered equations of stats.md (tools/extract_equations.py)
-|   \-- rendered/                  the videos: <concept>.mp4 and equations/eq_<number>.mp4
 |
 +-- env/
 |   +-- requirements.txt           Python dependencies, pinned by lower bound
@@ -221,7 +214,7 @@ runr  statsR/core/08_multiple_testing.R
 |   \-- VERSIONS.md                exact versions last tested
 |
 +-- docker/
-|   +-- Dockerfile.python          python:3.13-slim + env/requirements.txt (+ JupyterLab, manimgx)
+|   +-- Dockerfile.python          python:3.13-slim + env/requirements.txt (+ JupyterLab)
 |   +-- Dockerfile.r               rocker/r-ver:4.5.2 (pinned CRAN snapshot)
 |   +-- Dockerfile.rstudio         the R image plus RStudio Server, for start.sh r
 |   \-- rstudio-prefs.json         RStudio defaults (start in statsR/notebooks/)
@@ -235,10 +228,6 @@ runr  statsR/core/08_multiple_testing.R
 |   +-- build_html.py              the executed notebooks as web pages (statsPy/html, statsR/html)
 |   +-- build_library.py           save the marked notebook cells as the course library (biostat/)
 |   +-- check_library.R            check that R library code names every package (stats::sd)
-|   +-- build_animations.sh        render the animations with manimgx, inside the Python image
-|   +-- extract_equations.py       collect the numbered equations of stats.md for the animations
-|   +-- insert_animations.py       put each module's equation videos at the end of its sections
-|   +-- list_animations.py         write animations/README.md, the index of the videos
 |   +-- build_site.py              regenerate docs/index.html from the headers
 |   +-- build_logo.py              make the photocopied web logo and favicon
 |   +-- build_crossref.py          regenerate the module tables in stats.md
@@ -623,25 +612,11 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work
 > **Edit the script, not the notebook.** Notebooks are regenerated and any
 > edits made in them will be lost.
 
-### Animations and web pages
+### Web pages
 
 ```bash
-python3 tools/extract_equations.py      # stats.md -> animations/equations/equations.json
-bash tools/build_animations.sh          # render every video (about 15 minutes, 4 at a time)
-bash tools/build_animations.sh equations 7.1 8.5   # only some equations
-python3 tools/insert_animations.py      # place the equation videos in the modules
-python3 tools/list_animations.py        # rewrite animations/README.md
 python3 tools/build_html.py             # notebooks -> statsPy/html, statsR/html
 ```
-
-The animations are made with [manimgx](https://manimgx.academa.ai) inside the
-course's Python image (it draws on the CPU when there is no GPU); nothing is
-installed on your computer. Each equation's picture, question and takeaway is
-set in `animations/scenes/visual_specs.py`; the pictures themselves are the
-functions in `animations/scenes/visuals*.py`. Check a scene without making a
-video with `manimgx inspect` (it writes a storyboard and reports overlapping
-or clipped text). The notebooks link to the videos rather than copying them
-in, so open them from inside the course folder.
 
 
 ## 12. Reproducing the environment

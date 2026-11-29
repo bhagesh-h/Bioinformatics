@@ -198,12 +198,6 @@ values. If the two sexes had different ages, a simple difference of means
 would mix the sex effect with the age effect; the model separates them.
 That is what "adjusting for" a variable means.
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.1", "11.2", "11.3", "11.5a")
-```
-
 ## 2. How sure are we of each coefficient?
 
 Each estimate would come out a little different in a new sample. Its
@@ -234,12 +228,6 @@ course$show_plot("coefficient_plot", function() {
 interval is tiny because age is per *year* and spans 50 years; a
 coefficient's size depends on its units, so compare t values or
 standardised coefficients, not raw sizes, across predictors.
-
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.4", "11.5")
-```
 
 ## 3. Is a bigger model better?
 
@@ -298,12 +286,6 @@ stays flat or falls. The F test finds no evidence that the 10 noise
 predictors add anything. Neither number tells you how well the model
 predicts new data; that needs [cross-validation](../../../glossary.md#cross-validation) (Topic 31).
 
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.6", "11.7")
-```
-
 ## 4. Where will the next sample land?
 
 Two different questions get two different intervals. *Where is the mean
@@ -344,12 +326,6 @@ band is wide everywhere: with more data the confidence band would shrink
 towards the line, but the prediction band would only shrink towards
 $\pm 1.96\,\sigma$. For a statement about one new patient or sample, use
 the prediction interval.
-
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.8", "11.9")
-```
 
 ## 5. Points that pull, and predictors that compete
 
@@ -431,12 +407,6 @@ root of that, more than 10-fold, because the data cannot tell the two
 columns apart.
 The VIFs without the copy are about 1.
 
-
-```{r watch_5}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.10", "11.11", "11.12")
-```
-
 ## 6. Curves with a linear model: splines
 
 A linear model is linear in the *coefficients*, not in $x$. Give it a set
@@ -507,12 +477,6 @@ spline follows it. Below, each orange curve is one basis function times
 its coefficient: added together, plus the intercept, they make the blue
 curve. It is still an ordinary linear model, so every tool above
 (standard errors, F tests, prediction intervals) works on it unchanged.
-
-
-```{r watch_6}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.13")
-```
 
 ## Problems
 

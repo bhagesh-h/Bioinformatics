@@ -144,10 +144,6 @@ course.show(fig, "hierarchy")
 # noise of 200 cells would allow. That spread is $\sigma_b$, and no number of
 # cells removes it.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("1.4")
-
 # %% [markdown]
 # ## 2. The pseudoreplication equation and its floor
 #
@@ -225,10 +221,6 @@ course.show(fig, "variance_floor")
 # donors lower the floor. (The functions accept an array for `per_unit`, so one
 # call draws a whole curve.)
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("1.5", "1.6")
-
 # %% [markdown]
 # ## 3. ICC, design effect, effective sample size
 #
@@ -291,10 +283,6 @@ course.show(fig, "effective_n")
 # figure the dotted line is what a per-cell analysis believes it has; the
 # coloured curves flatten at $n/\rho$ (dashed). Past a few dozen cells per
 # donor, more cells add almost nothing.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("1.7", "1.9")
 
 # %% [markdown]
 # ## 4. The consequence: false positives from per-cell tests
@@ -463,10 +451,6 @@ course.show(fig, "estimands")
 # arrow from severity into treatment. Adjusting for the measured
 # [confounder](../../../glossary.md#confounder) recovers the truth; an
 # unmeasured one could not be adjusted for (F6, Topic 32).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("1.1", "1.3")
 
 # %% [markdown]
 # ## 6. Designs that cannot answer the question

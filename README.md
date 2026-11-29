@@ -75,9 +75,6 @@ The Python notebooks are in `statsPy/notebooks/` and the R notebooks in
   and code in both languages.
 - [`cheatsheet.md`](cheatsheet.md): all definitions and equations on one page.
 - [`docs/index.html`](docs/index.html): a map of how the 57 modules connect.
-- [`animations/`](animations/README.md): a short video for every numbered
-  equation in `stats.md`, showing with moving shapes what it does. The
-  notebooks play them next to the text.
 - `statsPy/html/` and `statsR/html/`: every notebook as a web page, readable
   in any browser without installing anything (open `index.html`).
 

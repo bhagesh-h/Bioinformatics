@@ -194,10 +194,6 @@ course$show_plot("anova", function() {
 #' a sizeable share of the variation ($\omega^2$ a little below $\eta^2$).
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.1", "12.2", "12.6")
-
 #' ## 3. One precise question: contrasts
 #'
 #' A significant $F$ says *some* means differ, not which or how. A
@@ -288,10 +284,6 @@ cat("identical fitted values:", isTRUE(all.equal(fits$treatment$fitted, fits$sum
 #' reported coefficient.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.3")
-
 #' ## 4. Two factors: factorial designs and interaction
 #'
 #' A knockout study crosses two factors: genotype (wild type, knockout) and
@@ -380,10 +372,6 @@ cat(sprintf("drug after genotype:      SS(drug | genotype) = %.2f\n",
 #' part. Report the order used, or use tests that adjust every term for all
 #' the others ("type II" or "type III" sums of squares).
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.4", "12.5", "12.5a", "12.5b")
 
 #' ## 5. All pairs at once: Tukey's intervals and an estimation plot
 #'
@@ -520,10 +508,6 @@ course$show_plot("estimation_plot", function() {
 #' 0 is clearly higher than control; one whose interval covers 0 might not
 #' differ at all.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.7")
 
 #' ## Problems
 #'

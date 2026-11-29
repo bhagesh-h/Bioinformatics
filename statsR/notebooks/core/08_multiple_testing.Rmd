@@ -216,12 +216,6 @@ and Holm: almost no false positives but low
 error. BH: the false share stays below 5% while keeping far more power. BY
 is safer and weaker. For discovery screens, control the FDR.
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.1", "8.2", "8.3", "8.4", "8.5", "8.7", "8.8")
-```
-
 ## 3. The volcano plot
 
 A list of significant genes hides two things a reader needs: how big each
@@ -354,12 +348,6 @@ dashed "all null" line of the library histogram. q-values reject a few
 more genes while the false share stays near 5%. The gain is largest when
 many genes truly change.
 
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.6", "8.9", "8.10")
-```
-
 ## 5. Local fdr: the gene at the threshold
 
 The FDR is an *average* over the list. The genes at the top of a volcano
@@ -396,12 +384,6 @@ interval it falls in.
 genes just inside the cut-off are null far more often. Rank by
 [effect size](../../../glossary.md#effect-size) and confidence, not by
 position on the list.
-
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.11")
-```
 
 ## 6. Independent filtering
 
@@ -461,12 +443,6 @@ null genes that happened to have small p-values (far more than 5% below
 before all of this: how many samples does a study need to find anything?
 
 # Problems
-
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.11a")
-```
 
 ## Problem 1: Bonferroni by hand
 

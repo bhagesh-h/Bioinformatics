@@ -197,10 +197,6 @@ course$show_plot("two_lines", function() {
 #' That is what "adjusting for" a variable means.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.1", "11.2", "11.3", "11.5a")
-
 #' ## 2. How sure are we of each coefficient?
 #'
 #' Each estimate would come out a little different in a new sample. Its
@@ -231,10 +227,6 @@ course$show_plot("coefficient_plot", function() {
 #' coefficient's size depends on its units, so compare t values or
 #' standardised coefficients, not raw sizes, across predictors.
 #'
-
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.4", "11.5")
 
 #' ## 3. Is a bigger model better?
 #'
@@ -292,10 +284,6 @@ cat(sprintf("F test, do 10 noise predictors help? F = %.2f, p = %.3f\n", f_test[
 #' predicts new data; that needs [cross-validation](../../../glossary.md#cross-validation) (Topic 31).
 #'
 
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.6", "11.7")
-
 #' ## 4. Where will the next sample land?
 #'
 #' Two different questions get two different intervals. *Where is the mean
@@ -336,10 +324,6 @@ course$show_plot("ci_vs_pi", function() {
 #' $\pm 1.96\,\sigma$. For a statement about one new patient or sample, use
 #' the prediction interval.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.8", "11.9")
 
 #' ## 5. Points that pull, and predictors that compete
 #'
@@ -420,10 +404,6 @@ print(round(variance_inflation(X), 1))
 #' The VIFs without the copy are about 1.
 #'
 
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.10", "11.11", "11.12")
-
 #' ## 6. Curves with a linear model: splines
 #'
 #' A linear model is linear in the *coefficients*, not in $x$. Give it a set
@@ -493,10 +473,6 @@ course$show_plot("spline", function() {
 #' curve. It is still an ordinary linear model, so every tool above
 #' (standard errors, F tests, prediction intervals) works on it unchanged.
 #'
-
-#+ watch_6
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("11.13")
 
 #' ## Problems
 #'

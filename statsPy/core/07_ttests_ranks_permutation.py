@@ -161,10 +161,6 @@ course.show(fig, "welch_calibration")
 # t-test and Mann-Whitney reject far more than 5%; Welch stays at 5%. Welch
 # costs almost nothing when the variances are equal, so use it by default.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.1", "7.2", "7.3", "7.4")
-
 # %% [markdown]
 # ## 2. A t-test is a linear model
 #
@@ -189,10 +185,6 @@ course.show_table(pd.DataFrame({"method": ["regression slope", "pooled t-test"],
 
 # %% [markdown]
 # **What you see.** Identical to machine precision.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.5")
 
 # %% [markdown]
 # ## 3. What Mann-Whitney actually tests
@@ -252,10 +244,6 @@ course.show(fig, "mann_whitney")
 # (an [AUC](../../../glossary.md#auc)), not as "the medians differ". The
 # raincloud from Module 03 shows why.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.6", "7.7")
-
 # %% [markdown]
 # ## 4. Exact permutation for paired data
 #
@@ -309,10 +297,6 @@ course.show(fig, "sign_flip")
 # the +1 of Module 04 is built in.)
 # Permutation is exact only when the permuted units
 # are exchangeable under $H_0$: never shuffle cells across donors.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.7a")
 
 # %% [markdown]
 # ## 5. More than two groups: Kruskal-Wallis
@@ -371,10 +355,6 @@ course.show(fig, "kruskal_wallis")
 # ties the tie correction changes nothing). A significant H says that at least
 # one group tends to differ; which ones need follow-up comparisons, with the
 # multiplicity care of Module 08 and the [contrasts](../../../glossary.md#contrast) of Topic 12.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.8")
 
 # %% [markdown]
 # ## 6. Yes/no outcomes: chi-squared and Fisher's exact test
@@ -471,10 +451,6 @@ course.show(fig, "fisher_exact")
 # these tests on 20,000 genes at once.
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("7.9", "7.10")
 
 # %% [markdown]
 # ## Problem 1: Welch degrees of freedom

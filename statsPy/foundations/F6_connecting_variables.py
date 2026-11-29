@@ -277,10 +277,6 @@ course.show(fig, "confounding")
 # are the red, sick ones. "Adjusting" compares patients *at the same
 # severity*.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.41")
-
 # %% [markdown]
 # ## 4. The four roles, and why "adjust for everything" is wrong
 #
@@ -407,10 +403,6 @@ course.show(fig, "four_roles")
 # negative one. Precision variable: both are right, and the adjusted SE is
 # much smaller. Which variables to adjust for is decided by the **causal
 # diagram**, not by the data (Topic 32).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.42", "0.5")
 
 # %% [markdown]
 # ## 5. Why randomisation beats any analysis

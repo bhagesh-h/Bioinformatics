@@ -196,12 +196,6 @@ $F$ comes out of Module 11's nested model test (the intercept-only model
 against the model with dose), and `stats::anova` agrees. Dose accounts for
 a sizeable share of the variation ($\omega^2$ a little below $\eta^2$).
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.1", "12.2", "12.6")
-```
-
 ## 3. One precise question: contrasts
 
 A significant $F$ says *some* means differ, not which or how. A
@@ -294,12 +288,6 @@ cell-means coding reports the means themselves; all three predict exactly
 the same thing for every mouse. Always say which coding produced a
 reported coefficient.
 
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.3")
-```
-
 ## 4. Two factors: factorial designs and interaction
 
 A knockout study crosses two factors: genotype (wild type, knockout) and
@@ -389,12 +377,6 @@ cat(sprintf("drug after genotype:      SS(drug | genotype) = %.2f\n",
 effect, because the two are tangled; after genotype it keeps only its own
 part. Report the order used, or use tests that adjust every term for all
 the others ("type II" or "type III" sums of squares).
-
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.4", "12.5", "12.5a", "12.5b")
-```
 
 ## 5. All pairs at once: Tukey's intervals and an estimation plot
 
@@ -535,12 +517,6 @@ directly: each dose's difference from control with its interval and the
 whole bootstrap distribution behind it. A dose whose interval stays above
 0 is clearly higher than control; one whose interval covers 0 might not
 differ at all.
-
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("12.7")
-```
 
 ## Problems
 

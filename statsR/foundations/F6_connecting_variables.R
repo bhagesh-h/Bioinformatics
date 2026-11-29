@@ -247,10 +247,6 @@ course$show_plot("confounding", function() {
 #' severity*.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.41")
-
 #' ## 4. The four roles, and why "adjust for everything" is wrong
 #'
 #' Section 3 makes adjusting look like a safe habit. It is not. A third
@@ -386,10 +382,6 @@ course$show_plot("four_roles", function() {
 #' SE is much smaller. Which variables to adjust for is decided by the
 #' **causal diagram**, not by the data (Topic 32).
 #'
-
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.42", "0.5")
 
 #' ## 5. Why randomisation beats any analysis
 #'

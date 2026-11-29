@@ -216,10 +216,6 @@ course.show(fig, "anova")
 # the variation is due to dose ($\omega^2 = 0.30$, a little below
 # $\eta^2 = 0.37$).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("12.1", "12.2", "12.6")
-
 # %% [markdown]
 # ## 3. One precise question: contrasts
 #
@@ -306,10 +302,6 @@ print("identical fitted values:", np.allclose(fits["treatment"].fitted, fits["su
 # cell-means coding reports the means themselves; all three predict exactly
 # the same thing for every mouse. Always say which coding produced a
 # reported coefficient.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("12.3")
 
 # %% [markdown]
 # ## 4. Two factors: factorial designs and interaction
@@ -402,10 +394,6 @@ print(f"drug after genotype:      SS(drug | genotype) = {rss_g - rss_both:.2f}")
 # effect, because the two are tangled; after genotype it keeps only its own
 # part. Report the order used, or use tests that adjust every term for all
 # the others ("type II" or "type III" sums of squares).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("12.4", "12.5", "12.5a", "12.5b")
 
 # %% [markdown]
 # ## 5. All pairs at once: Tukey's intervals and an estimation plot
@@ -525,10 +513,6 @@ course.show(fig, "estimation_plot")
 # directly: the low dose's difference from control is small and its interval
 # covers 0, while the mid and high doses are clearly higher, by about 1.5
 # units, with almost the whole bootstrap distribution above 0.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("12.7")
 
 # %% [markdown]
 # ## Problems

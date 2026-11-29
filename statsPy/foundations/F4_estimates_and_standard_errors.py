@@ -308,14 +308,6 @@ course.show(fig, "sampling_distribution")
 # standard error.** Everything else in this notebook is about estimating it
 # without repeating the experiment.
 
-# %%
-# Watch the sampling distribution build up, one experiment at a time.
-course.show_animation("sampling_distribution")
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.27", "0.28")
-
 # %% [markdown]
 # ## 4. SD, SE and confidence interval: three different error bars
 #
@@ -437,10 +429,6 @@ course.show(fig, "sd_vs_se")
 # because it describes your knowledge of the mean. Use the SD to **describe**
 # data and the SE (or a CI) to say how **precisely** you know something.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.12", "0.13", "0.29")
-
 # %% [markdown]
 # ## 5. Estimating the SE from one sample
 #
@@ -550,10 +538,6 @@ course.show(fig, "clt")
 # *estimate* to be normal, not the data. But the
 # [log-normal](../../../glossary.md#log-normal-distribution) column is still
 # skewed at $n = 30$: "$n = 30$ is enough" is folklore.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.30", "0.31")
 
 # %% [markdown]
 # ## 7. Precision is expensive

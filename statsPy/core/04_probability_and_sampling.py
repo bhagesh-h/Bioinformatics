@@ -131,10 +131,6 @@ course.show(fig, "pairing")
 # of a comparison between independent groups: pairing cancels the part of the
 # variation each mouse carries into both measurements.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.1", "4.3")
-
 # %% [markdown]
 # ## 2. The law of total variance
 #
@@ -190,10 +186,6 @@ course.show(fig, "total_variance")
 # [mixed model](../../../glossary.md#mixed-model) (Topic 14), and the NB
 # variance in Section 4, is this identity.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.4")
-
 # %% [markdown]
 # ## 3. How fast does the CLT work?
 #
@@ -241,10 +233,6 @@ course.show(fig, "berry_esseen")
 # above: low-count genes and rare taxa need more data before normal
 # approximations hold.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.5", "4.6")
-
 # %% [markdown]
 # ## 4. The negative binomial as a gamma-Poisson mixture
 #
@@ -281,10 +269,6 @@ course.show(fig, "gamma_poisson")
 # %% [markdown]
 # **What you see.** The simulation matches the NB formula, and it is far
 # wider than a Poisson of the same mean, with many more zeros.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.7", "4.9")
 
 # %% [markdown]
 # ## 5. Likelihood and Fisher information give the standard error
@@ -377,10 +361,6 @@ course.show(fig, "likelihood")
 # [standard error](../../../glossary.md#standard-error) in this course comes
 # from this curvature (Topic 13).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.10", "4.11")
-
 # %% [markdown]
 # ## 6. Permutation p-values and the +1
 #
@@ -436,10 +416,6 @@ course.show(fig, "plus_one")
 # uncertainty well?
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("4.12")
 
 # %% [markdown]
 # ## Problem 1: How much does pairing buy?

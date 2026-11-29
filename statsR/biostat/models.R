@@ -217,3 +217,79 @@ tukey_intervals <- function(values, groups, level = 0.95) {
   }
   result
 }
+
+
+# ---- built in 13_generalized_linear_models, section 2. Fitting a GLM: a loop of weighted least squares ----
+# The pieces of each family: link g, its inverse, its slope g', and a first
+# guess at the means taken from the data.
+FAMILIES <- list(
+  poisson = list(link = log,
+                 inverse = exp,
+                 derivative = function(mu) 1 / mu,                       # slope of log(mu)
+                 start = function(y) y + 0.1),
+  binomial = list(link = stats::qlogis,                                  # log(mu / (1 - mu))
+                  inverse = function(eta) pmin(pmax(stats::plogis(eta), 1e-10), 1 - 1e-10),
+                  derivative = function(mu) 1 / (mu * (1 - mu)),         # slope of the logit
+                  start = function(y) (y + 0.5) / 2)
+)
+
+# A GLM fitted by iteratively reweighted least squares (eqs. (13.3)-(13.5)).
+#   family      "poisson" (log link; variance mu + dispersion * mu^2, so a
+#               dispersion phi > 0 gives the negative binomial) or "binomial"
+#               (logit link, y = 0 or 1)
+#   dispersion  phi of the negative binomial, known (0 for the Poisson)
+#   offset      log exposure added to the linear predictor (eq. (13.8))
+# Returns a list: coef, se, fitted (the means), history (the coefficients
+# after every step, one row each), pearson_dispersion, loglik, deviance, and
+# the functions table() and ratio_intervals().
+generalized_linear_model <- function(X, y, names = colnames(X), family = "poisson",
+                                     dispersion = 0, offset = NULL, max_steps = 25) {
+  n <- nrow(X)
+  p <- ncol(X)
+  if (is.null(offset)) offset <- rep(0, n)
+  parts <- FAMILIES[[family]]
+  variance <- function(mu) if (family == "binomial") mu * (1 - mu) else mu + dispersion * mu^2   # eq. (13.2)
+  log_likelihood <- function(mu) {
+    if (family == "binomial") return(sum(stats::dbinom(y, 1, mu, log = TRUE)))
+    if (dispersion == 0) return(sum(stats::dpois(y, mu, log = TRUE)))
+    sum(stats::dnbinom(y, size = 1 / dispersion, mu = mu, log = TRUE))
+  }
+  mu <- parts$start(y)                       # start from the data, as stats::glm does
+  eta <- parts$link(mu)
+  coef <- rep(NA, p)
+  history <- NULL
+  for (step in seq_len(max_steps)) {
+    slope <- parts$derivative(mu)
+    z <- eta - offset + (y - mu) * slope                                 # eq. (13.3)
+    w <- 1 / (slope^2 * variance(mu))
+    new <- as.vector(solve(t(X) %*% (w * X), t(X) %*% (w * z)))          # eq. (13.4)
+    history <- rbind(history, new, deparse.level = 0)
+    converged <- !anyNA(coef) && max(abs(new - coef)) < 1e-10
+    coef <- new
+    eta <- offset + as.vector(X %*% coef)
+    mu <- parts$inverse(eta)
+    if (converged) break
+  }
+  weights <- 1 / (parts$derivative(mu)^2 * variance(mu))
+  covariance <- solve(t(X) %*% (weights * X))                            # eq. (13.5)
+  se <- sqrt(diag(covariance))
+  loglik <- log_likelihood(mu)
+  model <- list(X = X, y = y, names = names, family = family, dispersion = dispersion, n = n, p = p,
+                coef = coef, se = se, fitted = mu, history = history, covariance = covariance,
+                pearson_dispersion = sum((y - mu)^2 / variance(mu)) / (n - p),            # eq. (13.9)
+                loglik = loglik,
+                deviance = 2 * (log_likelihood(pmax(y, 1e-12)) - loglik))                 # eq. (13.12)
+  model$table <- function() {                                            # Wald tests, eq. (13.11)
+    z_value <- coef / se
+    data.frame(estimate = coef, SE = se, z = z_value,
+               p = 2 * stats::pnorm(abs(z_value), lower.tail = FALSE), row.names = names)
+  }
+  # exp(coefficient) with its interval: rate ratios for the log link, odds
+  # ratios for the logit link.
+  model$ratio_intervals <- function(level = 0.95) {
+    cutoff <- stats::qnorm(1 - (1 - level) / 2)
+    lapply(seq_along(coef), function(j)
+      estimation$new_interval(exp(coef[j]), exp(coef[j] - cutoff * se[j]), exp(coef[j] + cutoff * se[j]), level))
+  }
+  model
+}

@@ -17,7 +17,6 @@ pandas>=2.1,<3            # DataFrame / Series, groupby, tidy reshaping
 # --- Plotting ---------------------------------------------------------------
 matplotlib>=3.8,<4        # all figures in the course
 seaborn>=0.13,<1          # statistical graphics convenience layer
-manimgx>=0.1.1,<1         # animations of course concepts (needs Python >= 3.13; renders on the CPU)
 
 # --- Statistical modelling --------------------------------------------------
 statsmodels>=0.14,<1      # OLS/GLM/GEE/MixedLM, multipletests, power, survival

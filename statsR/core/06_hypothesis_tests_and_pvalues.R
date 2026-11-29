@@ -104,10 +104,6 @@ course$show_plot("four_histograms", function() {
 #' The shape of the histogram diagnoses the analysis.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("6.1", "6.2")
-
 #' ## 2. False-positive risk
 #'
 #' Even a perfectly valid test answers only one question. $\alpha$ controls
@@ -144,10 +140,6 @@ course$show_plot("ppv", function() {
 #' evidence. Power (Module 09) and multiplicity (Module 08) are not
 #' bureaucracy.
 #'
-
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("6.3", "6.4")
 
 #' ## 3. Type S and Type M errors: the winner's curse
 #'
@@ -194,10 +186,6 @@ course$show_plot("type_m", function() {
 #' them pointing the wrong way. Published effects from small studies shrink on
 #' replication for this reason alone.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("6.5")
 
 #' ## 4. One-sided vs two-sided
 #'
@@ -251,10 +239,6 @@ course$show_plot("one_two_sided", function() {
 #' is close to 1, so a one-sided test cannot detect the unexpected. Choose the
 #' side before seeing the data.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("6.5a")
 
 #' ## 5. Combining independent p-values, and p as surprise
 #'
@@ -323,10 +307,6 @@ course$show_plot("combine_p", function() {
 #'
 #' # Problems
 #'
-
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("6.6", "6.7", "6.8")
 
 #' ## Problem 1: The false-positive risk by simulation
 #'

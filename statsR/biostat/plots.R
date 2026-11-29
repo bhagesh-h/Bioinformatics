@@ -101,8 +101,9 @@ mean_with_error_bars <- function(groups, error = "se", cols = NULL, main = NULL,
 #   intervals  a list of objects with $estimate, $low and $high
 #   labels     text for each row (optional)
 #   reference  draw a dashed line here; intervals missing it are drawn red
+#   log        "x" for a logarithmic axis (used for ratios)
 interval_plot <- function(intervals, labels = NULL, reference = NULL, cols = NULL,
-                          main = "", xlab = "", xlim = NULL) {
+                          main = "", xlab = "", xlim = NULL, log = "") {
   n <- length(intervals)
   lows <- sapply(intervals, function(i) i$low)
   highs <- sapply(intervals, function(i) i$high)
@@ -114,7 +115,7 @@ interval_plot <- function(intervals, labels = NULL, reference = NULL, cols = NUL
   }
   rows <- n:1                                   # first interval at the top
   graphics::plot(NA, xlim = xlim, ylim = c(0.4, n + 0.6), yaxt = "n", ylab = "",
-                 xlab = xlab, main = main)
+                 xlab = xlab, main = main, log = log)
   graphics::segments(lows, rows, highs, rows, col = cols, lwd = 2)
   graphics::points(estimates, rows, pch = 19, cex = 0.6, col = cols)
   if (!is.null(reference)) graphics::abline(v = reference, lty = 2)

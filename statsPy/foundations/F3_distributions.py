@@ -106,10 +106,6 @@ rng = np.random.default_rng(2)
 # random values, evaluate its formula, report its mean and report its
 # variance. That shared list is the reason for the class below.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.17")
-
 # %% [markdown]
 # ## 2. A class: keeping a formula and its tools together
 #
@@ -266,10 +262,6 @@ course.show(fig, "normal")
 # **averages** are, whatever the raw data look like. That is the central
 # limit theorem, F4's main result.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.18")
-
 # %% [markdown]
 # ## 3. Binomial: how many successes out of $n$ tries
 #
@@ -338,10 +330,6 @@ course.show(fig, "binomial")
 # their own [model](../../../glossary.md#model) ([logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio),
 # Topic 13) rather than a [t-test](../../../glossary.md#t-test).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.19")
-
 # %% [markdown]
 # ## 4. Poisson: counting events at a constant rate
 #
@@ -406,10 +394,6 @@ course.show(fig, "poisson")
 # **What you see.** Variance divided by mean is 1 at every $\lambda$. That is
 # the Poisson's signature, and its weakness: once you know the mean, the
 # spread is fixed. As $\lambda$ grows the shape turns symmetric and bell-like.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.20")
 
 # %% [markdown]
 # ## 5. Negative binomial: counts in the real world
@@ -500,10 +484,6 @@ course.show(fig, "negative_binomial")
 # and every p-value inherits the error (Problem 1). This is why RNA-seq tools
 # such as DESeq2 and edgeR are built on the NB (Topic 20).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.21", "0.22")
-
 # %% [markdown]
 # ## 6. Uniform: the p-value check
 #
@@ -572,10 +552,6 @@ course.show(fig, "uniform_pvalues")
 # your p-values is the cheapest check in genomics: if it is not "flat plus a
 # spike", something is wrong (Problem 3, Topic 8).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.23")
-
 # %% [markdown]
 # ## 7. The t distribution: when sigma must be estimated
 #
@@ -621,10 +597,6 @@ course.show(fig, "t_distribution")
 # 4.6%, and the 95% cut-off is 4.30 instead of 1.96. Small studies therefore
 # get wider intervals automatically. By df = 30 the difference is small, which
 # is where the "n = 30" folklore comes from.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.24")
 
 # %% [markdown]
 # ## 8. Skew, and why biology uses logs
@@ -706,10 +678,6 @@ course.show(fig, "log_transform")
 # mislead. After $\log_2$ the mean and median coincide and the shape is
 # symmetric. This is why expression is analysed as
 # [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.25", "0.26")
 
 # %% [markdown]
 # ## 9. Checking a shape: the QQ plot

@@ -225,10 +225,6 @@ course.show(fig, "build_ci")
 # The t [distribution](../../../glossary.md#distribution) with 15 degrees of freedom has heavier tails, so its
 # 97.5% point (purple dotted line) sits a little further out.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.34", "0.36")
-
 # %% [markdown]
 # ## 2. What "95% confident" means
 #
@@ -371,10 +367,6 @@ course.show(fig, "permutation")
 # [t-test](../../../glossary.md#t-test) agrees. Read the definition off the
 # picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
 # $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.37", "0.38")
 
 # %% [markdown]
 # ## 5. Several kinds of p-value for one comparison
@@ -534,10 +526,6 @@ course.show(fig, "errors")
 # between two.
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.39", "0.40")
 
 # %% [markdown]
 # ## Problem 1: Does the interval still work on ugly data?

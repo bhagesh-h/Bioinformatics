@@ -138,12 +138,6 @@ about 4 experiments out of 10; it takes about 26 per group to reach the
 usual 80%. Each point is the share of 2,000 simulated experiments that
 rejected, with a 95% band for its [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error.
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.10")
-```
-
 ## 2. The same curve from a formula
 
 Simulation always works but is slow and a little noisy. For this simple
@@ -249,12 +243,6 @@ standard deviations are found reliably (88% of the time); with 3 per group
 even $d = 2$ is found less than half the time, and $d = 1.2$ one time in
 five.
 
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.1", "9.4", "9.2", "9.3")
-```
-
 ## 3. "Observed power" adds nothing
 
 Papers sometimes report "post-hoc" power, computed by plugging the observed
@@ -353,12 +341,6 @@ with so few pairs the t distribution has only 4 degrees of freedom and its
 heavy tails cost power. Two more pairs restore it. With small numbers,
 check a formula's answer by simulation or use the exact t version.
 
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.5", "9.6")
-```
-
 ## 5. More donors or more cells, on a budget
 
 Single-cell studies pay twice: for every donor (recruitment, a sample, a
@@ -410,12 +392,6 @@ course$show_plot("donors_vs_cells", function() {
 best here (with about 42 donors); 30 or 300 cells per donor cost only about
 20% more variance, while 1,000 cells per donor doubles it by spending the
 budget on cells and leaving too few donors.
-
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.7")
-```
 
 ## 6. Replicates or sequencing depth in RNA-seq
 
@@ -482,12 +458,6 @@ reads, $1/\mu$ is small next to $\phi$ and more depth buys nothing. The
 ceiling is set by the replicates. With 3 per group no depth gives more than
 about 35% power for a 1.5-fold change; 10 per group reach about 80% for
 well-expressed genes, and eq. (9.9) asks for 11.
-
-
-```{r watch_5}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.8", "9.9")
-```
 
 ## 7. Simulation for a design no formula covers
 

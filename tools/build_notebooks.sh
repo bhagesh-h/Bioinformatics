@@ -75,7 +75,7 @@ if [ "$LANG_FILTER" = all ] || [ "$LANG_FILTER" = r ]; then
       rmd="statsR/notebooks/$sub/$base.Rmd"
       render=""
       [ $EXECUTE = 1 ] && render="rmarkdown::render('$rmd', output_format = \
-        rmarkdown::html_notebook(toc = TRUE, toc_float = TRUE), quiet = TRUE, \
+        rmarkdown::html_notebook(toc = TRUE, fig_retina = 1), quiet = TRUE, \
         envir = new.env());"
       if docker run --rm "${AS_ME[@]}" -v "$ROOT":/work -w /work "$R_IMAGE" Rscript -e \
            "knitr::spin('$rel', knit = FALSE, format = 'Rmd'); \

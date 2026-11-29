@@ -93,10 +93,6 @@ set.seed(2)
 #' variance. That shared list is the reason for the objects below.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.17")
-
 #' ## 2. An object: keeping a formula and its tools together
 #'
 #' An **object** bundles data (here: the [parameters](../../../glossary.md#parameter), such as $\mu$ and
@@ -236,10 +232,6 @@ course$show_plot("normal", function() {
 #' limit theorem, F4's main result.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.18")
-
 #' ## 3. Binomial: how many successes out of $n$ tries
 #'
 #' The normal describes measurements. The next three distributions describe
@@ -291,10 +283,6 @@ course$show_plot("binomial", function() {
 #' ([logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio),
 #' Topic 13) rather than a [t-test](../../../glossary.md#t-test).
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.19")
 
 #' ## 4. Poisson: counting events at a constant rate
 #'
@@ -352,10 +340,6 @@ course$show_plot("poisson", function() {
 #' spread is fixed. As $\lambda$ grows the shape turns symmetric and
 #' bell-like.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.20")
 
 #' ## 5. Negative binomial: counts in the real world
 #'
@@ -434,10 +418,6 @@ course$show_plot("negative_binomial", function() {
 #' such as DESeq2 and edgeR are built on the NB (Topic 20).
 #'
 
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.21", "0.22")
-
 #' ## 6. Uniform: the p-value check
 #'
 #' The distributions so far describe things we measure. The next two describe
@@ -511,10 +491,6 @@ course$show_plot("uniform_pvalues", function() {
 #' not "flat plus a spike", something is wrong (Problem 3, Topic 8).
 #'
 
-#+ watch_6
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.23")
-
 #' ## 7. The t distribution: when sigma must be estimated
 #'
 #' The t-tests above turned each experiment into a number, the
@@ -559,10 +535,6 @@ course$show_plot("t_distribution", function() {
 #' get wider intervals automatically. By df = 30 the difference is small,
 #' which is where the "n = 30" folklore comes from.
 #'
-
-#+ watch_7
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.24")
 
 #' ## 8. Skew, and why biology uses logs
 #'
@@ -629,10 +601,6 @@ course$show_plot("log_transform", function() {
 #' symmetric. This is why expression is analysed as
 #' [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change).
 #'
-
-#+ watch_8
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.25", "0.26")
 
 #' ## 9. Checking a shape: the QQ plot
 #'

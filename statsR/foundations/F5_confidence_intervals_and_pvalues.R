@@ -144,8 +144,9 @@ cat(sprintf("width %.2f;  contains the truth 50? %s\n", interval$width(), interv
 #   intervals  a list of objects with $estimate, $low and $high
 #   labels     text for each row (optional)
 #   reference  draw a dashed line here; intervals missing it are drawn red
+#   log        "x" for a logarithmic axis (used for ratios)
 interval_plot <- function(intervals, labels = NULL, reference = NULL, cols = NULL,
-                          main = "", xlab = "", xlim = NULL) {
+                          main = "", xlab = "", xlim = NULL, log = "") {
   n <- length(intervals)
   lows <- sapply(intervals, function(i) i$low)
   highs <- sapply(intervals, function(i) i$high)
@@ -157,7 +158,7 @@ interval_plot <- function(intervals, labels = NULL, reference = NULL, cols = NUL
   }
   rows <- n:1                                   # first interval at the top
   graphics::plot(NA, xlim = xlim, ylim = c(0.4, n + 0.6), yaxt = "n", ylab = "",
-                 xlab = xlab, main = main)
+                 xlab = xlab, main = main, log = log)
   graphics::segments(lows, rows, highs, rows, col = cols, lwd = 2)
   graphics::points(estimates, rows, pch = 19, cex = 0.6, col = cols)
   if (!is.null(reference)) graphics::abline(v = reference, lty = 2)
@@ -191,10 +192,6 @@ course$show_plot("build_ci", function() {
 #' distribution with 15 degrees of freedom has heavier tails, so its 97.5%
 #' point (purple dotted line) sits a little further out.
 #'
-
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.34", "0.36")
 
 #' ## 2. What "95% confident" means
 #'
@@ -340,10 +337,6 @@ course$show_plot("permutation", function() {
 #' $P(H_0 \mid \text{data})$ (F2 Section 7; Problem 2 below).
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.37", "0.38")
-
 #' ## 5. Several kinds of p-value for one comparison
 #'
 #' The permutation test is one way to get a p-value. There are many, and they
@@ -488,10 +481,6 @@ course$show_plot("errors", function() {
 #'
 #' # Problems
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("0.39", "0.40")
 
 #' ## Problem 1: Does the interval still work on ugly data?
 #'

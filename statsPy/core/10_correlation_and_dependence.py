@@ -122,10 +122,6 @@ course.show(fig, "factor_and_target")
 # clearly positive (about 0.8). `np.corrcoef` returns the whole correlation
 # matrix; `[0, 1]` takes the entry for the pair.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.1", "10.2")
-
 # %% [markdown]
 # ## 2. What $r$ measures, and what it misses
 #
@@ -195,10 +191,6 @@ print(f"Spearman:      ours {spearman(u, v):.4f}, scipy {stats.spearmanr(u, v).s
 # Plot the data before quoting any correlation. Our functions match
 # scipy's.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.4")
-
 # %% [markdown]
 # ## 3. How sure are we about $r$?
 #
@@ -248,10 +240,6 @@ course.show(fig, "correlation_intervals")
 # With only 20 pairs an observed $r$ around 0.8 is compatible with anything
 # from about 0.55 to 0.92. `rng.multivariate_normal` draws pairs with a given
 # covariance matrix; `*` hands its two columns to `pearson` as two arguments.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.3")
 
 # %% [markdown]
 # ## 4. Direct or indirect? Partial correlation
@@ -320,10 +308,6 @@ course.show(fig, "partial_correlation")
 # regulator keeps strong direct links to both. The two formulas, (10.5) for
 # one pair and (10.6) for the whole matrix, give the same number.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.5", "10.6")
-
 # %% [markdown]
 # ## 5. Repeated measures and Simpson's paradox
 #
@@ -383,10 +367,6 @@ course.show(fig, "repeated_measures")
 # differences, "when my $x$ rises, does my $y$ fall?" is about within-person
 # change. Pooling answers neither. `ssr` is the residual sum of squares of a
 # fitted model.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.7")
 
 # %% [markdown]
 # ## 6. Correlation is not agreement
@@ -467,10 +447,6 @@ course.show(fig, "agreement")
 # directly. The differences average about 3 units and grow with the level
 # (a proportional [bias](../../../glossary.md#bias)), so the limits of agreement are wide and a single
 # bias correction would not fix it.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.8", "10.9")
 
 # %% [markdown]
 # ## 7. Many genes at once
@@ -590,10 +566,6 @@ course.show(fig, "shrinkage")
 # be inverted); the shrunk one's smallest eigenvalue is 0.5, so network
 # methods can use it. Topic 33 shows how to choose $\lambda$ from the data.
 # `np.linalg.eigvalsh` gives the eigenvalues of a symmetric matrix.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("10.10")
 
 # %% [markdown]
 # ## Problems

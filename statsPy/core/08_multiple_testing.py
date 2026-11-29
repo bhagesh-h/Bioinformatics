@@ -235,10 +235,6 @@ course.show(fig, "bh")
 # error. BH: the false share stays below 5% while keeping far more power. BY
 # is safer and weaker. For discovery screens, control the FDR.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("8.1", "8.2", "8.3", "8.4", "8.5", "8.7", "8.8")
-
 # %% [markdown]
 # ## 3. The volcano plot
 #
@@ -372,10 +368,6 @@ course.show(fig, "pi0")
 # genes while the false share stays near 5%. The gain is largest when many
 # genes truly change.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("8.6", "8.9", "8.10")
-
 # %% [markdown]
 # ## 5. Local fdr: the gene at the threshold
 #
@@ -415,10 +407,6 @@ course.show(fig, "local_fdr")
 # genes just inside the cut-off are null far more often. Rank by
 # [effect size](../../../glossary.md#effect-size) and confidence, not by
 # position on the list.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("8.11")
 
 # %% [markdown]
 # ## 6. Independent filtering
@@ -481,10 +469,6 @@ course.show(fig, "filtering")
 # before all of this: how many samples does a study need to find anything?
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("8.11a")
 
 # %% [markdown]
 # ## Problem 1: Bonferroni by hand

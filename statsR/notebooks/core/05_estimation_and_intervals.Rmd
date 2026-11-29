@@ -101,12 +101,6 @@ are so noisy. With more data the best $w$ moves towards 1. (In real data we
 do not know the truth, so shrinkage methods estimate how much to shrink;
 Topic 33.)
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.1")
-```
-
 ## 2. The CI/test duality
 
 F5 built intervals and p-values as two separate tools. They are the same
@@ -147,12 +141,6 @@ course$show_plot("p_value_function", function() {
 **What you see.** The two intervals agree (up to the grid). A CI carries
 strictly more information than one p-value: it is the p-value for every
 null at once.
-
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.3", "5.4")
-```
 
 ## 3. Standardised effect sizes
 
@@ -212,12 +200,6 @@ estimates do not stretch the axis.
 $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8.
 Notice also the enormous spread: with $n = 4$ any single $d$ is very
 uncertain. Always report the raw difference too.
-
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.5", "5.6")
-```
 
 ## 4. Ratio measures and the delta method
 
@@ -284,12 +266,6 @@ course$show_plot("odds_ratio", function() {
 [skewed](../../../glossary.md#skewness); its log is symmetric, which is why
 intervals are computed on the log scale. Note that the interval for the
 typical study is not symmetric around 2.43.
-
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.7", "5.9")
-```
 
 ## 5. Bootstrap intervals, and resampling the unit
 
@@ -369,12 +345,6 @@ quarter of datasets: the bootstrap faithfully reproduces
 donors comes much closer to 95% (with only 5 donors the percentile
 interval is still a bit narrow). Always resample the
 **[experimental unit](../../../glossary.md#unit-of-replication)**.
-
-
-```{r watch_5}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.12", "5.13")
-```
 
 ## 6. Robust (sandwich) standard errors
 
@@ -465,12 +435,6 @@ constant noise and gives intervals that are too short, while the sandwich
 SE estimates the variance from the residuals themselves and brings coverage
 close to 95%.
 
-
-```{r watch_6}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.14")
-```
-
 ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 
 Sections 2 to 6 all built intervals. The last use of an interval is the
@@ -528,12 +492,6 @@ half of the duality of Section 2, the hypothesis test, and asks what a
 p-value can and cannot tell you.
 
 # Problems
-
-
-```{r watch_7}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.15")
-```
 
 ## Problem 1: Hedges' J for different sample sizes
 

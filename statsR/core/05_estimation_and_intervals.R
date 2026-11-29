@@ -102,10 +102,6 @@ course$show_plot("bias_variance", function() {
 #' Topic 33.)
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.1")
-
 #' ## 2. The CI/test duality
 #'
 #' F5 built intervals and p-values as two separate tools. They are the same
@@ -146,10 +142,6 @@ course$show_plot("p_value_function", function() {
 #' strictly more information than one p-value: it is the p-value for every
 #' null at once.
 #'
-
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.3", "5.4")
 
 #' ## 3. Standardised effect sizes
 #'
@@ -208,10 +200,6 @@ course$show_plot("hedges", function() {
 #' Notice also the enormous spread: with $n = 4$ any single $d$ is very
 #' uncertain. Always report the raw difference too.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.5", "5.6")
 
 #' ## 4. Ratio measures and the delta method
 #'
@@ -277,10 +265,6 @@ course$show_plot("odds_ratio", function() {
 #' intervals are computed on the log scale. Note that the interval for the
 #' typical study is not symmetric around 2.43.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.7", "5.9")
 
 #' ## 5. Bootstrap intervals, and resampling the unit
 #'
@@ -359,10 +343,6 @@ course$show_plot("boot_unit", function() {
 #' interval is still a bit narrow). Always resample the
 #' **[experimental unit](../../../glossary.md#unit-of-replication)**.
 #'
-
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.12", "5.13")
 
 #' ## 6. Robust (sandwich) standard errors
 #'
@@ -451,10 +431,6 @@ cat(sprintf("coverage: usual %.3f, sandwich %.3f\n", covered_usual / 2000, cover
 #' close to 95%.
 #'
 
-#+ watch_6
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.14")
-
 #' ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #'
 #' Sections 2 to 6 all built intervals. The last use of an interval is the
@@ -511,10 +487,6 @@ course$show_plot("tost", function() {
 #'
 #' # Problems
 #'
-
-#+ watch_7
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("5.15")
 
 #' ## Problem 1: Hedges' J for different sample sizes
 #'

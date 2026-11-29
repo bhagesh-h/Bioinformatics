@@ -231,10 +231,6 @@ course.show(fig, "two_lines")
 # would mix the sex effect with the age effect; the model separates them.
 # That is what "adjusting for" a variable means.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.1", "11.2", "11.3", "11.5a")
-
 # %% [markdown]
 # ## 2. How sure are we of each coefficient?
 #
@@ -265,10 +261,6 @@ course.show(fig, "coefficient_plot")
 # interval is tiny because age is per *year* and spans 50 years; a
 # coefficient's size depends on its units, so compare t values or
 # standardised coefficients, not raw sizes, across predictors.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.4", "11.5")
 
 # %% [markdown]
 # ## 3. Is a bigger model better?
@@ -326,10 +318,6 @@ print(f"F test, do 10 noise predictors help? F = {f:.2f}, p = {p:.3f}")
 # predictors add anything. Neither number tells you how well the model
 # predicts new data; that needs [cross-validation](../../../glossary.md#cross-validation) (Topic 31).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.6", "11.7")
-
 # %% [markdown]
 # ## 4. Where will the next sample land?
 #
@@ -370,10 +358,6 @@ course.show(fig, "ci_vs_pi")
 # towards the line, but the prediction band would only shrink towards
 # $\pm 1.96\,\sigma$. For a statement about one new patient or sample, use
 # the prediction interval.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.8", "11.9")
 
 # %% [markdown]
 # ## 5. Points that pull, and predictors that compete
@@ -460,10 +444,6 @@ print("VIF without it:             ", {k: round(v, 1) for k, v in variance_infla
 # the square root of that, more than 10-fold, because the data cannot tell
 # the two columns apart. The VIFs without the copy are about 1.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.10", "11.11", "11.12")
-
 # %% [markdown]
 # ## 6. Curves with a linear model: splines
 #
@@ -532,10 +512,6 @@ course.show(fig, "spline")
 # its coefficient: added together, plus the intercept, they make the blue
 # curve. It is still an ordinary linear model, so every tool above
 # (standard errors, F tests, prediction intervals) works on it unchanged.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("11.13")
 
 # %% [markdown]
 # ## Problems

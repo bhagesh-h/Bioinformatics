@@ -138,10 +138,6 @@ course.show(fig, "ecdf_dkw")
 # distribution is compatible, so "the data look non-normal" means little in
 # small samples. With 200 values the band is $\pm 0.10$.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("3.1", "3.2")
-
 # %% [markdown]
 # ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
 #
@@ -327,10 +323,6 @@ course.show(fig, "distribution_plots")
 # ridgeline show the two peaks, and the raincloud also shows every point and
 # how many there are. Use bars for counts, not for distributions.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("3.8")
-
 # %% [markdown]
 # ## 3. Robust spread and the single-cell QC rule
 #
@@ -391,10 +383,6 @@ course.show(fig, "mad_qc")
 # **What you see.** The damaged cells pull the mean down and inflate the SD,
 # so the SD threshold sits too low and misses many of them. The MAD threshold
 # stays anchored to the good cells and catches almost all.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("3.3", "3.5")
 
 # %% [markdown]
 # ## 4. The mean-variance plot is the assay's fingerprint
@@ -480,10 +468,6 @@ course.show(fig, "mean_variance")
 # [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
 # use; edgeR and DESeq2 fit exactly this curve (Topic 20).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("3.6")
-
 # %% [markdown]
 # ## 5. Why "test for normality first, then choose the test" fails
 #
@@ -523,10 +507,6 @@ course.show(fig, "normality_pretest")
 # affected; with 200 it flags skew so mild that the t-test does not care.
 # Choose the method from knowledge of the measurement (Section 4), not from a
 # pretest.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("3.7")
 
 # %% [markdown]
 # ## 6. The standard QC battery

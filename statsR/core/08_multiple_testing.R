@@ -212,10 +212,6 @@ course$show_plot("bh", function() {
 #' is safer and weaker. For discovery screens, control the FDR.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.1", "8.2", "8.3", "8.4", "8.5", "8.7", "8.8")
-
 #' ## 3. The volcano plot
 #'
 #' A list of significant genes hides two things a reader needs: how big each
@@ -345,10 +341,6 @@ course$show_plot("pi0", function() {
 #' many genes truly change.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.6", "8.9", "8.10")
-
 #' ## 5. Local fdr: the gene at the threshold
 #'
 #' The FDR is an *average* over the list. The genes at the top of a volcano
@@ -385,10 +377,6 @@ course$show_plot("local_fdr", function() {
 #' [effect size](../../../glossary.md#effect-size) and confidence, not by
 #' position on the list.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.11")
 
 #' ## 6. Independent filtering
 #'
@@ -448,10 +436,6 @@ course$show_plot("filtering", function() {
 #'
 #' # Problems
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("8.11a")
 
 #' ## Problem 1: Bonferroni by hand
 #'

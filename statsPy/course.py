@@ -7,8 +7,6 @@ their full name, so you can always see where a function comes from:
     course.show(fig, "population")                     # show a figure and save it
     course.show_table(table)                           # show a table
     course.check(my_answer, 42)                        # check a problem answer
-    course.show_equations("0.27", "0.28")              # play equation animations
-    course.show_animation("sampling_distribution")     # play a concept animation
 
 Two names are imported on their own, because the problems use them bare:
 
@@ -135,54 +133,6 @@ def show(fig, name):
             shown = path
         print(f"  [figure saved: {shown}]")
     plt.close(fig)
-
-
-ANIMATIONS = ROOT / "animations" / "rendered"
-
-
-def _animation_path(name):
-    """animations/rendered/<name>.mp4 for a concept animation, or
-    animations/rendered/equations/eq_<n>.mp4 for an equation number."""
-    name = str(name)
-    if name[0].isdigit():
-        return ANIMATIONS / "equations" / ("eq_" + name.replace(".", "_") + ".mp4")
-    return ANIMATIONS / f"{name}.mp4"
-
-
-def show_animation(name, caption=None, width=640):
-    """Play one course animation under the cell (in a notebook); in a script,
-    print where the video is.
-
-    name     a concept animation, "sampling_distribution", or the number of an
-             equation in stats.md, "0.28" (its walkthrough video)
-    caption  a line under the video (default: the equation number)
-
-    The videos are made by tools/build_animations.sh and stay in
-    animations/rendered/, so you can reuse them anywhere. The notebook links
-    to them (it does not copy them): open the notebook from inside the course
-    folder and they play in place.
-    """
-    path = _animation_path(name)
-    shown = path.relative_to(ROOT).as_posix()
-    if not path.exists():
-        print(f"  [animation not made yet: {shown} (run tools/build_animations.sh)]")
-        return
-    if not IN_NOTEBOOK:
-        print(f"  [animation: {shown}]")
-        return
-    from IPython.display import HTML, display
-    if caption is None:
-        caption = f"Eq. ({name})" if str(name)[0].isdigit() else ""
-    # Notebooks live in statsPy/notebooks/<track>/, three folders below the course root.
-    display(HTML(f'<figure style="margin:0.6em 0"><video src="../../../{shown}" width="{width}" '
-                 f'controls muted playsinline preload="metadata"></video>'
-                 f'<figcaption style="font-size:90%;color:#555">{caption}</figcaption></figure>'))
-
-
-def show_equations(*numbers):
-    """Play the walkthrough video of each numbered equation, in order."""
-    for number in numbers:
-        show_animation(number)
 
 
 def show_table(table, digits=3):

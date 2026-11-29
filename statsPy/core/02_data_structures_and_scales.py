@@ -222,10 +222,6 @@ course.show(fig, "assay_triple")
 # alignment is exactly what eq. (2.1) guarantees and what the `Assay` class
 # checks.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("2.1")
-
 # %% [markdown]
 # ## 2. Wide and long tables
 #
@@ -396,10 +392,6 @@ course.show(fig, "log_variance")
 # zeros far below the ones. The choice of $c$ is a modelling decision, which
 # is one reason count models (Topic 20) are preferred for testing.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("2.2", "2.3")
-
 # %% [markdown]
 # ## 5. Beta values and M-values
 #
@@ -453,10 +445,6 @@ course.show(fig, "beta_vs_m")
 # flat. Linear models assume a constant variance, so **model on M, report on
 # beta** (Topic 23).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("2.4")
-
 # %% [markdown]
 # ## 6. arcsinh for cytometry
 #
@@ -493,10 +481,6 @@ course.show(fig, "arcsinh")
 # arcsinh the two populations separate; the cofactor sets how much of the
 # low-intensity noise is stretched out, which changes the gates you would
 # draw (Topic 22).
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("2.5")
 
 # %% [markdown]
 # ## 7. Compositional closure
@@ -549,10 +533,6 @@ print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].
 # and summaries to make before any test.
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("2.6", "2.7")
 
 # %% [markdown]
 # ## Problem 1: Match by name, not by position

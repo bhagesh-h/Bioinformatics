@@ -150,10 +150,6 @@ course.show(fig, "simulated_power")
 # usual 80%. Each point is the share of 2,000 simulated experiments that
 # rejected, with a 95% band for its [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("9.10")
-
 # %% [markdown]
 # ## 2. The same curve from a formula
 #
@@ -253,10 +249,6 @@ course.show(fig, "power_map")
 # sits in the left columns. With 6 per group only effects of about 2 standard
 # deviations are found reliably (88% of the time); with 3 per group even
 # $d = 2$ is found less than half the time, and $d = 1.2$ one time in five.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("9.1", "9.4", "9.2", "9.3")
 
 # %% [markdown]
 # ## 3. "Observed power" adds nothing
@@ -358,10 +350,6 @@ for pairs in [5, 6, 7]:
 # heavy tails cost power. Two more pairs restore it. With small numbers,
 # check a formula's answer by simulation or use the exact t version.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("9.5", "9.6")
-
 # %% [markdown]
 # ## 5. More donors or more cells, on a budget
 #
@@ -409,10 +397,6 @@ course.show(fig, "donors_vs_cells")
 # best here (with about 42 donors); 30 or 300 cells per donor cost only about
 # 20% more variance, while 1,000 cells per donor doubles it by spending the
 # budget on cells and leaving too few donors.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("9.7")
 
 # %% [markdown]
 # ## 6. Replicates or sequencing depth in RNA-seq
@@ -476,10 +460,6 @@ print("replicates for 80% power at mean count 100:", rnaseq_sample_size(100, 0.1
 # set by the replicates. With 3 per group no depth gives more than about 35%
 # power for a 1.5-fold change; 10 per group reach about 80% for
 # well-expressed genes, and eq. (9.9) asks for 11.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("9.8", "9.9")
 
 # %% [markdown]
 # ## 7. Simulation for a design no formula covers

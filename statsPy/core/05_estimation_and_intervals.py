@@ -121,10 +121,6 @@ course.show(fig, "bias_variance")
 # do not know the truth, so shrinkage methods estimate how much to shrink;
 # Topic 33.)
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.1")
-
 # %% [markdown]
 # ## 2. The CI/test duality
 #
@@ -166,10 +162,6 @@ course.show(fig, "p_value_function")
 # **What you see.** The two intervals agree (up to the grid). A CI carries
 # strictly more information than one p-value: it is the p-value for every
 # null at once.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.3", "5.4")
 
 # %% [markdown]
 # ## 3. Standardised effect sizes
@@ -230,10 +222,6 @@ course.show(fig, "hedges")
 # $0.8/J(6) = 0.92$), overstating the truth by about 15%; $g$ averages 0.8. Notice also the enormous spread: with
 # $n = 4$ any single $d$ is very uncertain. Always report the raw difference
 # too.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.5", "5.6")
 
 # %% [markdown]
 # ## 4. Ratio measures and the delta method
@@ -302,10 +290,6 @@ course.show(fig, "odds_ratio")
 # [skewed](../../../glossary.md#skewness); its log is symmetric, which is why
 # intervals are computed on the log scale. Note that the interval for the
 # typical study is not symmetric around 2.43.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.7", "5.9")
 
 # %% [markdown]
 # ## 5. Bootstrap intervals, and resampling the unit
@@ -386,10 +370,6 @@ course.show(fig, "boot_unit")
 # donors comes much closer to 95% (with only 5 donors the percentile interval
 # is still a bit narrow). Always resample the
 # **[experimental unit](../../../glossary.md#unit-of-replication)**.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.12", "5.13")
 
 # %% [markdown]
 # ## 6. Robust (sandwich) standard errors
@@ -481,10 +461,6 @@ print(f"coverage: usual {covered_usual / 2000:.3f}, sandwich {covered_sandwich /
 # that are too short, while the sandwich SE estimates the variance from the
 # residuals themselves and brings coverage close to 95%.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.14")
-
 # %% [markdown]
 # ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #
@@ -540,10 +516,6 @@ course.show(fig, "tost")
 # can and cannot tell you.
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("5.15")
 
 # %% [markdown]
 # ## Problem 1: Hedges' J for different sample sizes

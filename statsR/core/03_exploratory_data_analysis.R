@@ -129,10 +129,6 @@ cat(sprintf("band half-width: n = 6: %.3f;  n = 200: %.3f\n", dkw_half_width(6),
 #' small samples. With 200 values the band is $\pm 0.10$.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("3.1", "3.2")
-
 #' ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
 #'
 #' ECDFs are exact but hard to read at a glance. Most figures in biology show
@@ -304,10 +300,6 @@ course$show_plot("distribution_plots", function() {
 #' distributions.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("3.8")
-
 #' ## 3. Robust spread and the single-cell QC rule
 #'
 #' Looking at distributions also means finding the values that do not
@@ -365,10 +357,6 @@ course$show_plot("mad_qc", function() {
 #' so the SD threshold sits too low and misses many of them. The MAD threshold
 #' stays anchored to the good cells and catches almost all.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("3.3", "3.5")
 
 #' ## 4. The mean-variance plot is the assay's fingerprint
 #'
@@ -440,10 +428,6 @@ course$show_plot("mean_variance", function() {
 #' use; edgeR and DESeq2 fit exactly this curve (Topic 20).
 #'
 
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("3.6")
-
 #' ## 5. Why "test for normality first, then choose the test" fails
 #'
 #' A common habit is to run a normality test and pick the analysis from its
@@ -479,10 +463,6 @@ course$show_plot("normality_pretest", function() {
 #' Choose the method from knowledge of the measurement (Section 4), not from
 #' a pretest.
 #'
-
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("3.7")
 
 #' ## 6. The standard QC battery
 #'

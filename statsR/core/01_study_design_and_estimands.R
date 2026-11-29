@@ -132,10 +132,6 @@ course$show_plot("hierarchy", function() {
 #' cells removes it.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("1.4")
-
 #' ## 2. The pseudoreplication equation and its floor
 #'
 #' How much does that donor-to-donor spread cost? The variance of the overall
@@ -217,10 +213,6 @@ course$show_plot("variance_floor", function() {
 #' `per_unit`, so one call draws a whole curve.)
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("1.5", "1.6")
-
 #' ## 3. ICC, design effect, effective sample size
 #'
 #' Section 2 compared variances. Three summary numbers make the same point
@@ -286,10 +278,6 @@ course$show_plot("effective_n", function() {
 #' it has; the coloured curves flatten at $n/\rho$ (dashed). Past a few dozen
 #' cells per donor, more cells add almost nothing.
 #'
-
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("1.7", "1.9")
 
 #' ## 4. The consequence: false positives from per-cell tests
 #'
@@ -455,10 +443,6 @@ course$show_plot("estimands", function() {
 #' [confounder](../../../glossary.md#confounder) recovers the truth; an
 #' unmeasured one could not be adjusted for (F6, Topic 32).
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("1.1", "1.3")
 
 #' ## 6. Designs that cannot answer the question
 #'

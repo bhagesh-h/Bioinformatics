@@ -121,10 +121,6 @@ course.show(fig, "four_histograms")
 # anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
 # The shape of the histogram diagnoses the analysis.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("6.1", "6.2")
-
 # %% [markdown]
 # ## 2. False-positive risk
 #
@@ -159,10 +155,6 @@ course.show(fig, "ppv")
 # **What you see.** With plausible [priors](../../../glossary.md#prior-and-posterior) and low power, significance is weak
 # evidence. Power (Module 09) and multiplicity (Module 08) are not
 # bureaucracy.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("6.3", "6.4")
 
 # %% [markdown]
 # ## 3. Type S and Type M errors: the winner's curse
@@ -210,10 +202,6 @@ course.show(fig, "type_m")
 # the significant estimates are about 9 times too large, with a quarter of
 # them pointing the wrong way. Published effects from small
 # studies shrink on replication for this reason alone.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("6.5")
 
 # %% [markdown]
 # ## 4. One-sided vs two-sided
@@ -263,10 +251,6 @@ course.show(fig, "one_two_sided")
 # two-sided one (one red tail instead of two); in the opposite direction it is
 # close to 1, so a one-sided test cannot detect the unexpected. Choose the
 # side before seeing the data.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("6.5a")
 
 # %% [markdown]
 # ## 5. Combining independent p-values, and p as surprise
@@ -341,10 +325,6 @@ course.show(fig, "combine_p")
 # choose from.
 #
 # # Problems
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("6.6", "6.7", "6.8")
 
 # %% [markdown]
 # ## Problem 1: The false-positive risk by simulation

@@ -292,10 +292,6 @@ course.show(fig, "long_run_frequency")
 # single outcome, which is exactly what makes confidence intervals and
 # p-values easy to misread (F5).
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.5")
-
 # %% [markdown]
 # ## 4. "Or" adds
 #
@@ -342,10 +338,6 @@ course.show(fig, "die")
 # "1 or 2" is the two red bars together. The line
 # `[np.mean(die == face) for face in range(1, 7)]` is a **list
 # comprehension**: a one-line loop that builds a list, one element per face.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.6")
 
 # %% [markdown]
 # ## 5. "And" multiplies, but only for independent events
@@ -403,10 +395,6 @@ course.show(fig, "independence")
 #
 # `coins.iterrows()` loops over the rows of a table, giving each row's number
 # and its values.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.7", "0.25")
 
 # %% [markdown]
 # ## 6. Independence at the scale of an experiment
@@ -510,10 +498,6 @@ course.show(fig, "pseudoreplication")
 # red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
 # numbers. In exercise E1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.33")
-
 # %% [markdown]
 # ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
 #
@@ -614,10 +598,6 @@ course.show(fig, "screening")
 # $P(\text{no effect} \mid \text{data this extreme})$. Those two can be as
 # different as 0.99 and 0.17.
 
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.8", "0.9")
-
 # %% [markdown]
 # ## 8. Expected value and variance
 #
@@ -680,10 +660,6 @@ ax.set_ylabel("count")
 ax.set_title("mu = 10, sigma = 3")
 ax.legend()
 course.show(fig, "sd_bands")
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.10", "0.13")
 
 # %% [markdown]
 # ## 9. Variances add for independent things, so averaging works
@@ -763,10 +739,6 @@ course.show(fig, "se_vs_n")
 # Replace every `___` and run the cell; the solution is commented out below
 # each problem. Each problem reuses a function from above, so most of the work
 # is one well-chosen call.
-
-# %%
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course.show_equations("0.15", "0.16", "0.27", "0.28")
 
 # %% [markdown]
 # ## Problem 1: The same test in a different population

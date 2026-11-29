@@ -138,10 +138,6 @@ course$show_plot("simulated_power", function() {
 #' rejected, with a 95% band for its [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.10")
-
 #' ## 2. The same curve from a formula
 #'
 #' Simulation always works but is slow and a little noisy. For this simple
@@ -245,10 +241,6 @@ course$show_plot("power_map", function() {
 #' five.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.1", "9.4", "9.2", "9.3")
-
 #' ## 3. "Observed power" adds nothing
 #'
 #' Papers sometimes report "post-hoc" power, computed by plugging the observed
@@ -345,10 +337,6 @@ for (pairs in 5:7) {
 #' check a formula's answer by simulation or use the exact t version.
 #'
 
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.5", "9.6")
-
 #' ## 5. More donors or more cells, on a budget
 #'
 #' Single-cell studies pay twice: for every donor (recruitment, a sample, a
@@ -399,10 +387,6 @@ course$show_plot("donors_vs_cells", function() {
 #' 20% more variance, while 1,000 cells per donor doubles it by spending the
 #' budget on cells and leaving too few donors.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.7")
 
 #' ## 6. Replicates or sequencing depth in RNA-seq
 #'
@@ -468,10 +452,6 @@ cat("replicates for 80% power at mean count 100:", rnaseq_sample_size(100, 0.1, 
 #' about 35% power for a 1.5-fold change; 10 per group reach about 80% for
 #' well-expressed genes, and eq. (9.9) asks for 11.
 #'
-
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("9.8", "9.9")
 
 #' ## 7. Simulation for a design no formula covers
 #'

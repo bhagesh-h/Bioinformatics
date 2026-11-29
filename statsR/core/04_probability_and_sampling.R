@@ -115,10 +115,6 @@ course$show_plot("pairing", function() {
 #' part of the variation each mouse carries into both measurements.
 #'
 
-#+ watch_1
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.1", "4.3")
-
 #' ## 2. The law of total variance
 #'
 #' The second pattern: cells from several donors have a spread that is
@@ -175,10 +171,6 @@ course$show_plot("total_variance", function() {
 #' variance in Section 4, is this identity.
 #'
 
-#+ watch_2
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.4")
-
 #' ## 3. How fast does the CLT work?
 #'
 #' F4 showed that averages become normal; Problem 2 of F3 showed it can be
@@ -227,10 +219,6 @@ course$show_plot("berry_esseen", function() {
 #' approximations hold.
 #'
 
-#+ watch_3
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.5", "4.6")
-
 #' ## 4. The negative binomial as a gamma-Poisson mixture
 #'
 #' The third pattern: counts that vary more than a Poisson allows. F3 built
@@ -265,10 +253,6 @@ course$show_plot("gamma_poisson", function() {
 #' **What you see.** The simulation matches the NB formula, and it is far
 #' wider than a Poisson of the same mean (dashed), with many more zeros.
 #'
-
-#+ watch_4
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.7", "4.9")
 
 #' ## 5. Likelihood and Fisher information give the standard error
 #'
@@ -347,10 +331,6 @@ course$show_plot("likelihood", function() {
 #' from this curvature (Topic 13).
 #'
 
-#+ watch_5
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.10", "4.11")
-
 #' ## 6. Permutation p-values and the +1
 #'
 #' Likelihood gives SEs from a model. The permutation test of F5 gives
@@ -404,10 +384,6 @@ course$show_plot("plus_one", function() {
 #'
 #' # Problems
 #'
-
-#+ watch_6
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("4.12")
 
 #' ## Problem 1: How much does pairing buy?
 #'

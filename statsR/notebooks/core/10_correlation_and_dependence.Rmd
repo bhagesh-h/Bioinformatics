@@ -99,12 +99,6 @@ course$show_plot("factor_and_target", function() {
 above both or below both, where the products are positive, so $r$ is
 clearly positive (about 0.75).
 
-
-```{r watch_1}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.1", "10.2")
-```
-
 ## 2. What $r$ measures, and what it misses
 
 $r$ measures how well a *straight line* fits. A perfect curve that goes up
@@ -181,12 +175,6 @@ about $(2/\pi)\arcsin(r)$, so $r = 0.95$ goes with $\tau \approx 0.8$.
 Plot the data before quoting any correlation. Our functions match
 `stats::cor`.
 
-
-```{r watch_2}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.4")
-```
-
 ## 3. How sure are we about $r$?
 
 With 40 samples $r = 0.75$ looks convincing, but $r$ from small samples
@@ -244,12 +232,6 @@ it, because $r$ cannot exceed 1. About 1 in 20 misses the true 0.8 (red),
 as a 95% interval should: the coverage over 5,000 repeats is close to
 0.95. With only 20 pairs an observed $r$ around 0.8 is compatible with
 anything from about 0.55 to 0.92.
-
-
-```{r watch_3}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.3")
-```
 
 ## 4. Direct or indirect? Partial correlation
 
@@ -318,12 +300,6 @@ $Z$: with $Z$ held fixed their partial correlation is about 0. The
 regulator keeps strong direct links to both. The two formulas, (10.5) for
 one pair and (10.6) for the whole matrix, give the same number.
 
-
-```{r watch_4}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.5", "10.6")
-```
-
 ## 5. Repeated measures and Simpson's paradox
 
 Eight people, each measured ten times. Within each person $y$ falls when
@@ -379,12 +355,6 @@ people it is strongly negative. Which is right depends on the question:
 "do people with high $x$ have high $y$?" is about between-person
 differences, "when my $x$ rises, does my $y$ fall?" is about within-person
 change. Pooling answers neither.
-
-
-```{r watch_5}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.7")
-```
 
 ## 6. Correlation is not agreement
 
@@ -460,12 +430,6 @@ Lin's CCC is much lower, and the Bland-Altman plot shows the problem
 directly. The differences average about 3 units and grow with the level (a
 proportional bias), so the limits of agreement are wide and a single bias
 correction would not fix it.
-
-
-```{r watch_6}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.8", "10.9")
-```
 
 ## 7. Many genes at once
 
@@ -595,12 +559,6 @@ have $|r| > 0.6$. The sample matrix has eigenvalues of essentially 0 (it
 cannot be inverted); the shrunk one's smallest eigenvalue is 0.5, so
 network methods can use it. Topic 33 shows how to choose $\lambda$ from
 the data. `upper.tri` picks the entries above the diagonal, each pair once.
-
-
-```{r watch_7}
-# Watch the equations of this section move (videos in animations/rendered/equations/).
-course$show_equations("10.10")
-```
 
 ## Problems
 

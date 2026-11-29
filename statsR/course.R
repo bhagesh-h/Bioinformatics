@@ -18,8 +18,6 @@
 #                                                       always saved as a PNG file
 #   course$show_table(df)                               print a table, rounded
 #   course$check(my_answer, 42)                         check a problem answer
-#   course$show_equations("0.27", "0.28")               play equation animations
-#   course$show_animation("sampling_distribution")      play a concept animation
 #   course$library("plots")                             load part of the course
 #                                                       library (Foundations 4)
 #
@@ -95,56 +93,6 @@ course$show_table <- function(df, digits = 3) {
   default_names <- identical(rownames(df), as.character(seq_len(nrow(df))))
   print(df, row.names = !default_names)
   invisible(df)
-}
-
-# Play course animations under the chunk (in a notebook); in a script, print
-# where the videos are.
-#   course$show_animation("sampling_distribution")   a concept animation
-#   course$show_animation("0.28")                    an equation's walkthrough
-#   course$show_equations("0.27", "0.28")            several equations in order
-# The videos are made by tools/build_animations.sh and stay in
-# animations/rendered/ for reuse anywhere. The notebook links to them rather
-# than copying them in. The video's address sits in an attribute of our own,
-# data-course-video, and a tiny script sets the real source when the page
-# opens; rmarkdown would otherwise copy every video into the self-contained
-# notebook and make it several MB larger.
-course$animation_file <- function(name) {
-  name <- as.character(name)
-  if (grepl("^[0-9]", name)) {
-    file.path("animations", "rendered", "equations", paste0("eq_", gsub(".", "_", name, fixed = TRUE), ".mp4"))
-  } else {
-    file.path("animations", "rendered", paste0(name, ".mp4"))
-  }
-}
-
-course$animation_html <- function(name, caption = NULL, width = 640) {
-  name <- as.character(name)
-  if (is.null(caption)) caption <- if (grepl("^[0-9]", name)) sprintf("Eq. (%s)", name) else ""
-  # Notebooks live in statsR/notebooks/<track>/, three folders below the course root.
-  sprintf(paste0('<figure style="margin:0.6em 0"><video data-course-video="../../../%s" width="%d" controls muted ',
-                 'playsinline preload="metadata"></video><figcaption style="font-size:90%%;color:#555">%s</figcaption>',
-                 '</figure><script>(function (s) { var v = s.previousElementSibling.querySelector("video"); ',
-                 'v.src = v.getAttribute("data-course-video"); })(document.currentScript);</script>'),
-          course$animation_file(name), width, caption)
-}
-
-course$show_equations <- function(...) {
-  names <- as.character(c(...))
-  files <- vapply(names, course$animation_file, character(1))
-  made <- file.exists(file.path(course$root, files))
-  for (f in files[!made]) cat(sprintf("  [animation not made yet: %s (run tools/build_animations.sh)]\n", f))
-  if (!any(made)) return(invisible(NULL))
-  if (!course$in_notebook) {
-    for (f in files[made]) cat(sprintf("  [animation: %s]\n", f))
-    return(invisible(files[made]))
-  }
-  knitr::asis_output(paste(vapply(names[made], course$animation_html, character(1)), collapse = "\n"))
-}
-
-course$show_animation <- function(name, caption = NULL, width = 640) {
-  file <- course$animation_file(name)
-  if (!file.exists(file.path(course$root, file)) || !course$in_notebook) return(course$show_equations(name))
-  knitr::asis_output(course$animation_html(name, caption, width))
 }
 
 # Print whether `got` matches `want` (numbers within tol, else equality).
