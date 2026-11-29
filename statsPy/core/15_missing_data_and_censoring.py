@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 15, equations (15.1)-(15.9)
 # ([Topic 15](../../../stats.md#topic-15-missing-data-censoring-and-measurement-limits))
 # **Assumes:** `11`, `13`.
+# **Reading order:** step 28 of 70, about 45 minutes.
 #
 # **Next:** [Module 16 Matrix algebra](16_matrix_algebra.ipynb).
 #

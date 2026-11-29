@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 38, equations (38.1)-(38.7)
 # ([Topic 38](../../../stats.md#topic-38-meta-analysis-and-evidence-synthesis))
 # **Assumes:** `05`, `14`.
+# **Reading order:** step 45 of 70, about 45 minutes.
 #
 # **Next:** [Module 39 Conformal prediction](39_conformal_prediction.ipynb).
 #

@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 48, equations (48.1)-(48.5)
 #' ([Topic 48](../../../stats.md#topic-48-choosing-a-model-and-ordered-outcomes))
 #' **Assumes:** `11`, `13`.
+#' **Reading order:** step 24 of 70, about 75 minutes.
 #'
 #' **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.nb.html).
 #'
@@ -21,12 +22,12 @@
 #' enough? A model with more terms always fits the data in hand better, so
 #' "best fit" cannot be the rule. We need a score that also charges for
 #' complexity: the [likelihood-ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) when the question is planned, and
-#' AIC, BIC or [cross-validation](../../../glossary.md#cross-validation) when it is not.
+#' [AIC](../../../glossary.md#aic-and-bic), BIC or [cross-validation](../../../glossary.md#cross-validation) when it is not.
 #'
 #' Second, some outcomes are **ordered categories**: plaque grade none, thin,
 #' moderate, thick; tumour stage I to IV; a symptom score. Module 47 showed
 #' that cutting a measurement into bins loses information. When the outcome
-#' *is* a set of ordered categories, the proportional-odds model of
+#' *is* a set of ordered categories, the [proportional-odds model](../../../glossary.md#proportional-odds-model) of
 #' section 4 uses both the categories and their order.
 #'
 

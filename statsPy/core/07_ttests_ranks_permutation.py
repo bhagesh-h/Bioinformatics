@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 7, equations (7.1)-(7.10)
 # ([Topic 7](../../../stats.md#topic-7-t-tests-rank-tests-and-permutation-tests))
 # **Assumes:** `06`.
+# **Reading order:** step 15 of 70, about 75 minutes.
 #
 # **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.ipynb).
 

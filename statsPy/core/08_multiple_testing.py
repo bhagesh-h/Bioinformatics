@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11a)
 # ([Topic 8](../../../stats.md#topic-8-multiple-testing-and-selective-inference))
 # **Assumes:** `06`, `07`.
+# **Reading order:** step 17 of 70, about 90 minutes.
 #
 # **Next:** [Module 09 Power and sample size](09_power_and_sample_size.ipynb).
 

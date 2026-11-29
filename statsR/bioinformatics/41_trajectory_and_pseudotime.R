@@ -10,6 +10,7 @@
 #' ([Topic 41](../../../stats.md#topic-41-trajectory-inference-and-pseudotime))
 #' **Core modules used:** 11 ([splines](../../../glossary.md#spline)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 18 (double dipping), 21 (single cell)
 #'
+#' **Reading order:** step 63 of 70, about 45 minutes.
 #' **Next:** [Applied 42 Deconvolution and integration](42_deconvolution_and_integration.nb.html).
 #'
 

@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 13, equations (13.1)-(13.12)
 #' ([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
 #' **Assumes:** `F3`, `04`, `11`, `12`.
+#' **Reading order:** step 23 of 70, about 105 minutes.
 #'
 #' **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.nb.html).
 #'

@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 14, equations (14.1)-(14.8)
 #' ([Topic 14](../../../stats.md#topic-14-mixed-multilevel-and-repeated-measures-models))
 #' **Assumes:** `01`, `11`, `13`.
+#' **Reading order:** step 26 of 70, about 45 minutes.
 #'
 #' **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.nb.html).
 #'

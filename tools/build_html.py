@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Render every executed notebook as a stand-alone HTML page, with an index.
 
-    statsPy/notebooks/<track>/<module>.ipynb    ->  statsPy/html/<track>/<module>.html
-    statsR/notebooks/<track>/<module>.nb.html   ->  statsR/html/<track>/<module>.html
-    plus statsPy/html/index.html and statsR/html/index.html
+    statsPy/notebooks/<track>/<module>.ipynb    ->  html/python/<track>/<module>.html
+    statsR/notebooks/<track>/<module>.nb.html   ->  html/r/<track>/<module>.html
+    plus html/index.html, html/python/index.html and html/r/index.html
 
 Each page opens in any browser, with every table and figure, and needs
 nothing installed. Links between modules are rewritten to point at the other
 HTML pages; links to stats.md and glossary.md still point at the course
-folder (the html/ folders sit at the same depth as notebooks/).
+folder (html/<language>/<track>/ sits at the same depth as
+statsPy/notebooks/<track>/).
 
 The Python pages are made by `jupyter nbconvert --to html` inside the course
 Docker image, run as your own user. The R notebooks (.nb.html) are already
@@ -61,7 +62,7 @@ def rewrite_links(text, old_suffix):
 
 def build_python():
     source = ROOT / "statsPy" / "notebooks"
-    target = ROOT / "statsPy" / "html"
+    target = ROOT / "html" / "python"
     commands = []
     for track, _ in TRACKS:
         notebooks = sorted((source / track).glob("*.ipynb"), key=sort_key)
@@ -70,7 +71,7 @@ def build_python():
         (target / track).mkdir(parents=True, exist_ok=True)
         files = " ".join(f"'{nb.relative_to(ROOT)}'" for nb in notebooks)
         commands.append(f"jupyter nbconvert --to html --log-level ERROR "
-                        f"--output-dir 'statsPy/html/{track}' {files}")
+                        f"--output-dir 'html/python/{track}' {files}")
     user = f"{os.getuid()}:{os.getgid()}"
     subprocess.run(["docker", "run", "--rm", "--user", user, "-e", "HOME=/tmp",
                     "-v", f"{ROOT}:/work", "-w", "/work", PY_IMAGE,
@@ -86,7 +87,7 @@ def build_python():
 
 def build_r():
     source = ROOT / "statsR" / "notebooks"
-    target = ROOT / "statsR" / "html"
+    target = ROOT / "html" / "r"
     pages = []
     for track, _ in TRACKS:
         notebooks = sorted((source / track).glob("*.nb.html"), key=sort_key)
@@ -141,14 +142,14 @@ browser. Each page holds the full text, code, tables and figures. {count} notebo
 
 def write_index(language, pages):
     if language == "python":
-        folder, scripts, ext = ROOT / "statsPy" / "html", ROOT / "statsPy", ".py"
+        folder, scripts, ext = ROOT / "html" / "python", ROOT / "statsPy", ".py"
         title = "Statistics for Bioinformatics: Python notebooks"
-        other = ('<a href="../../statsR/html/index.html">R notebooks</a> &middot; '
+        other = ('<a href="../r/index.html">R notebooks</a> &middot; '
                  '<a href="../../docs/index.html">course map</a>')
     else:
-        folder, scripts, ext = ROOT / "statsR" / "html", ROOT / "statsR", ".R"
+        folder, scripts, ext = ROOT / "html" / "r", ROOT / "statsR", ".R"
         title = "Statistics for Bioinformatics: R notebooks"
-        other = ('<a href="../../statsPy/html/index.html">Python notebooks</a> &middot; '
+        other = ('<a href="../python/index.html">Python notebooks</a> &middot; '
                  '<a href="../../docs/index.html">course map</a>')
     sections = []
     for track, heading in TRACKS:
@@ -158,7 +159,7 @@ def write_index(language, pages):
                 continue
             stem = page.name[:-len(".html")]
             full_title = module_title(scripts / track / (stem + ext))
-            short = re.sub(r"^(Foundations|Module|Applied|Exercise)\s+\w+:\s*", "", full_title)
+            short = re.sub(r"^(Foundations|Module|Applied|Case study)\s+\w+:\s*", "", full_title)
             key = stem.split("_")[0]
             rows.append(f'<li><span class="key">{html.escape(key)}</span>'
                         f'<a href="{track}/{html.escape(page.name)}">{html.escape(short)}</a></li>')
@@ -170,18 +171,30 @@ def write_index(language, pages):
     return folder / "index.html"
 
 
+def write_top_index():
+    """html/index.html: one page that points to both languages."""
+    body = ('<h2>Choose a language</h2>\n<ol>\n'
+            '<li><span class="key">Python</span><a href="python/index.html">Python notebooks</a></li>\n'
+            '<li><span class="key">R</span><a href="r/index.html">R notebooks</a></li>\n</ol>')
+    (ROOT / "html" / "index.html").write_text(
+        INDEX.format(title="Statistics for Bioinformatics: notebooks as web pages", count="All",
+                     other='<a href="../docs/index.html">course map</a>', sections=body), encoding="utf-8")
+
+
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     if which in ("all", "python"):
-        shutil.rmtree(ROOT / "statsPy" / "html", ignore_errors=True)
+        shutil.rmtree(ROOT / "html" / "python", ignore_errors=True)
         pages = build_python()
         index = write_index("python", pages)
         print(f"Python: {len(pages)} pages, index {index.relative_to(ROOT)}")
     if which in ("all", "r"):
-        shutil.rmtree(ROOT / "statsR" / "html", ignore_errors=True)
+        shutil.rmtree(ROOT / "html" / "r", ignore_errors=True)
         pages = build_r()
         index = write_index("r", pages)
         print(f"R: {len(pages)} pages, index {index.relative_to(ROOT)}")
+    write_top_index()
+    print("index: html/index.html")
 
 
 if __name__ == "__main__":

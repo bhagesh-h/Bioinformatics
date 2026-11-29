@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 49, equations (49.1)-(49.6)
 #' ([Topic 49](../../../stats.md#topic-49-curves-qpcr-and-derived-quantities))
 #' **Assumes:** `05`, `11`, `13`, `14`.
+#' **Reading order:** step 25 of 70, about 90 minutes.
 #'
 #' **Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
 #'
@@ -36,7 +37,7 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the four-parameter logistic (Hill) curve and $EC_{50}$, eq. (49.1) | |
+#' | the [four-parameter logistic](../../../glossary.md#four-parameter-logistic-curve) (Hill) curve and $EC_{50}$, eq. (49.1) | |
 #' | fitting a curve by Gauss-Newton steps, eq. (49.2) | a numerical Jacobian; `stats::nls` as the reference |
 #' | comparing $EC_{50}$ between drugs across independent experiments | |
 #' | qPCR efficiency from a standard curve, eq. (49.3); $\Delta\Delta C_t$ and the Pfaffl ratio, eq. (49.4) | |
@@ -62,7 +63,7 @@ set.seed(49)
 
 #' ## 1. The dose-response curve
 #'
-#' Cells are treated with 8 doses of a drug, from 0.01 to 100 µM, in 3
+#' Cells are treated with 8 doses of a drug, from 0.01 to 100 uM, in 3
 #' replicate wells each, and viability is measured. The standard model is the
 #' **four-parameter logistic** (4PL), also called the Hill curve (eq. (49.1)):
 #'
@@ -349,7 +350,7 @@ cat(sprintf("efficiency %.3f;  fold change assuming doubling %.2f, with the real
 #' - **Friedewald LDL** (mg/dL): $\text{LDL} = \text{TC} - \text{HDL} - \text{TG}/5$,
 #'   from total cholesterol, HDL cholesterol and triglycerides. TG/5 estimates
 #'   VLDL cholesterol, which works poorly at high TG (above about 400 mg/dL).
-#' - **HOMA-IR**: glucose (mmol/L) $\times$ insulin (µU/mL) $/ 22.5$.
+#' - **HOMA-IR**: glucose (mmol/L) $\times$ insulin (uU/mL) $/ 22.5$.
 #'
 #' Each input has measurement error. The delta method (eq. (5.10)) says how
 #' much reaches the result (eq. (49.5)):

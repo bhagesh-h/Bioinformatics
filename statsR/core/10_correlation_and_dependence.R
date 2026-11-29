@@ -6,9 +6,10 @@
 
 #' # Module 10: Correlation and dependence
 #'
-#' **Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.10)
+#' **Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.12)
 #' ([Topic 10](../../../stats.md#topic-10-correlation-and-dependence))
 #' **Assumes:** `F6`, `05`, `09`.
+#' **Reading order:** step 20 of 70, about 120 minutes.
 #'
 #' **Next:** [Module 11 Linear models](11_linear_models.nb.html).
 #'
@@ -607,11 +608,108 @@ course$show_plot("shrinkage", function() {
 #' the data. `upper.tri` picks the entries above the diagonal, each pair once.
 #'
 
+#' ## 8. Comparing two correlations, and a robust correlation
+#'
+#' A clinical paper finds that a lipid marker correlates with plaque
+#' thickness in women ($r = 0.45$, $n = 150$) but less in men ($r = 0.25$,
+#' $n = 140$), and writes "the association is stronger in women". Is the
+#' difference itself real? On the Fisher $z$ scale of Section 1 each
+#' correlation is nearly normal with variance $1/(n - 3)$, so the two are
+#' compared with a z test (eq. (10.11)):
+#'
+#' $$z = \frac{\operatorname{atanh}(r_1) - \operatorname{atanh}(r_2)}{\sqrt{\dfrac{c}{n_1 - 3} + \dfrac{c}{n_2 - 3}}}$$
+#'
+#' where $r_1, r_2$ are the two correlations from independent groups of
+#' sizes $n_1, n_2$, and $c = 1$ for Pearson's $r$. For Spearman's
+#' correlation the variance is a little larger; a common correction uses
+#' $c = 1.06$ (Fieller, Hartley and Pearson).
+
+#+ compare_correlations_function
+# Saved in the course library as biostat/association.R
+# z test for two correlations from independent groups (eq. (10.11)).
+compare_correlations <- function(r1, n1, r2, n2, spearman = FALSE) {
+  c_factor <- if (spearman) 1.06 else 1
+  z <- (atanh(r1) - atanh(r2)) / sqrt(c_factor / (n1 - 3) + c_factor / (n2 - 3))
+  c(z = z, p = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+
+#+ compare_correlations
+test <- compare_correlations(0.45, 150, 0.25, 140, spearman = TRUE)
+cat(sprintf("women r = 0.45 (n = 150), men r = 0.25 (n = 140): z = %.2f, p = %.3f\n", test[["z"]], test[["p"]]))
+
+#' **What you see.** A difference of 0.20 in Spearman's correlation between
+#' groups of this size is not clearly beyond chance ($p$ above 0.05). "Stronger
+#' in women" needs this test, not two separate [p-values](../../../glossary.md#p-value).
+#'
+#' **A different $r$ is not a different slope.** The correlation depends on
+#' how spread out $x$ is (range restriction, Module 54). If men's marker
+#' values vary less, their $r$ is smaller even when the marker changes
+#' plaque by exactly the same amount in both sexes (2,000 people each, so the
+#' slopes are well estimated):
+
+#+ slope_vs_r
+women_x <- stats::rnorm(2000, 0, 1)
+men_x <- stats::rnorm(2000, 0, 0.5)
+women_y <- 0.5 * women_x + stats::rnorm(2000, 0, 0.8)
+men_y <- 0.5 * men_x + stats::rnorm(2000, 0, 0.8)
+for (group in list(list("women", women_x, women_y), list("men", men_x, men_y))) {
+  cat(sprintf("%5s: r = %.2f, slope = %.2f, SD of the marker = %.2f\n", group[[1]], pearson(group[[2]], group[[3]]),
+              stats::coef(stats::lm(group[[3]] ~ group[[2]]))[[2]], stats::sd(group[[2]])))
+}
+
+#' **What you see.** Both sexes have a slope near the true 0.5, but the
+#' correlation in men is much lower, only because their marker varies less.
+#' To ask whether the *effect* differs, compare slopes (an [interaction](../../../glossary.md#interaction) in a
+#' [linear model](../../../glossary.md#linear-regression), Module 12), not correlations.
+#'
+#' **A robust correlation.** Pearson's $r$ can be dragged by a single
+#' extreme sample. Spearman's correlation uses ranks. The **biweight
+#' midcorrelation** (bicor), used by WGCNA and in GrimAge, keeps the values
+#' but down-weights points far from the median (eq. (10.12)):
+#'
+#' $$u_i = \frac{x_i - \operatorname{med}(x)}{9\,\operatorname{MAD}(x)}, \quad w_i = (1 - u_i^2)^2\,\mathbb 1(|u_i| < 1), \quad \tilde x_i = (x_i - \operatorname{med}(x))\,w_i, \qquad \text{bicor} = \frac{\sum_i \tilde x_i \tilde y_i}{\sqrt{\sum_i \tilde x_i^2 \sum_i \tilde y_i^2}}$$
+#'
+#' where MAD is the raw median absolute deviation and $\tilde y_i$ is built
+#' from $y$ in the same way. Points more than 9 MADs from the median get
+#' weight 0.
+
+#+ bicor_function
+# Saved in the course library as biostat/association.R
+# Biweight midcorrelation (eq. (10.12)).
+biweight_midcorrelation <- function(x, y) {
+  weighted <- function(values) {
+    centre <- stats::median(values)
+    u <- (values - centre) / (9 * stats::median(abs(values - centre)))
+    (values - centre) * (1 - u^2)^2 * (abs(u) < 1)
+  }
+  a <- weighted(x)
+  b <- weighted(y)
+  sum(a * b) / sqrt(sum(a^2) * sum(b^2))
+}
+
+#+ bicor
+x_clean <- stats::rnorm(40)
+y_clean <- stats::rnorm(40)                       # no relation
+x_out <- c(x_clean, 12)                            # one extreme sample
+y_out <- c(y_clean, 12)
+course$show_table(data.frame(
+  data = c("40 unrelated samples", "plus one extreme sample"),
+  pearson = c(pearson(x_clean, y_clean), pearson(x_out, y_out)),
+  spearman = c(spearman(x_clean, y_clean), spearman(x_out, y_out)),
+  bicor = c(biweight_midcorrelation(x_clean, y_clean), biweight_midcorrelation(x_out, y_out))), digits = 3)
+
+#' **What you see.** Without the extreme sample all three are near 0. One
+#' extreme sample makes Pearson's $r$ large; Spearman's changes much less, and
+#' bicor ignores the point entirely, because it lies far beyond 9 MADs.
+#'
+
 #' ## What to take away
 #'
 #' 1. $r$ measures how well a straight line fits; plot first, and use
 #'    Spearman or Kendall for curved or outlier-prone data.
 #' 2. Report $r$ with its Fisher-z interval; small samples give wide ones.
+#'    Compare two correlations with a z test, and remember that $r$ depends
+#'    on the spread of $x$: compare slopes to compare effects.
 #' 3. Partial correlation separates direct links from links through a third
 #'    variable; the precision matrix gives them all at once.
 #' 4. Do not pool repeated measures (Simpson's paradox), and do not use $r$

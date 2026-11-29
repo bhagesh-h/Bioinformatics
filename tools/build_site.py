@@ -121,7 +121,7 @@ def collect():
                 blob = re.sub(r"\n#\s?", " ", md.group(1)).replace("`", "")
                 blob = re.sub(r"\([^)]*\)", " ", blob)          # drop glosses
                 # 28a / 28b are module ids too, so the suffix must be allowed.
-                deps = re.findall(r"\b([EF]\d|\d{2}[ab]?)\b", blob)
+                deps = re.findall(r"\b([CF]\d|\d{2}[ab]?)\b", blob)
             nodes.append(dict(key=key, id=base, track=track, order=order, title=title,
                               topic=topic, desc=desc, _deps=deps))
             by_key[key] = base
@@ -134,12 +134,12 @@ def collect():
                 edges.append({"from": by_key[d], "to": n["id"], "kind": "dep"})
     # Reading-order stages, for the contents list and the course map. The
     # order is a teaching decision stated once, in tools/build_crossref.py;
-    # each exercise sits in the stage whose topics it combines.
+    # each case study sits in the stage whose topics it combines.
     key_to_id = {n["key"]: n["id"] for n in nodes}
     stages = []
-    for name, keys, exercise in READING_ORDER:
+    for name, keys, case_studies in READING_ORDER:
         ids = [key_to_id[k] for k in keys if k in key_to_id]
-        ids += [key_to_id[k] for k in re.findall(r"\bC\d\b", exercise) if k in key_to_id]
+        ids += [key_to_id[k] for k in re.findall(r"\bC\d\b", case_studies) if k in key_to_id]
         stages.append({"name": name, "ids": ids})
     placed = {i for st in stages for i in st["ids"]}
     missing = sorted(set(key_to_id.values()) - placed)

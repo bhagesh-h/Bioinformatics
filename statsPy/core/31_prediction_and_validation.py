@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 31, equations (31.1)-(31.12a)
 # ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
 # **Assumes:** `11`, `13`.
+# **Reading order:** step 35 of 70, about 90 minutes.
 #
 # **Next:** [Module 52 Trees, forests, embeddings and NMF](52_trees_embeddings_and_nmf.ipynb).
 #

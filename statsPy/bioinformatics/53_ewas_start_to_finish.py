@@ -18,6 +18,7 @@
 # **Curriculum link:** `stats.md` -> Topic 53, equations (53.1)-(53.5)
 # ([Topic 53](../../../stats.md#topic-53-an-epigenome-wide-association-study-start-to-finish))
 # **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
+# **Reading order:** step 53 of 70, about 60 minutes.
 #
 # **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.ipynb).
 
@@ -26,7 +27,7 @@
 #
 # Module 23 covered the units of methylation data (beta and M values) and
 # cell-type adjustment. Module 24 covered genomic inflation in [GWAS](../../../glossary.md#gwas), Module 38
-# [meta-analysis](../../../glossary.md#meta-analysis), and Module 47 the sign test. Papers on clonal
+# [meta-analysis](../../../glossary.md#meta-analysis), and Module 47 the [sign test](../../../glossary.md#sign-test). Papers on clonal
 # haematopoiesis (CHIP) and methylation chain all of these together: one
 # regression per [CpG](../../../glossary.md#cpg), a check of inflation, replication in a second cohort,
 # a meta-analysis, and an [enrichment](../../../glossary.md#gene-set-and-enrichment) test. This module runs that chain once,
@@ -40,7 +41,7 @@
 # | Statistics | Python |
 # |---|---|
 # | one [linear model](../../../glossary.md#linear-regression) per CpG, all at once with matrices, eq. (53.1) | `np.linalg.lstsq` on a whole matrix |
-# | genomic inflation $\lambda$, and why it overcorrects in an EWAS, eq. (53.2) | |
+# | genomic inflation $\lambda$, and why it overcorrects in an [EWAS](../../../glossary.md#ewas), eq. (53.2) | |
 # | an empirical null from the centre of the z-values, eq. (53.3) | |
 # | replication by [FDR](../../../glossary.md#false-discovery-rate) and direction; inverse-variance meta-analysis, eq. (53.4) | |
 # | enrichment against a matched background, eq. (53.5) | [permutation](../../../glossary.md#permutation-test) within bins |

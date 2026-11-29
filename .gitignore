@@ -41,5 +41,4 @@ ref/
 # Generated R notebook pages and web pages: build them locally with
 # tools/build_notebooks.sh and tools/build_html.py (GitHub cannot show them).
 statsR/notebooks/**/*.nb.html
-statsPy/html/
-statsR/html/
+html/

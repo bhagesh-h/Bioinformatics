@@ -19,7 +19,8 @@
 # ([Topic 32](../../../stats.md#topic-32-causal-inference-for-observational-bioinformatics))
 # **Core modules used:** 11, 32, 34, 28b
 #
-# **Next:** back to the [curriculum overview](../../../README.md), or revisit any module.
+# **Reading order:** step 41 of 70, about 30 minutes.
+# **Next:** [Case study 5: Real data, real problems](C5_messy_real_data.ipynb).
 #
 # **Where this fits.** C4 answers a causal question from observational data
 # with the tools of Module 32, and ends the course.
@@ -178,4 +179,4 @@ print(f"d = {d_std:.2f};  RR = {RR:.2f};  E-value = {RR + np.sqrt(RR * (RR - 1))
 # 4. The conclusion depends on "no unmeasured confounding"; the E-value says
 #    how strong a violation would need to be.
 #
-# **Next:** back to the [curriculum overview](../../../README.md).
+# **Next:** [Case study 5](C5_messy_real_data.ipynb).

@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 50, equations (50.1)-(50.5)
 #' ([Topic 50](../../../stats.md#topic-50-time-rhythms-and-hidden-states))
 #' **Assumes:** `04`, `11`, `14`.
+#' **Reading order:** step 27 of 70, about 60 minutes.
 #'
 #' **Next:** [Module 15 Missing data and censoring](15_missing_data_and_censoring.nb.html).
 #'
@@ -21,9 +22,9 @@
 #' and a probe's copy number predicts the next probe's. This module covers
 #' three tools for ordered data:
 #'
-#' - **autocorrelation**, and why it makes ordinary [standard errors](../../../glossary.md#standard-error) too small;
+#' - **[autocorrelation](../../../glossary.md#autocorrelation)**, and why it makes ordinary [standard errors](../../../glossary.md#standard-error) too small;
 #' - **cosinor regression**, a [linear model](../../../glossary.md#linear-regression) that finds daily rhythms;
-#' - **Markov chains** and **hidden Markov models**, which find stretches of
+#' - **Markov chains** and **[hidden Markov models](../../../glossary.md#hidden-markov-model)**, which find stretches of
 #'   a genome with gained or lost copies.
 #'
 
@@ -308,7 +309,7 @@ course$show_plot("hmm_segments", function() {
 #' stretches, and its path follows the true segments closely. This is the
 #' idea behind copy-number callers and many segmentation tools. Here the
 #' transition matrix, means and noise were known; real tools estimate them
-#' from the data (with the EM algorithm of Module 51).
+#' from the data (with the [EM algorithm](../../../glossary.md#mixture-model-and-em) of Module 51).
 #'
 
 #' ## What to take away

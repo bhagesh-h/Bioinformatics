@@ -9,8 +9,9 @@
 #' **Curriculum link:** `stats.md` -> Topic 37, equations (37.1)-(37.6)
 #' ([Topic 37](../../../stats.md#topic-37-measurement-error-attenuation-and-regression-to-the-mean))
 #' **Assumes:** `10`, `11`.
+#' **Reading order:** step 43 of 70, about 45 minutes.
 #'
-#' **Next:** [Module 38 Meta-analysis](38_meta_analysis.nb.html).
+#' **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).
 #'
 
 #' ## What you will learn
@@ -307,4 +308,4 @@ show_plot("ancova_vs_change", function() {
 #' 5. In randomised trials adjust for baseline (ANCOVA) rather than analysing
 #'    change scores.
 #'
-#' **Next:** [Module 38](38_meta_analysis.nb.html).
+#' **Next:** [Module 55](55_intervention_studies.nb.html).

@@ -10,6 +10,7 @@
 #' ([Topic 46](../../../stats.md#topic-46-model-interpretation-and-pretrained-models))
 #' **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #'
+#' **Reading order:** step 69 of 70, about 45 minutes.
 #' **Next:** the case studies, starting with [C1 Design audit](../case_studies/C1_design_audit.nb.html).
 #'
 #' **The question.** The model predicts well. What is it using, and can the

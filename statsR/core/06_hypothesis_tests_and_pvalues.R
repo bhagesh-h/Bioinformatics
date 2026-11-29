@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.8)
 #' ([Topic 6](../../../stats.md#topic-6-hypothesis-tests-and-p-values))
 #' **Assumes:** `05`, `F5`.
+#' **Reading order:** step 14 of 70, about 60 minutes.
 #'
 #' **Next:** [Module 07 t-tests, rank tests and permutation](07_ttests_ranks_permutation.nb.html).
 #'

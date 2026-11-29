@@ -19,6 +19,7 @@
 # ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
 # **Core modules used:** 18, 21, 31, 28b
 #
+# **Reading order:** step 40 of 70, about 30 minutes.
 # **Next:** [C4 A causal question](C4_causal_question.ipynb).
 #
 # **Where this fits.** C3 audits a published-style prediction claim, using

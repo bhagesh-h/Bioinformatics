@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 51, equations (51.1)-(51.6)
 # ([Topic 51](../../../stats.md#topic-51-mixtures-the-em-algorithm-and-information))
 # **Assumes:** `04`, `10`, `48`.
+# **Reading order:** step 32 of 70, about 60 minutes.
 #
 # **Next:** [Module 19 Batch effects](19_batch_effects.ipynb).
 
@@ -27,12 +28,12 @@
 # surface marker that is "off" in some cells and "on" in others, a
 # methylation site that is unmethylated on one [allele](../../../glossary.md#allele) and methylated on the
 # other. The [histogram](../../../glossary.md#histogram) has two humps, and we want to know the groups without
-# being told who belongs where. A **mixture model** describes this, and the
+# being told who belongs where. A **[mixture model](../../../glossary.md#mixture-model-and-em)** describes this, and the
 # **EM algorithm** fits it by alternating two easy steps. The same EM idea
-# fits the hidden Markov models of Module 50.
+# fits the [hidden Markov models](../../../glossary.md#hidden-markov-model) of Module 50.
 #
 # The second half of the module measures **information**: how uncertain a
-# distribution is (entropy), how different two distributions are (KL
+# distribution is ([entropy](../../../glossary.md#entropy)), how different two distributions are (KL
 # divergence), and how much one variable tells you about another (mutual
 # information), which catches relationships that [correlation](../../../glossary.md#correlation) misses.
 
@@ -43,10 +44,10 @@
 # |---|---|
 # | [Gaussian](../../../glossary.md#normal-distribution) mixture models, eq. (51.1) | |
 # | the EM algorithm: responsibilities and weighted updates, eq. (51.2) | `sklearn.mixture.GaussianMixture` as the reference |
-# | label switching; choosing the number of groups with BIC | |
+# | label switching; choosing the number of groups with [BIC](../../../glossary.md#aic-and-bic) | |
 # | entropy, and the methylation entropy used in clock papers, eqs. (51.3)-(51.4) | |
-# | KL divergence as an expected log ratio, eq. (51.5) | |
-# | mutual information for non-linear association, eq. (51.6) | `np.histogram2d` |
+# | [KL divergence](../../../glossary.md#kullback-leibler-divergence) as an expected log ratio, eq. (51.5) | |
+# | [mutual information](../../../glossary.md#mutual-information) for non-linear association, eq. (51.6) | `np.histogram2d` |
 
 # %% [markdown]
 # ## 0. Setup

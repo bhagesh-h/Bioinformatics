@@ -18,6 +18,7 @@
 # ([Topic 21](../../../stats.md#topic-21-single-cell-rna-seq-replicated-inference))
 # **Core modules used:** 01 (pseudoreplication), 14 ([mixed models](../../../glossary.md#mixed-model)), 18 (double dipping), 20 (bulk RNA-seq)
 #
+# **Reading order:** step 49 of 70, about 60 minutes.
 # **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.ipynb).
 #
 

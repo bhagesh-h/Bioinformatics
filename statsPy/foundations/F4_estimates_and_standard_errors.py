@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Part 0, §0.6, equations (0.27)-(0.33)
 # ([0.6 Estimates, standard errors](../../../stats.md#06-estimates-standard-errors-and-why-averaging-works))
 # **Assumes:** `F1`-`F3`.
+# **Reading order:** step 4 of 70, about 120 minutes.
 #
 # **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.ipynb).
 

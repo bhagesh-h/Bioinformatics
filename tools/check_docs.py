@@ -98,16 +98,20 @@ def check_site():
 
 
 def check_crossref():
-    """stats.md and docs/GUIDE.md tables must match tools/build_crossref.py output."""
+    """stats.md, docs/GUIDE.md and the reading-order line in every module must
+    match tools/build_crossref.py output."""
+    import glob
     paths = [os.path.join(ROOT, p) for p in ("stats.md", "docs/GUIDE.md")]
+    paths += glob.glob(os.path.join(ROOT, "statsPy", "*", "*.py")) + glob.glob(os.path.join(ROOT, "statsR", "*", "*.R"))
+    paths = [p for p in paths if "notebooks" not in p and "biostat" not in p]
     before = {p: open(p, encoding="utf-8").read() for p in paths}
     subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_crossref.py")],
                    check=True, capture_output=True)
-    stale = [os.path.basename(p) for p in paths
+    stale = [os.path.relpath(p, ROOT) for p in paths
              if open(p, encoding="utf-8").read() != before[p]]
     if stale:
-        return [f"{n}: cross-reference tables are stale, run "
-                f"python3 tools/build_crossref.py" for n in stale]
+        return [f"{n}: cross-reference tables or reading-order lines were stale "
+                f"(now rewritten by tools/build_crossref.py)" for n in stale]
     return []
 
 

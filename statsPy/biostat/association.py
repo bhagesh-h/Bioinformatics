@@ -92,3 +92,25 @@ def shrink_correlation(matrix, lam):
     (1 - lam) * matrix + lam * identity."""
     matrix = np.asarray(matrix, dtype=float)
     return (1 - lam) * matrix + lam * np.eye(len(matrix))
+
+
+# ---- built in 10_correlation_and_dependence, section 8. Comparing two correlations, and a robust correlation ----
+def compare_correlations(r1, n1, r2, n2, spearman=False):
+    """z test for two correlations from independent groups (eq. (10.11)).
+    Returns z and the two-sided p-value."""
+    c = 1.06 if spearman else 1.0
+    z = (np.arctanh(r1) - np.arctanh(r2)) / np.sqrt(c / (n1 - 3) + c / (n2 - 3))
+    return z, 2 * stats.norm.sf(abs(z))
+
+
+# ---- built in 10_correlation_and_dependence, section 8. Comparing two correlations, and a robust correlation ----
+def biweight_midcorrelation(x, y):
+    """Biweight midcorrelation (eq. (10.12))."""
+    def weighted(values):
+        values = np.asarray(values, dtype=float)
+        median = np.median(values)
+        u = (values - median) / (9 * np.median(np.abs(values - median)))
+        w = (1 - u ** 2) ** 2 * (np.abs(u) < 1)
+        return (values - median) * w
+    a, b = weighted(x), weighted(y)
+    return np.sum(a * b) / np.sqrt(np.sum(a ** 2) * np.sum(b ** 2))

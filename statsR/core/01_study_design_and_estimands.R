@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 1, equations (1.1)-(1.9)
 #' ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
 #' **Assumes:** `00`, `F1`-`F6`.
+#' **Reading order:** step 9 of 70, about 105 minutes.
 #'
 #' **Next:** [Module 02 Data structures and scales](02_data_structures_and_scales.nb.html).
 #'

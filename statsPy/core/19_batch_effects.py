@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 19, equations (19.1)-(19.6)
 # ([Topic 19](../../../stats.md#topic-19-batch-effects-and-unwanted-variation))
 # **Assumes:** `11`, `17`.
+# **Reading order:** step 33 of 70, about 45 minutes.
 #
 # **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.ipynb) (reading order), or the applied modules from 20.
 #

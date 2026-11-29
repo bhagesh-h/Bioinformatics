@@ -6,9 +6,10 @@
 
 #' # Module 12: ANOVA, factorial designs, and contrasts
 #'
-#' **Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.7)
+#' **Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.8)
 #' ([Topic 12](../../../stats.md#topic-12-anova-factorial-designs-and-contrasts))
 #' **Assumes:** `07`, `11`.
+#' **Reading order:** step 22 of 70, about 105 minutes.
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 #'
@@ -569,6 +570,47 @@ course$show_plot("estimation_plot", function() {
 #' differ at all.
 #'
 
+#' ## 6. "Significant in men, not in women" is not a difference
+#'
+#' A common sentence in papers: "the drug lowered the marker in men
+#' ($p = 0.01$) but not in women ($p = 0.2$), so the effect is sex-specific".
+#' That conclusion does not follow: the difference between "significant" and
+#' "not significant" is not itself significant (Gelman and Stern 2006). To ask
+#' whether the effects differ, test the difference directly (eq. (12.8)):
+#'
+#' $$z = \frac{\hat\beta_{\text{men}} - \hat\beta_{\text{women}}}{\sqrt{\text{SE}_{\text{men}}^2 + \text{SE}_{\text{women}}^2}}$$
+#'
+#' where $\hat\beta$ is the drug effect estimated within each sex and SE its
+#' standard error (from independent groups). In one model this is the
+#' drug-by-sex **interaction** of Section 4.
+#'
+#' How often does the misleading sentence appear when the drug works equally
+#' well in both sexes? We simulate 2,000 studies, 30 people per arm and sex,
+#' with the same true effect (half an SD) for everyone.
+
+#+ significant_in_one
+effect_by_sex <- function(n_per_arm, effect) {     # within-sex effects and the test of eq. (12.8)
+  by_sex <- lapply(c("men", "women"), function(sex) {
+    control <- stats::rnorm(n_per_arm)
+    treated <- stats::rnorm(n_per_arm, -effect)
+    estimate <- mean(treated) - mean(control)
+    se <- sqrt(stats::var(treated) / n_per_arm + stats::var(control) / n_per_arm)
+    c(estimate = estimate, se = se, p = 2 * stats::pt(abs(estimate / se), 2 * n_per_arm - 2, lower.tail = FALSE))
+  })
+  z <- (by_sex[[1]][["estimate"]] - by_sex[[2]][["estimate"]]) / sqrt(by_sex[[1]][["se"]]^2 + by_sex[[2]][["se"]]^2)
+  c(p_men = by_sex[[1]][["p"]], p_women = by_sex[[2]][["p"]], p_difference = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+studies <- t(replicate(2000, effect_by_sex(30, 0.5)))
+cat(sprintf("same true effect in both sexes: significant in exactly one sex in %.0f%% of studies; the direct test of the difference is significant in %.1f%%\n",
+            100 * mean((studies[, "p_men"] < 0.05) != (studies[, "p_women"] < 0.05)), 100 * mean(studies[, "p_difference"] < 0.05)))
+
+#' **What you see.** With the same effect in both sexes, about half of all
+#' studies find it "significant" in one sex and not the other, purely because
+#' each subgroup has modest [power](../../../glossary.md#power). The direct test of the difference rejects
+#' at about the promised 5%. Always test the interaction (or the difference
+#' in effects) before claiming that an effect differs between groups.
+#'
+
 #' ## What to take away
 #'
 #' 1. ANOVA is a linear model with one 0/1 column per group; total SS =
@@ -580,5 +622,7 @@ course$show_plot("estimation_plot", function() {
 #'    within each level. In unbalanced designs the order of terms matters.
 #' 5. For all pairs use Tukey's intervals, and show comparisons with an
 #'    estimation plot rather than a table of p-values.
+#' 6. "Significant in one group, not in the other" is not evidence of a
+#'    difference; test the difference (the interaction) directly.
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).

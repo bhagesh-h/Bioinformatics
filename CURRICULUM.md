@@ -1209,6 +1209,36 @@ CRAN task views provide maintained maps of relevant R packages but explicitly do
 - Preserve enough metadata to rerun an analysis after package or annotation updates.
 - Test analytical assumptions and data alignment automatically.
 
+## Later additions: Topics 36-57
+
+These topics were added after the first syllabus. Each is developed in full
+in `stats.md` and in the module with the same number.
+
+| Topic | The decision it supports | What goes wrong without it |
+|---|---|---|
+| 36 Multiple testing beyond BH | Use covariates, groups or knockoffs to gain power under FDR control | Uniform BH wastes power or misses structure |
+| 37 Measurement error, regression to the mean | Correct attenuation; never read a pre/post fall as an effect | Diluted effects; illusory improvement |
+| 38 Meta-analysis | Pool studies with weights and model heterogeneity | Equal-weight votes; hidden small-study bias |
+| 39 Conformal prediction | Give prediction intervals with guaranteed coverage | Over-confident individual predictions |
+| 40 Simulation studies | Plan simulations with stated aims and Monte Carlo error | Benchmarks that cannot be wrong |
+| 41 Trajectories and pseudotime | Test along pseudotime without circularity | Genes "found" by the ordering they built |
+| 42 Deconvolution and integration | Estimate cell mix and integrate batches with checks | Biology removed with the batch |
+| 43 Fine-mapping, colocalisation, heritability | Separate causal variants from LD partners | Lead SNP taken as causal |
+| 44 Power for omics | Size experiments by donors, depth and dispersion | Underpowered omics studies |
+| 45 Time-varying causal inference | Handle confounders affected by earlier treatment | Biased longitudinal effects |
+| 46 Interpretation and pretrained models | Judge explanations and foundation models fairly | Over-trusting importance scores |
+| 47 Paired, ordered and many-group tests | Signed-rank, McNemar, Friedman, Dunn, trend tests | Unpaired tests on paired data; binned outcomes |
+| 48 Model choice and ordinal outcomes | AIC, BIC, cross-validation; proportional odds | Picking the best-fitting model; binning ordered grades |
+| 49 Curves, qPCR, derived quantities | 4PL dose-response, delta-delta Ct, error propagation | Well-level pseudoreplication; ignored efficiency |
+| 50 Time, rhythms, hidden states | Autocorrelation, cosinor, HMM segmentation | Too-small SEs for ordered data |
+| 51 Mixtures and information | EM for hidden groups; entropy, KL, mutual information | Hard gates; missed non-linear dependence |
+| 52 Trees, forests, embeddings, NMF | Validated ensembles; honest use of t-SNE/UMAP; NMF parts | Reading distances off UMAP plots |
+| 53 EWAS start to finish | Per-CpG models, inflation, replication, matched enrichment | Genomic control removing real signal; naive backgrounds |
+| 54 Aging clocks and mortality scores | One-SE rule, residual acceleration, Gompertz, time-dependent AUC | Acceleration that just re-measures age |
+| 55 Intervention studies | ANCOVA, reference SDs, effective tests, random effects, MCID | Single-arm "effects"; equal-weight pooling |
+| 56 Instruments, mediation, heritability | Wald ratio, F, outliers, Steiger; bootstrap mediation; kinship | Weak or pleiotropic instruments; Sobel misuse |
+| 57 Reading tool output | Map DESeq2, limma and PLINK columns to the models | Misread columns, signs and NAs |
+
 ## Cross-cutting decision map
 
 | If the outcome is... | First model family to understand | Typical bioinformatics example | Main complication |
@@ -1351,8 +1381,8 @@ it into something you can run.
 
 | File | What it gives you |
 |---|---|
-| `stats.md` | the **mathematics**: Part 0 (statistics from zero, no prerequisites) plus 35 topics matching the ones below, 305 numbered equations, a notation table, and appendices |
-| `statsPy/`, `statsR/` | the **code**: 46 modules per language (6 foundations, 25 core, 11 applied, 4 integrative exercises), each demonstrating a topic on simulated data with a known truth |
+| `stats.md` | the **mathematics**: Part 0 (statistics from zero, no prerequisites) plus the topics, each with numbered equations, a notation table, and appendices (counts in `docs/GUIDE.md`) |
+| `statsPy/`, `statsR/` | the **code**: the same modules in each language (foundations, core, applied, case studies), each demonstrating a topic on simulated data with a known truth |
 | `README.md` | **how to start**: one command opens the notebooks, with nothing installed locally but Docker |
 | `docs/GUIDE.md` | **how to run everything else**: scripts, tests, notebooks, environment |
 
@@ -1367,14 +1397,15 @@ signal, because a method that cannot return "nothing" on noise is not usable.
 ### Repository layout
 
 ```
-stats.md                  the mathematical companion (Part 0 + Topics 1-35)
+stats.md                  the mathematical companion (Part 0 + the topics)
 README.md                 one command to the notebooks (start.sh)
-docs/GUIDE.md             how to build, run, learn and test
-statsPy/  statsR/         foundations/ (F1-F6), core/ (00-24),
-                          bioinformatics/ (30-40), exercises/ (C1-C4),
+STUDY.md                  how to study: routine, plan, recurring ideas
+docs/GUIDE.md             how to build, run and test; reading order; counts
+statsPy/  statsR/         foundations/ (F1-F7), core/, bioinformatics/,
+                          case_studies/ (C1-C5), biostat/ (library),
                           notebooks/ (generated)
-env/  docker/             pinned manifests and the two images
-tools/                    test runners, solution checker, notebook builder
+env/  docker/             package lists and the images
+tools/                    test runners, notebook, library and site builders
 ```
 
 Scripts are the source of truth; `.ipynb` and `.Rmd` notebooks are generated

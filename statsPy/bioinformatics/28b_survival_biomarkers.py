@@ -18,6 +18,7 @@
 # ([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
 # **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../glossary.md#bias)), 08 (multiplicity)
 #
+# **Reading order:** step 59 of 70, about 45 minutes.
 # **Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.ipynb).
 #
 

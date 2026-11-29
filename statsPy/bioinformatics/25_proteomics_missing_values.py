@@ -18,6 +18,7 @@
 # ([Topic 25](../../../stats.md#topic-25-proteomics-and-metabolomics))
 # **Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../glossary.md#censoring)), 19 (batch), 33 (moderation)
 #
+# **Reading order:** step 56 of 70, about 60 minutes.
 # **Next:** [Applied 26 Microbiome](26_microbiome_compositional.ipynb).
 #
 

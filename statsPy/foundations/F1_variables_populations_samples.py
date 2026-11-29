@@ -18,6 +18,7 @@
 # ([0.2 Variables](../../../stats.md#02-variables-the-things-you-measure),
 # [0.3 Populations and samples](../../../stats.md#03-populations-and-samples))
 # **Assumes:** nothing. This is the first module; it also teaches the first
+# **Reading order:** step 1 of 70, about 135 minutes.
 # pieces of Python.
 #
 # **Next:** [F2 Probability basics](F2_probability_basics.ipynb).

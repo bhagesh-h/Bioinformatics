@@ -10,6 +10,7 @@
 #' ([Topic 44](../../../stats.md#topic-44-power-and-design-for-omics-experiments))
 #' **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 09 (power), 21 (pseudobulk), 40 (simulation)
 #'
+#' **Reading order:** step 67 of 70, about 30 minutes.
 #' **Next:** [Applied 45 Longitudinal causal inference](45_longitudinal_causal.nb.html).
 #'
 #' **The question.** Given a fixed budget, how many donors, how many cells per

@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 28, equations (28.1)-(28.13)
 # ([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
 # **Assumes:** `14`, `13`.
+# **Reading order:** step 34 of 70, about 45 minutes.
 #
 # **Next:** [Module 31 Prediction and validation](31_prediction_and_validation.ipynb).
 #

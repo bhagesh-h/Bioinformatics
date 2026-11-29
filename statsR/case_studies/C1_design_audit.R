@@ -10,6 +10,7 @@
 #' ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
 #' **Core modules used:** 01, 07, 09, 14, 19
 #'
+#' **Reading order:** step 19 of 70, about 30 minutes.
 #' **Next:** [C2 RNA-seq end to end](C2_rnaseq_end_to_end.nb.html).
 #'
 #' **Where this fits.** The four case studies apply the whole course to realistic

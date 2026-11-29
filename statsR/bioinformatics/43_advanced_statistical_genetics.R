@@ -10,7 +10,8 @@
 #' ([Topic 43](../../../stats.md#topic-43-fine-mapping-colocalisation-and-heritability))
 #' **Core modules used:** 24 ([GWAS](../../../glossary.md#gwas)), 33 ([Bayes factors](../../../glossary.md#bayes-factor)), 32 (instruments), 08 (selection)
 #'
-#' **Next:** [Applied 44 Power and design for omics](44_power_and_design_for_omics.nb.html).
+#' **Reading order:** step 65 of 70, about 45 minutes.
+#' **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.nb.html).
 #'
 
 #' ## Dataset card
@@ -334,4 +335,4 @@ show_plot("winners_curse", function() {
 #' 5. Discovery effect sizes are inflated; shrink them before planning
 #'    replication.
 #'
-#' **Next:** [Applied 44](44_power_and_design_for_omics.nb.html).
+#' **Next:** [Module 56](56_instruments_mediation_heritability.nb.html).

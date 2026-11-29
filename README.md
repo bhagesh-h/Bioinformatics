@@ -1,33 +1,33 @@
-# [Statistics for Bioinformatics](https://bhagesh-h.github.io/Bioinformatics/): a runnable curriculum <img src="docs/logo/bioinformatics_logo.png" alt="Bioinformatics logo logo" width="180" align="right"/>
+# [Statistics for Bioinformatics](https://bhagesh-h.github.io/Bioinformatics/) <img src="docs/logo/logo-photocopy.png" alt="" width="120" align="right"/>
 
-Learn statistics for biological data by running it. 57 notebooks, each in
-Python and in R, take you from "what is a variable?" to RNA-seq, single-cell,
-GWAS and survival analysis. Every notebook has already been run, so its
-results and figures are there to read, and each one ends with
-fill-in-the-blank problems with worked solutions.
+Learn statistics for biological data by running it, in Python or R. The
+course starts at "what is a variable?" and goes all the way to RNA-seq,
+single-cell, EWAS, aging clocks, GWAS and survival analysis. Every idea is
+built step by step in code, shown in a figure, and explained in plain words.
 
 You do not need to know Python, R or statistics to start.
 
 
-## Get started
+## Start in three steps
 
-**1. Install Docker Desktop** from
-<https://www.docker.com/products/docker-desktop/> and open it. It is the only
-thing you install; everything else runs inside it.
+1. **Install Docker Desktop** from <https://www.docker.com/products/docker-desktop/>
+   and open it. It is the only thing you install.
+2. **Download this course**: on GitHub press **Code**, then **Download ZIP**,
+   and unzip it.
+3. **Open a terminal in the course folder and run:**
 
-**2. Download this course.** On GitHub press **Code**, then **Download ZIP**,
-and unzip it.
+   ```bash
+   bash start.sh
+   ```
 
-**3. Open a terminal in the course folder and run:**
+Your browser opens on the first notebook. The first start takes about 10
+minutes while the software is set up; after that it takes seconds.
 
-```bash
-bash start.sh
-```
+For the R notebooks (in RStudio) run `bash start.sh r` instead; the first
+start takes longer. To stop, press **Ctrl+C**. Your work stays in the folder.
 
-Your browser opens on the first notebook. The first time takes about 10
-minutes while the software is set up; after that it starts in seconds.
-
-How to open a terminal in the folder:
+<details>
+<summary>How do I open a terminal in the course folder?</summary>
 
 | System | How |
 |---|---|
@@ -35,60 +35,41 @@ How to open a terminal in the folder:
 | Linux | Right-click the course folder and choose **Open in Terminal** |
 | Windows | Open the **Ubuntu** app (Docker Desktop uses it) and type `cd /mnt/c/Users/YOUR-NAME/Downloads/Bioinformatics-main` |
 
-**Prefer R?** Run `bash start.sh r` instead. It opens the R notebooks in
-RStudio, in your browser. The first time takes about half an hour.
-
-**To stop**, press **Ctrl+C** in the terminal. Your work is saved in the
-course folder; run the same command again to carry on.
+</details>
 
 
 ## Using a notebook
 
 - A notebook is a page of text and code. Click a code cell and press
-  **Shift+Enter** to run it; the result appears underneath.
-- You can read a notebook like a book first: every result is already there.
-- The problems at the end have blanks. Replace `___` (Python) or `.___` (R)
-  and run the cell. The worked solution is in the comment right below it,
-  followed by an explanation.
-- In RStudio, open a `.Rmd` file from the **Files** pane and press the green
-  triangle at the top right of each code chunk.
+  **Shift+Enter** to run it; the result appears below.
+- Every result is already there, so you can also read it like a book.
+- Each notebook names its place in the reading order and a rough time at
+  the top, and links to the next one at the bottom.
 
 
 ## Where to begin
 
 | If you are... | Start with |
 |---|---|
-| new to statistics | `foundations/F1` to `F6`, then `core/01` |
+| new to statistics | `foundations/F1`, then follow the "Next" links |
 | comfortable with standard errors and p-values | `core/01_study_design_and_estimands` |
-| here for one kind of data (RNA-seq, single-cell, GWAS, ...) | `core/01`, `08`, `13` and `19`, then your module in `bioinformatics/` |
+| here for one kind of data (RNA-seq, single-cell, methylation, GWAS, ...) | `core/01`, `08`, `13`, `19`, then your notebook in `bioinformatics/` |
 
-The Python notebooks are in `statsPy/notebooks/` and the R notebooks in
-`statsR/notebooks/`, each split into `foundations/`, `core/`,
-`bioinformatics/` and `exercises/`.
+Python notebooks are in `statsPy/notebooks/`, R notebooks in
+`statsR/notebooks/`. [`STUDY.md`](STUDY.md) suggests how to work through a
+notebook and a 12-week plan.
 
 
 ## Reading material
 
 - [`stats.md`](stats.md): the mathematics behind every notebook. Part 0
   assumes no mathematics at all.
-- [`glossary.md`](glossary.md): every term, with a formula, a worked example
-  and code in both languages.
+- [`glossary.md`](glossary.md): every term, in plain words, with an example.
 - [`cheatsheet.md`](cheatsheet.md): all definitions and equations on one page.
-- [`docs/index.html`](docs/index.html): a map of how the 57 modules connect.
-- `statsPy/html/` and `statsR/html/`: every notebook as a web page, readable
-  in any browser without installing anything (open `index.html`).
-
-
-## Everything else
-
-[`docs/GUIDE.md`](docs/GUIDE.md) has the details: what every file is, running
-modules as scripts, the tests, rebuilding the notebooks, using conda instead of
-Docker, using the course as a Claude skill, and troubleshooting.
+- [`docs/GUIDE.md`](docs/GUIDE.md): what every file is, the reading order,
+  running the tests, and troubleshooting.
 
 
 ## Licence
 
-GNU General Public License, version 3 or later (`GPL-3.0-or-later`); see
-[`LICENSE`](LICENSE). You may use, change and share this material, including
-for teaching and commercial work, as long as what you share carries the same
-licence.
+GPL-3.0-or-later; see [`LICENSE`](LICENSE).

@@ -18,6 +18,7 @@
 # ([Topic 30](../../../stats.md#topic-30-networks-and-multivariate-integration))
 # **Core modules used:** 10 (partial [correlation](../../../glossary.md#correlation)), 16-17 ([SVD](../../../glossary.md#eigenvalue-and-singular-value), [PCA](../../../glossary.md#principal-component-analysis)), 18 ([clustering](../../../glossary.md#clustering)), 19 (batch)
 #
+# **Reading order:** step 61 of 70, about 45 minutes.
 # **Next:** [Applied 41 Trajectories and pseudotime](41_trajectory_and_pseudotime.ipynb).
 #
 

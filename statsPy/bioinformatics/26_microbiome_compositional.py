@@ -18,6 +18,7 @@
 # ([Topic 26](../../../stats.md#topic-26-microbiome-and-compositional-data))
 # **Core modules used:** 02 (closure), 10 (spurious [correlation](../../../glossary.md#correlation)), 18 (distances), 07 ([permutation tests](../../../glossary.md#permutation-test))
 #
+# **Reading order:** step 57 of 70, about 45 minutes.
 # **Next:** [Applied 27 Spatial omics](27_spatial_omics.ipynb).
 #
 

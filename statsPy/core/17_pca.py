@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 17, equations (17.1)-(17.6)
 # ([Topic 17](../../../stats.md#topic-17-principal-component-analysis))
 # **Assumes:** `16`.
+# **Reading order:** step 30 of 70, about 45 minutes.
 #
 # **Next:** [Module 18 Distances and clustering](18_distances_and_clustering.ipynb).
 #

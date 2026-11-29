@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.5)-(0.16)
 #' ([0.4 Probability from scratch](../../../stats.md#04-probability-from-scratch))
 #' **Assumes:** `F1`.
+#' **Reading order:** step 2 of 70, about 135 minutes.
 #'
 #' **Next:** [F3 Distributions](F3_distributions.nb.html).
 #'

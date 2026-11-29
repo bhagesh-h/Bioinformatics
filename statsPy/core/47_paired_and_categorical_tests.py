@@ -17,6 +17,7 @@
 # **Curriculum link:** `stats.md` -> Topic 47, equations (47.1)-(47.7)
 # ([Topic 47](../../../stats.md#topic-47-paired-ordered-and-many-group-tests))
 # **Assumes:** `07`, `08`.
+# **Reading order:** step 16 of 70, about 90 minutes.
 #
 # **Next:** [Module 08 Multiple testing](08_multiple_testing.ipynb).
 
@@ -46,12 +47,12 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | Wilcoxon signed-rank test with its exact null distribution, eq. (47.1) | counting with an array, step by step |
-# | the sign test, and checking that replications agree in direction, eq. (47.2) | |
-# | McNemar's test for paired yes/no results, eq. (47.3) | |
-# | Friedman's test for several conditions on the same subjects, eq. (47.4) | ranking within each row: `np.apply_along_axis` |
+# | [Wilcoxon signed-rank test](../../../glossary.md#wilcoxon-signed-rank-test) with its exact null distribution, eq. (47.1) | counting with an array, step by step |
+# | the [sign test](../../../glossary.md#sign-test), and checking that replications agree in direction, eq. (47.2) | |
+# | [McNemar's test](../../../glossary.md#mcnemars-test) for paired yes/no results, eq. (47.3) | |
+# | [Friedman's test](../../../glossary.md#friedman-test) for several conditions on the same subjects, eq. (47.4) | ranking within each row: `np.apply_along_axis` |
 # | Dunn's follow-up comparisons after Kruskal-Wallis, eq. (47.5) | `itertools.combinations` |
-# | chi-squared for any table, eq. (47.6), and the trend test for ordered columns, eq. (47.7) | |
+# | chi-squared for any table, eq. (47.6), and the [trend test](../../../glossary.md#trend-test) for ordered columns, eq. (47.7) | |
 # | why cutting a measurement into bins costs [power](../../../glossary.md#power) | a small simulation |
 
 # %% [markdown]
@@ -370,7 +371,7 @@ print(f"Kruskal-Wallis on donor-centred values: p = {testing.kruskal_wallis(list
 # ## 5. Which groups differ? Dunn's test after Kruskal-Wallis
 #
 # Kruskal-Wallis says "at least one group differs". The usual next question,
-# which ones, is answered by **Dunn's test**. It compares the mean ranks of
+# which ones, is answered by **[Dunn's test](../../../glossary.md#dunns-test)**. It compares the mean ranks of
 # two groups, using the ranks from the joint ranking of all groups
 # (eq. (47.5)):
 #

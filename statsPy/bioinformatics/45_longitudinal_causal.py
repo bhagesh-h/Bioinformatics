@@ -18,6 +18,7 @@
 # ([Topic 45](../../../stats.md#topic-45-longitudinal-and-time-varying-causal-inference))
 # **Core modules used:** 14 (repeated measures), 28a (survival), 32 (IPTW), 28b ([immortal time](../../../glossary.md#selection-bias-and-immortal-time))
 #
+# **Reading order:** step 68 of 70, about 45 minutes.
 # **Next:** [Applied 46 Model interpretation](46_interpretation_and_foundation_models.ipynb).
 #
 # **The question.** Treatment is given in two rounds. A biomarker measured

@@ -14,9 +14,10 @@
 # %% [markdown]
 # # Module 03: Exploratory data analysis and QC
 #
-# **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.8)
+# **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.11)
 # ([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
 # **Assumes:** `02`, `F3`.
+# **Reading order:** step 11 of 70, about 135 minutes.
 #
 # **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.ipynb).
 
@@ -631,13 +632,118 @@ course.show(fig, "qc_battery")
 #
 
 # %% [markdown]
+# ## 7. Outlier and distribution tests in QC
+#
+# Methylation and expression papers often run formal tests during quality
+# control: a test for one outlying value, a test that two distributions
+# differ, and a screen for outlying samples. Each answers a narrow question,
+# and each can mislead when its assumptions fail.
+#
+# **Grubbs' test** asks whether the most extreme value of a sample is too
+# far from the rest for a [normal distribution](../../../glossary.md#normal-distribution) (eq. (3.9)):
+#
+# $$G = \frac{\max_i |x_i - \bar x|}{s}, \qquad G_{\text{crit}} = \frac{n - 1}{\sqrt n}\sqrt{\frac{t^2}{n - 2 + t^2}}, \quad t = t_{\alpha/(2n),\, n-2}$$
+#
+# where $\bar x$ and $s$ are the sample mean and SD, $n$ the sample size,
+# and $t_{\alpha/(2n), n-2}$ the upper $\alpha/(2n)$ point of a t
+# distribution with $n - 2$ [degrees of freedom](../../../glossary.md#degrees-of-freedom). If $G > G_{\text{crit}}$ the
+# value is called an outlier; papers often remove it and repeat. The catch:
+# the test assumes the data are normal. On skewed data (Section 1) it flags
+# perfectly real values.
+
+# %%
+def grubbs_test(values, alpha=0.05):
+    """Grubbs' statistic G, its critical value (eq. (3.9)) and the index of the extreme value."""
+    values = np.asarray(values, dtype=float)
+    n = len(values)
+    deviations = np.abs(values - values.mean())
+    t = stats.t.ppf(1 - alpha / (2 * n), n - 2)
+    critical = (n - 1) / np.sqrt(n) * np.sqrt(t ** 2 / (n - 2 + t ** 2))
+    return deviations.max() / values.std(ddof=1), critical, int(np.argmax(deviations))
+
+
+def flagged_by_repeated_grubbs(values, alpha=0.05):
+    """Number of values removed by applying Grubbs' test repeatedly."""
+    values = list(values)
+    removed = 0
+    while len(values) > 3:
+        g, critical, worst = grubbs_test(values, alpha)
+        if g <= critical:
+            break
+        values.pop(worst)
+        removed += 1
+    return removed
+
+
+normal_flags = [flagged_by_repeated_grubbs(rng.normal(0, 1, 50)) for _ in range(1000)]
+skewed_flags = [flagged_by_repeated_grubbs(rng.lognormal(0, 0.8, 50)) for _ in range(1000)]
+print(f"repeated Grubbs on 50 clean values: normal data -> at least one 'outlier' in {np.mean(np.array(normal_flags) > 0):.1%} "
+      f"of samples;  skewed data -> {np.mean(np.array(skewed_flags) > 0):.1%} (average {np.mean(skewed_flags):.1f} removed)")
+
+# %% [markdown]
+# **What you see.** On normal data Grubbs keeps its promise: it flags
+# something in about 5% of clean samples. On skewed data with no outliers at
+# all it flags values in most samples, about two from each. Check
+# the shape first, consider a transform (log), and report what removing
+# points does to the conclusions.
+#
+# The **Kolmogorov-Smirnov (KS) test** compares two whole distributions
+# through their ECDFs (Section 1) (eq. (3.10)):
+#
+# $$D = \sup_x \big|\hat F_1(x) - \hat F_2(x)\big|$$
+#
+# where $\hat F_1$ and $\hat F_2$ are the two ECDFs and $\sup$ is the largest
+# gap over all $x$. It reacts to any difference: centre, spread or shape.
+# We compare the failed library S4 with a good sample S0, first on raw log2
+# counts and then on log-CPM, which scales each sample to the same total:
+
+# %%
+raw = np.log2(qc_counts + 1)
+for label, values in [("raw log2 counts", raw), ("log-CPM", expression)]:
+    ks = stats.ks_2samp(values[:, 4], values[:, 0])
+    print(f"KS, S4 vs S0 on {label:>15}: D = {ks.statistic:.3f}, p = {ks.pvalue:.2g}")
+
+# %% [markdown]
+# **What you see.** On raw counts the failed library's distribution is
+# shifted far down (a tenth of the reads), and KS calls it very different. On
+# log-CPM the two distributions nearly coincide: [normalisation](../../../glossary.md#normalisation) removed the
+# library-size difference, which is what it is for. So a KS test on
+# normalised data is a check that normalisation worked; a large $D$ there
+# would point to a problem it cannot fix. With 1,000 genes read $D$, the
+# size of the gap, more than the [p-value](../../../glossary.md#p-value), and remember that genes are not
+# [independent observations](../../../glossary.md#independence-of-observations).
+# 
+# **A PCA screen for outlying samples.** Measure how far each sample lies
+# from the centre of the PCA plot, in robust units per component (eq. (3.11)):
+#
+# $$z_i = \sqrt{\sum_{k=1}^{K}\left(\frac{u_{ik} - \operatorname{median}_j(u_{jk})}{\operatorname{MAD}_k}\right)^2}$$
+#
+# where $u_{ik}$ is sample $i$'s score on component $k$, $K$ the number of
+# components used and $\text{MAD}_k$ the robust SD of component $k$ (eq.
+# (3.4)). Samples with large $z_i$ are inspected, not removed blindly.
+
+# %%
+robust = np.array([(scores[:, k] - np.median(scores[:, k])) / mad_sigma(scores[:, k]) for k in range(2)]).T
+distance = np.sqrt(np.sum(robust ** 2, axis=1))
+course.show_table(pd.DataFrame({"sample": sample_names, "robust PCA distance": distance}).sort_values(
+    "robust PCA distance", ascending=False).head(4), digits=2)
+
+# %% [markdown]
+# **What you see.** S4, the failed library, has by far the largest distance.
+# The next samples are much closer to the centre. A sample that is far away
+# because of biology (a different subtype) would also be flagged, which is
+# why the screen points to samples to look at, not samples to drop.
+#
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. With small $n$ the ECDF band is wide: shape tells you little.
 # 2. Show distributions, not bars: violins, rainclouds and ridgelines reveal
 #    shapes a mean hides; state the bandwidth of any density.
 # 3. Use the median and MAD for QC thresholds; the SD is dragged by the
-#    outliers.
+#    outliers. Grubbs-type tests assume normality and flag real values in
+#    skewed data; a robust PCA distance points to samples worth a look.
 # 4. The mean-variance plot identifies the likelihood.
 # 5. Do not pretest normality; choose methods from the measurement process.
 # 6. Always plot library sizes, correlations and PCA by every

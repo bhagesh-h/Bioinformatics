@@ -18,6 +18,7 @@
 # ([Topic 29](../../../stats.md#topic-29-functional-enrichment-and-pathway-statistics))
 # **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 07 ([permutation](../../../glossary.md#permutation-test)), 08 (multiplicity), 20 (differential expression)
 #
+# **Reading order:** step 60 of 70, about 45 minutes.
 # **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.ipynb).
 #
 

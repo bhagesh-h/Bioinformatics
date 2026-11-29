@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Topic 52, equations (52.1)-(52.5)
 #' ([Topic 52](../../../stats.md#topic-52-trees-forests-embeddings-and-nmf))
 #' **Assumes:** `17`, `18`, `31`.
+#' **Reading order:** step 36 of 70, about 75 minutes.
 #'
 #' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).
 #'
@@ -18,10 +19,10 @@
 #' the rules for judging them honestly ([cross-validation](../../../glossary.md#cross-validation), no [leakage](../../../glossary.md#data-leakage)). Two
 #' families of tools are used just as often in biology and were missing:
 #'
-#' - **trees and their ensembles** (random forests, gradient boosting), which
+#' - **trees and their ensembles** ([random forests](../../../glossary.md#random-forest), gradient boosting), which
 #'   find [interactions](../../../glossary.md#interaction) and thresholds without being told;
 #' - **embeddings** (t-SNE, UMAP), the pictures in every single-cell paper,
-#'   and **non-negative matrix factorisation** (NMF), which splits data into
+#'   and **[non-negative matrix factorisation](../../../glossary.md#non-negative-matrix-factorisation)** (NMF), which splits data into
 #'   additive parts such as mutational signatures.
 #'
 #' The same validation rules of Module 31 apply to all of them. The new

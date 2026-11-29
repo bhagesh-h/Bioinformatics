@@ -10,6 +10,7 @@
 #' ([Topic 23](../../../stats.md#topic-23-dna-methylation-and-epigenomics))
 #' **Core modules used:** 02 (M-values), 11 ([linear models](../../../glossary.md#linear-regression)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 32 ([confounder](../../../glossary.md#confounder) or [mediator](../../../glossary.md#mediator)), 33 (beta-binomial)
 #'
+#' **Reading order:** step 51 of 70, about 45 minutes.
 #' **Next:** [Applied 24 GWAS](24_gwas_association.nb.html).
 #'
 

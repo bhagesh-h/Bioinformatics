@@ -9,6 +9,7 @@
 #' **Curriculum link:** `stats.md` -> Part 0, §0.5, equations (0.17)-(0.26)
 #' ([0.5 Distributions](../../../stats.md#05-distributions))
 #' **Assumes:** `F1`, `F2`.
+#' **Reading order:** step 3 of 70, about 150 minutes.
 #'
 #' **Next:** [F4 Estimates and standard errors](F4_estimates_and_standard_errors.nb.html).
 #'

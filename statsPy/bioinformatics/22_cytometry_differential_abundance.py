@@ -18,6 +18,7 @@
 # ([Topic 22](../../../stats.md#topic-22-flow-mass-and-imaging-cytometry))
 # **Core modules used:** 01 (units), 02 (arcsinh), 13 (offsets), 18 (clustering), 19 (batch), 33 (moderation)
 #
+# **Reading order:** step 50 of 70, about 45 minutes.
 # **Next:** [Applied 23 Methylation](23_methylation_epigenomics.ipynb).
 #
 

@@ -96,3 +96,26 @@ concordance_correlation <- function(a, b) {
 shrink_correlation <- function(matrix, lam) {
   (1 - lam) * matrix + lam * diag(nrow(matrix))
 }
+
+
+# ---- built in 10_correlation_and_dependence, section 8. Comparing two correlations, and a robust correlation ----
+# z test for two correlations from independent groups (eq. (10.11)).
+compare_correlations <- function(r1, n1, r2, n2, spearman = FALSE) {
+  c_factor <- if (spearman) 1.06 else 1
+  z <- (atanh(r1) - atanh(r2)) / sqrt(c_factor / (n1 - 3) + c_factor / (n2 - 3))
+  c(z = z, p = 2 * stats::pnorm(abs(z), lower.tail = FALSE))
+}
+
+
+# ---- built in 10_correlation_and_dependence, section 8. Comparing two correlations, and a robust correlation ----
+# Biweight midcorrelation (eq. (10.12)).
+biweight_midcorrelation <- function(x, y) {
+  weighted <- function(values) {
+    centre <- stats::median(values)
+    u <- (values - centre) / (9 * stats::median(abs(values - centre)))
+    (values - centre) * (1 - u^2)^2 * (abs(u) < 1)
+  }
+  a <- weighted(x)
+  b <- weighted(y)
+  sum(a * b) / sqrt(sum(a^2) * sum(b^2))
+}

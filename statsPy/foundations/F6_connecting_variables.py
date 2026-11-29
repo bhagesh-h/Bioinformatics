@@ -17,8 +17,9 @@
 # **Curriculum link:** `stats.md` -> Part 0, §0.9, equations (0.41)-(0.43)
 # ([0.9 How statistics connects variables](../../../stats.md#09-how-statistics-connects-variables))
 # **Assumes:** `F1`-`F5`.
+# **Reading order:** step 6 of 70, about 105 minutes.
 #
-# **Next:** [Module 00 setup](../core/00_setup_and_environment.ipynb), then Topic 1.
+# **Next:** [Foundations 7: A little more maths, and one gene](F7_maths_and_one_gene.ipynb).
 
 # %% [markdown]
 # ## Where we are

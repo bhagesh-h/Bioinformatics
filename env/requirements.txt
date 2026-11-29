@@ -23,7 +23,7 @@ statsmodels>=0.14,<1      # OLS/GLM/GEE/MixedLM, multipletests, power, survival
 scikit-learn>=1.3,<2      # CV, pipelines, penalised regression, metrics, PCA
 lifelines>=0.27,<1        # Kaplan-Meier, log-rank, Cox PH with clean formula API
 umap-learn>=0.5,<1        # UMAP embeddings (Module 52)
-pydeseq2>=0.4,<1          # DESeq2 in Python, to read real tool output (Module 58)
+pydeseq2>=0.4,<1          # DESeq2 in Python, to read real tool output (Module 57)
 
 # --- Literate programming ---------------------------------------------------
 jupytext>=1.16,<2         # .py (percent format) <-> .ipynb round trip

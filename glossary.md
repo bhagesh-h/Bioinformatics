@@ -25,12 +25,15 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
 ## Index
 
 - **A** 
+    - [Age acceleration](#age-acceleration) 
+    - [AIC and BIC](#aic-and-bic) 
     - [Allele](#allele) 
     - [Alternative hypothesis](#null-and-alternative-hypothesis) 
     - [ANOVA](#anova) 
     - [Argument (code)](#function-and-argument-code) 
     - [Array (code)](#vector-and-array-code) 
-    - [AUC](#auc)
+    - [AUC](#auc) 
+    - [Autocorrelation](#autocorrelation)
 - **B** 
     - [Batch effect](#batch-effect) 
     - [Batch integration](#batch-integration) 
@@ -81,6 +84,7 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Data leakage](#data-leakage) 
     - [Deconvolution](#deconvolution) 
     - [Degrees of freedom](#degrees-of-freedom) 
+    - [Delta-delta Ct](#delta-delta-ct) 
     - [Design effect](#design-effect) 
     - [Design matrix](#design-matrix) 
     - [Deviance](#deviance) 
@@ -88,18 +92,22 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Dispersion](#dispersion) 
     - [Distance](#distance) 
     - [Distribution](#distribution) 
-    - [Donor](#donor)
+    - [Donor](#donor) 
+    - [Dunn's test](#dunns-test)
 - **E** 
     - [Effect size](#effect-size) 
+    - [Effective number of tests](#effective-number-of-tests) 
     - [Eigenvalue and singular value](#eigenvalue-and-singular-value) 
     - [Embedding](#embedding) 
     - [Empirical Bayes](#shrinkage-and-empirical-bayes) 
+    - [Entropy](#entropy) 
     - [Estimand](#estimand) 
     - [Estimate](#estimate) 
     - [Estimator](#estimator) 
     - [E-value (multiple testing)](#e-value-multiple-testing) 
     - [E-value (sensitivity analysis)](#e-value-sensitivity-analysis) 
     - [Event](#event) 
+    - [EWAS](#ewas) 
     - [Expected value](#expected-value) 
     - [Exponential distribution](#exponential-distribution)
 - **F** 
@@ -110,6 +118,8 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Fine-mapping and credible set](#fine-mapping-and-credible-set) 
     - [Fixed and random effects](#fixed-and-random-effects) 
     - [Fold change](#fold-change-and-log-fold-change) 
+    - [Four-parameter logistic curve](#four-parameter-logistic-curve) 
+    - [Friedman test](#friedman-test) 
     - [Function (code)](#function-and-argument-code)
 - **G** 
     - [Gamma distribution](#gamma-distribution) 
@@ -117,11 +127,13 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Gene set](#gene-set-and-enrichment) 
     - [Generalised linear model](#generalised-linear-model) 
     - [Genotype](#genotype) 
+    - [Gompertz model](#gompertz-model) 
     - [GWAS](#gwas)
 - **H** 
     - [Hazard](#hazard-and-hazard-ratio) 
     - [Heritability](#heritability) 
     - [Heteroscedasticity](#heteroscedasticity) 
+    - [Hidden Markov model](#hidden-markov-model) 
     - [Histogram](#histogram) 
     - [Hypergeometric distribution](#hypergeometric-distribution)
 - **I** 
@@ -135,7 +147,8 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
 - **K** 
     - [Kaplan-Meier curve](#kaplan-meier-curve) 
     - [k-means and silhouette](#k-means-and-silhouette) 
-    - [Knockoff filter](#knockoff-filter)
+    - [Knockoff filter](#knockoff-filter) 
+    - [Kullback-Leibler divergence](#kullback-leibler-divergence)
 - **L** 
     - [Lasso and ridge regression](#lasso-and-ridge-regression) 
     - [Law of large numbers](#law-of-large-numbers) 
@@ -154,20 +167,25 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
 - **M** 
     - [Mann-Whitney test](#mann-whitney-test) 
     - [Markov chain Monte Carlo (MCMC)](#markov-chain-monte-carlo-mcmc) 
+    - [McNemar's test](#mcnemars-test) 
     - [Mean squared error](#mean-squared-error) 
     - [Mean](#mean) 
     - [Median](#median) 
     - [Mediator](#mediator) 
     - [Meta-analysis](#meta-analysis) 
+    - [Minimal clinically important difference](#minimal-clinically-important-difference) 
     - [Minor allele frequency](#minor-allele-frequency) 
     - [Mixed model](#mixed-model) 
+    - [Mixture model and EM](#mixture-model-and-em) 
     - [Model](#model) 
     - [Monte Carlo simulation](#monte-carlo-simulation) 
     - [Moran's I](#morans-i) 
     - [Multinomial distribution](#multinomial-distribution) 
-    - [Multiple testing](#multiple-testing)
+    - [Multiple testing](#multiple-testing) 
+    - [Mutual information](#mutual-information)
 - **N** 
     - [Negative binomial distribution](#negative-binomial-distribution) 
+    - [Non-negative matrix factorisation](#non-negative-matrix-factorisation) 
     - [Normal distribution](#normal-distribution) 
     - [Normalisation](#normalisation) 
     - [Null hypothesis](#null-and-alternative-hypothesis)
@@ -199,6 +217,7 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Prior and posterior](#prior-and-posterior) 
     - [Probability](#probability) 
     - [Propensity score](#propensity-score) 
+    - [Proportional-odds model](#proportional-odds-model) 
     - [Proportion](#compositional-data) 
     - [Pseudobulk](#pseudobulk) 
     - [Pseudoreplication](#pseudoreplication) 
@@ -208,6 +227,7 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Quantile](#quantile) 
     - [q-value](#q-value)
 - **R** 
+    - [Random forest](#random-forest) 
     - [Random number generator (code)](#random-number-generator-and-seed-code) 
     - [Random variable](#random-variable) 
     - [Randomisation](#randomisation) 
@@ -225,12 +245,14 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Selection bias](#selection-bias-and-immortal-time) 
     - [Sensitivity and specificity](#sensitivity-and-specificity) 
     - [Shrinkage](#shrinkage-and-empirical-bayes) 
+    - [Sign test](#sign-test) 
     - [Significance level](#significance-level) 
     - [Simple random sample](#simple-random-sample) 
     - [Single-cell data](#single-cell-data) 
     - [Size factor](#size-factor) 
     - [Skewness](#skewness) 
     - [SNP](#snp) 
+    - [Sobel test](#sobel-test) 
     - [Spline](#spline) 
     - [Standard deviation](#standard-deviation) 
     - [Standard error](#standard-error) 
@@ -240,6 +262,7 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [t distribution](#t-distribution) 
     - [Test statistic](#test-statistic) 
     - [TPM and CPM](#tpm-and-cpm) 
+    - [Trend test](#trend-test) 
     - [t-test](#t-test) 
     - [Type I error](#type-i-error) 
     - [Type II error](#type-ii-error)
@@ -257,18 +280,12 @@ listed in the [Notation table in `stats.md`](stats.md#notation).
     - [Vectorised operation (code)](#vectorised-operation-code)
 - **W** 
     - [Wald and likelihood ratio tests](#wald-and-likelihood-ratio-tests) 
-    - [Weighted BH and independent filtering](#weighted-bh-and-independent-filtering)
+    - [Wald ratio](#wald-ratio) 
+    - [Weighted BH and independent filtering](#weighted-bh-and-independent-filtering) 
+    - [Wilcoxon signed-rank test](#wilcoxon-signed-rank-test)
 - **Z** 
     - [Zero-inflation](#zero-inflation) 
     - [z-score](#standard-normal-and-z-score)
-
----
-
-# 1. Data: what you measure, and on whom
-
-Statistics starts before any calculation, with two questions: *what did you
-measure* and *what did you measure it on*. Every later idea depends on getting
-these right.
 
 ### Variable
 
@@ -3784,6 +3801,301 @@ the cells top to bottom, because later cells use what earlier ones created.
 
 **In code.** Python notebooks are `.ipynb` files (Jupyter); R notebooks are
 `.Rmd` files (R Markdown), shown with their outputs in `.nb.html`.
+
+### Sign test
+
+**In words.** A test that uses only the direction of each change (up or
+down), not its size. If nothing is going on, ups and downs are equally
+likely.
+
+**Formula.** With $S$ rises among $n$ non-zero changes,
+
+$$S \sim \text{Binomial}\!\left(n, \tfrac12\right)$$
+
+under no effect; the p-value adds the binomial probabilities at least as
+extreme as $S$.
+
+**Example.** 40 of 50 replicated CpGs move in the same direction as in the
+discovery study: $p \approx 2 \times 10^{-5}$.
+
+**Where it appears.** `stats.md` Topic 47; modules `47`, `53`.
+
+### Wilcoxon signed-rank test
+
+**In words.** A test for paired measurements that ranks the sizes of the
+changes and adds up the ranks of the ones that went up. It uses more
+information than the sign test and does not assume normality.
+
+**Formula.** $W^{+} = \sum_{i: d_i > 0} \operatorname{rank}(|d_i|)$, with mean
+$n(n+1)/4$ and variance $n(n+1)(2n+1)/24$ under no change, where $d_i$ are
+the non-zero paired differences and $n$ their number.
+
+**Where it appears.** `stats.md` Topic 47; module `47`.
+
+### McNemar's test
+
+**In words.** A test for a yes/no result measured twice on the same
+people. Only the people whose result changed carry information.
+
+**Formula.** $X^2 = (b - c)^2 / (b + c)$, compared with $\chi^2_1$, where $b$
+and $c$ count the two kinds of change (yes to no, no to yes).
+
+**Where it appears.** `stats.md` Topic 47; module `47`.
+
+### Friedman test
+
+**In words.** The rank test for several conditions applied to the same
+subjects (donors, animals): rank the conditions within each subject, so
+differences between subjects drop out.
+
+**Formula.** $Q = \frac{12}{nk(k+1)}\sum_j R_j^2 - 3n(k+1)$, compared with
+$\chi^2_{k-1}$, where $n$ is the number of subjects, $k$ the number of
+conditions and $R_j$ the sum of condition $j$'s within-subject ranks.
+
+**Where it appears.** `stats.md` Topic 47; module `47`.
+
+### Dunn's test
+
+**In words.** Pairwise comparisons after a Kruskal-Wallis test, using the
+mean ranks of the groups from one joint ranking, followed by a
+multiple-testing adjustment.
+
+**Formula.** $z_{ij} = (\bar R_i - \bar R_j) / \sqrt{\tfrac{N(N+1)}{12}(1/n_i + 1/n_j)}$,
+where $\bar R_i$ and $n_i$ are the mean rank and size of group $i$ and $N$
+the total number of values.
+
+**Where it appears.** `stats.md` Topic 47; module `47`.
+
+### Trend test
+
+**In words.** A test that a proportion rises (or falls) steadily across
+ordered groups, such as 0, 1 or 2 copies of an allele. It spends one degree
+of freedom on that one pattern, so it has more power than a general test
+when the pattern is there.
+
+**Formula.** Cochran-Armitage:
+$Z = \sum_j t_j(r_j - n_j\bar p) / \sqrt{\bar p(1-\bar p)[\sum_j n_j t_j^2 - (\sum_j n_j t_j)^2/N]}$,
+where group $j$ has score $t_j$, $n_j$ members and $r_j$ cases, $N$ is the
+total and $\bar p$ the overall share of cases.
+
+**Where it appears.** `stats.md` Topic 47; modules `47`, `24`.
+
+### AIC and BIC
+
+**In words.** Scores for comparing models fitted to the same data: the fit
+(log-likelihood) plus a charge for each parameter. Lower is better. AIC aims
+at good predictions; BIC charges more and aims at the true model.
+
+**Formula.** $\text{AIC} = -2\hat\ell + 2k$, $\text{BIC} = -2\hat\ell + k\log n$,
+where $\hat\ell$ is the maximised log-likelihood, $k$ the number of
+parameters and $n$ the number of observations. In small samples use
+$\text{AIC}_c = \text{AIC} + 2k(k+1)/(n-k-1)$.
+
+**Where it appears.** `stats.md` Topic 48; modules `48`, `51`.
+
+### Proportional-odds model
+
+**In words.** A regression for an ordered outcome (grades, stages). One
+odds ratio describes the chance of being in a *higher* category, the same
+for every cut point.
+
+**Formula.** $\operatorname{logit} P(Y \le j \mid x) = \theta_j - x\beta$ for
+$j = 0, \dots, K-2$, where $\theta_j$ are ordered thresholds and $\beta$ the
+effect of $x$; $e^\beta$ is the odds ratio for a higher category per unit of
+$x$.
+
+**Where it appears.** `stats.md` Topic 48; module `48`.
+
+### Four-parameter logistic curve
+
+**In words.** The S-shaped dose-response (Hill) curve: flat at the top,
+a fall, flat at the bottom. Its key number is the $EC_{50}$, the dose that
+gives half the effect.
+
+**Formula.** $y = \text{bottom} + (\text{top} - \text{bottom}) / (1 + (x/EC_{50})^h)$,
+where $x$ is the dose and $h$ the Hill slope.
+
+**Where it appears.** `stats.md` Topic 49; module `49`.
+
+### Delta-delta Ct
+
+**In words.** The standard qPCR calculation: subtract a reference gene's
+cycle number from the target's in each sample ($\Delta C_t$), then compare
+groups ($\Delta\Delta C_t$). Lower $C_t$ means more template.
+
+**Formula.** fold change $= 2^{-\Delta\Delta C_t}$, which assumes perfect
+doubling; with efficiency $E$ (from a standard curve, $E = 10^{-1/\text{slope}} - 1$)
+each cycle is worth a factor $1 + E$.
+
+**Where it appears.** `stats.md` Topic 49; module `49`.
+
+### Autocorrelation
+
+**In words.** The correlation of a series with itself a few steps later.
+Measurements taken in order (in time, along a chromosome) are often alike
+when close together, so they carry less information than their number
+suggests.
+
+**Formula.** $r_k = \sum_t (y_t - \bar y)(y_{t+k} - \bar y) / \sum_t (y_t - \bar y)^2$;
+for an AR(1) series the effective sample size of the mean is
+$n(1-\rho)/(1+\rho)$, where $\rho$ is the lag-1 correlation.
+
+**Where it appears.** `stats.md` Topic 50; modules `50`, `C5`.
+
+### Hidden Markov model
+
+**In words.** A model in which an unseen state (such as copy-number loss,
+normal, gain) moves along a sequence as a Markov chain, and each observation
+is a noisy reading of the current state. It segments noisy ordered data.
+
+**Formula.** The Viterbi recursion $V_t(j) = \log f(y_t \mid j) + \max_i[V_{t-1}(i) + \log P_{ij}]$
+finds the most likely state path, where $P_{ij}$ is the probability of moving
+from state $i$ to $j$ and $f$ the distribution of an observation in a state.
+
+**Where it appears.** `stats.md` Topic 50; module `50`.
+
+### Mixture model and EM
+
+**In words.** A mixture model explains a distribution with several humps as
+hidden groups. The EM algorithm fits it by alternating two steps: work out
+each point's chance of belonging to each group, then update each group's
+mean and spread with those chances as weights.
+
+**Formula.** $f(y) = \sum_k \pi_k\,\phi(y; \mu_k, \sigma_k^2)$, where $\pi_k$
+are the group shares and $\phi$ the normal density.
+
+**Where it appears.** `stats.md` Topic 51; modules `51`, `50`.
+
+### Entropy
+
+**In words.** How unpredictable a variable is. A certain outcome has
+entropy 0; a fair coin has 1 bit.
+
+**Formula.** $H = -\sum_x p(x)\log_2 p(x)$, where $p(x)$ is the probability of
+outcome $x$.
+
+**Where it appears.** `stats.md` Topic 51; module `51`.
+
+### Kullback-Leibler divergence
+
+**In words.** How different one distribution is from another: the average
+log-likelihood ratio when data come from the first. It is zero only when
+they are the same, and it is not symmetric.
+
+**Formula.** $D_{\text{KL}}(p \,\|\, q) = \sum_x p(x)\log[p(x)/q(x)]$.
+
+**Where it appears.** `stats.md` Topic 51; modules `51`, `33`.
+
+### Mutual information
+
+**In words.** How much knowing one variable tells you about another. Unlike
+correlation, it detects any kind of dependence, including curved ones.
+
+**Formula.** $I(X;Y) = \sum_{x,y} p(x,y)\log_2 \frac{p(x,y)}{p(x)p(y)}$; it is 0
+only if $X$ and $Y$ are independent.
+
+**Where it appears.** `stats.md` Topic 51; modules `51`, `30`.
+
+### Random forest
+
+**In words.** Many deep decision trees, each grown on a bootstrap sample
+and allowed only a random subset of features, whose votes are averaged.
+Averaging decorrelated trees reduces variance.
+
+**Formula.** For $B$ trees with variance $\sigma^2$ and pairwise correlation
+$\rho$, the average has variance $\rho\sigma^2 + (1-\rho)\sigma^2/B$.
+
+**Where it appears.** `stats.md` Topic 52; module `52`.
+
+### Non-negative matrix factorisation
+
+**In words.** Writing a non-negative table (samples by features) as a sum of
+a few non-negative parts, such as mutational signatures or cell-type
+profiles. Unlike PCA, the parts only add, so they are easy to read.
+
+**Formula.** $\mathbf V \approx \mathbf W\mathbf H$ with all entries of
+$\mathbf W$ and $\mathbf H$ non-negative, fitted by minimising
+$\|\mathbf V - \mathbf W\mathbf H\|^2$.
+
+**Where it appears.** `stats.md` Topic 52; modules `52`, `42`.
+
+### EWAS
+
+**In words.** An epigenome-wide association study: one regression per CpG
+site of methylation on an exposure, adjusted for age, sex, batch and cell
+mix, followed by multiple-testing control, replication and enrichment.
+
+**Formula.** $M_{ij} = \beta_{0j} + \beta_{1j}x_i + \boldsymbol\gamma_j^\top\mathbf c_i + \varepsilon_{ij}$
+for CpG $j$ and person $i$, with exposure $x_i$ and covariates $\mathbf c_i$.
+
+**Where it appears.** `stats.md` Topic 53; module `53`.
+
+### Age acceleration
+
+**In words.** How much older (or younger) a person's aging clock says they
+are than their real age. Because clock predictions shrink toward the mean,
+it should be measured as the residual of predicted age on real age.
+
+**Formula.** $\text{AA} = \hat a - (\hat\alpha + \hat\beta a)$, where $\hat a$
+is the clock's prediction, $a$ chronological age and $\hat\alpha + \hat\beta a$
+the fitted line of $\hat a$ on $a$.
+
+**Where it appears.** `stats.md` Topic 54; module `54`.
+
+### Gompertz model
+
+**In words.** A survival model in which the hazard of death grows
+exponentially with time or age, the usual shape of adult mortality. Mortality
+clocks use it to turn risk into years.
+
+**Formula.** $h(t \mid \mathbf x) = e^{\mathbf x^\top\boldsymbol\beta}e^{\gamma t}$,
+so $P(T \le t) = 1 - \exp[-e^{\mathbf x^\top\boldsymbol\beta}(e^{\gamma t} - 1)/\gamma]$,
+where $\gamma$ is the growth rate of the hazard.
+
+**Where it appears.** `stats.md` Topic 54; module `54`.
+
+### Effective number of tests
+
+**In words.** How many independent tests a set of correlated tests is
+worth. Testing each at $\alpha$ divided by this number is less strict than
+Bonferroni and more honest than no correction.
+
+**Formula.** Li and Ji: $M_e = \sum_k [\mathbb 1(\lambda_k \ge 1) + (\lambda_k - \lfloor\lambda_k\rfloor)]$,
+where $\lambda_k$ are the eigenvalues of the tests' correlation matrix.
+
+**Where it appears.** `stats.md` Topic 55; module `55`.
+
+### Wald ratio
+
+**In words.** The simplest Mendelian randomisation estimate from one
+genetic variant: the variant's effect on the outcome divided by its effect
+on the exposure.
+
+**Formula.** $\hat\theta = \hat\beta_{GY}/\hat\beta_{GX}$, with instrument
+strength checked by $F = \hat\beta_{GX}^2/\text{SE}_{GX}^2$ (want $F > 10$).
+
+**Where it appears.** `stats.md` Topic 56; modules `56`, `43`.
+
+### Sobel test
+
+**In words.** A test of an indirect (mediated) effect $ab$ that assumes the
+product is normally distributed. The bootstrap is usually better, because
+the product is skewed.
+
+**Formula.** $z = \hat a\hat b / \sqrt{\hat b^2\text{SE}_a^2 + \hat a^2\text{SE}_b^2}$.
+
+**Where it appears.** `stats.md` Topic 56; modules `56`, `32`.
+
+### Minimal clinically important difference
+
+**In words.** The smallest change that would matter to a patient. An effect
+is meaningful only if its confidence interval lies beyond it; a tiny but
+"significant" change may not matter at all.
+
+**Formula.** Benefit is shown when the upper limit of the CI for the effect
+is below $-\delta$ (negative = benefit), where $\delta$ is the MCID.
+
+**Where it appears.** `stats.md` Topic 55; module `55`.
 
 ### Comment (code)
 

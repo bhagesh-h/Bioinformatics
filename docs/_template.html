@@ -16,7 +16,7 @@
   --paper:#fcfcf9; --ink:#141414; --ink2:#3c3c3a; --grey:#7c7c78; --rule:#1d1d1b;
   --hair:rgba(20,20,20,.28);
   /* tracks are told apart by pattern, not colour (see .dot and the SVG defs) */
-  --foundations:#141414; --core:#141414; --bioinformatics:#141414; --exercises:#141414;
+  --foundations:#141414; --core:#141414; --bioinformatics:#141414; --case_studies:#141414;
   color-scheme:light;
 }
 
@@ -76,7 +76,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .t-foundations{background:var(--ink)}
 .t-core{background:#8a8a86}
 .t-bioinformatics{background:repeating-linear-gradient(45deg,var(--ink) 0 1.6px,transparent 1.6px 4.2px)}
-.t-exercises{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
+.t-case_studies{background:radial-gradient(circle,var(--ink) 1.1px,transparent 1.5px) 0 0/4.4px 4.4px}
 .spacer{flex:1}
 .group{display:inline-flex; align-items:center; gap:8px; font-size:14px}
 .seg{display:inline-flex; border:1.3px solid var(--ink)}
@@ -222,7 +222,7 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
   <button class="key" data-track="foundations" aria-pressed="true"><span class="dot t-foundations"></span>Foundations</button>
   <button class="key" data-track="core" aria-pressed="true"><span class="dot t-core"></span>Core</button>
   <button class="key" data-track="bioinformatics" aria-pressed="true"><span class="dot t-bioinformatics"></span>Applied</button>
-  <button class="key" data-track="exercises" aria-pressed="true"><span class="dot t-exercises"></span>Exercises</button>
+  <button class="key" data-track="case_studies" aria-pressed="true"><span class="dot t-case_studies"></span>Case studies</button>
   <span class="spacer"></span>
   <span class="group">Group by
     <span class="seg" role="group" aria-label="Group topics by">
@@ -254,8 +254,8 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 </div>
 <script>
 const DATA = __DATA__;
-const TRACKS = ["foundations","core","bioinformatics","exercises"];
-const LABEL  = {foundations:"Foundations", core:"Core", bioinformatics:"Applied", exercises:"Exercises"};
+const TRACKS = ["foundations","core","bioinformatics","case_studies"];
+const LABEL  = {foundations:"Foundations", core:"Core", bioinformatics:"Applied", case_studies:"Case studies"};
 const STAGES = DATA.stages;
 
 const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
@@ -314,7 +314,7 @@ const tilePos = {};
     <pattern id="mp-foundations" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#141414"/></pattern>
     <pattern id="mp-core" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#8a8a86"/></pattern>
     <pattern id="mp-bioinformatics" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.3" height="3" fill="#141414"/></pattern>
-    <pattern id="mp-exercises" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#141414"/></pattern>
+    <pattern id="mp-case_studies" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#141414"/></pattern>
   </defs><g id="medges"></g>`;
   STAGES.forEach((s, r) => {
     const y = r * (TH + GY);

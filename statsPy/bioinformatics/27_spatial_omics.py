@@ -18,6 +18,7 @@
 # ([Topic 27](../../../stats.md#topic-27-spatial-transcriptomics-and-spatial-omics))
 # **Core modules used:** 01 (replication), 07 ([permutation](../../../glossary.md#permutation-test)), 13 (offsets), 14 ([mixed models](../../../glossary.md#mixed-model))
 #
+# **Reading order:** step 58 of 70, about 45 minutes.
 # **Next:** [Applied 28b Survival biomarkers](28b_survival_biomarkers.ipynb).
 #
 
@@ -28,7 +29,7 @@
 # |---|---|
 # | **Real analogue** | 10x Visium: thousands of spots per section, one section per patient |
 # | **Assay** | spot x gene [UMI](../../../glossary.md#umi) counts plus (x, y) coordinates |
-# | **Key threats** | spatial autocorrelation, varying spot depth, **spots are not patients** |
+# | **Key threats** | spatial [autocorrelation](../../../glossary.md#autocorrelation), varying spot depth, **spots are not patients** |
 # | **Here** | 6 patients (3 per condition), a 30 x 30 spot grid each, a tumour domain |
 #
 # **The central trap.** A section has 900 spots but is one observation of one
