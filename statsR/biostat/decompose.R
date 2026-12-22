@@ -8,6 +8,64 @@
 # Load it with  decompose <- course$library("decompose")  and call  decompose$fun(...).
 
 
+# ---- built in 16_matrix_algebra, section 6. The SVD: a table as a sum of simple patterns ----
+# The best approximation of X by k layers (eq. (16.8)). Returns a list:
+# approximation, and d (all singular values of X).
+low_rank <- function(X, k) {
+  parts <- svd(X)
+  keep <- seq_len(k)
+  list(approximation = parts$u[, keep, drop = FALSE] %*% diag(parts$d[keep], k) %*% t(parts$v[, keep, drop = FALSE]),
+       d = parts$d)
+}
+
+
+# ---- built in 17_pca, section 2. Three hundred genes ----
+# Principal component analysis of a samples x genes table (eqs. (17.2)-(17.4)).
+#   scale  TRUE divides every gene by its SD first (correlation PCA)
+# Returns a list: scores (samples x components), loadings (genes x components),
+# variances and share (proportion of variance explained).
+pca <- function(X, scale = FALSE) {
+  Z <- base::scale(as.matrix(X), center = TRUE, scale = scale)
+  parts <- svd(Z)
+  variances <- parts$d^2 / (nrow(X) - 1)
+  list(scores = parts$u %*% diag(parts$d), loadings = parts$v, variances = variances, share = variances / sum(variances))
+}
+
+
+# ---- built in 17_pca, section 4. How many components are more than noise? ----
+# How many components of the scaled table beat shuffled data? Returns a list:
+# observed variances, the threshold for each component, and n_keep, the number
+# of leading components above their threshold.
+parallel_analysis <- function(X, n_shuffles = 50, level = 0.95) {
+  observed <- pca(X, scale = TRUE)$variances
+  shuffled <- replicate(n_shuffles, pca(apply(X, 2, sample), scale = TRUE)$variances)
+  threshold <- apply(shuffled, 1, stats::quantile, probs = level)
+  list(observed = observed, threshold = threshold,
+       n_keep = sum(cumprod(observed > threshold)))                 # stop at the first failure
+}
+
+
+# ---- built in 19_batch_effects, section 5. For pictures: correct the table ----
+# A corrected samples x genes table (eq. (19.2), without ComBat's shrinkage).
+#   batch  the batch of every sample
+#   keep   columns to protect, such as the treatment. NULL protects nothing.
+remove_batch <- function(Y, batch, keep = NULL) {
+  batches <- unique(batch)
+  wanted <- cbind(rep(1, nrow(Y)), keep)
+  shifts <- sapply(batches[-1], function(b) as.numeric(batch == b))
+  shifts <- base::scale(shifts, center = TRUE, scale = FALSE)       # centred, so that the overall mean stays in `wanted`
+  X <- cbind(wanted, shifts)
+  coefs <- solve(t(X) %*% X, t(X) %*% Y)
+  residuals <- Y - X %*% coefs
+  overall <- apply(residuals, 2, stats::sd)
+  for (b in batches) {
+    own <- apply(residuals[batch == b, , drop = FALSE], 2, stats::sd)
+    residuals[batch == b, ] <- t(t(residuals[batch == b, , drop = FALSE]) * overall / own)
+  }
+  wanted %*% coefs[seq_len(ncol(wanted)), , drop = FALSE] + residuals
+}
+
+
 # ---- built in 52_trees_embeddings_and_nmf, section 5. NMF: splitting data into additive parts ----
 # Non-negative matrix factorisation V ~ W H by multiplicative updates (eq. (52.4)).
 nmf <- function(V, rank, n_steps = 2000) {

@@ -378,6 +378,24 @@ def cluster_sandwich(X, residuals, cluster):
     return np.sqrt(np.diag(bread @ (cluster_scores.T @ cluster_scores) @ bread))
 
 
+# ---- built in 19_batch_effects, section 4. For testing: put the batch into the model ----
+def fit_every_gene(Y, X, column=1):
+    """The same linear model for every gene, all at once.
+
+    Y       samples x genes
+    X       design matrix, one row per sample
+    column  the coefficient to test
+    Returns a table with one row per gene: estimate, se, t, p.
+    """
+    xtx_inverse = np.linalg.inv(X.T @ X)
+    coefs = xtx_inverse @ X.T @ Y                                   # one column of coefficients per gene
+    df = len(X) - X.shape[1]
+    sigma2 = np.sum((Y - X @ coefs) ** 2, axis=0) / df
+    se = np.sqrt(sigma2 * xtx_inverse[column, column])
+    t = coefs[column] / se
+    return pd.DataFrame({"estimate": coefs[column], "se": se, "t": t, "p": 2 * stats.t.sf(np.abs(t), df)})
+
+
 # ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
 def gaussian_loglik(rss, n):
     """Maximised log-likelihood of a linear model with normal errors."""

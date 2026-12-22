@@ -66,7 +66,9 @@ Choose:
 
 *Broken stick / parallel analysis (Horn's):* keep $\lambda_j$ exceeding the
 $95$th percentile of eigenvalues from permuted data (each feature permuted
-independently to destroy [correlation](../terms/correlation.md) while preserving marginals).
+independently to destroy [correlation](../terms/correlation.md) while preserving marginals).[^buja]
+Patterson et al. (2006) built a formal test of the same question for genetic
+data.[^patterson]
 
 *Random-matrix threshold (Marchenko-Pastur):* for pure noise with $p/n \to \gamma$,
 eigenvalues of the sample correlation matrix are bounded above by
@@ -92,8 +94,8 @@ $\lambda_j \approx \lambda_{j+1}$, the individual eigenvectors are unstable
 
 **PCA is not batch correction and not a test.** Two specific errors:
 
-1. *Overinterpreting separation.* Random data in high dimensions always separate
-   in the top PCs of a small sample. Permute the group labels and recompute the
+1. *Overinterpreting separation.* With few samples and many features, groups can
+   seem to separate in the top PCs by chance. Permute the group labels and recompute the
    between-group separation in PC space to get a null distribution.
 2. *Circularity / double dipping.* Selecting features by a PC and then testing
    those features against the same PC or the same grouping guarantees
@@ -168,6 +170,8 @@ Learn PCA as unsupervised variance decomposition, not a classifier or formal bat
 [^pca2]: Ma S, Dai Y (2011). Principal component analysis based methods in bioinformatics studies. *Briefings in Bioinformatics* 12(6):714-722.
 [^16]: [Principal component analysis based methods in bioinformatics studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC3220871/) - ...bioinformatics data, a unique challenge arises from the high dimensionality of measurements. With...
 [^17]: [Principal component analysis | Nature Methods](https://www.nature.com/articles/nmeth.4346) - PCA helps you interpret your data, but it will not always find the important patterns.
+[^buja]: Buja A, Eyuboglu N (1992). Remarks on parallel analysis. *Multivariate Behavioral Research* 27(4):509-540. [doi](https://doi.org/10.1207/s15327906mbr2704_2)
+[^patterson]: Patterson N, Price AL, Reich D (2006). Population structure and eigenanalysis. *PLoS Genetics* 2(12):e190. [doi](https://doi.org/10.1371/journal.pgen.0020190)
 
 <!-- BEGIN crossref:nav -->
 ---

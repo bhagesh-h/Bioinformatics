@@ -70,17 +70,25 @@ of $\beta_{1g}$, which (19.2) does not. **Rule: correct the matrix for
 visualisation and distance-based methods; adjust in the model for inference.**
 
 **Latent unwanted variation.** When batch is unrecorded, estimate surrogate
-variables. SVA decomposes the [residuals](../terms/residual.md) after removing the biological model,
+variables. The first step decomposes the [residuals](../terms/residual.md) after removing the biological model,
 
 $$\mathbf{R} = \mathbf{Y} - \hat{\mathbf{Y}}_{\text{bio}} = \mathbf{U}\mathbf{D}\mathbf{V}^\top, \tag{19.5}$$
 
 where $\mathbf{Y}$ is the expression matrix, $\hat{\mathbf{Y}}_{\text{bio}}$ its
 fit from the biological design alone, $\mathbf{R}$ the residuals, and
 $\mathbf{U}\mathbf{D}\mathbf{V}^\top$ their [SVD](../terms/eigenvalue-and-singular-value.md) (16.6); the leading singular
-vectors that describe patterns across samples are the surrogate variables.
+vectors describe patterns across samples.
 
-SVA takes the top singular vectors as surrogate variables, and adds them as covariates in
-(19.4). RUV instead uses **negative control features**: genes assumed unaffected
+**These patterns alone are not enough.** Residuals stand at a right angle to the
+condition, so they cannot contain the part of the batch that goes together with
+the condition. In an uneven design, adding them to (19.4) leaves the false
+effects in place and makes them look more certain (Module 19 shows this in a
+simulation). SVA therefore uses the residuals only to find the genes that carry
+each pattern. It then builds the surrogate variables from the *original* values
+of those genes, so that they may be correlated with the condition.[^sva] These
+go into (19.4) as covariates.
+
+RUV[^ruv] instead uses **negative control features**: genes assumed unaffected
 by the biology ([spike-ins](../terms/spike-in-normalisation.md), housekeeping genes):
 
 $$\mathbf{Y}_{\text{ctl}} = \mathbf{W}\boldsymbol\alpha_{\text{ctl}} + \mathbf{E}
@@ -163,6 +171,8 @@ Learn to prevent, diagnose, model, and-in carefully justified settings-correct t
 [^18]: [Assessing and mitigating batch effects in large-scale omics studies - Genome Biology](https://genomebiology.biomedcentral.com/articles/10.1186/s13059-024-03401-9) - Batch effects in omics data are notoriously common technical variations unrelated to study objective...
 [^nygaard]: Nygaard V, Rodland EA, Hovig E (2016). Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. *Biostatistics* 17(1):29-39. [doi](https://doi.org/10.1093/biostatistics/kxv027)
 [^johnson]: Johnson WE, Li C, Rabinovic A (2007). Adjusting batch effects in microarray expression data using empirical Bayes methods. *Biostatistics* 8(1):118-127. [doi](https://doi.org/10.1093/biostatistics/kxj037)
+[^sva]: Leek JT, Storey JD (2007). Capturing heterogeneity in gene expression studies by surrogate variable analysis. *PLoS Genetics* 3(9):1724-1735. [doi](https://doi.org/10.1371/journal.pgen.0030161)
+[^ruv]: Gagnon-Bartsch JA, Speed TP (2012). Using control genes to correct for unwanted variation in microarray data. *Biostatistics* 13(3):539-552. [doi](https://doi.org/10.1093/biostatistics/kxr034)
 
 <!-- BEGIN crossref:nav -->
 ---

@@ -10,6 +10,69 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 
+# ---- built in 16_matrix_algebra, section 6. The SVD: a table as a sum of simple patterns ----
+def low_rank(X, k):
+    """The best approximation of X by k layers (eq. (16.8)).
+
+    Returns the approximation and all singular values of X.
+    """
+    U, d, Vt = np.linalg.svd(X, full_matrices=False)
+    return U[:, :k] @ np.diag(d[:k]) @ Vt[:k], d
+
+
+# ---- built in 17_pca, section 2. Three hundred genes ----
+def pca(X, scale=False):
+    """Principal component analysis of a samples x genes table (eqs. (17.2)-(17.4)).
+
+    scale  True divides every gene by its SD first (correlation PCA)
+    Returns a dictionary: scores (samples x components), loadings
+    (genes x components), variances and share (proportion of variance explained).
+    """
+    X = np.asarray(X, dtype=float)
+    Z = X - X.mean(axis=0)
+    if scale:
+        Z = Z / Z.std(axis=0, ddof=1)
+    U, d, Vt = np.linalg.svd(Z, full_matrices=False)
+    variances = d ** 2 / (len(X) - 1)
+    return {"scores": U * d, "loadings": Vt.T, "variances": variances, "share": variances / variances.sum()}
+
+
+# ---- built in 17_pca, section 4. How many components are more than noise? ----
+def parallel_analysis(X, rng, n_shuffles=50, level=0.95):
+    """How many components of the scaled table beat shuffled data?
+
+    Returns the observed variances, the threshold for each component and the
+    number of leading components above their threshold.
+    """
+    observed = pca(X, scale=True)["variances"]
+    shuffled = [pca(rng.permuted(X, axis=0), scale=True)["variances"] for _ in range(n_shuffles)]
+    threshold = np.quantile(shuffled, level, axis=0)
+    above = observed > threshold
+    n_keep = len(above) if above.all() else int(np.argmin(above))       # position of the first failure
+    return observed, threshold, n_keep
+
+
+# ---- built in 19_batch_effects, section 5. For pictures: correct the table ----
+def remove_batch(Y, batch, keep=None):
+    """A corrected samples x genes table (eq. (19.2), without ComBat's shrinkage).
+
+    batch  the batch of every sample
+    keep   columns to protect, such as the treatment. None protects nothing.
+    """
+    batch = np.asarray(batch)
+    batches = np.unique(batch)
+    wanted = np.ones((len(Y), 1)) if keep is None else np.column_stack([np.ones(len(Y)), keep])
+    X = np.column_stack([wanted] + [batch == b for b in batches[1:]]).astype(float)
+    # the batch columns are centred, so that the overall mean stays in `wanted`
+    X[:, wanted.shape[1]:] -= X[:, wanted.shape[1]:].mean(axis=0)
+    coefs = np.linalg.lstsq(X, Y, rcond=None)[0]
+    residuals = Y - X @ coefs
+    overall = residuals.std(axis=0, ddof=1)
+    for b in batches:
+        residuals[batch == b] *= overall / residuals[batch == b].std(axis=0, ddof=1)
+    return wanted @ coefs[:wanted.shape[1]] + residuals
+
+
 # ---- built in 52_trees_embeddings_and_nmf, section 5. NMF: splitting data into additive parts ----
 def nmf(V, rank, rng, n_steps=2000):
     """Non-negative matrix factorisation V ~ W H by multiplicative updates (eq. (52.4))."""

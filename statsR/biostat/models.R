@@ -356,6 +356,23 @@ cluster_sandwich <- function(X, residuals, cluster) {
 }
 
 
+# ---- built in 19_batch_effects, section 4. For testing: put the batch into the model ----
+# The same linear model for every gene, all at once.
+#   Y       samples x genes
+#   X       design matrix, one row per sample
+#   column  the coefficient to test
+# Returns a data frame with one row per gene: estimate, se, t, p.
+fit_every_gene <- function(Y, X, column = 2) {
+  xtx_inverse <- solve(t(X) %*% X)
+  coefs <- xtx_inverse %*% t(X) %*% Y                               # one column of coefficients per gene
+  df <- nrow(X) - ncol(X)
+  sigma2 <- colSums((Y - X %*% coefs)^2) / df
+  se <- sqrt(sigma2 * xtx_inverse[column, column])
+  t_value <- coefs[column, ] / se
+  data.frame(estimate = coefs[column, ], se = se, t = t_value, p = 2 * stats::pt(abs(t_value), df, lower.tail = FALSE))
+}
+
+
 # ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
 # Maximised log-likelihood of a linear model with normal errors.
 gaussian_loglik <- function(rss, n) -n / 2 * (log(2 * pi * rss / n) + 1)

@@ -84,7 +84,7 @@ $$\mathbf{X}^\top\mathbf{X} = \mathbf{V}\mathbf{D}^2\mathbf{V}^\top, \qquad
 so SVD gives both eigendecompositions at once, and does so without ever forming
 $\mathbf{X}^\top\mathbf{X}$ - which is why it is numerically superior.
 
-**Eckart-Young theorem.** The best rank-$k$ approximation in Frobenius (and
+**Eckart-Young theorem.**[^eckart] The best rank-$k$ approximation in Frobenius (and
 spectral) norm is the truncated SVD:
 
 $$\mathbf{X}_k = \sum_{j=1}^{k} d_j \mathbf{u}_j\mathbf{v}_j^\top
@@ -101,7 +101,8 @@ most $k$, and $\|\mathbf{M}\|_F = \sqrt{\sum_{ij} M_{ij}^2}$ the *Frobenius norm
 
 *Left: the projection is the closest point on the line, and the [residual](../terms/residual.md) meets it at a right angle. Middle: a 60 x 40 matrix made of 3 patterns plus noise has 3 large singular values. Right: the squared error left after keeping $k$ components drops sharply until $k = 3$.*
 
-Equation (16.8) is the theoretical justification for PCA-based denoising, for
+Alter et al. (2000) used the SVD in this way to describe a whole expression
+table by a few patterns.[^alter] Equation (16.8) is the theoretical justification for PCA-based denoising, for
 latent-factor models, and for the "keep the top $k$ PCs" step in every
 single-cell pipeline.
 
@@ -124,7 +125,10 @@ $$\kappa(\mathbf{X}) = \frac{d_1}{d_r}. \tag{16.10}$$
 where $d_1$ and $d_r$ are the largest and smallest non-zero singular values
 of $\mathbf{X}$ (16.6), and $\kappa$ (kappa) the *condition number*.
 
-$\kappa > 10^3$ signals near-collinearity; $\kappa(\mathbf{X}^\top\mathbf{X}) = \kappa(\mathbf{X})^2$,
+A very large $\kappa$ means that some columns are nearly combinations of others.
+There is no sharp border. For pairs of columns, Dormann et al. (2013) found in
+simulations that a correlation above about 0.7 in size is a useful warning
+sign.[^dormann] Also, $\kappa(\mathbf{X}^\top\mathbf{X}) = \kappa(\mathbf{X})^2$,
 which is why forming the normal equations loses half your significant digits.
 
 **Quadratic forms.** For $\mathbf{y}\sim\mathcal{N}(\boldsymbol\mu,\sigma^2\mathbf{I})$
@@ -179,6 +183,12 @@ Build the linear-algebra foundation needed for [PCA](../terms/principal-componen
 - Recognize rank deficiency and collinearity.
 - Understand which dimension is being decomposed.
 - Predict how centering and scaling change a multivariate analysis.
+
+## Sources
+
+[^eckart]: Eckart C, Young G (1936). The approximation of one matrix by another of lower rank. *Psychometrika* 1(3):211-218. [doi](https://doi.org/10.1007/BF02288367)
+[^dormann]: Dormann CF, et al. (2013). Collinearity: a review of methods to deal with it and a simulation study evaluating their performance. *Ecography* 36(1):27-46. [doi](https://doi.org/10.1111/j.1600-0587.2012.07348.x)
+[^alter]: Alter O, Brown PO, Botstein D (2000). Singular value decomposition for genome-wide expression data processing and modeling. *PNAS* 97(18):10101-10106. [doi](https://doi.org/10.1073/pnas.97.18.10101)
 
 <!-- BEGIN crossref:nav -->
 ---

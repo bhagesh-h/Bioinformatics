@@ -55,15 +55,16 @@ $$\frac{\max_j d(\mathbf{x},\mathbf{x}_j) - \min_j d(\mathbf{x},\mathbf{x}_j)}{\
 
 where $\mathbf{x}$ is a query point, $\mathbf{x}_j$ the other points, and
 $d$ the Euclidean distance: the gap between the farthest and the nearest
-neighbour shrinks relative to the nearest distance.
+neighbour shrinks relative to the nearest distance. Beyer et al. (1999) proved
+this for a broad set of conditions.[^beyer]
 
 ![Distance concentration](../figures/topics/t18_distance_concentration.png)
 
 *As the number of features grows, the nearest and farthest neighbours become almost equally far (left); with 1,000 features all distances pile up near the average (right).*
 
-All points become equidistant, and "nearest neighbour" loses meaning. This is why
-every [scRNA-seq](../terms/single-cell-data.md) pipeline computes neighbours in the top ~30 PCs rather than in
-20,000-dimensional gene space.
+All points become equidistant, and "nearest neighbour" loses meaning. This is one
+reason why [scRNA-seq](../terms/single-cell-data.md) analyses usually compute neighbours from a few dozen PCs and not
+from 20,000 genes.
 
 **Hierarchical clustering.** All standard linkages are special cases of the
 Lance-Williams update, which gives the distance from a merged cluster
@@ -146,7 +147,8 @@ parameter multiplies that null term: larger values give more, smaller
 communities.
 Resolution is a free parameter that *determines* the number of clusters; there is
 no "correct" resolution, so report sensitivity across a range. Use Leiden over
-Louvain: Louvain can return internally disconnected communities.
+Louvain: Louvain can return internally disconnected communities.[^traag] Kiselev et
+al. (2019) review these choices for single cells.[^kiselev]
 
 **t-SNE and UMAP are visualisations, not analyses.** t-SNE minimises
 
@@ -170,14 +172,24 @@ not**. Consequences that are routinely violated in figures:
 - Results depend on perplexity, seed, initialisation, and the number of PCs.
 - Apparent gaps can be artefacts of the optimisation.
 
+Chari and Pachter (2023) measured how much such plots distort distances and
+neighbours in single-cell data, and advise against using them for conclusions.[^chari]
 Report the seed and every parameter, and never quantify anything on [embedding](../terms/embedding.md)
 coordinates.
 
 **Double dipping.** Defining clusters from the data and then testing for
 differences between those clusters using the same features and same data
 produces small [p-values](../terms/p-value.md) even when the data are a single homogeneous Gaussian.
-Remedies: data splitting (cluster on half, test on the other half), or
-selective-inference tests that condition on the clustering event.
+**Clustering one half of the cells and testing the other half does not repair
+this.** The cells of the second half must still be given labels, and they get them
+from the same genes that are then tested.[^gao] What helps:
+
+- test features that played no part in the clustering and are independent of
+  those that did;
+- a test that takes the clustering into account (Gao et al. 2024 for the
+  difference between two cluster means, Zhang et al. 2019 for single genes);[^zhang]
+- compare *conditions* within a cluster, not clusters with each other, with
+  one value per donor (Topic 21).
 
 ## Decision rules
 
@@ -186,7 +198,8 @@ selective-inference tests that condition on the clustering event.
    variance-stabilised scale otherwise.
 2. Cluster in a reduced space (top PCs) for high-dimensional data (18.7).
 3. Report $K$-selection evidence *and* stability, not just a coloured plot.
-4. Never test the features that defined the clusters on the same data.
+4. Never test the features that defined the clusters as if the labels had come
+   from outside. New cells do not change this.
 
 ## Why this topic matters
 
@@ -218,6 +231,15 @@ Learn how distance definitions, transformations, feature selection, and algorith
 - Treat t-SNE/UMAP proximity and cluster boundaries as exploratory.
 - Evaluate stability across preprocessing choices, seeds, and resamples.
 - Avoid interpreting technical clusters as cell types or disease subtypes.
+
+## Sources
+
+[^beyer]: Beyer K, Goldstein J, Ramakrishnan R, Shaft U (1999). When is "nearest neighbor" meaningful? *Database Theory - ICDT'99*, 217-235. [doi](https://doi.org/10.1007/3-540-49257-7_15)
+[^traag]: Traag VA, Waltman L, van Eck NJ (2019). From Louvain to Leiden: guaranteeing well-connected communities. *Scientific Reports* 9:5233. [doi](https://doi.org/10.1038/s41598-019-41695-z)
+[^kiselev]: Kiselev VY, Andrews TS, Hemberg M (2019). Challenges in unsupervised clustering of single-cell RNA-seq data. *Nature Reviews Genetics* 20:273-282. [doi](https://doi.org/10.1038/s41576-018-0088-9)
+[^chari]: Chari T, Pachter L (2023). The specious art of single-cell genomics. *PLoS Computational Biology* 19(8):e1011288. [doi](https://doi.org/10.1371/journal.pcbi.1011288)
+[^gao]: Gao LL, Bien J, Witten D (2024). Selective inference for hierarchical clustering. *Journal of the American Statistical Association* 119(545):332-342. [doi](https://doi.org/10.1080/01621459.2022.2116331)
+[^zhang]: Zhang JM, Kamath GM, Tse DN (2019). Valid post-clustering differential analysis for single-cell RNA-seq. *Cell Systems* 9(4):383-392. [doi](https://doi.org/10.1016/j.cels.2019.07.012)
 
 <!-- BEGIN crossref:nav -->
 ---
