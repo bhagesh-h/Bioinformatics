@@ -9,7 +9,9 @@ mistakes in seconds:
   2. every in-document heading link resolves
   3. every footnote reference has a definition
   4. every relative file link points at a file that exists
-  5. the course map (the home page of the site) can be built from the module headers
+  5. the generated lists and tables are up to date, every term is linked at
+     its first use, every equation is explained and numbered once
+  6. the home page of the site can be built from the module headers
 """
 import glob
 import os
@@ -18,8 +20,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = ["README.md", "docs/GUIDE.md", "stats.md", "CURRICULUM.md", "data/README.md", "cheatsheet.md",
-        "glossary.md"]
+DOCS = ["README.md"] + sorted(os.path.relpath(p, ROOT) for p in glob.glob(f"{ROOT}/docs/*/*.md"))
 fail = []
 
 
@@ -73,17 +74,6 @@ def check_markdown():
     return bad
 
 
-def check_cheatsheet():
-    """cheatsheet.md is generated from stats.md; it must match."""
-    path = os.path.join(ROOT, "cheatsheet.md")
-    before = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_cheatsheet.py")],
-                   check=True, capture_output=True)
-    if open(path, encoding="utf-8").read() != before:
-        return ["cheatsheet.md is stale: run python3 tools/build_cheatsheet.py"]
-    return []
-
-
 def check_site():
     """The course map (html/index.html, built by CI) reads every module header."""
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_site.py"), "--check"],
@@ -92,10 +82,10 @@ def check_site():
 
 
 def check_crossref():
-    """stats.md, docs/GUIDE.md and the reading-order line in every module must
-    match tools/build_crossref.py output."""
-    import glob
-    paths = [os.path.join(ROOT, p) for p in ("stats.md", "docs/GUIDE.md")]
+    """The README lists, the guide tables, the topic pages' Notebook and nav
+    lines, and the reading-order line in every module must match
+    tools/build_crossref.py output."""
+    paths = [os.path.join(ROOT, p) for p in DOCS]
     paths += glob.glob(os.path.join(ROOT, "statsPy", "*", "*.py")) + glob.glob(os.path.join(ROOT, "statsR", "*", "*.R"))
     paths = [p for p in paths if "notebooks" not in p and "biostat" not in p]
     before = {p: open(p, encoding="utf-8").read() for p in paths}
@@ -104,13 +94,13 @@ def check_crossref():
     stale = [os.path.relpath(p, ROOT) for p in paths
              if open(p, encoding="utf-8").read() != before[p]]
     if stale:
-        return [f"{n}: cross-reference tables or reading-order lines were stale "
+        return [f"{n}: cross-reference lines were stale "
                 f"(now rewritten by tools/build_crossref.py)" for n in stale]
     return []
 
 
 def check_glossary_links():
-    """Every glossary term is linked at its first use in each stats.md section
+    """Every glossary term is linked at its first use on each topic page
     and in each module's notebook prose."""
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools/link_glossary.py"),
                         "--check"], capture_output=True, text=True)
@@ -121,17 +111,23 @@ def check_glossary_links():
 
 
 def check_equation_symbols():
-    """Each display equation in stats.md is followed by prose (a 'where' clause
-    or an explanation), never directly by another section heading."""
-    text = open(os.path.join(ROOT, "stats.md"), encoding="utf-8").read()
+    """Each display equation on a topic page is followed by prose (a 'where'
+    clause or an explanation), never directly by a heading or the page end."""
     problems = []
-    for m in re.finditer(r"\\tag\{([\d.]+[a-z]?)\}\s*\$\$\n+(#+ )", text):
-        problems.append(f"stats.md: equation ({m.group(1)}) ends a section unexplained")
+    for path in sorted(glob.glob(os.path.join(ROOT, "docs", "topics", "*.md"))):
+        text = open(path, encoding="utf-8").read()
+        for m in re.finditer(r"\\tag\{([\d.]+[a-z]?)\}\s*\$\$\n+(#+ |<!-- BEGIN crossref:nav)", text):
+            problems.append(f"{os.path.relpath(path, ROOT)}: equation ({m.group(1)}) is not explained")
+    tags = {}
+    for path in glob.glob(os.path.join(ROOT, "docs", "topics", "*.md")):
+        for t in re.findall(r"\\tag\{([^}]+)\}", open(path, encoding="utf-8").read()):
+            tags.setdefault(t, []).append(os.path.basename(path))
+    problems += [f"equation ({t}) is numbered twice: {', '.join(f)}" for t, f in tags.items() if len(f) > 1]
     return problems
 
 
 def check_module_numbering():
-    """A module's number must equal the stats.md topic it declares."""
+    """A module's number must equal the topic it declares."""
     problems = []
     for sub in ("core", "bioinformatics"):
         d = os.path.join(ROOT, "statsPy", sub)
@@ -143,8 +139,7 @@ def check_module_numbering():
             if mid in ("00",):                      # setup has no topic
                 continue
             txt = open(os.path.join(d, fn), encoding="utf-8").read()
-            m = re.search(r"Curriculum link:\*{0,2}\s*`?stats\.md`?\s*->\s*(.+)",
-                          txt)
+            m = re.search(r"Curriculum link:\*{0,2}\s*(.+)", txt)
             if not m:
                 problems.append(f"{sub}/{fn}: no Curriculum link")
                 continue
@@ -166,7 +161,6 @@ for name, fn in [("python compiles", check_python),
                  ("cross-reference tables", check_crossref),
                  ("glossary links", check_glossary_links),
                  ("equations explained", check_equation_symbols),
-                 ("cheat sheet in sync", check_cheatsheet),
                  ("site in sync", check_site)]:
     problems = fn()
     print(f"{'ok  ' if not problems else 'FAIL'}  {name}"

@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 50: Time, rhythms and hidden states
 #
-# **Curriculum link:** `stats.md` -> Topic 50, equations (50.1)-(50.5)
-# ([Topic 50](../../../stats.md#topic-50-time-rhythms-and-hidden-states))
+# **Curriculum link:** Topic 50, equations (50.1)-(50.5)
+# ([Topic 50](../../../docs/topics/topic-50-time-rhythms-and-hidden-states.md))
 # **Assumes:** `04`, `11`, `14`.
 # **Reading order:** step 27 of 70, about 60 minutes.
 #
@@ -30,9 +30,9 @@
 # and a probe's copy number predicts the next probe's. This module covers
 # three tools for ordered data:
 #
-# - **[autocorrelation](../../../glossary.md#autocorrelation)**, and why it makes ordinary [standard errors](../../../glossary.md#standard-error) too small;
-# - **cosinor regression**, a [linear model](../../../glossary.md#linear-regression) that finds daily rhythms;
-# - **Markov chains** and **[hidden Markov models](../../../glossary.md#hidden-markov-model)**, which find stretches of
+# - **[autocorrelation](../../../docs/terms/autocorrelation.md)**, and why it makes ordinary [standard errors](../../../docs/terms/standard-error.md) too small;
+# - **cosinor regression**, a [linear model](../../../docs/terms/linear-regression.md) that finds daily rhythms;
+# - **Markov chains** and **[hidden Markov models](../../../docs/terms/hidden-markov-model.md)**, which find stretches of
 #   a genome with gained or lost copies.
 
 # %% [markdown]
@@ -53,7 +53,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -73,7 +73,7 @@ rng = np.random.default_rng(50)
 # A biosensor records a marker every hour. Each reading is the last one,
 # pulled back a little toward the mean, plus new noise: an **AR(1)**
 # process, $y_t = \rho\, y_{t-1} + \varepsilon_t$. The **autocorrelation**
-# at lag $k$ is the [correlation](../../../glossary.md#correlation) between readings $k$ steps apart
+# at lag $k$ is the [correlation](../../../docs/terms/correlation.md) between readings $k$ steps apart
 # (eq. (50.1)):
 #
 # $$r_k = \frac{\sum_{t=1}^{n-k} (y_t - \bar y)(y_{t+k} - \bar y)}{\sum_{t=1}^{n} (y_t - \bar y)^2}$$
@@ -165,7 +165,7 @@ print(f"n_eff = {n * (1 - rho) / (1 + rho):.1f}")
 # where $t$ is the time in hours, $M$ the mean level (the MESOR), $A$ the
 # **amplitude** (half the peak-to-trough difference) and $\phi$ the
 # **acrophase**, the hour of the peak. The cosine and sine columns are just
-# two more columns of the [design matrix](../../../glossary.md#design-matrix), so Module 11's `LinearModel` fits
+# two more columns of the [design matrix](../../../docs/terms/design-matrix.md), so Module 11's `LinearModel` fits
 # it, and an F test against the flat model (Module 11) asks "is there a
 # rhythm at all?".
 
@@ -211,7 +211,7 @@ course.show(fig, "cosinor")
 
 # %% [markdown]
 # **What you see.** For the clock gene the fit recovers an amplitude near
-# 1.5 and a peak near hour 8, with a tiny [p-value](../../../glossary.md#p-value); for the flat gene the
+# 1.5 and a peak near hour 8, with a tiny [p-value](../../../docs/terms/p-value.md); for the flat gene the
 # amplitude is small and the test finds no rhythm. Sampling at least every
 # 4 hours over at least one full cycle is what makes the two columns
 # separable; sampling only at, say, hours 0 and 12 would leave the peak time
@@ -230,7 +230,7 @@ course.show(fig, "cosinor")
 # $$\boldsymbol\pi^\top \mathbf P = \boldsymbol\pi^\top, \qquad \sum_i \pi_i = 1$$
 #
 # where $\pi_i$ is the long-run share of time in state $i$. So
-# $\boldsymbol\pi$ is the eigenvector of $\mathbf P^\top$ with [eigenvalue](../../../glossary.md#eigenvalue-and-singular-value) 1
+# $\boldsymbol\pi$ is the eigenvector of $\mathbf P^\top$ with [eigenvalue](../../../docs/terms/eigenvalue-and-singular-value.md) 1
 # (Topic 16). Example: copy-number states along a tumour genome, where long
 # stretches stay in one state.
 
@@ -327,13 +327,13 @@ course.show(fig, "hmm_segments")
 # long stretches, and its path follows the true segments closely. This is
 # the idea behind copy-number callers and many segmentation tools. Here the
 # transition matrix, means and noise were known; real tools estimate them
-# from the data (with the [EM algorithm](../../../glossary.md#mixture-model-and-em) of Module 51).
+# from the data (with the [EM algorithm](../../../docs/terms/mixture-model-and-em.md) of Module 51).
 
 # %% [markdown]
 # ## What to take away
 #
 # 1. Ordered data are autocorrelated; standard errors that assume
-#    [independence](../../../glossary.md#independence-of-observations) are too small. Use $n_{\text{eff}}$ or a model for the
+#    [independence](../../../docs/terms/independence-of-observations.md) are too small. Use $n_{\text{eff}}$ or a model for the
 #    correlation (Topic 14).
 # 2. A cosinor is a linear model with a cosine and a sine column; it gives
 #    amplitude, peak time and a test for rhythm.

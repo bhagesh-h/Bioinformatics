@@ -1,13 +1,13 @@
 #' ---
-#' title: "Module 11 - [Linear regression](../../../glossary.md#linear-regression) as the core framework"
+#' title: "Module 11 - [Linear regression](../../../docs/terms/linear-regression.md) as the core framework"
 #' output: html_notebook
 #' ---
 #'
 
 #' # Module 11: Linear regression as the core framework
 #'
-#' **Curriculum link:** `stats.md` -> Topic 11, equations (11.1)-(11.13)
-#' ([Topic 11](../../../stats.md#topic-11-linear-regression-as-the-core-framework))
+#' **Curriculum link:** Topic 11, equations (11.1)-(11.13)
+#' ([Topic 11](../../../docs/topics/topic-11-linear-regression-as-the-core-framework.md))
 #' **Assumes:** `F6`, `07`, `10`.
 #' **Reading order:** step 21 of 70, about 105 minutes.
 #'
@@ -16,7 +16,7 @@
 
 #' ## Where we are
 #'
-#' Module 10 measured how two variables move together. A [correlation](../../../glossary.md#correlation) is one
+#' Module 10 measured how two variables move together. A [correlation](../../../docs/terms/correlation.md) is one
 #' number; a **linear model** writes the relationship as an equation, can
 #' hold other variables fixed while it looks at one, and says how sure it is
 #' of every part. F6 fitted one straight line with one predictor. Real
@@ -24,8 +24,8 @@
 #' *and* treatment *and* batch. This module fits them all at once with
 #' matrices, and builds the tools to check the fit.
 #'
-#' Almost everything later is a linear model in disguise: the [t-test](../../../glossary.md#t-test)
-#' (Module 07, eq. (7.5)), [ANOVA](../../../glossary.md#anova) (12), [GLMs](../../../glossary.md#generalised-linear-model) (13), [mixed models](../../../glossary.md#mixed-model) (14), batch
+#' Almost everything later is a linear model in disguise: the [t-test](../../../docs/terms/t-test.md)
+#' (Module 07, eq. (7.5)), [ANOVA](../../../docs/terms/anova.md) (12), [GLMs](../../../docs/terms/generalised-linear-model.md) (13), [mixed models](../../../docs/terms/mixed-model.md) (14), batch
 #' correction (19) and the RNA-seq pipelines (20). So the fitting code
 #' becomes a function in the library, `models$linear_model`, that returns a
 #' model object later modules reuse.
@@ -35,18 +35,18 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the model $\mathbf y = \mathbf X\boldsymbol\beta + \boldsymbol\varepsilon$ and [least squares](../../../glossary.md#least-squares) with matrices, eqs. (11.1)-(11.3) | `%*%`, `t()`, `solve()`; a function that returns a model object |
-#' | [standard errors](../../../glossary.md#standard-error) and t tests, what one coefficient means, eqs. (11.4)-(11.5a) | a coefficient plot |
+#' | the model $\mathbf y = \mathbf X\boldsymbol\beta + \boldsymbol\varepsilon$ and [least squares](../../../docs/terms/least-squares.md) with matrices, eqs. (11.1)-(11.3) | `%*%`, `t()`, `solve()`; a function that returns a model object |
+#' | [standard errors](../../../docs/terms/standard-error.md) and t tests, what one coefficient means, eqs. (11.4)-(11.5a) | a coefficient plot |
 #' | nested F tests and $R^2$, eqs. (11.6)-(11.7) | |
-#' | confidence versus [prediction intervals](../../../glossary.md#prediction-interval), eqs. (11.8)-(11.9) | |
-#' | [leverage](../../../glossary.md#leverage-and-cooks-distance), Cook's distance and [VIF](../../../glossary.md#variance-inflation-factor), eqs. (11.10)-(11.12) | [residual](../../../glossary.md#residual) diagnostic plots |
-#' | curves with a linear model: [splines](../../../glossary.md#spline), eq. (11.13) | `splines::bs` |
+#' | confidence versus [prediction intervals](../../../docs/terms/prediction-interval.md), eqs. (11.8)-(11.9) | |
+#' | [leverage](../../../docs/terms/leverage-and-cooks-distance.md), Cook's distance and [VIF](../../../docs/terms/variance-inflation-factor.md), eqs. (11.10)-(11.12) | [residual](../../../docs/terms/residual.md) diagnostic plots |
+#' | curves with a linear model: [splines](../../../docs/terms/spline.md), eq. (11.13) | `splines::bs` |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -69,7 +69,7 @@ set.seed(711)
 #' matrix** with one row per person and one column per coefficient (a column
 #' of 1s for the intercept, then age, then sex coded 0/1), $\boldsymbol\beta$
 #' lists the $p$ coefficients, and $\boldsymbol\varepsilon$ the errors, with
-#' mean 0 and the same [variance](../../../glossary.md#variance) $\sigma^2$ for everyone, independent of each
+#' mean 0 and the same [variance](../../../docs/terms/variance.md) $\sigma^2$ for everyone, independent of each
 #' other ($\mathbf I$ is the identity matrix). Row $i$ reads
 #' $y_i = \beta_0 + \beta_1\,\text{age}_i + \beta_2\,\text{sex}_i + \varepsilon_i$.
 #'
@@ -229,7 +229,7 @@ cat(sprintf("sum of the leverages: %.3f\n", sum(diag(H))))
 #' $$\operatorname{Var}(\hat{\boldsymbol\beta}) = \sigma^2(\mathbf{X}^\top\mathbf{X})^{-1}, \qquad \hat\sigma^2 = \frac{\|\mathbf{y}-\hat{\mathbf{y}}\|^2}{n-p}$$
 #'
 #' where $\|\mathbf y - \hat{\mathbf y}\|^2$ is the residual sum of squares
-#' and $n - p$ its [degrees of freedom](../../../glossary.md#degrees-of-freedom) (one is used up by every coefficient).
+#' and $n - p$ its [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) (one is used up by every coefficient).
 #' The standard errors are the square roots of the diagonal. Each
 #' coefficient then gets a t statistic (eq. (11.5)):
 #'
@@ -305,7 +305,7 @@ cat(sprintf("F test, do 10 noise predictors help? F = %.2f, p = %.3f\n", f_test[
 #' **What you see.** $R^2$ climbs with every noise predictor; adjusted $R^2$
 #' stays flat or falls. The F test finds no evidence that the 10 noise
 #' predictors add anything. Neither number tells you how well the model
-#' predicts new data; that needs [cross-validation](../../../glossary.md#cross-validation) (Topic 31).
+#' predicts new data; that needs [cross-validation](../../../docs/terms/cross-validation.md) (Topic 31).
 #'
 
 #' ## 4. Where will the next sample land?
@@ -420,7 +420,7 @@ print(round(variance_inflation(X), 1))
 #' **What you see.** The added person has enormous leverage and a large
 #' residual, so a large Cook's distance, and drags the slope down. The two
 #' right panels are the standard checks for the main model: residuals
-#' scattered evenly around 0 with no curve or funnel, and residual [quantiles](../../../glossary.md#quantile)
+#' scattered evenly around 0 with no curve or funnel, and residual [quantiles](../../../docs/terms/quantile.md)
 #' on the line of the normal QQ plot (F3). Adding a near-copy of age makes
 #' both age VIFs well above 100: each standard error grows by the square
 #' root of that, more than 10-fold, because the data cannot tell the two
@@ -502,7 +502,7 @@ course$show_plot("spline", function() {
 #'
 #' **Goal.** Simulate 1,000 new people aged 50 from the true model of
 #' section 1 (sex at random). Count how often they fall inside the 95%
-#' prediction interval of `age_model`, and inside the [confidence interval](../../../glossary.md#confidence-interval).
+#' prediction interval of `age_model`, and inside the [confidence interval](../../../docs/terms/confidence-interval.md).
 
 #+ example_2
 pi_50 <- age_model$predict(c(1, 50), interval = "prediction")
@@ -524,7 +524,7 @@ cat(sprintf("inside the confidence interval: %.3f\n", mean(new_people > ci_50$lo
 #'
 #' **Goal.** A lab records both body weight and lean mass, which track
 #' each other closely. Make `lean = 0.8 * weight + noise` with noise SD 0.5,
-#' put both in one [design matrix](../../../glossary.md#design-matrix), and compute their VIFs with
+#' put both in one [design matrix](../../../docs/terms/design-matrix.md), and compute their VIFs with
 #' `variance_inflation`.
 
 #+ example_3

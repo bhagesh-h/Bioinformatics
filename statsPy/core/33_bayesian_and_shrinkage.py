@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 33: Bayesian reasoning and hierarchical shrinkage
 #
-# **Curriculum link:** `stats.md` -> Topic 33, equations (33.1)-(33.7a)
-# ([Topic 33](../../../stats.md#topic-33-bayesian-reasoning-and-hierarchical-shrinkage))
+# **Curriculum link:** Topic 33, equations (33.1)-(33.7a)
+# ([Topic 33](../../../docs/topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md))
 # **Assumes:** `05`, `14`.
 # **Reading order:** step 38 of 70, about 60 minutes.
 #
@@ -27,12 +27,12 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [Bayes' theorem](../../../glossary.md#bayes-theorem) for parameters: prior x [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood), eq. (33.1) | evaluating densities on a grid |
-# | conjugate updates: [beta-binomial](../../../glossary.md#beta-binomial-distribution) and normal-normal, eq. (33.2)-(33.3) | `scipy.stats.beta` |
-# | [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes): James-Stein, eq. (33.5); a moderated [t-test](../../../glossary.md#t-test), eq. (20.6) | vectorised gene-wise statistics |
-# | [posterior](../../../glossary.md#prior-and-posterior) predictive checks, eq. (33.6) | simulating replicated data |
-# | [MCMC](../../../glossary.md#markov-chain-monte-carlo-mcmc) and $\hat R$, eq. (33.7a) | writing a Metropolis sampler |
-# | [Bayes factors](../../../glossary.md#bayes-factor) and their prior sensitivity, eq. (33.7) | |
+# | [Bayes' theorem](../../../docs/terms/bayes-theorem.md) for parameters: prior x [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md), eq. (33.1) | evaluating densities on a grid |
+# | conjugate updates: [beta-binomial](../../../docs/terms/beta-binomial-distribution.md) and normal-normal, eq. (33.2)-(33.3) | `scipy.stats.beta` |
+# | [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md): James-Stein, eq. (33.5); a moderated [t-test](../../../docs/terms/t-test.md), eq. (20.6) | vectorised gene-wise statistics |
+# | [posterior](../../../docs/terms/prior-and-posterior.md) predictive checks, eq. (33.6) | simulating replicated data |
+# | [MCMC](../../../docs/terms/markov-chain-monte-carlo-mcmc.md) and $\hat R$, eq. (33.7a) | writing a Metropolis sampler |
+# | [Bayes factors](../../../docs/terms/bayes-factor.md) and their prior sensitivity, eq. (33.7) | |
 #
 # The story: a Bayesian analysis turns a prior belief and the data into a
 # posterior belief. With thousands of genes, the "prior" can be estimated from
@@ -53,7 +53,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("33_bayesian_and_shrinkage")
@@ -68,17 +68,17 @@ rng = np.random.default_rng(33)
 #
 # where $p(\theta)$ is the **prior** (belief before the data), $L(\theta; y)$
 # the likelihood, $p(\theta\mid y)$ the **posterior** and $p(y)$ a constant.
-# For a proportion with a beta prior and [binomial](../../../glossary.md#binomial-distribution) data (eq. (33.2)):
+# For a proportion with a beta prior and [binomial](../../../docs/terms/binomial-distribution.md) data (eq. (33.2)):
 #
 # $$\theta\sim\mathrm{Beta}(a,b),\ y\sim\mathrm{Bin}(n,\theta) \Rightarrow \theta\mid y \sim \mathrm{Beta}(a+y,\ b+n-y)$$
 #
 # where $n$ is the number of trials and $y$ the successes: the prior counts as
 # $a + b$ pseudo-observations.
 #
-# **What this cell does.** A [CpG](../../../glossary.md#cpg) has $y = 14$ methylated reads out of $n = 20$.
+# **What this cell does.** A [CpG](../../../docs/terms/cpg.md) has $y = 14$ methylated reads out of $n = 20$.
 # Compares a flat prior Beta(1, 1) with an informative Beta(20, 20) (40
 # pseudo-reads centred on 0.5): draws prior, likelihood and posterior, and
-# prints the 95% **[credible interval](../../../glossary.md#credible-interval)** (the central 95% of the posterior).
+# prints the 95% **[credible interval](../../../docs/terms/credible-interval.md)** (the central 95% of the posterior).
 # **Output:** a figure and two intervals.
 
 # %%
@@ -131,7 +131,7 @@ check(a_post / (a_post + b_post), 9 / 14, what="posterior mean")
 #
 # $$\theta\mid y \sim \mathcal{N}\big(\lambda y + (1-\lambda)\mu_0,\ \lambda\sigma^2\big),\qquad \lambda = \frac{\tau^2}{\tau^2+\sigma^2}$$
 #
-# where $\sigma^2$ is the noise [variance](../../../glossary.md#variance), $\mu_0$ and $\tau^2$ the prior mean and
+# where $\sigma^2$ is the noise [variance](../../../docs/terms/variance.md), $\mu_0$ and $\tau^2$ the prior mean and
 # variance, and $\lambda$ the weight on the data.
 #
 # **What this cell does.** For an observation $y = 2$ and prior
@@ -155,7 +155,7 @@ show(fig, "shrinkage_weight")
 # %% [markdown]
 # ### Example 2: The shrinkage weight
 #
-# **Goal.** A gene's [log fold change](../../../glossary.md#fold-change-and-log-fold-change) is $y = 2$ with noise variance
+# **Goal.** A gene's [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) is $y = 2$ with noise variance
 # $\sigma^2 = 0.25$; the prior across genes is $\mathcal N(0, 1)$. Compute
 # $\lambda$ and the posterior mean (eq. (33.3)).
 
@@ -175,7 +175,7 @@ check(lam2 * y2 + (1 - lam2) * mu0, 1.6, what="posterior mean")
 # ## 3. James-Stein: shrinkage beats the raw estimates
 #
 # For $G \ge 3$ means observed once each with noise $\sigma^2$, the James-Stein
-# [estimator](../../../glossary.md#estimator) (eq. (33.5))
+# [estimator](../../../docs/terms/estimator.md) (eq. (33.5))
 #
 # $$\hat\theta^{\mathrm{JS}} = \left(1 - \frac{(G-2)\sigma^2}{\|\mathbf y\|^2}\right)\mathbf y$$
 #
@@ -218,7 +218,7 @@ show(fig, "james_stein")
 # ## 4. Empirical Bayes in practice: moderated variances
 #
 # With 3 replicates per group each gene's variance $s_g^2$ has only $d_g = 4$
-# [degrees of freedom](../../../glossary.md#degrees-of-freedom) and is very noisy; genes with tiny $s_g^2$ by chance get
+# [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) and is very noisy; genes with tiny $s_g^2$ by chance get
 # huge $t$. The moderated variance (eq. (20.6)) shrinks it towards a common
 # value:
 #
@@ -273,7 +273,7 @@ show(fig, "moderated_t")
 # Values near 0 or 1 mean the model cannot reproduce that feature of the data.
 #
 # **What this cell does.** Generates 100 counts where 40% are structural zeros
-# (a gene off in some cells) and the rest [Poisson](../../../glossary.md#poisson-distribution)(3); fits a Poisson model with
+# (a gene off in some cells) and the rest [Poisson](../../../docs/terms/poisson-distribution.md)(3); fits a Poisson model with
 # a Gamma(1, 0.1) prior on the rate $\mu$ (posterior Gamma$(1 + \sum y,\ 0.1 + n)$,
 # shape and rate); simulates 2,000 replicated data sets and compares the
 # fraction of zeros. **Output:** a figure and $p_{\text{post}}$.
@@ -292,7 +292,7 @@ show(fig, "ppc_zeros")
 
 # %% [markdown]
 # **What you see.** The Poisson model never produces as many zeros as observed
-# ($p_{\text{post}} \approx 0$): it needs a [zero-inflation](../../../glossary.md#zero-inflation) or mixture component
+# ($p_{\text{post}} \approx 0$): it needs a [zero-inflation](../../../docs/terms/zero-inflation.md) or mixture component
 # (Topic 42). The check tells you *which* feature of the data the model misses.
 #
 
@@ -380,7 +380,7 @@ check(R, rhat(ch), what="R-hat")
 # $\mathcal N(0, \sigma^2/n + \tau^2)$ under $H_1$.
 #
 # **What this cell does.** Takes $n = 50$, $\sigma = 1$ and $\bar y$ giving
-# $z = 2.5$ ([two-sided](../../../glossary.md#one-sided-and-two-sided-tests) $p = 0.012$) and plots $\mathrm{BF}_{10}$ against the
+# $z = 2.5$ ([two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) $p = 0.012$) and plots $\mathrm{BF}_{10}$ against the
 # prior scale $\tau$. **Output:** a figure.
 
 # %%

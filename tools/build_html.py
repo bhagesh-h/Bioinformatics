@@ -5,8 +5,8 @@
     html/python/<track>/<module>.html every Python notebook, already run
     html/r/<track>/<module>.html      every R notebook, already run
     html/python/index.html, html/r/index.html   lists of the notebooks
-    html/stats.html, glossary.html, cheatsheet.html, study.html,
-         curriculum.html, guide.html, data.html  the reading material
+    html/contents.html                the README: every topic, term and guide page by title
+    html/topics/, html/terms/, html/guide/   every page under docs/, as a web page
     html/figures/, html/logo/         images used by the pages
 
 Every page opens in any browser and needs nothing installed. Links between
@@ -46,16 +46,17 @@ PY_IMAGE = "learn-stats-py:1.0"
 R_IMAGE = "learn-stats-r:1.0"
 AS_ME = ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
 
-# Markdown file in the repository -> (page on the site, title, short name).
-READING = {
-    "stats.md": ("stats.html", "The maths", "Maths"),
-    "glossary.md": ("glossary.html", "Glossary", "Glossary"),
-    "cheatsheet.md": ("cheatsheet.html", "Cheat sheet", "Cheat sheet"),
-    "STUDY.md": ("study.html", "How to study", "How to study"),
-    "CURRICULUM.md": ("curriculum.html", "Curriculum design", "Curriculum"),
-    "docs/GUIDE.md": ("guide.html", "Guide to the course", "Guide"),
-    "data/README.md": ("data.html", "Datasets", "Datasets"),
-}
+# The reading pages: the README and every page under docs/<folder>/.
+PAGE_FOLDERS = ("topics", "terms", "guide")
+
+
+def reading_pages():
+    """(markdown file in the repository, page on the site) for every reading page."""
+    out = [("README.md", "contents.html")]
+    for folder in PAGE_FOLDERS:
+        for md in sorted((ROOT / "docs" / folder).glob("*.md")):
+            out.append((f"docs/{folder}/{md.name}", f"{folder}/{md.stem}.html"))
+    return out
 
 
 # ---------------------------------------------------------------- links
@@ -68,10 +69,13 @@ def site_path(repo_path):
     m = re.match(r"statsR/notebooks/(\w+)/(.+)\.(nb\.html|Rmd)$", p)
     if m:
         return f"r/{m.group(1)}/{m.group(2)}.html"
-    if p in READING:
-        return READING[p][0]
-    if p in ("README.md", "docs/index.html"):
+    if p == "README.md":
+        return "contents.html"
+    if p == "docs/index.html":
         return "index.html"
+    m = re.match(r"docs/(topics|terms|guide)/(.+)\.md$", p)
+    if m:
+        return f"{m.group(1)}/{m.group(2)}.html"
     for prefix in ("docs/figures/", "docs/logo/"):
         if p.startswith(prefix):
             return p[len("docs/"):]
@@ -128,7 +132,7 @@ BAR_CSS = """<style>
 </style>"""
 
 
-def bar(page, other_lang_page, lang):
+def bar(page, other_lang_page, lang, maths=""):
     """Links for the bar on a notebook page (all relative to `page`)."""
     rel = lambda p: posixpath.relpath(p, posixpath.dirname(page))
     py = '<span class="here">Python</span>' if lang == "python" else \
@@ -139,14 +143,17 @@ def bar(page, other_lang_page, lang):
             f'<a class="home" href="{rel("index.html")}">Statistics for Bioinformatics</a>'
             
             f'<span>{py} / {r}</span>'
-            f'<a href="{rel("stats.html")}">Maths</a>'
-            f'<a href="{rel("glossary.html")}">Glossary</a>'
-            f'<a href="{rel("cheatsheet.html")}">Cheat sheet</a></nav>')
+            + (f'<a href="{rel("topics/" + maths + ".html")}">The maths</a>' if maths else "")
+            + f'<a href="{rel("contents.html")}">All topics and terms</a></nav>')
+
+
+MATHS = {n["id"]: n["math"] for n in build_site.collect()["nodes"]}
 
 
 def add_bar(text, page, other, lang):
     text = text.replace("</head>", FONTS + "\n" + BAR_CSS + "\n</head>", 1)
-    return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + bar(page, other, lang), text, count=1)
+    maths = MATHS.get(posixpath.basename(page)[:-len(".html")], "")
+    return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + bar(page, other, lang, maths), text, count=1)
 
 
 # A plain page (reading material, notebook lists) in the course map's design.
@@ -224,8 +231,9 @@ displayMath:[['$$','$$'],['\\\\[','\\\\]']]}};</script>
 def plain_page(page, title, body, math=False):
     base = posixpath.relpath(".", posixpath.dirname(page) or ".") + "/"
     base = "" if base == "./" else base
-    items = [("index.html", "Home"), ("python/index.html", "Python notebooks"),
-             ("r/index.html", "R notebooks")] + [(v[0], v[2]) for v in READING.values()][:5]
+    items = [("index.html", "Home"), ("contents.html", "All topics and terms"),
+             ("python/index.html", "Python notebooks"), ("r/index.html", "R notebooks"),
+             ("guide/how-to-study.html", "How to study")]
     nav = " ".join(f'<a href="{base}{href}"' + (' aria-current="page"' if href == page else "")
                    + f">{name}</a>" for href, name in items)
     out = OUT / page
@@ -324,20 +332,26 @@ def write_list(lang, pages):
 
 # ---------------------------------------------------------------- reading
 def build_reading():
-    """Render the markdown reading material with pandoc, in the R image."""
+    """Render the README and every docs/ page with pandoc, in the R image."""
     tmp = OUT / ".pandoc"
     tmp.mkdir(parents=True, exist_ok=True)
-    cmds = [f"pandoc -f gfm+tex_math_dollars -t html --mathjax --wrap=none "
-            f"-o 'html/.pandoc/{i}.html' '{md}'" for i, md in enumerate(READING)]
-    docker(R_IMAGE, " && ".join(cmds))
-    for i, (md, (page, title, _)) in enumerate(READING.items()):
+    pages = reading_pages()
+    listing = tmp / "list.txt"
+    listing.write_text("".join(f"{md}\thtml/.pandoc/{i}.html\n" for i, (md, _) in enumerate(pages)))
+    docker(R_IMAGE, "while IFS=$'\\t' read -r md out; do pandoc -f gfm+tex_math_dollars+footnotes "
+                    "-t html --mathjax --wrap=none -o \"$out\" \"$md\"; done < html/.pandoc/list.txt")
+    for i, (md, page) in enumerate(pages):
         body = (tmp / f"{i}.html").read_text(encoding="utf-8")
         body = rewrite_links(body, md, page)
         body = re.sub(r"<table>", '<div class="table-wrap"><table>', body)
         body = body.replace("</table>", "</table></div>")
-        plain_page(page, title, body, math=True)
+        title = (ROOT / md).read_text(encoding="utf-8").split("\n", 1)[0].lstrip("# ").strip()
+        if md == "README.md":
+            title = "All topics and terms"
+            body = re.sub(r'<h1[^>]*>.*?</h1>', "<h1>All topics and terms</h1>", body, count=1, flags=re.S)
+        plain_page(page, re.sub(r"<[^>]+>", "", title), body, math=True)
     shutil.rmtree(tmp)
-    return len(READING)
+    return len(pages)
 
 
 def main():

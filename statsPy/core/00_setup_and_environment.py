@@ -14,7 +14,7 @@
 # %% [markdown]
 # # Module 00: Setup, environment check, and house rules
 #
-# **Curriculum link:** `stats.md` -> Topic 35 (Reproducible statistical workflows)
+# **Curriculum link:** Topic 35 (Reproducible statistical workflows)
 # **Assumes:** the foundations `F1`-`F6`.
 # **Reading order:** step 8 of 70, about 60 minutes.
 #
@@ -55,7 +55,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -74,7 +74,7 @@ results_folder = course.setup("00_setup_and_environment")
 # ## 1. Record the environment
 #
 # A result is only as reproducible as the software that made it. Default
-# settings for [multiple testing](../../../glossary.md#multiple-testing), optimisers and random-number algorithms have
+# settings for [multiple testing](../../../docs/terms/multiple-testing.md), optimisers and random-number algorithms have
 # all changed between package versions, so the same script can give a
 # different answer next year. The first habit is to record what produced each
 # result.
@@ -140,7 +140,7 @@ print("identical  :", np.array_equal(first, second))
 # makes four child seeds that give streams guaranteed not to overlap.
 #
 # To check that the four streams are unrelated we compute the
-# [correlation](../../../glossary.md#correlation) between every pair: a 4 x 4
+# [correlation](../../../docs/terms/correlation.md) between every pair: a 4 x 4
 # **matrix** of numbers. A matrix is easiest to read as a **heatmap**: one
 # coloured square per number, with a colour scale. Correlations, distances
 # between samples and expression tables are all matrices, so the heatmap goes
@@ -316,7 +316,7 @@ course.show(fig, "problem1_seeds")
 #
 # **Why.** A seed fixes the numbers, not the truth. If a conclusion
 # changes when you change the seed, the simulation was too small: that is the
-# [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error of Topic 40.
+# [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md) error of Topic 40.
 
 # %% [markdown]
 # ## What to take away

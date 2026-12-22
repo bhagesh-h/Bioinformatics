@@ -15,8 +15,8 @@
 # %% [markdown]
 # # Case study 4: Answer a causal question from observational data
 #
-# **Curriculum link:** `stats.md` -> Topics 11, 15, 32, 34
-# ([Topic 32](../../../stats.md#topic-32-causal-inference-for-observational-bioinformatics))
+# **Curriculum link:** Topics 11, 15, 32, 34
+# ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 # **Core modules used:** 11, 32, 34, 28b
 #
 # **Reading order:** step 41 of 70, about 30 minutes.
@@ -39,15 +39,15 @@
 # ## Setup: the data
 #
 # **What this cell does.** Simulates the registry. Sicker patients are more
-# likely to be treated and have worse outcomes ([confounding](../../../glossary.md#confounder) by indication);
+# likely to be treated and have worse outcomes ([confounding](../../../docs/terms/confounder.md) by indication);
 # toxicity is caused by the drug **and** by an unmeasured frailty that also
-# lowers the outcome (so toxicity is a [collider](../../../glossary.md#collider)). The true effect of the drug
+# lowers the outcome (so toxicity is a [collider](../../../docs/terms/collider.md)). The true effect of the drug
 # is +1.0. Plots severity by treatment group. **Output:** a figure.
 
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
@@ -110,7 +110,7 @@ print(f"SMD of severity: before {smd(severity, np.ones(n)):.2f}, after weighting
 # %% [markdown]
 # **What you see.** Large before (well above 0.1), near 0 after.
 #
-# **Why.** Both [estimators](../../../glossary.md#estimator) are close to +1.0 because both rest on the
+# **Why.** Both [estimators](../../../docs/terms/estimator.md) are close to +1.0 because both rest on the
 # same assumption: all confounders are measured and correctly modelled.
 #
 # ## Step 3: What adjusting for toxicity does
@@ -149,7 +149,7 @@ print(f"bias with toxicity: {est['confounders + toxicity'] - 1.0:+.2f};  bias wi
 #
 # ## Step 4: How robust is the answer to an unmeasured confounder?
 #
-# The [E-value](../../../glossary.md#e-value-sensitivity-analysis) (eq. (32.8)) is for risk ratios; for a continuous outcome a
+# The [E-value](../../../docs/terms/e-value-sensitivity-analysis.md) (eq. (32.8)) is for risk ratios; for a continuous outcome a
 # common approximation converts the standardised effect $d$ (effect divided by
 # the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$.
 #
@@ -175,7 +175,7 @@ print(f"d = {d_std:.2f};  RR = {RR:.2f};  E-value = {RR + np.sqrt(RR * (RR - 1))
 # 1. The naive comparison had the wrong sign (confounding by indication).
 # 2. Adjusting for baseline confounders, by regression or IPTW, recovered the
 #    true +1.0, with balance checked by SMD.
-# 3. Adding a post-treatment variable (toxicity) [biased](../../../glossary.md#bias) the estimate.
+# 3. Adding a post-treatment variable (toxicity) [biased](../../../docs/terms/bias.md) the estimate.
 # 4. The conclusion depends on "no unmeasured confounding"; the E-value says
 #    how strong a violation would need to be.
 #

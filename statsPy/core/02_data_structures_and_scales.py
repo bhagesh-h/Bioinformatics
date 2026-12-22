@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 02: Data structures and measurement scales
 #
-# **Curriculum link:** `stats.md` -> Topic 2, equations (2.1)-(2.7)
-# ([Topic 2](../../../stats.md#topic-2-data-structures-and-measurement-scales))
+# **Curriculum link:** Topic 2, equations (2.1)-(2.7)
+# ([Topic 2](../../../docs/topics/topic-2-data-structures-and-measurement-scales.md))
 # **Assumes:** `01`, `F3`.
 # **Reading order:** step 10 of 70, about 105 minutes.
 #
@@ -39,9 +39,9 @@
 # | the assay triple (counts + sample table + feature table) and eq. (2.1) | a class that checks its own data, and `raise` |
 # | wide and long tables | `pd.melt` and `pivot` |
 # | support (the set of possible values) decides the model | an annotation strip for heatmaps |
-# | [log transform](../../../glossary.md#log-transform) with a pseudocount and its [variance](../../../glossary.md#variance), eqs. (2.2)-(2.3) | the delta method checked by simulation |
-# | [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (2.4); arcsinh, eq. (2.5) | a `transforms` library file |
-# | [compositional](../../../glossary.md#compositional-data) closure, eqs. (2.6)-(2.7) | row sums and proportions |
+# | [log transform](../../../docs/terms/log-transform.md) with a pseudocount and its [variance](../../../docs/terms/variance.md), eqs. (2.2)-(2.3) | the delta method checked by simulation |
+# | [beta and M-values](../../../docs/terms/beta-value-and-m-value.md), eq. (2.4); arcsinh, eq. (2.5) | a `transforms` library file |
+# | [compositional](../../../docs/terms/compositional-data.md) closure, eqs. (2.6)-(2.7) | row sums and proportions |
 
 # %% [markdown]
 # ## 0. Setup
@@ -51,7 +51,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -297,11 +297,11 @@ course.show(fig, "long_table")
 #
 # | Measurement | Support | Natural model |
 # |---|---|---|
-# | read counts | $0, 1, 2, \dots$ | [Poisson](../../../glossary.md#poisson-distribution) / [negative binomial](../../../glossary.md#negative-binomial-distribution) (F3) |
-# | methylated reads out of total | $0, \dots, N$ | [binomial](../../../glossary.md#binomial-distribution) / [beta-binomial](../../../glossary.md#beta-binomial-distribution) |
-# | log intensity | any real number | normal ([linear model](../../../glossary.md#linear-regression)) |
+# | read counts | $0, 1, 2, \dots$ | [Poisson](../../../docs/terms/poisson-distribution.md) / [negative binomial](../../../docs/terms/negative-binomial-distribution.md) (F3) |
+# | methylated reads out of total | $0, \dots, N$ | [binomial](../../../docs/terms/binomial-distribution.md) / [beta-binomial](../../../docs/terms/beta-binomial-distribution.md) |
+# | log intensity | any real number | normal ([linear model](../../../docs/terms/linear-regression.md)) |
 # | proportion of a cell type | $(0, 1)$, summing to 1 | compositional (Topic 26) |
-# | time to event | $[0, \infty)$ with [censoring](../../../glossary.md#censoring) | survival (Topic 28) |
+# | time to event | $[0, \infty)$ with [censoring](../../../docs/terms/censoring.md) | survival (Topic 28) |
 #
 # The figure simulates one example of each. The counts come from the
 # library's `NegativeBinomial`; the methylation fractions from a binomial
@@ -358,7 +358,7 @@ course.show(fig, "supports")
 # $$y \mapsto \log_2(y + c), \qquad \operatorname{Var}\big[\log_2(Y + c)\big] \approx \frac{1}{(\ln 2)^2}\cdot\frac{\mu + \phi\mu^2}{(\mu + c)^2}$$
 #
 # where $\mu$ is the mean count and $\phi$ the NB
-# [dispersion](../../../glossary.md#dispersion). The approximation is the
+# [dispersion](../../../docs/terms/dispersion.md). The approximation is the
 # **delta method** (Topic 5, eq. (5.9)): the variance of a transformed
 # variable is about (slope of the transform)$^2$ times the variance.
 #
@@ -434,8 +434,8 @@ print("gap between 0 and 1:", table["c = 1"][1] - table["c = 1"][0], "vs",
 # about 6.7: a single read looks like a 100-fold change.
 #
 # **Why.** With a tiny pseudocount, zeros become extreme
-# [outliers](../../../glossary.md#outlier) on the log scale and dominate
-# distances and [PCA](../../../glossary.md#principal-component-analysis)
+# [outliers](../../../docs/terms/outlier.md) on the log scale and dominate
+# distances and [PCA](../../../docs/terms/principal-component-analysis.md)
 # (Topic 17). Report $c$, and check that conclusions survive changing it.
 
 # %% [markdown]
@@ -464,7 +464,7 @@ def m_to_beta(m_value):
     return 2 ** m_value / (1 + 2 ** m_value)
 
 # %% [markdown]
-# We simulate 3,000 [CpGs](../../../glossary.md#cpg) in 6 samples with the
+# We simulate 3,000 [CpGs](../../../docs/terms/cpg.md) in 6 samples with the
 # *same* noise on the M scale, convert to beta, and plot the SD across samples
 # against the mean on each scale.
 
@@ -538,9 +538,9 @@ course.show(fig, "arcsinh")
 #
 # where $x_d$ is the share of part $d$ (a taxon, a cell type) and $D$ the
 # number of parts. Since $\operatorname{Cov}(x_c, x_c)$ is a positive variance,
-# the other [covariances](../../../glossary.md#covariance) of part $c$ must sum
+# the other [covariances](../../../docs/terms/covariance.md) of part $c$ must sum
 # to a negative number: negative
-# [correlations](../../../glossary.md#correlation) are manufactured by
+# [correlations](../../../docs/terms/correlation.md) are manufactured by
 # arithmetic.
 
 # %%

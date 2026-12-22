@@ -14,9 +14,9 @@
 # %% [markdown]
 # # Applied 27: Spatial transcriptomics and spatial omics
 #
-# **Curriculum link:** `stats.md` -> Topic 27, equations (27.1)-(27.5a)
-# ([Topic 27](../../../stats.md#topic-27-spatial-transcriptomics-and-spatial-omics))
-# **Core modules used:** 01 (replication), 07 ([permutation](../../../glossary.md#permutation-test)), 13 (offsets), 14 ([mixed models](../../../glossary.md#mixed-model))
+# **Curriculum link:** Topic 27, equations (27.1)-(27.5a)
+# ([Topic 27](../../../docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md))
+# **Core modules used:** 01 (replication), 07 ([permutation](../../../docs/terms/permutation-test.md)), 13 (offsets), 14 ([mixed models](../../../docs/terms/mixed-model.md))
 #
 # **Reading order:** step 58 of 70, about 45 minutes.
 # **Next:** [Applied 28b Survival biomarkers](28b_survival_biomarkers.ipynb).
@@ -28,8 +28,8 @@
 # | | |
 # |---|---|
 # | **Real analogue** | 10x Visium: thousands of spots per section, one section per patient |
-# | **Assay** | spot x gene [UMI](../../../glossary.md#umi) counts plus (x, y) coordinates |
-# | **Key threats** | spatial [autocorrelation](../../../glossary.md#autocorrelation), varying spot depth, **spots are not patients** |
+# | **Assay** | spot x gene [UMI](../../../docs/terms/umi.md) counts plus (x, y) coordinates |
+# | **Key threats** | spatial [autocorrelation](../../../docs/terms/autocorrelation.md), varying spot depth, **spots are not patients** |
 # | **Here** | 6 patients (3 per condition), a 30 x 30 spot grid each, a tumour domain |
 #
 # **The central trap.** A section has 900 spots but is one observation of one
@@ -41,10 +41,10 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [Moran's I](../../../glossary.md#morans-i) and Geary's C, eq. (27.1)-(27.2) | a spatial weight matrix from coordinates |
+# | [Moran's I](../../../docs/terms/morans-i.md) and Geary's C, eq. (27.1)-(27.2) | a spatial weight matrix from coordinates |
 # | permutation tests for spatial pattern | shuffling values over fixed locations |
-# | spot-level versus patient-level testing ([pseudoreplication](../../../glossary.md#pseudoreplication)) | aggregating by section |
-# | the total-UMI [offset](../../../glossary.md#offset), eq. (27.4) | [Poisson](../../../glossary.md#poisson-distribution) [GLM](../../../glossary.md#generalised-linear-model) |
+# | spot-level versus patient-level testing ([pseudoreplication](../../../docs/terms/pseudoreplication.md)) | aggregating by section |
+# | the total-UMI [offset](../../../docs/terms/offset.md), eq. (27.4) | [Poisson](../../../docs/terms/poisson-distribution.md) [GLM](../../../docs/terms/generalised-linear-model.md) |
 # | neighbourhood choice | distance thresholds |
 #
 # **Where this fits.** Spatial data add coordinates: nearby spots are
@@ -65,7 +65,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
@@ -114,7 +114,7 @@ show(fig, "section_maps")
 # $$I = \frac{n}{W}\cdot\frac{\sum_i\sum_j w_{ij}(x_i-\bar x)(x_j-\bar x)}{\sum_i(x_i-\bar x)^2},\qquad \mathbb E_0[I] = -\frac{1}{n-1}$$
 #
 # where $x_i$ is the value at spot $i$ and $n$ the number of spots; $I$ is a
-# spatially weighted [correlation](../../../glossary.md#correlation). Geary's C (eq. (27.2)),
+# spatially weighted [correlation](../../../docs/terms/correlation.md). Geary's C (eq. (27.2)),
 # $C = \frac{(n-1)\sum_i\sum_j w_{ij}(x_i-x_j)^2}{2W\sum_i(x_i-\bar x)^2}$, is 1
 # under no pattern and below 1 when neighbours are similar.
 #
@@ -141,7 +141,7 @@ print(f"expected I under no pattern: {-1 / (nsp - 1):.5f}")
 #
 
 # %% [markdown]
-# **What this cell does.** Draws a Moran [scatter plot](../../../glossary.md#scatter-plot) for each gene: each
+# **What this cell does.** Draws a Moran [scatter plot](../../../docs/terms/scatter-plot.md) for each gene: each
 # spot's standardised value against the average of its neighbours. The slope
 # of this cloud is essentially Moran's I. **Output:** a two-panel figure.
 
@@ -232,7 +232,7 @@ for n1 in (900, 10):
 # **What this cell does.** 200 simulated studies of 3 control and 3 treated
 # patients with **no** condition effect, but with patient-to-patient variation
 # (SD 0.4 on the log scale) in the "patient gene". Each study is tested two
-# ways: a [t-test](../../../glossary.md#t-test) on all 5,400 spots (spots as replicates) and a t-test on the
+# ways: a [t-test](../../../docs/terms/t-test.md) on all 5,400 spots (spots as replicates) and a t-test on the
 # 6 section means (patients as replicates). **Output:** a figure of the false
 # positive rates.
 
@@ -257,7 +257,7 @@ show(fig, "spot_vs_patient")
 # **What you see.** Treating spots as replicates declares a condition effect
 # in most studies, because patient differences are mistaken for condition
 # differences. With patients as the unit the rate is about 5%. Aggregate to the
-# section ([pseudobulk](../../../glossary.md#pseudobulk), Applied 21) or use a mixed model with patient as a random
+# section ([pseudobulk](../../../docs/terms/pseudobulk.md), Applied 21) or use a mixed model with patient as a random
 # effect.
 #
 
@@ -265,7 +265,7 @@ show(fig, "spot_vs_patient")
 # ### Example 3: What is n?
 #
 # **Goal.** A study has 3 control and 3 treated patients, one section
-# each with 900 spots. How many [degrees of freedom](../../../glossary.md#degrees-of-freedom) does the patient-level
+# each with 900 spots. How many [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) does the patient-level
 # two-sample t-test have, compared with a spot-level test?
 
 # %%
@@ -353,7 +353,7 @@ show(fig, "neighbourhood")
 #    null, assessed by permutation.
 # 2. Condition effects are tested across patients, not spots.
 # 3. Keep counts as counts with a total-UMI offset.
-# 4. The neighbourhood graph and [deconvolution](../../../glossary.md#deconvolution) are choices with uncertainty:
+# 4. The neighbourhood graph and [deconvolution](../../../docs/terms/deconvolution.md) are choices with uncertainty:
 #    report sensitivity.
 #
 # **Next:** [Applied 28b](28b_survival_biomarkers.ipynb).

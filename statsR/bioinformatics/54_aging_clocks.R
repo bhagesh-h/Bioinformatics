@@ -6,8 +6,8 @@
 
 #' # Module 54: Aging clocks and mortality scores
 #'
-#' **Curriculum link:** `stats.md` -> Topic 54, equations (54.1)-(54.8)
-#' ([Topic 54](../../../stats.md#topic-54-aging-clocks-and-mortality-scores))
+#' **Curriculum link:** Topic 54, equations (54.1)-(54.8)
+#' ([Topic 54](../../../docs/topics/topic-54-aging-clocks-and-mortality-scores.md))
 #' **Assumes:** `10`, `28a`, `28b`, `31`, `37`, `53`.
 #' **Reading order:** step 54 of 70, about 75 minutes.
 #'
@@ -23,13 +23,13 @@
 #' This module builds a clock from start to finish and checks it the way a
 #' reader of a clock paper should, because each step has a trap:
 #'
-#' - the penalty is chosen by [cross-validation](../../../glossary.md#cross-validation), often with the **one-SE rule**;
-#' - predictions **shrink toward the training mean**, so "[age acceleration](../../../glossary.md#age-acceleration)"
+#' - the penalty is chosen by [cross-validation](../../../docs/terms/cross-validation.md), often with the **one-SE rule**;
+#' - predictions **shrink toward the training mean**, so "[age acceleration](../../../docs/terms/age-acceleration.md)"
 #'   must be defined with care;
-#' - accuracy (the [correlation](../../../glossary.md#correlation) $r$) depends on how wide the age range is;
+#' - accuracy (the [correlation](../../../docs/terms/correlation.md) $r$) depends on how wide the age range is;
 #' - a mortality clock needs a **parametric survival model** (Gompertz) to turn
 #'   risk into "years";
-#' - survival models on related people need **cluster-robust** [standard errors](../../../glossary.md#standard-error).
+#' - survival models on related people need **cluster-robust** [standard errors](../../../docs/terms/standard-error.md).
 #'
 #' ## What you will learn
 #'
@@ -37,17 +37,17 @@
 #' |---|---|
 #' | an elastic-net clock and the one-SE rule for the penalty, eq. (54.1) | `glmnet::cv.glmnet` |
 #' | Horvath's log-linear age transform for young ages, eq. (54.2) | |
-#' | age acceleration as [residual](../../../glossary.md#residual), difference or ratio; why predictions shrink, eq. (54.3) | |
-#' | validation: $r$, median absolute error, [calibration](../../../glossary.md#calibration) slope; range restriction, eq. (54.4) | |
-#' | the Gompertz [hazard](../../../glossary.md#hazard-and-hazard-ratio), 10-year risk, and "phenotypic age", eqs. (54.5)-(54.6) | [maximum likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) with `stats::optim` |
+#' | age acceleration as [residual](../../../docs/terms/residual.md), difference or ratio; why predictions shrink, eq. (54.3) | |
+#' | validation: $r$, median absolute error, [calibration](../../../docs/terms/calibration.md) slope; range restriction, eq. (54.4) | |
+#' | the Gompertz [hazard](../../../docs/terms/hazard-and-hazard-ratio.md), 10-year risk, and "phenotypic age", eqs. (54.5)-(54.6) | [maximum likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) with `stats::optim` |
 #' | rescaling a score into years, eq. (54.7) | |
-#' | penalised Cox, time-dependent [AUC](../../../glossary.md#auc), cluster-robust SEs, eq. (54.8) | `glmnet(family = "cox")`, `survival::coxph(..., cluster = )` |
+#' | penalised Cox, time-dependent [AUC](../../../docs/terms/auc.md), cluster-robust SEs, eq. (54.8) | `glmnet(family = "cox")`, `survival::coxph(..., cluster = )` |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -60,13 +60,13 @@ set.seed(54)
 
 #' ## 1. Building a clock: elastic net and the one-SE rule
 #'
-#' 800 adults aged 20 to 90, 300 [CpGs](../../../glossary.md#cpg). Forty CpGs drift with age (some up,
+#' 800 adults aged 20 to 90, 300 [CpGs](../../../docs/terms/cpg.md). Forty CpGs drift with age (some up,
 #' some down); the rest are noise. We hold out a test set of 300 people
 #' before doing anything else, so that every choice is made on the training
 #' set alone (Module 31). In real data with relatives, the split must be by
 #' family, as GrimAge did, so that no family is on both sides.
 #'
-#' The [elastic net](../../../glossary.md#lasso-and-ridge-regression) (Module 31) minimises the squared error plus a penalty
+#' The [elastic net](../../../docs/terms/lasso-and-ridge-regression.md) (Module 31) minimises the squared error plus a penalty
 #' that mixes the lasso and ridge penalties, with strength $\lambda$. We fit
 #' it along a grid of $\lambda$ values and estimate the prediction error of
 #' each by 10-fold cross-validation. The value with the smallest
@@ -151,7 +151,7 @@ cat("F(age) at ages 0, 5, 20, 40, 80:", round(horvath_transform(c(0, 5, 20, 40, 
 #'
 #' where $\widehat{\text{age}}$ is the clock's prediction and $a + b\cdot\text{age}$
 #' the fitted line of predicted on actual age in the study. Because of the
-#' [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes), the difference is negatively correlated with age by
+#' [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md), the difference is negatively correlated with age by
 #' construction, and the ratio (Hannum's "apparent methylomic aging rate") is
 #' both correlated with age and unstable at young ages. The residual is
 #' uncorrelated with age by construction, which is why it is the standard
@@ -212,7 +212,7 @@ cat(sprintf("r in ages 20-90: %.3f;  in ages 60-70: %.3f (formula: %.3f);  media
 #' ## 4. A mortality clock: Gompertz hazards and "phenotypic age"
 #'
 #' Adult mortality rises exponentially with age. The **Gompertz** model with
-#' [covariates](../../../glossary.md#covariate) says (eq. (54.5)):
+#' [covariates](../../../docs/terms/covariate.md) says (eq. (54.5)):
 #'
 #' $$h(t \mid \mathbf x) = \exp(\mathbf x^\top\boldsymbol\beta)\,\exp(\gamma t), \qquad P(\text{death within } t \text{ years}) = 1 - \exp\!\Big[-e^{\mathbf x^\top\boldsymbol\beta}\,\frac{e^{\gamma t} - 1}{\gamma}\Big]$$
 #'
@@ -222,7 +222,7 @@ cat(sprintf("r in ages 20-90: %.3f;  in ages 60-70: %.3f (formula: %.3f);  media
 #' (Module 28a) but with the baseline hazard written out, which is what lets
 #' us compute a risk for any person. (The other common parametric choice is
 #' the **Weibull** model, $h(t \mid \mathbf x) = e^{\mathbf x^\top\boldsymbol\beta}\,k\,t^{k-1}$,
-#' whose hazard grows as a [power](../../../glossary.md#power) of time rather than exponentially; adult
+#' whose hazard grows as a [power](../../../docs/terms/power.md) of time rather than exponentially; adult
 #' mortality follows the Gompertz shape more closely.) PhenoAge then asks: at what age would an
 #' average person have this risk? With $\eta = \mathbf x^\top\hat{\boldsymbol\beta}$
 #' and $\hat\beta_{\text{age}}$ the age coefficient, the **phenotypic age** is
@@ -329,7 +329,7 @@ course$show_plot("phenotypic_age", function() {
 #'
 #' where $\eta$ is the risk score, $i$ a person who died by time $t$ and $j$
 #' one still alive at $t$. It is the AUC of Module 31 for the outcome "died
-#' by $t$". (With [censoring](../../../glossary.md#censoring) before $t$, weights for the chance of being
+#' by $t$". (With [censoring](../../../docs/terms/censoring.md) before $t$, weights for the chance of being
 #' censored are needed; here everyone is followed to 10 years.) Harrell's
 #' C-index (Module 28b) averages a similar comparison over all times.
 #'
@@ -372,11 +372,11 @@ cat(sprintf("log CRP: hazard ratio %.2f;  naive SE %.4f, cluster-robust SE %.4f\
 #' `glmnet(family = "cox")` takes a survival outcome made by
 #' `survival::Surv(time, event)`; `cluster = family` asks `coxph` for
 #' standard errors that treat each family as one unit (its `$var` then holds
-#' the robust [variances](../../../glossary.md#variance)). **What you see.** The lasso keeps age, CRP and
+#' the robust [variances](../../../docs/terms/variance.md)). **What you see.** The lasso keeps age, CRP and
 #' albumin and shrinks the noise markers (here with `lambda.min`; the
 #' stricter `lambda.1se` keeps only age, because the markers' effects are
 #' small next to age's). A penalty tuned for prediction can let a few small
-#' noise effects through; Module 31's [bootstrap](../../../glossary.md#bootstrap) selection frequencies show
+#' noise effects through; Module 31's [bootstrap](../../../docs/terms/bootstrap.md) selection frequencies show
 #' which choices are stable. The score with the biomarkers has a slightly higher
 #' time-dependent AUC than age alone: age carries most of the risk, which is
 #' typical, so report how much a marker adds over age, not its AUC alone. In
@@ -392,7 +392,7 @@ cat(sprintf("log CRP: hazard ratio %.2f;  naive SE %.4f, cluster-robust SE %.4f\
 #'    define age acceleration as the residual on age, not the difference or
 #'    the ratio.
 #' 3. Report errors in years; $r$ depends on the age range of the cohort.
-#' 4. Mortality clocks use a [Gompertz model](../../../glossary.md#gompertz-model) to turn risk into years of
+#' 4. Mortality clocks use a [Gompertz model](../../../docs/terms/gompertz-model.md) to turn risk into years of
 #'    "phenotypic age"; rescaling a score to years changes only its units.
 #' 5. Use penalised Cox for selection, time-dependent AUC for accuracy at a
 #'    horizon, and cluster-robust SEs for related people.

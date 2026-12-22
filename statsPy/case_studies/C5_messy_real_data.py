@@ -15,7 +15,7 @@
 # %% [markdown]
 # # Case study 5: Real data, real problems
 #
-# **Curriculum link:** `stats.md` -> Topics 2, 3, 13, 15, 31, 50 combined
+# **Curriculum link:** Topics 2, 3, 13, 15, 31, 50 combined
 # **Assumes:** `02`, `03`, `13`, `15`, `31`, `50`.
 # **Reading order:** step 70 of 70, about 45 minutes.
 #
@@ -48,7 +48,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -94,7 +94,7 @@ print(f"one row per patient: {len(patients)} rows")
 # Feature V6 ("bare nuclei") is missing for some biopsies. Dropping them is
 # safe only if missingness is unrelated to the outcome (missing completely
 # at random, Module 15). We check whether the diagnosis differs between
-# biopsies with and without V6, with the [chi-squared](../../../glossary.md#chi-square-distribution) test of Module 07.
+# biopsies with and without V6, with the [chi-squared](../../../docs/terms/chi-square-distribution.md) test of Module 07.
 
 # %%
 missing = patients.V6.isna()
@@ -120,7 +120,7 @@ print(f"Fisher's exact test (safer with small counts): p = {stats.fisher_exact(t
 # ## Step 3: Scores on a 1-to-10 scale
 #
 # The features are ordinal scores, not measurements (Module 02). Most sit at
-# 1, with a long tail. Treating them as numbers in a [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio)
+# 1, with a long tail. Treating them as numbers in a [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md)
 # assumes each step on the scale adds the same log-odds; that is a modelling
 # choice to state, not a fact. A quick check: the malignant share at each
 # score of one feature.
@@ -148,7 +148,7 @@ course.show(fig, "scores")
 # ## Step 4: A classifier, honestly validated
 #
 # A logistic regression (Module 13) on all nine scores, judged by
-# [cross-validated](../../../glossary.md#cross-validation) [AUC](../../../glossary.md#auc) (Module 31), under the two missing-value choices.
+# [cross-validated](../../../docs/terms/cross-validation.md) [AUC](../../../docs/terms/auc.md) (Module 31), under the two missing-value choices.
 
 # %%
 def auc(scores, labels):
@@ -187,7 +187,7 @@ print(f"cross-validated AUC: dropping missing rows {cross_validated_auc(dropped,
 # ozone is right-skewed (Module 03), about a quarter of days are missing
 # (Module 15), and consecutive days are alike (Module 50). We model log ozone
 # from temperature and wind on the days with complete data, then look at the
-# [residuals](../../../glossary.md#residual) in time order.
+# [residuals](../../../docs/terms/residual.md) in time order.
 
 # %%
 complete = air.dropna(subset=["Ozone", "Temp", "Wind"]).reset_index(drop=True)
@@ -216,10 +216,10 @@ right.set_title("Residuals in time order")
 course.show(fig, "air_quality")
 
 # %% [markdown]
-# **What you see.** Log ozone is much less [skewed](../../../glossary.md#skewness) than ozone. Warmer, calmer
+# **What you see.** Log ozone is much less [skewed](../../../docs/terms/skewness.md) than ozone. Warmer, calmer
 # days have more ozone, as expected. Once temperature and wind are in the
 # model, the residuals are only weakly autocorrelated, so the effective
-# number of days is close to the count and the table's [standard errors](../../../glossary.md#standard-error) are
+# number of days is close to the count and the table's [standard errors](../../../docs/terms/standard-error.md) are
 # nearly right. That had to be checked, not assumed: ozone itself is strongly
 # autocorrelated, and a model without temperature would leave runs in its
 # residuals. (Missing days also break the sequence, so "consecutive" rows are
@@ -236,6 +236,6 @@ course.show(fig, "air_quality")
 # 4. Validate classifiers on held-out data, and check that the conclusion
 #    survives other reasonable choices for missing values.
 # 5. Transform skewed outcomes, and check residuals in time order for
-#    [autocorrelation](../../../glossary.md#autocorrelation).
+#    [autocorrelation](../../../docs/terms/autocorrelation.md).
 #
 # **Next:** this is the last case study. Return to the [course map](https://bhagesh-h.github.io/Bioinformatics/).

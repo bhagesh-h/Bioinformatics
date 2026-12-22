@@ -2,7 +2,7 @@ name: site
 
 # Builds the course web site and publishes it on GitHub Pages:
 # the course map as the home page, every notebook in Python and R as a web
-# page, and the reading material (stats.md, glossary.md, ...).
+# page, and the reading pages (README.md and docs/topics, docs/terms, docs/guide).
 #
 # The Python notebooks are committed with their results, so they are only
 # converted. The R notebooks are not committed, so they are run here, in the

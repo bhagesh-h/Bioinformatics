@@ -1,13 +1,13 @@
 #' ---
-#' title: "Module 52 - Trees, forests, [embeddings](../../../glossary.md#embedding) and NMF"
+#' title: "Module 52 - Trees, forests, [embeddings](../../../docs/terms/embedding.md) and NMF"
 #' output: html_notebook
 #' ---
 #'
 
 #' # Module 52: Trees, forests, embeddings and NMF
 #'
-#' **Curriculum link:** `stats.md` -> Topic 52, equations (52.1)-(52.5)
-#' ([Topic 52](../../../stats.md#topic-52-trees-forests-embeddings-and-nmf))
+#' **Curriculum link:** Topic 52, equations (52.1)-(52.5)
+#' ([Topic 52](../../../docs/topics/topic-52-trees-forests-embeddings-and-nmf.md))
 #' **Assumes:** `17`, `18`, `31`.
 #' **Reading order:** step 36 of 70, about 75 minutes.
 #'
@@ -15,14 +15,14 @@
 #'
 #' ## Where we are
 #'
-#' Module 31 built prediction models from [penalised regression](../../../glossary.md#lasso-and-ridge-regression) and taught
-#' the rules for judging them honestly ([cross-validation](../../../glossary.md#cross-validation), no [leakage](../../../glossary.md#data-leakage)). Two
+#' Module 31 built prediction models from [penalised regression](../../../docs/terms/lasso-and-ridge-regression.md) and taught
+#' the rules for judging them honestly ([cross-validation](../../../docs/terms/cross-validation.md), no [leakage](../../../docs/terms/data-leakage.md)). Two
 #' families of tools are used just as often in biology and were missing:
 #'
-#' - **trees and their ensembles** ([random forests](../../../glossary.md#random-forest), gradient boosting), which
-#'   find [interactions](../../../glossary.md#interaction) and thresholds without being told;
+#' - **trees and their ensembles** ([random forests](../../../docs/terms/random-forest.md), gradient boosting), which
+#'   find [interactions](../../../docs/terms/interaction.md) and thresholds without being told;
 #' - **embeddings** (t-SNE, UMAP), the pictures in every single-cell paper,
-#'   and **[non-negative matrix factorisation](../../../glossary.md#non-negative-matrix-factorisation)** (NMF), which splits data into
+#'   and **[non-negative matrix factorisation](../../../docs/terms/non-negative-matrix-factorisation.md)** (NMF), which splits data into
 #'   additive parts such as mutational signatures.
 #'
 #' The same validation rules of Module 31 apply to all of them. The new
@@ -33,16 +33,16 @@
 #' | Statistics | R |
 #' |---|---|
 #' | a decision tree and its split rule (Gini impurity), eq. (52.1) | `rpart::rpart` |
-#' | random forests: why averaging trees helps, eq. (52.2) | a forest by hand from [bootstrap](../../../glossary.md#bootstrap) trees |
-#' | gradient boosting: small trees fitted to [residuals](../../../glossary.md#residual), eq. (52.3) | |
+#' | random forests: why averaging trees helps, eq. (52.2) | a forest by hand from [bootstrap](../../../docs/terms/bootstrap.md) trees |
+#' | gradient boosting: small trees fitted to [residuals](../../../docs/terms/residual.md), eq. (52.3) | |
 #' | t-SNE and UMAP: parameter sensitivity, and what distances mean | `Rtsne::Rtsne`, `uwot::umap` |
-#' | NMF by multiplicative updates, eq. (52.4), compared with [PCA](../../../glossary.md#principal-component-analysis) | |
+#' | NMF by multiplicative updates, eq. (52.4), compared with [PCA](../../../docs/terms/principal-component-analysis.md) | |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -68,7 +68,7 @@ set.seed(52)
 #'
 #' Our data: 400 patients, 10 genes, and a disease status that depends on an
 #' **interaction**: disease is likely when genes A and B are both high or
-#' both low. [Logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) with straight-line terms cannot see this;
+#' both low. [Logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) with straight-line terms cannot see this;
 #' a tree can.
 
 #+ tree_depth
@@ -111,13 +111,13 @@ course$show_table(depth_table, digits = 3)
 #' A single deep tree is very variable: a slightly different sample gives a
 #' different tree. A **random forest** grows many deep trees, each on a
 #' bootstrap sample of the patients and allowed to use only a random subset
-#' of genes, and averages their votes. Averaging cuts the [variance](../../../glossary.md#variance), as long
+#' of genes, and averages their votes. Averaging cuts the [variance](../../../docs/terms/variance.md), as long
 #' as the trees are not too alike (eq. (52.2)):
 #'
 #' $$\operatorname{Var}\Big(\frac{1}{B}\sum_{b=1}^{B} T_b\Big) = \rho\,\sigma^2 + \frac{1 - \rho}{B}\,\sigma^2$$
 #'
 #' where $B$ is the number of trees, $\sigma^2$ the variance of one tree's
-#' prediction and $\rho$ the [correlation](../../../glossary.md#correlation) between two trees. More trees shrink
+#' prediction and $\rho$ the [correlation](../../../docs/terms/correlation.md) between two trees. More trees shrink
 #' the second term; the random gene subsets lower $\rho$, which shrinks the
 #' first. `rpart` cannot pick genes at random at every split, as a true
 #' random forest does, so our hand-built forest gives each tree its own random
@@ -290,8 +290,8 @@ course$show_plot("embeddings", function() {
 #' $$\mathbf H \leftarrow \mathbf H \odot \frac{\mathbf W^\top\mathbf V}{\mathbf W^\top\mathbf W\mathbf H}, \qquad \mathbf W \leftarrow \mathbf W \odot \frac{\mathbf V\mathbf H^\top}{\mathbf W\mathbf H\mathbf H^\top}$$
 #'
 #' where $\odot$ and the fraction bar act entry by entry. Each update lowers
-#' the squared error $\|\mathbf V - \mathbf W\mathbf H\|^2$ (eq. (52.5) in
-#' stats.md). PCA (Topic 17) also factorises the data, but its components can
+#' the squared error $\|\mathbf V - \mathbf W\mathbf H\|^2$ (eq. (52.5)).
+#' PCA (Topic 17) also factorises the data, but its components can
 #' be negative, so they mix additions and cancellations and rarely look like
 #' physical parts.
 
@@ -352,6 +352,6 @@ course$show_plot("nmf", function() {
 #' 4. t-SNE and UMAP show neighbourhoods; cluster sizes, gaps and axes are not
 #'    measurements, and the picture depends on the settings.
 #' 5. NMF splits non-negative data into additive parts (signatures, cell
-#'    types); PCA gives signed [contrasts](../../../glossary.md#contrast).
+#'    types); PCA gives signed [contrasts](../../../docs/terms/contrast.md).
 #'
 #' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).

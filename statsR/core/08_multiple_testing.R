@@ -1,13 +1,13 @@
 #' ---
-#' title: "Module 08 - [Multiple testing](../../../glossary.md#multiple-testing) and selective inference"
+#' title: "Module 08 - [Multiple testing](../../../docs/terms/multiple-testing.md) and selective inference"
 #' output: html_notebook
 #' ---
 #'
 
 #' # Module 08: Multiple testing and selective inference
 #'
-#' **Curriculum link:** `stats.md` -> Topic 8, equations (8.1)-(8.11a)
-#' ([Topic 8](../../../stats.md#topic-8-multiple-testing-and-selective-inference))
+#' **Curriculum link:** Topic 8, equations (8.1)-(8.11a)
+#' ([Topic 8](../../../docs/topics/topic-8-multiple-testing-and-selective-inference.md))
 #' **Assumes:** `06`, `07`.
 #' **Reading order:** step 17 of 70, about 90 minutes.
 #'
@@ -18,7 +18,7 @@
 #'
 #' Module 07 tested one gene. A genomics experiment tests 20,000. F5 showed
 #' that with that many tests "at least one false positive" is certain; Module
-#' 06 showed that a [p-value](../../../glossary.md#p-value) says nothing about how often a significant result
+#' 06 showed that a [p-value](../../../docs/terms/p-value.md) says nothing about how often a significant result
 #' is real. Put together, a list of genes with $p < 0.05$ can be mostly
 #' noise. This module measures that problem with a screen whose truth we
 #' know, and controls it two ways: the family-wise error rate and the false
@@ -30,18 +30,18 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [FWER](../../../glossary.md#family-wise-error-rate) and [FDR](../../../glossary.md#false-discovery-rate), eqs. (8.1)-(8.2) | a gene-screen simulator for the library |
-#' | [Bonferroni](../../../glossary.md#bonferroni-correction), Holm, [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg), BY, eqs. (8.3)-(8.8) | BH and Holm written from their formulas; `stats::p.adjust` to check |
+#' | [FWER](../../../docs/terms/family-wise-error-rate.md) and [FDR](../../../docs/terms/false-discovery-rate.md), eqs. (8.1)-(8.2) | a gene-screen simulator for the library |
+#' | [Bonferroni](../../../docs/terms/bonferroni-correction.md), Holm, [Benjamini-Hochberg](../../../docs/terms/benjamini-hochberg.md), BY, eqs. (8.3)-(8.8) | BH and Holm written from their formulas; `stats::p.adjust` to check |
 #' | the volcano plot | a volcano plot function for the library |
-#' | Storey's $\hat\pi_0$ and [q-values](../../../glossary.md#q-value), eqs. (8.9)-(8.10) | `order`, `cummin`, `cummax` |
+#' | Storey's $\hat\pi_0$ and [q-values](../../../docs/terms/q-value.md), eqs. (8.9)-(8.10) | `order`, `cummin`, `cummax` |
 #' | local fdr, eq. (8.11) | |
-#' | [independent filtering](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (8.11a) | |
+#' | [independent filtering](../../../docs/terms/weighted-bh-and-independent-filtering.md), eq. (8.11a) | |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -56,12 +56,12 @@ set.seed(8)
 #' To judge a procedure we need to know which discoveries are real, and in
 #' real data we never do. So we simulate a screen: 10,000 genes, 10% truly
 #' changed (by 1.5 to 3 SD, up or down), each measured in 8 control and 8
-#' treated samples and tested with a pooled [t-test](../../../glossary.md#t-test). The library function
+#' treated samples and tested with a pooled [t-test](../../../docs/terms/t-test.md). The library function
 #' returns one row per gene: whether it is truly changed, its true effect,
 #' the observed difference in means and the p-value. Module 36 reuses it.
 #'
 #' Running `stats::t.test` 10,000 times is slow, so the function computes the
-#' pooled t statistic for all genes at once from row means and [variances](../../../glossary.md#variance)
+#' pooled t statistic for all genes at once from row means and [variances](../../../docs/terms/variance.md)
 #' (eq. (7.2)), the same numbers `t.test(..., var.equal = TRUE)` would give.
 
 #+ gene_screen_function
@@ -211,7 +211,7 @@ course$show_plot("bh", function() {
 
 #' **What you see.** No correction: hundreds of false positives. Bonferroni
 #' and Holm: almost no false positives but low
-#' [power](../../../glossary.md#power), because they guard against *any*
+#' [power](../../../docs/terms/power.md), because they guard against *any*
 #' error. BH: the false share stays below 5% while keeping far more power. BY
 #' is safer and weaker. For discovery screens, control the FDR.
 #'
@@ -236,7 +236,7 @@ cat(sprintf("by hand: %d;  p.adjust: %d\n", n_bonferroni, sum(stats::p.adjust(p,
 #' A list of significant genes hides two things a reader needs: how big each
 #' effect is, and how close each gene came to the threshold. The **volcano
 #' plot** shows both. Each gene is a point: its effect (here the difference in
-#' means; in RNA-seq the [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change)) on the x-axis, and $-\log_{10} p$
+#' means; in RNA-seq the [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md)) on the x-axis, and $-\log_{10} p$
 #' on the y-axis (Module 06), so small p-values sit high. Significant genes
 #' with large effects fly out at the top left and right, like ash from a
 #' volcano.
@@ -315,13 +315,13 @@ course$show_plot("volcano", function() {
 #' BH is slightly conservative: it controls the FDR at $\pi_0\alpha$, where
 #' $\pi_0$ is the fraction of genes that are truly null (eq. (8.6)), and it
 #' assumes the worst case $\pi_0 = 1$. If many genes change, we can estimate
-#' $\pi_0$ from the flat part of the p-value [histogram](../../../glossary.md#histogram), where only nulls
+#' $\pi_0$ from the flat part of the p-value [histogram](../../../docs/terms/histogram.md), where only nulls
 #' live, and gain power (eqs. (8.9)-(8.10)):
 #'
 #' $$\hat\pi_0(\lambda) = \frac{\#\{p_g > \lambda\}}{G(1-\lambda)}, \qquad \hat{q}(p_{(j)}) = \min_{t \ge p_{(j)}} \frac{\hat\pi_0 \, G \, t}{\#\{p_m \le t\}}$$
 #'
 #' where $\lambda \approx 0.5$ and $\hat q$ is the
-#' [q-value](../../../glossary.md#q-value), the smallest FDR at which a gene
+#' [q-value](../../../docs/terms/q-value.md), the smallest FDR at which a gene
 #' would be called. The q-value is $\hat\pi_0$ times the BH-adjusted p-value.
 
 #+ storey_functions
@@ -369,7 +369,7 @@ course$show_plot("pi0", function() {
 #'
 #' $$\mathrm{fdr}(z) = \frac{\pi_0 f_0(z)}{f(z)}, \qquad f = \pi_0 f_0 + (1 - \pi_0) f_1$$
 #'
-#' where $z$ is the [test statistic](../../../glossary.md#test-statistic),
+#' where $z$ is the [test statistic](../../../docs/terms/test-statistic.md),
 #' $f_0$ its density for null genes, $f_1$ for real ones and $f$ the mixture of
 #' the two. Because we know the truth, we can measure it directly: split the
 #' genes on the BH list into 8 groups by p-value and count the nulls in each.
@@ -394,7 +394,7 @@ course$show_plot("local_fdr", function() {
 #'
 #' **What you see.** The list's average false share is below 5%, but the
 #' genes just inside the cut-off are null far more often. Rank by
-#' [effect size](../../../glossary.md#effect-size) and confidence, not by
+#' [effect size](../../../docs/terms/effect-size.md) and confidence, not by
 #' position on the list.
 #'
 
@@ -446,7 +446,7 @@ course$show_plot("filtering", function() {
 }, width = 11, height = 3.4)
 
 #' **What you see.** Filtering on expression keeps the null p-values
-#' [uniform](../../../glossary.md#uniform-distribution) (5% below 0.05) and
+#' [uniform](../../../docs/terms/uniform-distribution.md) (5% below 0.05) and
 #' adds discoveries. Filtering on the observed difference keeps exactly the
 #' null genes that happened to have small p-values (far more than 5% below
 #' 0.05), which breaks the FDR guarantee.
@@ -458,7 +458,7 @@ course$show_plot("filtering", function() {
 #' ### Example 2: How big is the family?
 #'
 #' A study tests 20,000 genes in 8 cell types for 3
-#' [contrasts](../../../glossary.md#contrast).
+#' [contrasts](../../../docs/terms/contrast.md).
 #'
 #' **Goal.** Compute the number of hypotheses, the Bonferroni threshold,
 #' and the BY penalty $H_G$ for that many tests.

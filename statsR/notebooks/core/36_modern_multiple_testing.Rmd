@@ -1,12 +1,12 @@
 ---
-title: "Module 36 - [Multiple testing](../../../glossary.md#multiple-testing) beyond Benjamini-Hochberg"
+title: "Module 36 - [Multiple testing](../../../docs/terms/multiple-testing.md) beyond Benjamini-Hochberg"
 output: html_notebook
 ---
 
 # Module 36: Multiple testing beyond Benjamini-Hochberg
 
-**Curriculum link:** `stats.md` -> Topic 36, equations (36.1)-(36.6)
-([Topic 36](../../../stats.md#topic-36-multiple-testing-beyond-benjamini-hochberg))
+**Curriculum link:** Topic 36, equations (36.1)-(36.6)
+([Topic 36](../../../docs/topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md))
 **Assumes:** `08`.
 **Reading order:** step 42 of 70, about 60 minutes.
 
@@ -16,13 +16,13 @@ output: html_notebook
 
 | Statistics | R |
 |---|---|
-| [weighted BH](../../../glossary.md#weighted-bh-and-independent-filtering), eq. (36.1); covariate-based weights with cross-fitting, eq. (36.2) | binning a [covariate](../../../glossary.md#covariate); per-bin estimates |
-| why weights must not peek at the [p-values](../../../glossary.md#p-value) | repeated simulation of an error rate |
-| what BH promises under dependence: the [FDP](../../../glossary.md#false-discovery-proportion) lottery | a shared factor to create [correlation](../../../glossary.md#correlation) |
-| [e-values](../../../glossary.md#e-value-multiple-testing) and e-BH, eq. (36.3)-(36.4) | likelihood-ratio e-values |
-| [knockoffs](../../../glossary.md#knockoff-filter), eq. (36.5)-(36.6) | building fake copies of features |
+| [weighted BH](../../../docs/terms/weighted-bh-and-independent-filtering.md), eq. (36.1); covariate-based weights with cross-fitting, eq. (36.2) | binning a [covariate](../../../docs/terms/covariate.md); per-bin estimates |
+| why weights must not peek at the [p-values](../../../docs/terms/p-value.md) | repeated simulation of an error rate |
+| what BH promises under dependence: the [FDP](../../../docs/terms/false-discovery-proportion.md) lottery | a shared factor to create [correlation](../../../docs/terms/correlation.md) |
+| [e-values](../../../docs/terms/e-value-multiple-testing.md) and e-BH, eq. (36.3)-(36.4) | likelihood-ratio e-values |
+| [knockoffs](../../../docs/terms/knockoff-filter.md), eq. (36.5)-(36.6) | building fake copies of features |
 
-The story: [BH](../../../glossary.md#benjamini-hochberg) treats every gene alike and says nothing about how
+The story: [BH](../../../docs/terms/benjamini-hochberg.md) treats every gene alike and says nothing about how
 variable the realised false discovery proportion is. When some genes are more
 likely to be real, or tests are correlated, or features are selected in a
 regression, there are better tools.
@@ -38,7 +38,7 @@ printed.
 
 ```{r setup}
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("36_modern_multiple_testing")
@@ -55,7 +55,7 @@ the p-value when the null is true: an ideal covariate.
 
 **What this cell does.** Simulates 10,000 genes with log10 mean expression
 between 0 and 4; 10% are truly changed, with a signal that grows with
-expression; computes [two-sided](../../../glossary.md#one-sided-and-two-sided-tests) z-test p-values and draws their [histograms](../../../glossary.md#histogram) in
+expression; computes [two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) z-test p-values and draws their [histograms](../../../docs/terms/histogram.md) in
 three expression bands. **Output:** a figure.
 
 ```{r screen}
@@ -82,7 +82,7 @@ detectable signal and only adds to the multiple-testing burden.
 $$\frac1m\sum_{i=1}^m w_i = 1$$
 
 where $m$ is the number of hypotheses, and apply BH to $p_i/w_i$. A weight of
-2 halves a p-value; the average must be 1 so the error budget balances. [FDR](../../../glossary.md#false-discovery-rate)
+2 halves a p-value; the average must be 1 so the error budget balances. [FDR](../../../docs/terms/false-discovery-rate.md)
 control holds for any weights chosen **independently of the p-values**.
 
 **Independent filtering** is the special case of weights 0 (dropped) or a
@@ -176,18 +176,18 @@ print(fdr)
 
 **What you see.** BH holds 0.05; the peeking rule roughly quadruples the
 error rate. Covariates must be fixed before testing and independent of the
-p-values under the null (mean expression, not [fold change](../../../glossary.md#fold-change-and-log-fold-change) or [variance](../../../glossary.md#variance)
+p-values under the null (mean expression, not [fold change](../../../docs/terms/fold-change-and-log-fold-change.md) or [variance](../../../docs/terms/variance.md)
 computed with the group labels).
 
 ## 4. Under dependence, the FDP is a lottery
 
-BH controls the *expected* FDP (the FDR) under [independence](../../../glossary.md#independence-of-observations) and positive
+BH controls the *expected* FDP (the FDR) under [independence](../../../docs/terms/independence-of-observations.md) and positive
 dependence. With strongly correlated tests the FDR can still be near its
 target on average while the FDP of any single experiment varies wildly.
 
 **What this cell does.** 500 experiments of 1,000 tests (10% real, shift 3),
 once independent and once with a shared factor giving correlation 0.8 between
-[test statistics](../../../glossary.md#test-statistic). Plots the FDP distribution. **Output:** a figure.
+[test statistics](../../../docs/terms/test-statistic.md). Plots the FDP distribution. **Output:** a figure.
 
 ```{r dependence}
 fdp_run <- function(rho) {
@@ -219,7 +219,7 @@ average over experiments, not about yours.
 An **e-value** is a non-negative statistic whose mean under the null is at
 most 1 (eq. (36.3)): $\mathbb E_{H_0}[e] \le 1$. By Markov's inequality
 $\Pr_{H_0}(e \ge 1/\alpha) \le \alpha$, so $e \ge 20$ is evidence at level
-0.05. A [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) ratio is an e-value: for $z\sim\mathcal N(0,1)$ under $H_0$
+0.05. A [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) ratio is an e-value: for $z\sim\mathcal N(0,1)$ under $H_0$
 and $\mathcal N(\mu, 1)$ under the alternative, $e = \exp(\mu z - \mu^2/2)$.
 **e-BH** sorts $e_{(1)} \ge \dots \ge e_{(m)}$ and rejects the $k^*$ largest
 (eq. (36.4)):
@@ -287,7 +287,7 @@ where $\#\{\cdot\}$ counts features, $t$ is a candidate threshold and $\alpha$
 the target FDR; select $\{j: W_j \ge \tau\}$. The negative side estimates how
 many selections on the positive side are false.
 
-**What this cell does.** Uses 200 independent [standard normal](../../../glossary.md#standard-normal-and-z-score) features (so a
+**What this cell does.** Uses 200 independent [standard normal](../../../docs/terms/standard-normal-and-z-score.md) features (so a
 valid knockoff is simply a fresh independent copy; correlated features need
 a model-based construction), $n = 300$ samples, 20 true effects of 0.3. The
 importance is $Z_j = |\mathbf x_j^\top\mathbf y|/n$. **Output:** a figure of
@@ -337,7 +337,7 @@ fewer than $1/\alpha$ features: with few real signals it may select nothing.
 
 ## What to take away
 
-1. Use a covariate that predicts [power](../../../glossary.md#power) but is independent of the null
+1. Use a covariate that predicts [power](../../../docs/terms/power.md) but is independent of the null
    p-values (mean expression) to filter or weight; weight with cross-fitting.
 2. Never derive weights from the p-values being weighted.
 3. FDR is an average; under dependence your FDP can be far from it.

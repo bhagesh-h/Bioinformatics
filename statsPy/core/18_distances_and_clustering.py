@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 18: Distances, clustering, and embeddings
 #
-# **Curriculum link:** `stats.md` -> Topic 18, equations (18.1)-(18.14)
-# ([Topic 18](../../../stats.md#topic-18-distances-clustering-and-embeddings))
+# **Curriculum link:** Topic 18, equations (18.1)-(18.14)
+# ([Topic 18](../../../docs/topics/topic-18-distances-clustering-and-embeddings.md))
 # **Assumes:** `16`, `17`.
 # **Reading order:** step 31 of 70, about 30 minutes.
 #
@@ -27,13 +27,13 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [distances](../../../glossary.md#distance): Euclidean, [correlation](../../../glossary.md#correlation), Bray-Curtis, eqs. (18.1)-(18.6) | `scipy.spatial.distance.pdist` |
+# | [distances](../../../docs/terms/distance.md): Euclidean, [correlation](../../../docs/terms/correlation.md), Bray-Curtis, eqs. (18.1)-(18.6) | `scipy.spatial.distance.pdist` |
 # | the curse of dimensionality, eq. (18.7) | |
-# | hierarchical [clustering](../../../glossary.md#clustering) and linkage, eqs. (18.8)-(18.9) | `scipy.cluster.hierarchy` |
-# | [k-means](../../../glossary.md#k-means-and-silhouette) and the silhouette, eqs. (18.10)-(18.11) | `KMeans` |
+# | hierarchical [clustering](../../../docs/terms/clustering.md) and linkage, eqs. (18.8)-(18.9) | `scipy.cluster.hierarchy` |
+# | [k-means](../../../docs/terms/k-means-and-silhouette.md) and the silhouette, eqs. (18.10)-(18.11) | `KMeans` |
 # | double dipping: testing the features that made the clusters | |
 #
-# **Where this fits.** [PCA](../../../glossary.md#principal-component-analysis) (17) shows structure; distances and clustering turn
+# **Where this fits.** [PCA](../../../docs/terms/principal-component-analysis.md) (17) shows structure; distances and clustering turn
 # it into groups. This module also shows the traps: scaling, choosing the
 # number of clusters, and testing on clusters found from the same data (double
 # dipping). Module 19 handles structure that is technical rather than
@@ -53,7 +53,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 from scipy.spatial.distance import pdist, squareform
 from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
@@ -235,8 +235,8 @@ show(fig, "kmeans_silhouette")
 # ## 5. Double dipping
 #
 # **What this cell does.** Clusters pure-noise cells into 2 groups on 50 genes,
-# then [t-tests](../../../glossary.md#t-test) every gene between the two clusters. **Output:** a [p-value](../../../glossary.md#p-value)
-# [histogram](../../../glossary.md#histogram).
+# then [t-tests](../../../docs/terms/t-test.md) every gene between the two clusters. **Output:** a [p-value](../../../docs/terms/p-value.md)
+# [histogram](../../../docs/terms/histogram.md).
 
 # %%
 cells = rng.normal(0, 1, (300, 50))

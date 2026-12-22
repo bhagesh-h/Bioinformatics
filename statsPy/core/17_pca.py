@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 17: Principal component analysis
 #
-# **Curriculum link:** `stats.md` -> Topic 17, equations (17.1)-(17.6)
-# ([Topic 17](../../../stats.md#topic-17-principal-component-analysis))
+# **Curriculum link:** Topic 17, equations (17.1)-(17.6)
+# ([Topic 17](../../../docs/topics/topic-17-principal-component-analysis.md))
 # **Assumes:** `16`.
 # **Reading order:** step 30 of 70, about 45 minutes.
 #
@@ -27,16 +27,16 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [PCA](../../../glossary.md#principal-component-analysis) as maximal-variance directions; eigen vs [SVD](../../../glossary.md#eigenvalue-and-singular-value), eqs. (17.1)-(17.3) | `np.linalg.svd` |
+# | [PCA](../../../docs/terms/principal-component-analysis.md) as maximal-variance directions; eigen vs [SVD](../../../docs/terms/eigenvalue-and-singular-value.md), eqs. (17.1)-(17.3) | `np.linalg.svd` |
 # | centring and scaling, eq. (17.4) | |
 # | how many PCs: parallel analysis and Marchenko-Pastur, eq. (17.5) | shuffling columns |
-# | which [covariate](../../../glossary.md#covariate) explains each PC, eq. (17.6) | |
+# | which [covariate](../../../docs/terms/covariate.md) explains each PC, eq. (17.6) | |
 # | separation in a PCA plot is not evidence | |
 #
 # **Where this fits.** Using the SVD of Module 16, principal component
 # analysis summarises thousands of genes in a few directions of largest
 # variation: the first plot of any omics study, and the tool that reveals
-# [batch effects](../../../glossary.md#batch-effect) (19).
+# [batch effects](../../../docs/terms/batch-effect.md) (19).
 #
 
 # %% [markdown]
@@ -52,7 +52,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("17_pca")
@@ -66,10 +66,10 @@ rng = np.random.default_rng(17)
 #
 # $$\mathbf{v}_1 = \arg\max_{\|\mathbf{v}\|=1} \mathbf{v}^\top\mathbf{S}\mathbf{v}, \qquad \mathbf{Z} = \tilde{\mathbf{X}}\mathbf{V} = \mathbf{U}\mathbf{D}, \quad \lambda_j = \frac{d_j^2}{n-1}, \qquad \mathrm{PVE}_j = \frac{\lambda_j}{\sum_m \lambda_m}$$
 #
-# where $\mathbf S$ is the [covariance](../../../glossary.md#covariance) matrix, $\tilde{\mathbf X} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$
+# where $\mathbf S$ is the [covariance](../../../docs/terms/covariance.md) matrix, $\tilde{\mathbf X} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$
 # the SVD of the centred $n \times p$ data, $\mathbf Z$ the **scores** (sample
 # coordinates), $\mathbf V$ the **loadings** (gene weights), $\lambda_j$ the
-# [variance](../../../glossary.md#variance) along PC $j$ and PVE the proportion of variance explained.
+# [variance](../../../docs/terms/variance.md) along PC $j$ and PVE the proportion of variance explained.
 #
 # **What this cell does.** Simulates 40 samples x 300 genes with two groups (30
 # genes differ) and a batch effect (20 genes), computes PCA by eigen-decomposition
@@ -137,7 +137,7 @@ print("top PC1 genes:", np.sort(top))
 # %% [markdown]
 # ## 2. Centring is mandatory; scaling is a decision
 #
-# (eq. (17.4)): [correlation](../../../glossary.md#correlation) PCA = covariance PCA on standardised features. With
+# (eq. (17.4)): [correlation](../../../docs/terms/correlation.md) PCA = covariance PCA on standardised features. With
 # scaling every gene gets variance 1, so low-variance noisy genes gain as much
 # weight as informative ones.
 #
@@ -231,7 +231,7 @@ show(fig, "parallel_analysis")
 # $$R^2_{j,w} = \operatorname{cor}^2(\mathbf{z}_j, w)$$
 #
 # where $\mathbf z_j$ is the vector of PC $j$ scores and $w$ a sample covariate
-# (for a categorical $w$, the $R^2$ of a one-way [ANOVA](../../../glossary.md#anova) of $\mathbf z_j$ on $w$).
+# (for a categorical $w$, the $R^2$ of a one-way [ANOVA](../../../docs/terms/anova.md) of $\mathbf z_j$ on $w$).
 #
 # **What this cell does.** Tabulates $R^2$ between the first 4 PCs and group,
 # batch and a random covariate, as a heatmap. **Output:** a figure.

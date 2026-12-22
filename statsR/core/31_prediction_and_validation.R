@@ -6,8 +6,8 @@
 
 #' # Module 31: Statistical learning and biomarker prediction
 #'
-#' **Curriculum link:** `stats.md` -> Topic 31, equations (31.1)-(31.12a)
-#' ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
+#' **Curriculum link:** Topic 31, equations (31.1)-(31.12a)
+#' ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
 #' **Assumes:** `11`, `13`.
 #' **Reading order:** step 35 of 70, about 90 minutes.
 #'
@@ -18,11 +18,11 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | prediction risk and [overfitting](../../../glossary.md#overfitting), eq. (31.1)-(31.2) | polynomial fits, train vs test error |
-#' | K-fold [cross-validation](../../../glossary.md#cross-validation), eq. (31.3) | writing a fold loop by hand |
-#' | three kinds of [data leakage](../../../glossary.md#data-leakage) and nested CV, eq. (31.4) | keeping every fitted step inside the fold |
-#' | ridge, [lasso](../../../glossary.md#lasso-and-ridge-regression) and elastic net, eq. (31.5)-(31.7) | closed-form ridge; coordinate descent with soft-thresholding |
-#' | [AUC](../../../glossary.md#auc), Brier score, [calibration](../../../glossary.md#calibration) and net benefit, eq. (31.8)-(31.12) | ranks, [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) on logit(p) |
+#' | prediction risk and [overfitting](../../../docs/terms/overfitting.md), eq. (31.1)-(31.2) | polynomial fits, train vs test error |
+#' | K-fold [cross-validation](../../../docs/terms/cross-validation.md), eq. (31.3) | writing a fold loop by hand |
+#' | three kinds of [data leakage](../../../docs/terms/data-leakage.md) and nested CV, eq. (31.4) | keeping every fitted step inside the fold |
+#' | ridge, [lasso](../../../docs/terms/lasso-and-ridge-regression.md) and elastic net, eq. (31.5)-(31.7) | closed-form ridge; coordinate descent with soft-thresholding |
+#' | [AUC](../../../docs/terms/auc.md), Brier score, [calibration](../../../docs/terms/calibration.md) and net benefit, eq. (31.8)-(31.12) | ranks, [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on logit(p) |
 #' | events per variable, eq. (31.12a) | |
 #'
 #' The story: a biomarker model is judged only by how it performs on samples it
@@ -41,7 +41,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("31_prediction_and_validation")
@@ -54,12 +54,12 @@ set.seed(31)
 #' $$R(\hat f) = \mathbb{E}_{(X,Y)\sim P}\big[L\big(Y,\hat f(X)\big)\big]$$
 #'
 #' where $\hat f$ is the fitted model, $(X, Y)$ a *new* sample from the same
-#' population $P$, and $L$ a loss (here squared error). Its [expected value](../../../glossary.md#expected-value) at a
-#' point splits into [bias](../../../glossary.md#bias)$^2$ + [variance](../../../glossary.md#variance) + irreducible noise (eq. (31.2)):
+#' population $P$, and $L$ a loss (here squared error). Its [expected value](../../../docs/terms/expected-value.md) at a
+#' point splits into [bias](../../../docs/terms/bias.md)$^2$ + [variance](../../../docs/terms/variance.md) + irreducible noise (eq. (31.2)):
 #' flexible models have low bias but high variance.
 #'
 #' **What this cell does.** Fits polynomials of degree 1 to 12 to 30 noisy points
-#' from a sine curve, and computes the [mean squared error](../../../glossary.md#mean-squared-error) on the same 30 points
+#' from a sine curve, and computes the [mean squared error](../../../docs/terms/mean-squared-error.md) on the same 30 points
 #' (training error) and on 2,000 fresh points (an estimate of the risk).
 #' **Inputs:** degree. **Output:** a figure with both error curves.
 
@@ -182,12 +182,12 @@ cat(sprintf("mean AUC with leak %.2f, honest %.2f\n", mean(res[, "leak"]), mean(
 #' ## 3. Leak number 2: the same donor in training and test
 #'
 #' In single-cell or repeated-measure data the unit of prediction is the
-#' **donor** (see [unit of replication](../../../glossary.md#unit-of-replication)).
+#' **donor** (see [unit of replication](../../../docs/terms/unit-of-replication.md)).
 #' If cells from one donor are in both training and test folds, the model can
 #' recognise the donor instead of the disease.
 #'
 #' **What this cell does.** Simulates 12 donors (6 per class) x 40 cells x 200
-#' features, where each donor has its own random [offset](../../../glossary.md#offset) on every feature and the
+#' features, where each donor has its own random [offset](../../../docs/terms/offset.md) on every feature and the
 #' class has **no effect**. Compares 3-fold CV with cells split at random against
 #' folds that keep each donor's cells together. Repeats 10 times. **Output:** a
 #' figure.
@@ -249,7 +249,7 @@ show_plot("nested_cv", function() strip(list(res4[, "naive"], res4[, "nested"]),
 
 #' ## 5. Ridge, lasso and elastic net
 #'
-#' With many correlated features, [least squares](../../../glossary.md#least-squares) is unstable. Penalised regression
+#' With many correlated features, [least squares](../../../docs/terms/least-squares.md) is unstable. Penalised regression
 #' adds a cost for large coefficients. Ridge (eq. (31.5)) has a closed form:
 #'
 #' $$\hat{\boldsymbol\beta}_{\text{ridge}} = (\mathbf X^\top\mathbf X+\lambda\mathbf I)^{-1}\mathbf X^\top\mathbf y$$
@@ -290,12 +290,12 @@ show_plot("ridge_path", function() {
 #' at a time with the **soft-threshold** operator
 #' $S(z, \gamma) = \operatorname{sign}(z)\max(|z|-\gamma, 0)$:
 #' $\beta_j \leftarrow S\big(\tfrac1n\mathbf x_j^\top\mathbf r_j,\ \lambda\alpha\big)/\big(1+\lambda(1-\alpha)\big)$,
-#' where $\mathbf r_j$ is the [residual](../../../glossary.md#residual) computed without feature $j$ (and features
+#' where $\mathbf r_j$ is the [residual](../../../docs/terms/residual.md) computed without feature $j$ (and features
 #' have variance 1). This is what `glmnet` and scikit-learn do, with the loss
 #' scaled by $1/(2n)$.
 #'
 #' **What this cell does.** Implements that update, then refits the lasso
-#' ($\alpha = 1$) and an elastic net ($\alpha = 0.3$) on 200 [bootstrap](../../../glossary.md#bootstrap) resamples
+#' ($\alpha = 1$) and an elastic net ($\alpha = 0.3$) on 200 [bootstrap](../../../docs/terms/bootstrap.md) resamples
 #' and records how often each feature is selected (coefficient not 0).
 #' **Output:** a bar chart of selection frequencies.
 
@@ -420,7 +420,7 @@ check(auc(c(s_case, s_ctrl), c(rep(1, 4), rep(0, 5))), mean(wins), what = "rank-
 #' **What you see.** 17 of 20 pairs, AUC = 0.85 both ways.
 #'
 #' **Why.** The rank formula is the same count done efficiently (it is
-#' the [Mann-Whitney](../../../glossary.md#mann-whitney-test) $U$ divided by $n_1 n_0$). Ties would count one half.
+#' the [Mann-Whitney](../../../docs/terms/mann-whitney-test.md) $U$ divided by $n_1 n_0$). Ties would count one half.
 #'
 
 #' ### Example 2: Net benefit at one threshold

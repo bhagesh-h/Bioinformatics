@@ -15,8 +15,8 @@
 # %% [markdown]
 # # Module 56: Instruments, mediation and heritability
 #
-# **Curriculum link:** `stats.md` -> Topic 56, equations (56.1)-(56.6)
-# ([Topic 56](../../../stats.md#topic-56-instruments-mediation-and-heritability))
+# **Curriculum link:** Topic 56, equations (56.1)-(56.6)
+# ([Topic 56](../../../docs/topics/topic-56-instruments-mediation-and-heritability.md))
 # **Assumes:** `05`, `10`, `14`, `32`, `43`.
 # **Reading order:** step 66 of 70, about 60 minutes.
 #
@@ -25,16 +25,16 @@
 # %% [markdown]
 # ## Where we are
 #
-# Module 43 estimated causal effects with [Mendelian randomisation](../../../glossary.md#instrumental-variable-and-mendelian-randomisation) (MR) from
-# many genetic variants, and [heritability](../../../glossary.md#heritability) from [GWAS](../../../glossary.md#gwas) summary statistics.
+# Module 43 estimated causal effects with [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) (MR) from
+# many genetic variants, and [heritability](../../../docs/terms/heritability.md) from [GWAS](../../../docs/terms/gwas.md) summary statistics.
 # Methylation papers use three more tools that were missing:
 #
-# - **checks on the genetic instruments**: the [Wald ratio](../../../glossary.md#wald-ratio) for one variant,
+# - **checks on the genetic instruments**: the [Wald ratio](../../../docs/terms/wald-ratio.md) for one variant,
 #   instrument strength, removing outlying variants, and the direction of the
 #   effect;
 # - **testing an indirect (mediated) effect**, for example "age changes
-#   methylation partly through clonal haematopoiesis", with the [Sobel test](../../../glossary.md#sobel-test)
-#   and the [bootstrap](../../../glossary.md#bootstrap);
+#   methylation partly through clonal haematopoiesis", with the [Sobel test](../../../docs/terms/sobel-test.md)
+#   and the [bootstrap](../../../docs/terms/bootstrap.md);
 # - **heritability from families**, the older route that GrimAge's authors
 #   used, with a kinship matrix.
 
@@ -43,11 +43,11 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | the Wald ratio and its [standard error](../../../glossary.md#standard-error), eq. (56.1) | |
+# | the Wald ratio and its [standard error](../../../docs/terms/standard-error.md), eq. (56.1) | |
 # | instrument strength: the first-stage F statistic, eq. (56.2) | |
 # | removing outlying instruments; the Steiger direction test, eqs. (56.3)-(56.4) | |
 # | the Sobel test versus a bootstrap interval for an indirect effect, eq. (56.5) | |
-# | heritability from families with a kinship matrix, eq. (56.6) | a multivariate normal [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) per family |
+# | heritability from families with a kinship matrix, eq. (56.6) | a multivariate normal [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) per family |
 
 # %% [markdown]
 # ## 0. Setup
@@ -57,7 +57,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -74,8 +74,8 @@ rng = np.random.default_rng(56)
 # %% [markdown]
 # ## 1. One variant: the Wald ratio
 #
-# A genetic variant $G$ raises methylation at a [CpG](../../../glossary.md#cpg) ($X$) by $\beta_X$ per
-# [allele](../../../glossary.md#allele), and (only through $X$) changes a disease marker $Y$ by
+# A genetic variant $G$ raises methylation at a [CpG](../../../docs/terms/cpg.md) ($X$) by $\beta_X$ per
+# [allele](../../../docs/terms/allele.md), and (only through $X$) changes a disease marker $Y$ by
 # $\beta_Y = \theta\beta_X$, where $\theta$ is the causal effect of $X$ on
 # $Y$. The **Wald ratio** estimates $\theta$ from the two regressions on $G$
 # (eq. (56.1)):
@@ -85,8 +85,8 @@ rng = np.random.default_rng(56)
 # where $\text{SE}_X$ and $\text{SE}_Y$ are the standard errors of the two
 # regression slopes; the SE comes from the delta method (Module 05). The
 # first term is often used alone; the second matters when $\hat\beta_X$ is
-# imprecise. A hidden [confounder](../../../glossary.md#confounder) $U$ affects both $X$ and $Y$; the ordinary
-# regression of $Y$ on $X$ is [biased](../../../glossary.md#bias) by it, but $G$ is not related to $U$.
+# imprecise. A hidden [confounder](../../../docs/terms/confounder.md) $U$ affects both $X$ and $Y$; the ordinary
+# regression of $Y$ on $X$ is [biased](../../../docs/terms/bias.md) by it, but $G$ is not related to $U$.
 
 # %%
 def simulate_mr(n, instrument_strength, theta, rng):
@@ -146,7 +146,7 @@ for strength in (0.03, 0.08, 0.5):
 course.show_table(pd.DataFrame(rows), digits=3)
 
 # %% [markdown]
-# `np.subtract(*np.percentile(r, [75, 25]))` is the [interquartile range](../../../glossary.md#range-and-interquartile-range).
+# `np.subtract(*np.percentile(r, [75, 25]))` is the [interquartile range](../../../docs/terms/range-and-interquartile-range.md).
 # **What you see.** With a strong instrument ($F$ in the hundreds) the ratio
 # sits near 0.3 with a small spread. With weak ones ($F$ below 10) the ratios
 # scatter wildly and their middle drifts toward the confounded value. Report
@@ -167,11 +167,11 @@ course.show_table(pd.DataFrame(rows), digits=3)
 # $|z_j|$ beyond a strict threshold are dropped and the estimate recomputed.
 #
 # Is the effect really from $X$ to $Y$, and not the reverse? The **Steiger
-# test** compares how much [variance](../../../glossary.md#variance) the variants explain in each (eq. (56.4)):
+# test** compares how much [variance](../../../docs/terms/variance.md) the variants explain in each (eq. (56.4)):
 #
 # $$z_{\text{Steiger}} = \frac{\operatorname{atanh}(r_{GX}) - \operatorname{atanh}(r_{GY})}{\sqrt{1/(n_X - 3) + 1/(n_Y - 3)}}$$
 #
-# where $r_{GX}$ and $r_{GY}$ are the [correlations](../../../glossary.md#correlation) of the variant score with
+# where $r_{GX}$ and $r_{GY}$ are the [correlations](../../../docs/terms/correlation.md) of the variant score with
 # $X$ and $Y$ and $n$ the sample sizes (the Fisher $z$ of Module 10). If $X$
 # causes $Y$, the variants should explain more of $X$ than of $Y$
 # ($z_{\text{Steiger}} > 0$).
@@ -233,7 +233,7 @@ course.show(fig, "mr_outliers")
 # ## 4. Mediation: the Sobel test and the bootstrap
 #
 # Does age change methylation partly *through* CHIP? With exposure $A$
-# (age), [mediator](../../../glossary.md#mediator) $M$ (CHIP) and outcome $Y$ (methylation), fit
+# (age), [mediator](../../../docs/terms/mediator.md) $M$ (CHIP) and outcome $Y$ (methylation), fit
 # $M = a A + \dots$ and $Y = b M + c' A + \dots$. The indirect effect is
 # $ab$ (Module 32). The **Sobel test** treats $ab$ as approximately normal
 # (eq. (56.5)):
@@ -241,7 +241,7 @@ course.show(fig, "mr_outliers")
 # $$z = \frac{\hat a\hat b}{\sqrt{\hat b^2\,\text{SE}_a^2 + \hat a^2\,\text{SE}_b^2}}$$
 #
 # where $\text{SE}_a$ and $\text{SE}_b$ are the SEs of the two coefficients.
-# A product of two normal estimates is [skewed](../../../glossary.md#skewness), so the Sobel test is
+# A product of two normal estimates is [skewed](../../../docs/terms/skewness.md), so the Sobel test is
 # conservative in small samples; the bootstrap (refit both models on
 # resampled people, take the 2.5% and 97.5% points of $\hat a\hat b$) does
 # not need normality. We compare them in a study of 200 people.
@@ -336,7 +336,7 @@ print(f"heritability by maximum likelihood: {sigma_g2 / (sigma_g2 + sigma_e2):.3
 # 0.4; twice the sibling correlation is a rougher estimate from one pair
 # type. Both assume that relatives share no environment beyond chance;
 # siblings who grow up together do share one, which inflates family-based
-# heritability. [SNP](../../../glossary.md#snp) heritability from unrelated people ([LD](../../../glossary.md#linkage-disequilibrium) score regression,
+# heritability. [SNP](../../../docs/terms/snp.md) heritability from unrelated people ([LD](../../../docs/terms/linkage-disequilibrium.md) score regression,
 # Module 43) avoids that but captures only common-variant effects, so the
 # two estimates answer different questions.
 

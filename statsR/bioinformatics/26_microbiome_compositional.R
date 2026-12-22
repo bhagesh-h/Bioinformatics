@@ -6,9 +6,9 @@
 
 #' # Applied 26: Microbiome and compositional data
 #'
-#' **Curriculum link:** `stats.md` -> Topic 26, equations (26.1)-(26.6)
-#' ([Topic 26](../../../stats.md#topic-26-microbiome-and-compositional-data))
-#' **Core modules used:** 02 (closure), 10 (spurious [correlation](../../../glossary.md#correlation)), 18 (distances), 07 ([permutation tests](../../../glossary.md#permutation-test))
+#' **Curriculum link:** Topic 26, equations (26.1)-(26.6)
+#' ([Topic 26](../../../docs/topics/topic-26-microbiome-and-compositional-data.md))
+#' **Core modules used:** 02 (closure), 10 (spurious [correlation](../../../docs/terms/correlation.md)), 18 (distances), 07 ([permutation tests](../../../docs/terms/permutation-test.md))
 #'
 #' **Reading order:** step 57 of 70, about 45 minutes.
 #' **Next:** [Applied 27 Spatial omics](27_spatial_omics.nb.html).
@@ -31,12 +31,12 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | sequencing as a [multinomial](../../../glossary.md#multinomial-distribution) draw of shares, eq. (26.1) | `rmultinom` |
-#' | [compositional](../../../glossary.md#compositional-data) closure and spurious correlation, eq. (2.7) | row-normalising a matrix |
-#' | [clr](../../../glossary.md#centred-log-ratio) and alr log-ratios, eq. (26.2)-(26.3); zeros | geometric means, pseudocounts |
+#' | sequencing as a [multinomial](../../../docs/terms/multinomial-distribution.md) draw of shares, eq. (26.1) | `rmultinom` |
+#' | [compositional](../../../docs/terms/compositional-data.md) closure and spurious correlation, eq. (2.7) | row-normalising a matrix |
+#' | [clr](../../../docs/terms/centred-log-ratio.md) and alr log-ratios, eq. (26.2)-(26.3); zeros | geometric means, pseudocounts |
 #' | bias-corrected differential abundance, eq. (26.4) | per-sample median centring |
 #' | alpha diversity and rarefaction, eq. (26.5) | subsampling reads |
-#' | [PERMANOVA](../../../glossary.md#permanova) and the dispersion trap, eq. (26.6) | distance matrices and permutations |
+#' | [PERMANOVA](../../../docs/terms/permanova.md) and the dispersion trap, eq. (26.6) | distance matrices and permutations |
 #'
 #' **Where this fits.** Microbiome counts only tell us shares of a whole. The
 #' closure problem met briefly in Applied 21-22 becomes the central issue here,
@@ -54,7 +54,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("26_microbiome_compositional")
@@ -198,7 +198,7 @@ cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / g1), 3), "\n")
 #' $\log Y_{dj}$ from each taxon's average, and removed. A spike-in or qPCR
 #' total load instead measures the scaling directly.
 #'
-#' **What this cell does.** Tests every taxon (Welch [t-test](../../../glossary.md#t-test), [BH](../../../glossary.md#benjamini-hochberg) at 0.05) on four
+#' **What this cell does.** Tests every taxon (Welch [t-test](../../../docs/terms/t-test.md), [BH](../../../docs/terms/benjamini-hochberg.md) at 0.05) on four
 #' scales: relative abundance; clr; bias-corrected log counts; and absolute
 #' abundance estimated from the qPCR load. The truth is 11 changed taxa.
 #' **Output:** a figure.
@@ -222,7 +222,7 @@ show_plot("differential_abundance", function() {
 show_table(res)
 
 #' **What you see.** Tests on relative abundance call dozens of unchanged taxa
-#' "depleted". clr and [bias](../../../glossary.md#bias) correction remove most of that, because only a few
+#' "depleted". clr and [bias](../../../docs/terms/bias.md) correction remove most of that, because only a few
 #' taxa changed; the absolute anchor answers the absolute question directly.
 #' State whether your claim is about relative or absolute abundance.
 #'
@@ -289,7 +289,7 @@ cat(sprintf("H = %.3f;  Simpson = %.3f\n", -sum(p2 * log(p2)), 1 - sum(p2^2)))
 #' $\mathrm{SS}_{\text{within}} = \sum_g\frac1{n_g}\sum_{i<j\in g}d_{ij}^2$ and
 #' $\mathrm{SS}_{\text{between}} = \mathrm{SS}_{\text{total}} - \mathrm{SS}_{\text{within}}$,
 #' where $a$ is the number of groups, $N$ the number of samples, $n_g$ the size
-#' of group $g$ and $d_{ij}$ the distance between samples $i$ and $j$; the [p-value](../../../glossary.md#p-value)
+#' of group $g$ and $d_{ij}$ the distance between samples $i$ and $j$; the [p-value](../../../docs/terms/p-value.md)
 #' comes from permuting labels. It reacts to different **spread** as well as
 #' different **centres**, so pair it with a dispersion test (PERMDISP: compare
 #' distances to each group's centroid).
@@ -333,7 +333,7 @@ show_plot("permanova_dispersion", function() {
 #' ## What to take away
 #'
 #' 1. Sequencing measures shares; state whether a claim is relative or absolute.
-#' 2. Use log-ratios (clr, alr, ilr) before distances, correlations or [PCA](../../../glossary.md#principal-component-analysis), and
+#' 2. Use log-ratios (clr, alr, ilr) before distances, correlations or [PCA](../../../docs/terms/principal-component-analysis.md), and
 #'    report how zeros were handled.
 #' 3. Use bias-corrected differential abundance, or an absolute anchor.
 #' 4. Rarefy only for diversity comparisons.

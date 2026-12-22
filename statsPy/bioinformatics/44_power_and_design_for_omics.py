@@ -14,15 +14,15 @@
 # %% [markdown]
 # # Applied 44: Power and design for omics experiments
 #
-# **Curriculum link:** `stats.md` -> Topic 44, equations (44.1)-(44.3)
-# ([Topic 44](../../../stats.md#topic-44-power-and-design-for-omics-experiments))
-# **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 09 (power), 21 (pseudobulk), 40 (simulation)
+# **Curriculum link:** Topic 44, equations (44.1)-(44.3)
+# ([Topic 44](../../../docs/topics/topic-44-power-and-design-for-omics-experiments.md))
+# **Core modules used:** 01 ([design effect](../../../docs/terms/design-effect.md)), 09 (power), 21 (pseudobulk), 40 (simulation)
 #
 # **Reading order:** step 67 of 70, about 30 minutes.
 # **Next:** [Applied 45 Longitudinal causal inference](45_longitudinal_causal.ipynb).
 #
 # **The question.** Given a fixed budget, how many donors, how many cells per
-# donor, and how deep? The answer depends on the [estimand](../../../glossary.md#estimand).
+# donor, and how deep? The answer depends on the [estimand](../../../docs/terms/estimand.md).
 #
 
 # %% [markdown]
@@ -30,10 +30,10 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | the [variance](../../../glossary.md#variance) of a [pseudobulk](../../../glossary.md#pseudobulk) mean, eq. (44.1) | evaluating a formula on a grid |
-# | simulated [power](../../../glossary.md#power) over donors x cells | vectorised simulation; heatmaps |
+# | the [variance](../../../docs/terms/variance.md) of a [pseudobulk](../../../docs/terms/pseudobulk.md) mean, eq. (44.1) | evaluating a formula on a grid |
+# | simulated [power](../../../docs/terms/power.md) over donors x cells | vectorised simulation; heatmaps |
 # | cost and the budget line, eq. (44.2) | optimising along a constraint |
-# | observing a rare cell type, eq. (44.3) | [binomial](../../../glossary.md#binomial-distribution) probabilities |
+# | observing a rare cell type, eq. (44.3) | [binomial](../../../docs/terms/binomial-distribution.md) probabilities |
 #
 # **Where this fits.** Having analysed many assays, we return to design
 # (Modules 01 and 09): how to spend a fixed budget on donors, cells and depth
@@ -53,7 +53,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("44_power_and_design_for_omics")
@@ -71,7 +71,7 @@ rng = np.random.default_rng(44)
 # donors. How many cells it takes to reach the floor depends on $\sigma_c^2$,
 # which is large for lowly expressed genes (a cell's count is a tiny, noisy
 # sample). On the log scale, $\sigma_c^2 \approx 1/\lambda + \phi$ for a gene
-# with $\lambda$ counts per cell and [dispersion](../../../glossary.md#dispersion) $\phi$.
+# with $\lambda$ counts per cell and [dispersion](../../../docs/terms/dispersion.md) $\phi$.
 #
 # **What this cell does.** Plots eq. (44.1) against cells per donor for a
 # highly expressed gene ($\lambda = 5$) and a lowly expressed one
@@ -121,8 +121,8 @@ print(f"{t1:.4f} + {t2:.4f} = {t1 + t2:.4f}")
 # ## 2. Simulated power over donors x cells
 #
 # **What this cell does.** Simulates two conditions with $n$ donors each and
-# a true [log fold change](../../../glossary.md#fold-change-and-log-fold-change) of 0.3; each donor's pseudobulk mean has variance
-# $\sigma_d^2 + \sigma_c^2/m$; tests with a two-sample [t-test](../../../glossary.md#t-test); repeats 2,000
+# a true [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) of 0.3; each donor's pseudobulk mean has variance
+# $\sigma_d^2 + \sigma_c^2/m$; tests with a two-sample [t-test](../../../docs/terms/t-test.md); repeats 2,000
 # times per design. **Output:** power heatmaps for the two genes.
 
 # %%

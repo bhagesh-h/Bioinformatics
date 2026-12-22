@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 37: Measurement error, attenuation, and regression to the mean
 #
-# **Curriculum link:** `stats.md` -> Topic 37, equations (37.1)-(37.6)
-# ([Topic 37](../../../stats.md#topic-37-measurement-error-attenuation-and-regression-to-the-mean))
+# **Curriculum link:** Topic 37, equations (37.1)-(37.6)
+# ([Topic 37](../../../docs/topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md))
 # **Assumes:** `10`, `11`.
 # **Reading order:** step 43 of 70, about 45 minutes.
 #
@@ -27,12 +27,12 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | the classical error model and the [reliability ratio](../../../glossary.md#reliability-ratio-and-attenuation), eq. (37.1)-(37.3) | adding noise to a simulated variable |
+# | the classical error model and the [reliability ratio](../../../docs/terms/reliability-ratio-and-attenuation.md), eq. (37.1)-(37.3) | adding noise to a simulated variable |
 # | error in X biases the slope; error in Y does not | fitting slopes with `np.polyfit` |
-# | correcting with replicate measurements, eq. (37.4) | [covariance](../../../glossary.md#covariance) of two replicates |
+# | correcting with replicate measurements, eq. (37.4) | [covariance](../../../docs/terms/covariance.md) of two replicates |
 # | error in one predictor biases the others | multiple regression |
-# | [regression to the mean](../../../glossary.md#regression-to-the-mean), eq. (37.5)-(37.6) | selecting extreme samples |
-# | change scores versus adjusting for baseline | comparing [estimators](../../../glossary.md#estimator) by simulation |
+# | [regression to the mean](../../../docs/terms/regression-to-the-mean.md), eq. (37.5)-(37.6) | selecting extreme samples |
+# | change scores versus adjusting for baseline | comparing [estimators](../../../docs/terms/estimator.md) by simulation |
 #
 # The story: every assay measures with error. Where the error sits (in the
 # predictor or in the outcome) and how samples were selected decide whether it
@@ -52,7 +52,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("37_measurement_error_and_regression")
@@ -69,7 +69,7 @@ slope = lambda x, y: np.polyfit(x, y, 1)[0]
 # $$\mathbb E[\hat\beta_W] = \lambda\beta_X,\qquad \lambda = \frac{\sigma_X^2}{\sigma_X^2+\sigma_U^2}$$
 #
 # where $\beta_X$ is the slope on the true $X$, $\sigma_X^2$ and $\sigma_U^2$
-# the [variances](../../../glossary.md#variance) of $X$ and $U$, and $\lambda$ the **reliability ratio** (the
+# the [variances](../../../docs/terms/variance.md) of $X$ and $U$, and $\lambda$ the **reliability ratio** (the
 # share of the observed variance that is real).
 #
 # **What this cell does.** Simulates 500 samples with true slope 1, then fits
@@ -114,7 +114,7 @@ print(f"lambda = {lam:.3f};  corrected slope = {b_obs / lam:.2f}")
 # **What you see.** $\lambda = 0.667$; corrected slope 0.9.
 #
 # **Why.** A third of the observed variance is noise, so the slope was
-# [shrunk](../../../glossary.md#shrinkage-and-empirical-bayes) by a third.
+# [shrunk](../../../docs/terms/shrinkage-and-empirical-bayes.md) by a third.
 #
 
 # %% [markdown]
@@ -162,8 +162,8 @@ show(fig, "attenuation_sampling")
 
 # %% [markdown]
 # **What you see.** The noisy-$W$ slopes cluster tightly around 0.5: a precise
-# but wrong answer, so [confidence intervals](../../../glossary.md#confidence-interval) for $\beta$ almost never contain 1.
-# The corrected slopes centre on 1 but spread more: the price of removing [bias](../../../glossary.md#bias).
+# but wrong answer, so [confidence intervals](../../../docs/terms/confidence-interval.md) for $\beta$ almost never contain 1.
+# The corrected slopes centre on 1 but spread more: the price of removing [bias](../../../docs/terms/bias.md).
 #
 
 # %% [markdown]
@@ -221,14 +221,14 @@ show_table(coefs)
 # %% [markdown]
 # **What you see.** With noisy $X_1$ its coefficient shrinks and $X_2$, which
 # has no effect, picks up a clearly non-zero coefficient because it carries
-# information about the true $X_1$. This is [residual](../../../glossary.md#residual) [confounding](../../../glossary.md#confounder): adjusting for
+# information about the true $X_1$. This is [residual](../../../docs/terms/residual.md) [confounding](../../../docs/terms/confounder.md): adjusting for
 # a noisily measured confounder only partly removes it.
 #
 
 # %% [markdown]
 # ## 5. Regression to the mean
 #
-# Two measurements $Y_1, Y_2$ with mean $\mu$, equal SD and [correlation](../../../glossary.md#correlation) $\rho$
+# Two measurements $Y_1, Y_2$ with mean $\mu$, equal SD and [correlation](../../../docs/terms/correlation.md) $\rho$
 # satisfy (eq. (37.5)-(37.6))
 #
 # $$\mathbb E[Y_2\mid Y_1=y_1] = \mu + \rho(y_1-\mu),\qquad \mathbb E[Y_2 - Y_1 \mid Y_1 = y_1] = (\rho-1)(y_1-\mu)$$
@@ -284,7 +284,7 @@ print(f"expected second value {expected:.0f};  change {expected - y1:.0f}")
 # %% [markdown]
 # ## 6. Change scores versus adjusting for baseline
 #
-# In a [randomised](../../../glossary.md#randomisation) trial with a baseline measurement there are three estimators
+# In a [randomised](../../../docs/terms/randomisation.md) trial with a baseline measurement there are three estimators
 # of the treatment effect: the difference in follow-up values; the difference in
 # change scores ($Y_2 - Y_1$); and ANCOVA, the treatment coefficient in
 # $Y_2 \sim \text{treatment} + Y_1$. All are unbiased under randomisation; they

@@ -1,12 +1,12 @@
 ---
-title: "Module 56 - Instruments, [mediation](../../../glossary.md#mediator) and [heritability](../../../glossary.md#heritability)"
+title: "Module 56 - Instruments, [mediation](../../../docs/terms/mediator.md) and [heritability](../../../docs/terms/heritability.md)"
 output: html_notebook
 ---
 
 # Module 56: Instruments, mediation and heritability
 
-**Curriculum link:** `stats.md` -> Topic 56, equations (56.1)-(56.6)
-([Topic 56](../../../stats.md#topic-56-instruments-mediation-and-heritability))
+**Curriculum link:** Topic 56, equations (56.1)-(56.6)
+([Topic 56](../../../docs/topics/topic-56-instruments-mediation-and-heritability.md))
 **Assumes:** `05`, `10`, `14`, `32`, `43`.
 **Reading order:** step 66 of 70, about 60 minutes.
 
@@ -14,16 +14,16 @@ output: html_notebook
 
 ## Where we are
 
-Module 43 estimated causal effects with [Mendelian randomisation](../../../glossary.md#instrumental-variable-and-mendelian-randomisation) (MR) from
-many genetic variants, and heritability from [GWAS](../../../glossary.md#gwas) summary statistics.
+Module 43 estimated causal effects with [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) (MR) from
+many genetic variants, and heritability from [GWAS](../../../docs/terms/gwas.md) summary statistics.
 Methylation papers use three more tools that were missing:
 
-- **checks on the genetic instruments**: the [Wald ratio](../../../glossary.md#wald-ratio) for one variant,
+- **checks on the genetic instruments**: the [Wald ratio](../../../docs/terms/wald-ratio.md) for one variant,
   instrument strength, removing outlying variants, and the direction of the
   effect;
 - **testing an indirect (mediated) effect**, for example "age changes
-  methylation partly through clonal haematopoiesis", with the [Sobel test](../../../glossary.md#sobel-test)
-  and the [bootstrap](../../../glossary.md#bootstrap);
+  methylation partly through clonal haematopoiesis", with the [Sobel test](../../../docs/terms/sobel-test.md)
+  and the [bootstrap](../../../docs/terms/bootstrap.md);
 - **heritability from families**, the older route that GrimAge's authors
   used, with a kinship matrix.
 
@@ -31,16 +31,16 @@ Methylation papers use three more tools that were missing:
 
 | Statistics | R |
 |---|---|
-| the Wald ratio and its [standard error](../../../glossary.md#standard-error), eq. (56.1) | |
+| the Wald ratio and its [standard error](../../../docs/terms/standard-error.md), eq. (56.1) | |
 | instrument strength: the first-stage F statistic, eq. (56.2) | |
 | removing outlying instruments; the Steiger direction test, eqs. (56.3)-(56.4) | |
 | the Sobel test versus a bootstrap interval for an indirect effect, eq. (56.5) | |
-| heritability from families with a kinship matrix, eq. (56.6) | a multivariate normal [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) per family |
+| heritability from families with a kinship matrix, eq. (56.6) | a multivariate normal [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) per family |
 ## 0. Setup
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -54,8 +54,8 @@ set.seed(56)
 
 ## 1. One variant: the Wald ratio
 
-A genetic variant $G$ raises methylation at a [CpG](../../../glossary.md#cpg) ($X$) by $\beta_X$ per
-[allele](../../../glossary.md#allele), and (only through $X$) changes a disease marker $Y$ by
+A genetic variant $G$ raises methylation at a [CpG](../../../docs/terms/cpg.md) ($X$) by $\beta_X$ per
+[allele](../../../docs/terms/allele.md), and (only through $X$) changes a disease marker $Y$ by
 $\beta_Y = \theta\beta_X$, where $\theta$ is the causal effect of $X$ on
 $Y$. The **Wald ratio** estimates $\theta$ from the two regressions on $G$
 (eq. (56.1)):
@@ -65,8 +65,8 @@ $$\hat\theta = \frac{\hat\beta_Y}{\hat\beta_X}, \qquad \text{SE}(\hat\theta) \ap
 where $\text{SE}_X$ and $\text{SE}_Y$ are the standard errors of the two
 regression slopes; the SE comes from the delta method (Module 05). The
 first term is often used alone; the second matters when $\hat\beta_X$ is
-imprecise. A hidden [confounder](../../../glossary.md#confounder) $U$ affects both $X$ and $Y$; the ordinary
-regression of $Y$ on $X$ is [biased](../../../glossary.md#bias) by it, but $G$ is not related to $U$.
+imprecise. A hidden [confounder](../../../docs/terms/confounder.md) $U$ affects both $X$ and $Y$; the ordinary
+regression of $Y$ on $X$ is [biased](../../../docs/terms/bias.md) by it, but $G$ is not related to $U$.
 
 ```{r wald_ratio}
 simulate_mr <- function(n, instrument_strength, theta) {
@@ -135,11 +135,11 @@ where $\text{SE}(r_j)$ is the Wald-ratio SE of variant $j$; variants with
 $|z_j|$ beyond a strict threshold are dropped and the estimate recomputed.
 
 Is the effect really from $X$ to $Y$, and not the reverse? The **Steiger
-test** compares how much [variance](../../../glossary.md#variance) the variants explain in each (eq. (56.4)):
+test** compares how much [variance](../../../docs/terms/variance.md) the variants explain in each (eq. (56.4)):
 
 $$z_{\text{Steiger}} = \frac{\operatorname{atanh}(r_{GX}) - \operatorname{atanh}(r_{GY})}{\sqrt{1/(n_X - 3) + 1/(n_Y - 3)}}$$
 
-where $r_{GX}$ and $r_{GY}$ are the [correlations](../../../glossary.md#correlation) of the variant score with
+where $r_{GX}$ and $r_{GY}$ are the [correlations](../../../docs/terms/correlation.md) of the variant score with
 $X$ and $Y$ and $n$ the sample sizes (the Fisher $z$ of Module 10). If $X$
 causes $Y$, the variants should explain more of $X$ than of $Y$
 ($z_{\text{Steiger}} > 0$).
@@ -208,7 +208,7 @@ $ab$ (Module 32). The **Sobel test** treats $ab$ as approximately normal
 $$z = \frac{\hat a\hat b}{\sqrt{\hat b^2\,\text{SE}_a^2 + \hat a^2\,\text{SE}_b^2}}$$
 
 where $\text{SE}_a$ and $\text{SE}_b$ are the SEs of the two coefficients.
-A product of two normal estimates is [skewed](../../../glossary.md#skewness), so the Sobel test is
+A product of two normal estimates is [skewed](../../../docs/terms/skewness.md), so the Sobel test is
 conservative in small samples; the bootstrap (refit both models on
 resampled people, take the 2.5% and 97.5% points of $\hat a\hat b$) does
 not need normality. We compare them in a study of 200 people.
@@ -289,7 +289,7 @@ cat(sprintf("heritability by maximum likelihood: %.3f (truth %.1f);  twice the s
 ```
 
 `matrix(...) %*% chol(Sigma)` turns independent normal values into rows
-with [covariance](../../../glossary.md#covariance) $\Sigma$ (the Cholesky factor of Topic 16). The
+with [covariance](../../../docs/terms/covariance.md) $\Sigma$ (the Cholesky factor of Topic 16). The
 log-likelihood of each family is the multivariate normal log density,
 $-\tfrac12[\mathbf r^\top\Sigma^{-1}\mathbf r + \log|\Sigma| + 4\log 2\pi]$,
 with `determinant(...)$modulus` giving $\log|\Sigma|$. **What you see.**
@@ -297,7 +297,7 @@ The likelihood uses every pair in each family and recovers $h^2$ near
 0.4; twice the sibling correlation is a rougher estimate from one pair
 type. Both assume that relatives share no environment beyond chance;
 siblings who grow up together do share one, which inflates family-based
-heritability. [SNP](../../../glossary.md#snp) heritability from unrelated people ([LD](../../../glossary.md#linkage-disequilibrium) score regression,
+heritability. [SNP](../../../docs/terms/snp.md) heritability from unrelated people ([LD](../../../docs/terms/linkage-disequilibrium.md) score regression,
 Module 43) avoids that but captures only common-variant effects, so the
 two estimates answer different questions.
 

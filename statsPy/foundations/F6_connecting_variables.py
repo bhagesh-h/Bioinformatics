@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Foundations 6: Connecting variables
 #
-# **Curriculum link:** `stats.md` -> Part 0, §0.9, equations (0.41)-(0.43)
-# ([0.9 How statistics connects variables](../../../stats.md#09-how-statistics-connects-variables))
+# **Curriculum link:** Part 0, §0.9, equations (0.41)-(0.43)
+# ([0.9 How statistics connects variables](../../../docs/topics/basics-09-how-statistics-connects-variables.md))
 # **Assumes:** `F1`-`F5`.
 # **Reading order:** step 6 of 70, about 105 minutes.
 #
@@ -26,21 +26,21 @@
 #
 # F1 to F5 looked at one variable at a time: a weight, a count, a difference
 # between two groups. Most questions in biology are about how one
-# [variable](../../../glossary.md#variable) depends on another. Does the drug
+# [variable](../../../docs/terms/variable.md) depends on another. Does the drug
 # lower the marker? Does expression rise with age? Nearly every method in the
 # rest of the course is one equation (eq. (0.43)):
 #
 # $$Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \cdots + \beta_p X_p + \varepsilon$$
 #
-# where $Y$ is the [outcome](../../../glossary.md#outcome), $X_1, \dots, X_p$
-# the [predictors](../../../glossary.md#predictor), $\beta_0$ the baseline
+# where $Y$ is the [outcome](../../../docs/terms/outcome.md), $X_1, \dots, X_p$
+# the [predictors](../../../docs/terms/predictor.md), $\beta_0$ the baseline
 # (the expected $Y$ when every $X$ is 0), $\beta_j$ the change in expected $Y$
 # per unit of $X_j$ with the other predictors held fixed, and $\varepsilon$
 # what the predictors do not explain. This notebook shows what "held fixed"
 # does, and which variables should and should not be put in.
 #
 # On the code side, we meet our first large modelling package, statsmodels.
-# Fitting a [model](../../../glossary.md#model) there returns an **object**, exactly like the [distribution](../../../glossary.md#distribution)
+# Fitting a [model](../../../docs/terms/model.md) there returns an **object**, exactly like the [distribution](../../../docs/terms/distribution.md)
 # objects of F3, and we first build the simplest fit ourselves so that the
 # package holds no mystery.
 
@@ -49,11 +49,11 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [linear regression](../../../glossary.md#linear-regression): slope, intercept, [residuals](../../../glossary.md#residual) | least squares by hand, then `smf.ols("y ~ x", data).fit()` |
-# | a [t-test](../../../glossary.md#t-test) is a linear model | a model formula such as `"y ~ group"` |
+# | [linear regression](../../../docs/terms/linear-regression.md): slope, intercept, [residuals](../../../docs/terms/residual.md) | least squares by hand, then `smf.ols("y ~ x", data).fit()` |
+# | a [t-test](../../../docs/terms/t-test.md) is a linear model | a model formula such as `"y ~ group"` |
 # | adjusting for a variable | a fitted model is an object: `.params`, `.bse`, `.pvalues` |
-# | [confounders](../../../glossary.md#confounder), [mediators](../../../glossary.md#mediator), [colliders](../../../glossary.md#collider), drawn as causal diagrams | a scatter-with-line function and a diagram function for the library |
-# | why [randomisation](../../../glossary.md#randomisation) beats any analysis | |
+# | [confounders](../../../docs/terms/confounder.md), [mediators](../../../docs/terms/mediator.md), [colliders](../../../docs/terms/collider.md), drawn as causal diagrams | a scatter-with-line function and a diagram function for the library |
+# | why [randomisation](../../../docs/terms/randomisation.md) beats any analysis | |
 
 # %% [markdown]
 # ## 0. Setup
@@ -67,7 +67,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -87,7 +87,7 @@ rng = np.random.default_rng(5)
 #
 # Start with one predictor: mouse weight against age,
 # $y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$. Which line fits best?
-# **[Least squares](../../../glossary.md#least-squares)** picks the
+# **[Least squares](../../../docs/terms/least-squares.md)** picks the
 # $\hat\beta_0, \hat\beta_1$ that make the sum of squared residuals
 # $\sum_i (y_i - \hat y_i)^2$ as small as possible, where
 # $\hat y_i = \hat\beta_0 + \hat\beta_1 x_i$ is the fitted value and
@@ -97,13 +97,13 @@ rng = np.random.default_rng(5)
 # $$\hat\beta_1 = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x$$
 #
 # where $\bar x$ and $\bar y$ are the means. The slope is how $x$ and $y$
-# move together (their [covariance](../../../glossary.md#covariance)) divided
+# move together (their [covariance](../../../docs/terms/covariance.md)) divided
 # by how much $x$ moves on its own (its variance); the line always passes
 # through the point $(\bar x, \bar y)$.
 #
 # Two library functions. `least_squares_line` is the formula above, typed
 # out. `scatter_with_line` draws points, a fitted line and, if asked, the
-# residuals as short vertical lines; it will draw every [scatter plot](../../../glossary.md#scatter-plot) with a
+# residuals as short vertical lines; it will draw every [scatter plot](../../../docs/terms/scatter-plot.md) with a
 # line in the course.
 
 # %%
@@ -144,7 +144,7 @@ def scatter_with_line(ax, x, y, intercept, slope, residuals=False, color="#2166a
 # |---|---|
 # | `smf.ols("weight ~ age", data=mice)` | describe the model: weight explained by age, using the columns of `mice`; "ols" is ordinary least squares |
 # | `.fit()` | fit it; returns a **results object** |
-# | `fit.params`, `fit.bse`, `fit.pvalues` | the [estimates](../../../glossary.md#estimate), their [standard errors](../../../glossary.md#standard-error), their p-values |
+# | `fit.params`, `fit.bse`, `fit.pvalues` | the [estimates](../../../docs/terms/estimate.md), their [standard errors](../../../docs/terms/standard-error.md), their p-values |
 # | `fit.fittedvalues` | the $\hat y_i$ |
 
 # %%
@@ -168,7 +168,7 @@ course.show(fig, "regression")
 # %% [markdown]
 # **What you see.** The hand formula and statsmodels give the same line,
 # close to the truth (14 and 0.6). statsmodels adds a standard error and a
-# [p-value](../../../glossary.md#p-value) for each [coefficient](../../../glossary.md#coefficient), using the
+# [p-value](../../../docs/terms/p-value.md) for each [coefficient](../../../docs/terms/coefficient.md), using the
 # ideas of F4 and F5. The slope reads "each extra week adds about 0.6 g on
 # average". The orange lines are the residuals that least squares keeps
 # small.
@@ -182,7 +182,7 @@ course.show(fig, "regression")
 #
 # A straight line on a numeric predictor is one use of the model. The same
 # model compares groups. Code the group as $x = 0$ (control) or $x = 1$
-# (treated). Then $\beta_0$ is the control [mean](../../../glossary.md#mean)
+# (treated). Then $\beta_0$ is the control [mean](../../../docs/terms/mean.md)
 # and $\beta_1$ the difference between the groups, so testing $\beta_1 = 0$
 # *is* the two-sample t-test of F5. We check that claim directly.
 
@@ -215,8 +215,8 @@ course.show(fig, "ttest_lm_f6")
 # %% [markdown]
 # **What you see.** The difference, t and p are identical. The line joins
 # the two group means: its intercept is the control mean and its slope is the
-# difference. [ANOVA](../../../glossary.md#anova),
-# [covariate](../../../glossary.md#covariate) adjustment and limma are all
+# difference. [ANOVA](../../../docs/terms/anova.md),
+# [covariate](../../../docs/terms/covariate.md) adjustment and limma are all
 # this same model with more columns (Topic 11).
 
 # %% [markdown]
@@ -235,7 +235,7 @@ course.show(fig, "ttest_lm_f6")
 # where $\beta_X$ is the true effect of $X$, $\beta_C$ the effect of the
 # confounder $C$ on $Y$, and $\gamma$ the slope of $C$ on $X$ (how much $C$
 # changes per unit of $X$). The extra term is pure
-# [bias](../../../glossary.md#bias).
+# [bias](../../../docs/terms/bias.md).
 #
 # The example: sicker patients get more drug and also have higher marker
 # values, and the drug itself does **nothing**. We fit the model without and
@@ -464,8 +464,8 @@ for ax, data, name in zip(axes, [low_noise, high_noise], ["low noise", "high noi
 course.show(fig, "noise_levels")
 
 # %% [markdown]
-# **Goal.** For each dataset report the fitted slope, the [correlation](../../../glossary.md#correlation)
-# $r$ and $R^2$ (the fraction of the [variance](../../../glossary.md#variance)
+# **Goal.** For each dataset report the fitted slope, the [correlation](../../../docs/terms/correlation.md)
+# $r$ and $R^2$ (the fraction of the [variance](../../../docs/terms/variance.md)
 # of $y$ that the line explains).
 #
 # **Hints.** `np.corrcoef(x, y)[0, 1]` is the correlation; a fitted model has
@@ -533,7 +533,7 @@ print(f"ignoring batch: slope {ignoring_batch.params['x']:+.2f};  "
 # %% [markdown]
 # ### Example 3: Build a collider
 #
-# Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../glossary.md#sample) are kept
+# Two independent traits: $x$ (exposure) and $y$ (outcome). [Samples](../../../docs/terms/sample.md) are kept
 # only if $x + y$ is large, for example by a quality filter that depends on
 # both.
 #
@@ -570,7 +570,7 @@ print(f"kept samples: r = {np.corrcoef(xs[keep], ys[keep])[0, 1]:+.2f}  ({np.sum
 # 6. In Python: a package such as statsmodels hands back result objects with
 #    attributes and methods, the same idea as our own classes.
 #
-# You have finished the foundations: variables, [probability](../../../glossary.md#probability), distributions,
+# You have finished the foundations: variables, [probability](../../../docs/terms/probability.md), distributions,
 # standard errors, intervals and p-values, and models. In code you have met
 # names and types, functions, classes, and packages, and you have a library
 # of your own. Continue with

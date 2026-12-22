@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 40: Designing a simulation study
 #
-# **Curriculum link:** `stats.md` -> Topic 40, equations (40.1)-(40.4a)
-# ([Topic 40](../../../stats.md#topic-40-designing-a-simulation-study))
+# **Curriculum link:** Topic 40, equations (40.1)-(40.4a)
+# ([Topic 40](../../../docs/topics/topic-40-designing-a-simulation-study.md))
 # **Assumes:** `05`, `07`, `09`.
 # **Reading order:** step 47 of 70, about 45 minutes.
 #
@@ -27,9 +27,9 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | ADEMP: aims, data, [estimand](../../../glossary.md#estimand), methods, performance | writing a simulation as a function |
-# | [bias](../../../glossary.md#bias), empirical SE, [MSE](../../../glossary.md#mean-squared-error), coverage, rejection rate, eq. (40.1)-(40.2) | vectorised [t-tests](../../../glossary.md#t-test) over thousands of data sets |
-# | [Monte Carlo](../../../glossary.md#monte-carlo-simulation) [standard error](../../../glossary.md#standard-error) and how many repetitions, eq. (40.3)-(40.4) | running means |
+# | ADEMP: aims, data, [estimand](../../../docs/terms/estimand.md), methods, performance | writing a simulation as a function |
+# | [bias](../../../docs/terms/bias.md), empirical SE, [MSE](../../../docs/terms/mean-squared-error.md), coverage, rejection rate, eq. (40.1)-(40.2) | vectorised [t-tests](../../../docs/terms/t-test.md) over thousands of data sets |
+# | [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md) [standard error](../../../docs/terms/standard-error.md) and how many repetitions, eq. (40.3)-(40.4) | running means |
 # | common random numbers, eq. (40.4a) | paired versus independent comparisons |
 # | scenarios where a method should fail | looping over a grid of settings |
 #
@@ -51,7 +51,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("40_simulation_and_benchmarking")
@@ -62,15 +62,15 @@ rng = np.random.default_rng(40)
 #
 # | | This module's study |
 # |---|---|
-# | **A**ims | Does Student's t-test or Welch's t-test give valid inference for a difference in means when group sizes and [variances](../../../glossary.md#variance) differ? |
+# | **A**ims | Does Student's t-test or Welch's t-test give valid inference for a difference in means when group sizes and [variances](../../../docs/terms/variance.md) differ? |
 # | **D**ata | Two normal groups; sizes $n_1, n_2$; SDs $\sigma_1, \sigma_2$; true difference $\delta$ |
 # | **E**stimand | $\delta = \mu_1 - \mu_2$ |
 # | **M**ethods | Student's t (pooled variance) and Welch's t (separate variances), both with 95% CIs |
-# | **P**erformance | bias, empirical SE, coverage of the 95% CI, rejection rate at $\alpha = 0.05$ ([type I error](../../../glossary.md#type-i-error) when $\delta = 0$) |
+# | **P**erformance | bias, empirical SE, coverage of the 95% CI, rejection rate at $\alpha = 0.05$ ([type I error](../../../docs/terms/type-i-error.md) when $\delta = 0$) |
 #
 # **What this cell does.** Writes the data-generating mechanism and both
 # methods as vectorised functions: each row of `x` and `y` is one simulated data
-# set. Welch's [degrees of freedom](../../../glossary.md#degrees-of-freedom) come from the Welch-Satterthwaite formula.
+# set. Welch's [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) come from the Welch-Satterthwaite formula.
 # **Inputs:** number of data sets, $n_1, n_2, \sigma_1, \sigma_2, \delta$.
 # **Output:** functions only.
 
@@ -186,7 +186,7 @@ print(f"n_sim = {n_needed:.0f}")
 # $$\operatorname{Var}(\hat\theta_A - \hat\theta_B) = \operatorname{Var}(\hat\theta_A) + \operatorname{Var}(\hat\theta_B) - 2\operatorname{Cov}(\hat\theta_A, \hat\theta_B)$$
 #
 # where $\hat\theta_A, \hat\theta_B$ are the two methods' performance
-# estimates. On shared data sets the [covariance](../../../glossary.md#covariance) is large and positive, so the
+# estimates. On shared data sets the [covariance](../../../docs/terms/covariance.md) is large and positive, so the
 # difference is estimated far more precisely: **common random numbers**.
 #
 # **What this cell does.** Runs 300 small simulation studies (200 data sets
@@ -239,7 +239,7 @@ print(f"MCSE = {se2:.4f};  95% interval {p2 - 1.96 * se2:.3f} to {p2 + 1.96 * se
 # %% [markdown]
 # ### Example 3: The Monte Carlo error of a bias
 #
-# **Goal.** Across 1,000 simulated data sets an [estimator](../../../glossary.md#estimator) has mean bias
+# **Goal.** Across 1,000 simulated data sets an [estimator](../../../docs/terms/estimator.md) has mean bias
 # 0.03 and empirical SE 0.5. Is the bias distinguishable from 0?
 
 # %%

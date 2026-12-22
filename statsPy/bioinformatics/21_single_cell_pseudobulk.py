@@ -14,9 +14,9 @@
 # %% [markdown]
 # # Applied 21: Single-cell RNA-seq: replicated inference
 #
-# **Curriculum link:** `stats.md` -> Topic 21, equations (21.1)-(21.4)
-# ([Topic 21](../../../stats.md#topic-21-single-cell-rna-seq-replicated-inference))
-# **Core modules used:** 01 (pseudoreplication), 14 ([mixed models](../../../glossary.md#mixed-model)), 18 (double dipping), 20 (bulk RNA-seq)
+# **Curriculum link:** Topic 21, equations (21.1)-(21.4)
+# ([Topic 21](../../../docs/topics/topic-21-single-cell-rna-seq-replicated-inference.md))
+# **Core modules used:** 01 (pseudoreplication), 14 ([mixed models](../../../docs/terms/mixed-model.md)), 18 (double dipping), 20 (bulk RNA-seq)
 #
 # **Reading order:** step 49 of 70, about 60 minutes.
 # **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.ipynb).
@@ -29,7 +29,7 @@
 # |---|---|
 # | **Real analogue** | Kang et al. 2018 (GSE96583): 8 lupus donors, PBMCs, with and without interferon-beta |
 # | **Design** | Paired: each donor gives a control and a stimulated sample |
-# | **Unit of inference** | the **[donor](../../../glossary.md#donor)** (8), not the cell (thousands) |
+# | **Unit of inference** | the **[donor](../../../docs/terms/donor.md)** (8), not the cell (thousands) |
 # | **Here** | Simulated with the same hierarchy: donor, sample, cell type, cell |
 #
 # **The biological question.** Which genes change with stimulation within
@@ -41,10 +41,10 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [pseudoreplication](../../../glossary.md#pseudoreplication) among cells, eq. (1.8) | simulating nested data: donor, sample, cell |
-# | [pseudobulk](../../../glossary.md#pseudobulk) aggregation, eq. (21.1) | summing counts by group |
+# | [pseudoreplication](../../../docs/terms/pseudoreplication.md) among cells, eq. (1.8) | simulating nested data: donor, sample, cell |
+# | [pseudobulk](../../../docs/terms/pseudobulk.md) aggregation, eq. (21.1) | summing counts by group |
 # | mixed model alternative, eq. (21.2) | `statsmodels` `mixedlm` |
-# | DE vs DS vs DA, eq. (21.3); [compositional](../../../glossary.md#compositional-data) abundance, eq. (21.4) | [Poisson](../../../glossary.md#poisson-distribution) [GLM](../../../glossary.md#generalised-linear-model) with an [offset](../../../glossary.md#offset) |
+# | DE vs DS vs DA, eq. (21.3); [compositional](../../../docs/terms/compositional-data.md) abundance, eq. (21.4) | [Poisson](../../../docs/terms/poisson-distribution.md) [GLM](../../../docs/terms/generalised-linear-model.md) with an [offset](../../../docs/terms/offset.md) |
 # | minimum cells per pseudobulk | subsampling |
 #
 # **Where this fits.** Single-cell data repeat the counts of Applied 20 but
@@ -66,7 +66,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
@@ -82,8 +82,8 @@ rng = np.random.default_rng(21)
 #
 # Each cell's count for gene $g$ is Poisson around
 # $s_k \exp(\text{baseline}_{gc} + u_{g,\text{donor}} + v_{g,\text{sample}} + \beta_{gc}\cdot\text{stim})$
-# times a gamma cell-to-cell factor (which makes it [negative binomial](../../../glossary.md#negative-binomial-distribution)), where
-# $s_k$ is the cell's [size factor](../../../glossary.md#size-factor), $c$ its cell type, $u$ a donor effect (SD
+# times a gamma cell-to-cell factor (which makes it [negative binomial](../../../docs/terms/negative-binomial-distribution.md)), where
+# $s_k$ is the cell's [size factor](../../../docs/terms/size-factor.md), $c$ its cell type, $u$ a donor effect (SD
 # 0.3), $v$ a sample effect (SD 0.2, a donor-by-condition deviation) and
 # $\beta_{gc}$ the stimulation effect: a doubling for 30 genes in CD14 monocytes
 # only. Stimulation also doubles the number of monocytes.
@@ -138,7 +138,7 @@ print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
 # %% [markdown]
 # **What you see.** 6.40; $t$ reported as 3.2.
 #
-# **Why.** A tiny [correlation](../../../glossary.md#correlation) among thousands of cells is enough to
+# **Why.** A tiny [correlation](../../../docs/terms/correlation.md) among thousands of cells is enough to
 # turn noise into "significance".
 #
 
@@ -146,12 +146,12 @@ print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
 # ## 2. The naive per-cell test
 #
 # Cells from the same sample share $u$ and $v$, so they are not independent.
-# Treating $N$ cells as independent inflates the [test statistic](../../../glossary.md#test-statistic) by about
+# Treating $N$ cells as independent inflates the [test statistic](../../../docs/terms/test-statistic.md) by about
 # $\sqrt{1+(m-1)\rho}$ (eq. (1.8)), where $m$ is cells per sample and $\rho$ the
-# [intraclass correlation](../../../glossary.md#intraclass-correlation).
+# [intraclass correlation](../../../docs/terms/intraclass-correlation.md).
 #
 # **What this cell does.** For CD14 monocytes, log-normalises each cell
-# ($\log(1 + K/s)$) and runs a Welch [t-test](../../../glossary.md#t-test) per gene across all cells,
+# ($\log(1 + K/s)$) and runs a Welch [t-test](../../../docs/terms/t-test.md) per gene across all cells,
 # stimulated versus control, as if the cells were independent.
 # **Output:** the false positive rate among the 270 unchanged genes.
 
@@ -203,7 +203,7 @@ show(fig, "cells_within_samples")
 # DESeq2/edgeR/limma with donor in the design).
 #
 # **What this cell does.** Builds the monocyte pseudobulk (16 x 300), tests,
-# and compares the [p-value](../../../glossary.md#p-value) [histograms](../../../glossary.md#histogram) of unchanged genes. **Output:** a figure.
+# and compares the [p-value](../../../docs/terms/p-value.md) [histograms](../../../docs/terms/histogram.md) of unchanged genes. **Output:** a figure.
 
 # %%
 PB = np.array([Kc[mono & (samp == i)].sum(0) for i in range(16)])        # (21.1): 16 samples x G genes
@@ -247,13 +247,13 @@ for s_ in ("A", "B"):
 #
 # The mixed-model alternative (eq. (21.2)) keeps the cells and models the
 # hierarchy: $\log\mathbb E[K_{gk}] = \log s_k + \mathbf x_{i(k)}^\top\boldsymbol\beta_g + u_{i(k)}$
-# with a [random intercept](../../../glossary.md#fixed-and-random-effects) $u_i \sim \mathcal N(0, \sigma_u^2)$ per sample $i(k)$
-# (the sample cell $k$ came from). For speed we fit its [Gaussian](../../../glossary.md#normal-distribution) version on the
+# with a [random intercept](../../../docs/terms/fixed-and-random-effects.md) $u_i \sim \mathcal N(0, \sigma_u^2)$ per sample $i(k)$
+# (the sample cell $k$ came from). For speed we fit its [Gaussian](../../../docs/terms/normal-distribution.md) version on the
 # log-normalised values: fixed effects for stimulation and donor, random
 # intercept for sample.
 #
 # **What this cell does.** Fits the mixed model for 20 changed and 30
-# unchanged genes and compares the false positive rate and [power](../../../glossary.md#power) of the three
+# unchanged genes and compares the false positive rate and [power](../../../docs/terms/power.md) of the three
 # approaches. **Output:** a figure.
 
 # %%
@@ -282,7 +282,7 @@ show_table(rates)
 # calls many null genes. The mixed model and pseudobulk both keep the false
 # positive rate near 5% and find most of the real changes. Pseudobulk is far
 # cheaper and easier to audit; the mixed model helps when cell numbers are very
-# unbalanced or cell-level [covariates](../../../glossary.md#covariate) matter.
+# unbalanced or cell-level [covariates](../../../docs/terms/covariate.md) matter.
 #
 
 # %% [markdown]
@@ -297,8 +297,8 @@ show_table(rates)
 # $$Y_{ci} \sim \mathrm{NB}(\mu_{ci},\phi_c),\qquad \log\mu_{ci} = \log(\text{total cells}_i) + \mathbf x_i^\top\boldsymbol\beta_c$$
 #
 # where $Y_{ci}$ is the number of cells of type $c$ in sample $i$ and
-# $\boldsymbol\beta_c$ the [log fold changes](../../../glossary.md#fold-change-and-log-fold-change) in **proportion**. We fit a
-# quasi-Poisson GLM ([variance](../../../glossary.md#variance) proportional to the mean) with donor in the
+# $\boldsymbol\beta_c$ the [log fold changes](../../../docs/terms/fold-change-and-log-fold-change.md) in **proportion**. We fit a
+# quasi-Poisson GLM ([variance](../../../docs/terms/variance.md) proportional to the mean) with donor in the
 # design, with and without the offset.
 #
 # **What this cell does.** Plots the average composition per condition and the

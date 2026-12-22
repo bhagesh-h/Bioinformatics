@@ -6,9 +6,9 @@
 
 #' # Foundations 5: Confidence intervals and p-values
 #'
-#' **Curriculum link:** `stats.md` -> Part 0, §0.7-§0.8, equations (0.34)-(0.40)
-#' ([0.7 Confidence intervals](../../../stats.md#07-confidence-intervals),
-#' [0.8 p-values](../../../stats.md#08-p-values-what-they-are-the-kinds-and-how-thresholds-get-chosen))
+#' **Curriculum link:** Part 0, §0.7-§0.8, equations (0.34)-(0.40)
+#' ([0.7 Confidence intervals](../../../docs/topics/basics-07-confidence-intervals.md),
+#' [0.8 p-values](../../../docs/topics/basics-08-p-values-what-they-are-the-kinds-and-how-thresholds-get-chosen.md))
 #' **Assumes:** `F1`-`F4`.
 #' **Reading order:** step 5 of 70, about 120 minutes.
 #'
@@ -17,35 +17,35 @@
 
 #' ## Where we are
 #'
-#' F4 ended with a number that says how precise an [estimate](../../../glossary.md#estimate) is, the standard
+#' F4 ended with a number that says how precise an [estimate](../../../docs/terms/estimate.md) is, the standard
 #' error. A standard error on its own is hard to act on. Papers turn it into
-#' two things: a **[confidence interval](../../../glossary.md#confidence-interval)**,
+#' two things: a **[confidence interval](../../../docs/terms/confidence-interval.md)**,
 #' the range of values the data are compatible with, and a
-#' **[p-value](../../../glossary.md#p-value)**, how surprising the data would
+#' **[p-value](../../../docs/terms/p-value.md)**, how surprising the data would
 #' be if nothing were going on. They are the most reported and the most
 #' misread numbers in science. Both describe a **procedure** repeated many
 #' times, not your particular result. This notebook builds both from scratch
 #' and checks them by simulation.
 #'
 #' On the code side, we make a small object for intervals, the same way F3
-#' made [distribution](../../../glossary.md#distribution) objects, and add a permutation test to the library.
+#' made [distribution](../../../docs/terms/distribution.md) objects, and add a permutation test to the library.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | building a 95% CI, and what "95%" [means](../../../glossary.md#mean) | an interval object: values and functions in one list |
+#' | building a 95% CI, and what "95%" [means](../../../docs/terms/mean.md) | an interval object: values and functions in one list |
 #' | reading the width, not just "excludes 0" | a plot function for many intervals (the basis of a forest plot) |
-#' | a p-value from shuffling labels (a [permutation test](../../../glossary.md#permutation-test)) | shuffling (`sample(x)`) |
-#' | kinds of p-value; one- vs [two-sided](../../../glossary.md#one-sided-and-two-sided-tests); p-hacking | ready-made tests: `stats::t.test`, `stats::wilcox.test` |
-#' | [type I](../../../glossary.md#type-i-error) and [type II](../../../glossary.md#type-ii-error) errors, [power](../../../glossary.md#power), [multiple testing](../../../glossary.md#multiple-testing) | reusing library functions from F2-F4 |
+#' | a p-value from shuffling labels (a [permutation test](../../../docs/terms/permutation-test.md)) | shuffling (`sample(x)`) |
+#' | kinds of p-value; one- vs [two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md); p-hacking | ready-made tests: `stats::t.test`, `stats::wilcox.test` |
+#' | [type I](../../../docs/terms/type-i-error.md) and [type II](../../../docs/terms/type-ii-error.md) errors, [power](../../../docs/terms/power.md), [multiple testing](../../../docs/terms/multiple-testing.md) | reusing library functions from F2-F4 |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -67,12 +67,12 @@ set.seed(4)
 #'
 #' $$\text{estimate} \pm c \times \mathrm{SE}, \qquad \bar{y} \pm t_{0.975,\, n - 1} \times \frac{s}{\sqrt{n}}$$
 #'
-#' where SE is the [standard error](../../../glossary.md#standard-error)
+#' where SE is the [standard error](../../../docs/terms/standard-error.md)
 #' (F4), $c$ a critical value chosen so that the procedure succeeds 95% of the
-#' time, $\bar y$ and $s$ the [sample](../../../glossary.md#sample) mean and SD, and $t_{0.975, n-1}$ the
-#' 97.5% [quantile](../../../glossary.md#quantile) of the
-#' [t distribution](../../../glossary.md#t-distribution) with $n - 1$
-#' [degrees of freedom](../../../glossary.md#degrees-of-freedom). With a known
+#' time, $\bar y$ and $s$ the [sample](../../../docs/terms/sample.md) mean and SD, and $t_{0.975, n-1}$ the
+#' 97.5% [quantile](../../../docs/terms/quantile.md) of the
+#' [t distribution](../../../docs/terms/t-distribution.md) with $n - 1$
+#' [degrees of freedom](../../../docs/terms/degrees-of-freedom.md). With a known
 #' $\sigma$ we would use the normal value 1.96; with $\sigma$ estimated we
 #' need the slightly larger t value (F3, Section 7).
 #'
@@ -115,7 +115,7 @@ t_interval <- function(values, level = 0.95) {
 #' In the library file `describe_sample` sits just above (it was built in
 #' F4). In this notebook it lives in the `estimation` box, so, as in F4, one
 #' line gives it its short name here. Then we build one interval for a sample
-#' of 16 from a [population](../../../glossary.md#population) with $\mu = 50$, $\sigma = 10$, and print every
+#' of 16 from a [population](../../../docs/terms/population.md) with $\mu = 50$, $\sigma = 10$, and print every
 #' ingredient.
 
 #+ one_interval
@@ -135,7 +135,7 @@ cat(sprintf("width %.2f;  contains the truth 50? %s\n", interval$width(), interv
 #' (2.13) is a little larger than 1.96.
 #'
 #' Many later figures show several intervals side by side: repeat
-#' experiments here, studies in a [meta-analysis](../../../glossary.md#meta-analysis) (Topic 38), genes or [hazard](../../../glossary.md#hazard-and-hazard-ratio)
+#' experiments here, studies in a [meta-analysis](../../../docs/terms/meta-analysis.md) (Topic 38), genes or [hazard](../../../docs/terms/hazard-and-hazard-ratio.md)
 #' ratios later on. One library function draws them all: each interval is a
 #' horizontal line with a dot at its estimate, intervals that miss a
 #' reference value are drawn red, and a dashed line marks that value. Drawn
@@ -229,10 +229,10 @@ course$show_plot("coverage", function() {
 #' in 20 intervals (red) misses. The correct reading is about the method: "if
 #' I repeated this experiment, 95% of the intervals I built would contain
 #' $\mu$". The common reading, "there is a 95%
-#' [probability](../../../glossary.md#probability) that $\mu$ is in *my*
+#' [probability](../../../docs/terms/probability.md) that $\mu$ is in *my*
 #' interval", is wrong: your interval is now fixed, and $\mu$ either is in it
 #' or is not. (That second statement is what a Bayesian
-#' [credible interval](../../../glossary.md#credible-interval) gives, Topic
+#' [credible interval](../../../docs/terms/credible-interval.md) gives, Topic
 #' 33.)
 #'
 
@@ -273,12 +273,12 @@ course$show_plot("width", function() {
 #'
 #' An interval asks "which values fit the data?". A p-value asks one narrower
 #' question: does the data fit *no effect*? Assume nothing is going on (the
-#' [null hypothesis](../../../glossary.md#null-and-alternative-hypothesis),
+#' [null hypothesis](../../../docs/terms/null-and-alternative-hypothesis.md),
 #' $H_0$) and ask how surprising your data would be (eqs. (0.37)-(0.38)):
 #'
 #' $$T = \frac{\text{estimate} - \text{value under } H_0}{\mathrm{SE}(\text{estimate})}, \qquad p = P\big(|T| \ge |t_{\text{obs}}| \ \big|\ H_0 \text{ true}\big)$$
 #'
-#' where $T$ is the [test statistic](../../../glossary.md#test-statistic) and
+#' where $T$ is the [test statistic](../../../docs/terms/test-statistic.md) and
 #' $t_{\text{obs}}$ its value in your data.
 #'
 #' A **permutation test** computes this probability directly, with no
@@ -337,7 +337,7 @@ course$show_plot("permutation", function() {
 
 #' **What you see.** Shuffled labels rarely produce a difference as large as
 #' the observed one, so $p$ is small, and the
-#' [t-test](../../../glossary.md#t-test) agrees. Read the definition off the
+#' [t-test](../../../docs/terms/t-test.md) agrees. Read the definition off the
 #' picture: $p = P(\text{data this extreme} \mid H_0)$. It is **not**
 #' $P(H_0 \mid \text{data})$ (F2 Section 7; Example 2 below).
 #'
@@ -352,7 +352,7 @@ course$show_plot("permutation", function() {
 #'
 #' `stats::t.test(a, b, var.equal = TRUE)` is Student's t-test, leaving out
 #' `var.equal` gives Welch's, and `stats::wilcox.test(a, b)` is the
-#' [Mann-Whitney](../../../glossary.md#mann-whitney-test) rank test (Topic 7).
+#' [Mann-Whitney](../../../docs/terms/mann-whitney-test.md) rank test (Topic 7).
 
 #+ fig_p_kinds
 # Five p-values for the same two-group comparison, with their assumptions.
@@ -389,7 +389,7 @@ course$show_plot("p_kinds", function() {
 }, width = 7, height = 3.4)
 
 #' **What you see.** On clean data the five agree closely. They part company
-#' when their assumptions do (skew, [outliers](../../../glossary.md#outlier),
+#' when their assumptions do (skew, [outliers](../../../docs/terms/outlier.md),
 #' structure in the data). A permutation must shuffle **within** the design's
 #' structure (within batches, within pairs), or it builds the wrong null
 #' (case study C2).
@@ -432,7 +432,7 @@ course$show_plot("p_hacking", function() {
 #' **What you see.** The pre-specified test keeps its 5%; picking the best of
 #' four roughly doubles it. A p-value describes the procedure that produced
 #' it, and "try things until one works" does not have a 5% error rate. Decide
-#' the analysis before seeing the [outcome](../../../glossary.md#outcome).
+#' the analysis before seeing the [outcome](../../../docs/terms/outcome.md).
 #'
 
 #' ## 7. Two kinds of error, and many tests at once
@@ -442,10 +442,10 @@ course$show_plot("p_hacking", function() {
 #'
 #' $$\alpha = P(\text{reject } H_0 \mid H_0 \text{ true}), \qquad \beta = P(\text{do not reject } H_0 \mid H_0 \text{ false}), \qquad \mathrm{FWER} = 1 - (1 - \alpha)^{G}$$
 #'
-#' where $\alpha$ is the [significance level](../../../glossary.md#significance-level)
+#' where $\alpha$ is the [significance level](../../../docs/terms/significance-level.md)
 #' (the type I error rate), $\beta$ the type II error rate, $1 - \beta$ the
 #' power, and FWER the
-#' [family-wise error rate](../../../glossary.md#family-wise-error-rate): the
+#' [family-wise error rate](../../../docs/terms/family-wise-error-rate.md): the
 #' chance of at least one false positive among $G$ independent null tests.
 #'
 #' F3's library function `simulate$two_group_pvalues` already runs thousands
@@ -480,18 +480,18 @@ course$show_plot("errors", function() {
 #' lowering $\alpha$ also lowers power. With 14 null tests the chance of at
 #' least one false positive already passes 50%; with 20,000 genes it is
 #' certain. That is why genomics controls the
-#' [false discovery rate](../../../glossary.md#false-discovery-rate) instead
+#' [false discovery rate](../../../docs/terms/false-discovery-rate.md) instead
 #' (Topic 8). And 0.05 is a convention, not a law.
 #'
-#' F6, the last foundation, moves from one [variable](../../../glossary.md#variable) to the relationship
+#' F6, the last foundation, moves from one [variable](../../../docs/terms/variable.md) to the relationship
 #' between two.
 #'
 
 #' ### Example 1: Does the interval still work on ugly data?
 #'
 #' The t-interval assumes the sample mean is roughly normal. Here is a
-#' [skewed](../../../glossary.md#skewness)
-#' ([log-normal](../../../glossary.md#log-normal-distribution)) population
+#' [skewed](../../../docs/terms/skewness.md)
+#' ([log-normal](../../../docs/terms/log-normal-distribution.md)) population
 #' whose true mean we know from the object's `mean` (eq. (0.26)).
 
 #+ fig_skewed_population
@@ -523,12 +523,12 @@ course$show_table(data.frame(n = sizes, coverage = coverage))
 
 #' **What you see.** Coverage well below 95% at small $n$ (about 80% at
 #' $n = 5$), approaching 95% as $n$ grows: the
-#' [CLT](../../../glossary.md#central-limit-theorem) at work.
+#' [CLT](../../../docs/terms/central-limit-theorem.md) at work.
 #'
 #' **Why.** With skewed data and small $n$ the sample mean is itself
 #' skewed, so the symmetric interval misses too often, mostly on one side.
 #' Remedies: analyse on the log scale, or use a
-#' [bootstrap](../../../glossary.md#bootstrap) interval (Topic 5).
+#' [bootstrap](../../../docs/terms/bootstrap.md) interval (Topic 5).
 #'
 
 #' ### Example 2: The p-value is not the probability you are wrong
@@ -539,7 +539,7 @@ course$show_table(data.frame(n = sizes, coverage = coverage))
 #' becomes "p < 0.05".
 #'
 #' **Goal.** Use `probability$screening_test` from the library with
-#' prevalence 0.1, sensitivity 0.5 (the power) and [specificity](../../../glossary.md#sensitivity-and-specificity) 0.95 (one minus
+#' prevalence 0.1, sensitivity 0.5 (the power) and [specificity](../../../docs/terms/sensitivity-and-specificity.md) 0.95 (one minus
 #' $\alpha$). Among the significant results (`positive`), what fraction are
 #' null (not `diseased`)?
 

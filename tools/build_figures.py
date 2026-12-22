@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw every figure used by the documentation (glossary.md and stats.md).
+"""Draw every figure used by the documentation (docs/topics and docs/terms).
 
 Each figure is one small function below, registered with @figure("group",
 "name"). Running this tool redraws them all into
@@ -1060,7 +1060,7 @@ def fig_overfitting():
 
 
 # ============================================================================
-# stats.md, Part 0
+# Topic pages 0.1-0.12 (docs/topics/basics-*)
 # ============================================================================
 
 @figure("stats", "variable_types")
@@ -1255,7 +1255,7 @@ def fig_confounding_example():
 
 
 # ============================================================================
-# Topic figures: one or more per stats.md topic (group "topics")
+# Topic figures: one or more per topic page (group "topics")
 # ============================================================================
 
 @figure("topics", "t01_design_effect")

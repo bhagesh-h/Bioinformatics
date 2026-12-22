@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Applied 22: Flow and mass cytometry: differential abundance and state
 #
-# **Curriculum link:** `stats.md` -> Topic 22, equations (22.1)-(22.4)
-# ([Topic 22](../../../stats.md#topic-22-flow-mass-and-imaging-cytometry))
+# **Curriculum link:** Topic 22, equations (22.1)-(22.4)
+# ([Topic 22](../../../docs/topics/topic-22-flow-mass-and-imaging-cytometry.md))
 # **Core modules used:** 01 (units), 02 (arcsinh), 13 (offsets), 18 (clustering), 19 (batch), 33 (moderation)
 #
 # **Reading order:** step 50 of 70, about 45 minutes.
@@ -43,15 +43,15 @@
 # | Statistics | Python |
 # |---|---|
 # | the arcsinh transformation, eq. (2.5) | `np.arcsinh` |
-# | [clustering](../../../glossary.md#clustering) on lineage markers | `sklearn.cluster.KMeans` |
+# | [clustering](../../../docs/terms/clustering.md) on lineage markers | `sklearn.cluster.KMeans` |
 # | event level to sample level, eq. (22.1) | counts and medians by group |
-# | DA with a total-events [offset](../../../glossary.md#offset), eq. (22.2) | quasi-Poisson [GLM](../../../glossary.md#generalised-linear-model) |
+# | DA with a total-events [offset](../../../docs/terms/offset.md), eq. (22.2) | quasi-Poisson [GLM](../../../docs/terms/generalised-linear-model.md) |
 # | DS on per-sample medians with moderation, eq. (22.3), (20.6) | paired differences |
-# | rare populations, eq. (22.4); acquisition day as a [batch effect](../../../glossary.md#batch-effect) | adding a [covariate](../../../glossary.md#covariate) |
+# | rare populations, eq. (22.4); acquisition day as a [batch effect](../../../docs/terms/batch-effect.md) | adding a [covariate](../../../docs/terms/covariate.md) |
 #
 # **Where this fits.** Cytometry shares the structure of Applied 21 (many
 # cells, few donors) with continuous marker intensities instead of counts, and
-# adds the [compositional](../../../glossary.md#compositional-data) view of abundance that Applied 26 develops.
+# adds the [compositional](../../../docs/terms/compositional-data.md) view of abundance that Applied 26 develops.
 #
 
 # %% [markdown]
@@ -67,7 +67,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 from sklearn.cluster import KMeans
@@ -202,7 +202,7 @@ print(np.round(np.arcsinh(x2 / 5), 3))
 # markers being tested were used for clustering, the test would be circular
 # (Module 18).
 #
-# **What this cell does.** Runs [k-means](../../../glossary.md#k-means-and-silhouette) with $k = 5$ on the 5 transformed
+# **What this cell does.** Runs [k-means](../../../docs/terms/k-means-and-silhouette.md) with $k = 5$ on the 5 transformed
 # lineage markers of all events, names each cluster after the nearest known
 # population centre, and plots CD4 against CD8 coloured by cluster.
 # **Output:** a figure and the agreement with the true populations.
@@ -228,7 +228,7 @@ show(fig, "clusters")
 # ### Example 3: The size of the multiplicity family
 #
 # **Goal.** A panel with 20 clusters, 15 state markers and 3 contrasts:
-# how many DS hypotheses, and what is the [Bonferroni](../../../glossary.md#bonferroni-correction) threshold at 0.05?
+# how many DS hypotheses, and what is the [Bonferroni](../../../docs/terms/bonferroni-correction.md) threshold at 0.05?
 
 # %%
 m3 = 20 * 15 * 3
@@ -238,7 +238,7 @@ print(f"{m3} hypotheses;  Bonferroni threshold {0.05 / m3:.1e}")
 # **What you see.** 900 hypotheses; threshold $5.6\times10^{-5}$.
 #
 # **Why.** State the family you adjusted over (clusters x markers x
-# contrasts); [FDR](../../../glossary.md#false-discovery-rate) control over the whole grid is the usual choice.
+# contrasts); [FDR](../../../docs/terms/false-discovery-rate.md) control over the whole grid is the usual choice.
 #
 
 # %% [markdown]
@@ -274,7 +274,7 @@ show(fig, "ps6_heatmap")
 # $Y_{ci} \sim \mathrm{NB}(\mu_{ci},\phi_c)$,
 # $\log\mu_{ci} = \log(\text{total}_i) + \mathbf x_i^\top\boldsymbol\beta_c$,
 # where $\text{total}_i$ is the number of events in sample $i$ and
-# $\boldsymbol\beta_c$ the [log fold changes](../../../glossary.md#fold-change-and-log-fold-change) in proportion. We fit a
+# $\boldsymbol\beta_c$ the [log fold changes](../../../docs/terms/fold-change-and-log-fold-change.md) in proportion. We fit a
 # quasi-Poisson GLM with condition and donor (pairing).
 #
 # **What this cell does.** Fits the model per cluster and plots the log2
@@ -304,14 +304,14 @@ show_table(da)
 # %% [markdown]
 # ## 6. Differential state
 #
-# Eq. (22.3) fits a [linear model](../../../glossary.md#linear-regression) to the medians,
+# Eq. (22.3) fits a [linear model](../../../docs/terms/linear-regression.md) to the medians,
 # $\bar m_{cji} = \mathbf x_i^\top\boldsymbol\beta_{cj} + \varepsilon$, for each
 # cluster $c$ and marker $j$. With the paired design this is a test on the 8
-# within-donor differences. We moderate the [variances](../../../glossary.md#variance) across the 10
+# within-donor differences. We moderate the [variances](../../../docs/terms/variance.md) across the 10
 # cluster x marker tests (eq. (20.6), $d_0 = 4$, $s_0^2$ = median variance).
 #
 # **What this cell does.** Computes the mean paired difference, moderated $t$
-# and BH-adjusted [p-values](../../../glossary.md#p-value) for all 10 tests. **Output:** a figure.
+# and BH-adjusted [p-values](../../../docs/terms/p-value.md) for all 10 tests. **Output:** a figure.
 
 # %%
 D = M[:, :, s_cond == 1] - M[:, :, s_cond == 0]                  # 5 x 2 x 8 paired differences
@@ -340,7 +340,7 @@ show_table(pd.DataFrame({"pS6 change": est[:, 0], "pS6 padj": padj[:, 0], "pERK 
 #
 # Six of the eight stimulated samples were run on day 2, and day 2 reads
 # higher on pERK. Within most donors, "stimulated" and "day 2" are the same
-# [contrast](../../../glossary.md#contrast). Put day in the design (eq. (19.4)); donors 7 and 8, run the other
+# [contrast](../../../docs/terms/contrast.md). Put day in the design (eq. (19.4)); donors 7 and 8, run the other
 # way round, make the two separable.
 #
 # **What this cell does.** Refits the pERK medians per cluster with a linear

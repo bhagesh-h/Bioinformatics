@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 47: Paired, ordered and many-group tests
 #
-# **Curriculum link:** `stats.md` -> Topic 47, equations (47.1)-(47.7)
-# ([Topic 47](../../../stats.md#topic-47-paired-ordered-and-many-group-tests))
+# **Curriculum link:** Topic 47, equations (47.1)-(47.7)
+# ([Topic 47](../../../docs/topics/topic-47-paired-ordered-and-many-group-tests.md))
 # **Assumes:** `07`, `08`.
 # **Reading order:** step 16 of 70, about 90 minutes.
 #
@@ -24,19 +24,19 @@
 # %% [markdown]
 # ## Where we are
 #
-# Module 07 built the [t-tests](../../../glossary.md#t-test), the rank test for two groups, Kruskal-Wallis
-# for several groups, and the [chi-squared](../../../glossary.md#chi-square-distribution) and Fisher tests for a $2 \times 2$
+# Module 07 built the [t-tests](../../../docs/terms/t-test.md), the rank test for two groups, Kruskal-Wallis
+# for several groups, and the [chi-squared](../../../docs/terms/chi-square-distribution.md) and Fisher tests for a $2 \times 2$
 # table. Bench work keeps asking for a few more, and they come up in nearly
 # every clinical or omics paper:
 #
-# - the same patients measured **before and after**, with a [skewed](../../../glossary.md#skewness) marker;
-# - only the **direction** of a change (did 40 of 50 replicated [CpGs](../../../glossary.md#cpg) move the
+# - the same patients measured **before and after**, with a [skewed](../../../docs/terms/skewness.md) marker;
+# - only the **direction** of a change (did 40 of 50 replicated [CpGs](../../../docs/terms/cpg.md) move the
 #   same way?);
 # - **yes/no** results measured twice on the same people;
 # - **several conditions** applied to the same donors;
 # - **which** groups differ, after Kruskal-Wallis says "some do";
 # - tables bigger than $2 \times 2$, and tables whose columns have an
-#   **order** ([genotypes](../../../glossary.md#genotype) AA, Aa, aa).
+#   **order** ([genotypes](../../../docs/terms/genotype.md) AA, Aa, aa).
 #
 # Each has a short formula, and each one is a small change to a test we
 # already have. The module ends with a warning that appears in many papers:
@@ -47,13 +47,13 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [Wilcoxon signed-rank test](../../../glossary.md#wilcoxon-signed-rank-test) with its exact null distribution, eq. (47.1) | counting with an array, step by step |
-# | the [sign test](../../../glossary.md#sign-test), and checking that replications agree in direction, eq. (47.2) | |
-# | [McNemar's test](../../../glossary.md#mcnemars-test) for paired yes/no results, eq. (47.3) | |
-# | [Friedman's test](../../../glossary.md#friedman-test) for several conditions on the same subjects, eq. (47.4) | ranking within each row: `np.apply_along_axis` |
+# | [Wilcoxon signed-rank test](../../../docs/terms/wilcoxon-signed-rank-test.md) with its exact null distribution, eq. (47.1) | counting with an array, step by step |
+# | the [sign test](../../../docs/terms/sign-test.md), and checking that replications agree in direction, eq. (47.2) | |
+# | [McNemar's test](../../../docs/terms/mcnemars-test.md) for paired yes/no results, eq. (47.3) | |
+# | [Friedman's test](../../../docs/terms/friedman-test.md) for several conditions on the same subjects, eq. (47.4) | ranking within each row: `np.apply_along_axis` |
 # | Dunn's follow-up comparisons after Kruskal-Wallis, eq. (47.5) | `itertools.combinations` |
-# | chi-squared for any table, eq. (47.6), and the [trend test](../../../glossary.md#trend-test) for ordered columns, eq. (47.7) | |
-# | why cutting a measurement into bins costs [power](../../../glossary.md#power) | a small simulation |
+# | chi-squared for any table, eq. (47.6), and the [trend test](../../../docs/terms/trend-test.md) for ordered columns, eq. (47.7) | |
+# | why cutting a measurement into bins costs [power](../../../docs/terms/power.md) | a small simulation |
 
 # %% [markdown]
 # ## 0. Setup
@@ -63,7 +63,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -92,7 +92,7 @@ rng = np.random.default_rng(47)
 # $$W^{+} = \sum_{i:\, d_i > 0} \operatorname{rank}(|d_i|), \qquad \mathbb{E}[W^{+}] = \frac{n(n+1)}{4}, \qquad \operatorname{Var}(W^{+}) = \frac{n(n+1)(2n+1)}{24}$$
 #
 # where $d_i$ is the after-minus-before difference of patient $i$ (zeros are
-# dropped), $n$ the number of non-zero differences, and the mean and [variance](../../../glossary.md#variance)
+# dropped), $n$ the number of non-zero differences, and the mean and [variance](../../../docs/terms/variance.md)
 # hold when there is no change. If nothing happens, each rank is equally
 # likely to belong to a rise or a fall, so $W^+$ is the sum of a random
 # subset of $1, 2, \dots, n$. We can count those subsets exactly: start with
@@ -161,7 +161,7 @@ right.annotate(f"observed W+ = {result['W+']:.0f}\nexact p = {result['p_exact']:
 course.show(fig, "signed_rank")
 
 # %% [markdown]
-# **What you see.** Our exact [p-value](../../../glossary.md#p-value) equals scipy's. The right panel is the
+# **What you see.** Our exact [p-value](../../../docs/terms/p-value.md) equals scipy's. The right panel is the
 # whole test: the 4,096 equally likely sign patterns pile up into this
 # distribution of $W^+$, and the red bars are those at least as extreme in
 # the lower tail (the p-value doubles their total). Ranks ignore how far the
@@ -172,7 +172,7 @@ course.show(fig, "signed_rank")
 #
 # Sometimes all you have, or all you trust, is the direction of each
 # change. Under no effect, ups and downs are equally likely, so the number
-# of ups follows a [binomial](../../../glossary.md#binomial-distribution) distribution with probability one half
+# of ups follows a [binomial](../../../docs/terms/binomial-distribution.md) distribution with probability one half
 # (eq. (47.2)):
 #
 # $$S = \#\{i : d_i > 0\} \sim \text{Binomial}\!\left(n, \tfrac12\right), \qquad p = \min\!\Big(1,\ 2\Pr\big(\text{Binomial}(n, \tfrac12) \le \min(S, n - S)\big)\Big)$$
@@ -298,7 +298,7 @@ print(f"X2 = {x2_by_hand:.2f}, p = {stats.chi2.sf(x2_by_hand, 1):.4f}")
 #
 # where $n$ is the number of donors (blocks), $k$ the number of conditions,
 # and $R_j$ the sum over donors of condition $j$'s within-donor rank. It is
-# the rank version of the repeated-measures [ANOVA](../../../glossary.md#anova) of Topic 14.
+# the rank version of the repeated-measures [ANOVA](../../../docs/terms/anova.md) of Topic 14.
 
 # %%
 # Saved in the course library as biostat/testing.py
@@ -365,21 +365,21 @@ print(f"Kruskal-Wallis on donor-centred values: p = {testing.kruskal_wallis(list
 # **Why.** Centring each donor removes the between-donor spread, which
 # is what Friedman's within-donor ranking does. Kruskal-Wallis still treats
 # the 32 centred values as independent, which they are not quite, so prefer
-# Friedman (or a [mixed model](../../../glossary.md#mixed-model), Module 14).
+# Friedman (or a [mixed model](../../../docs/terms/mixed-model.md), Module 14).
 
 # %% [markdown]
 # ## 5. Which groups differ? Dunn's test after Kruskal-Wallis
 #
 # Kruskal-Wallis says "at least one group differs". The usual next question,
-# which ones, is answered by **[Dunn's test](../../../glossary.md#dunns-test)**. It compares the mean ranks of
+# which ones, is answered by **[Dunn's test](../../../docs/terms/dunns-test.md)**. It compares the mean ranks of
 # two groups, using the ranks from the joint ranking of all groups
 # (eq. (47.5)):
 #
 # $$z_{ij} = \frac{\bar R_i - \bar R_j}{\sqrt{\dfrac{N(N+1)}{12}\left(\dfrac{1}{n_i} + \dfrac{1}{n_j}\right)}}$$
 #
 # where $\bar R_i$ is the mean rank of group $i$, $n_i$ its size and $N$ the
-# total number of values; $z_{ij}$ is compared with the [standard normal](../../../glossary.md#standard-normal-and-z-score),
-# and the $p$-values of all pairs are adjusted for [multiple testing](../../../glossary.md#multiple-testing) (Holm,
+# total number of values; $z_{ij}$ is compared with the [standard normal](../../../docs/terms/standard-normal-and-z-score.md),
+# and the $p$-values of all pairs are adjusted for [multiple testing](../../../docs/terms/multiple-testing.md) (Holm,
 # Module 08). A lipid marker in four groups of patients by plaque thickness:
 
 # %%
@@ -424,7 +424,7 @@ course.show(fig, "dunn")
 # at the thick-plaque group against none and thin. With four ordered groups,
 # though, six pairwise tests are a roundabout way to ask "does the marker
 # rise with plaque thickness?". Section 8 asks that question directly.
-# When the data allow, a [linear model](../../../glossary.md#linear-regression) with [contrasts](../../../glossary.md#contrast) (Module 12) answers it
+# When the data allow, a [linear model](../../../docs/terms/linear-regression.md) with [contrasts](../../../docs/terms/contrast.md) (Module 12) answers it
 # with an estimate and an interval, not just p-values.
 
 # %% [markdown]
@@ -437,7 +437,7 @@ course.show(fig, "dunn")
 # $$X^2 = \sum_{\text{cells}} \frac{(O - E)^2}{E}, \qquad E = \frac{(\text{row total})(\text{column total})}{n}, \qquad X^2 \sim \chi^2_{(r-1)(c-1)}$$
 #
 # where $O$ and $E$ are the observed and expected counts of a cell and $n$
-# the total count. The [degrees of freedom](../../../glossary.md#degrees-of-freedom) are $(r - 1)(c - 1)$: once the
+# the total count. The [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) are $(r - 1)(c - 1)$: once the
 # totals are fixed, that many cells are free to vary.
 
 # %%
@@ -462,7 +462,7 @@ print(f"chi-squared, any pattern: X2 = {general['X2']:.2f} on {general['df']} df
 # ## 7. Ordered columns: the trend test
 #
 # The general test asks whether the three genotype columns differ in *any*
-# way. But the columns have an order: 0, 1 or 2 copies of the risk [allele](../../../glossary.md#allele).
+# way. But the columns have an order: 0, 1 or 2 copies of the risk [allele](../../../docs/terms/allele.md).
 # If risk grows with the number of copies, a test that looks only for a
 # steady trend has more power, because it spends its single degree of
 # freedom on that one pattern. This is the **Cochran-Armitage trend test**,
@@ -512,7 +512,7 @@ course.show(fig, "trend")
 # %% [markdown]
 # **What you see.** The share of cases climbs with each copy. The trend test
 # gives a smaller p-value than the general 2-df test, because it looks only
-# for this pattern, and it agrees closely with the [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio),
+# for this pattern, and it agrees closely with the [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md),
 # which also gives the size of the effect: the odds of being a case grow by
 # about 1.7 times per copy.
 
@@ -526,7 +526,7 @@ course.show(fig, "trend")
 # give the same answer if the bins were shuffled). A simulation: 80 people,
 # a lipid marker that truly rises a little with plaque thickness. We compare
 # the power of (a) Kruskal-Wallis across quartile bins of thickness, and (b)
-# [Spearman's](../../../glossary.md#rank-correlation) rank correlation on the original values (Module 10).
+# [Spearman's](../../../docs/terms/rank-correlation.md) rank correlation on the original values (Module 10).
 
 # %%
 def binning_power(n_people, slope, n_simulations, rng):
@@ -556,7 +556,7 @@ course.show(fig, "binning")
 # **What you see.** On exactly the same simulated studies, the analysis of
 # the raw values finds the real trend more often than Kruskal-Wallis on
 # bins. If the categories have an order, use a method that knows it: a rank
-# [correlation](../../../glossary.md#correlation), a trend test, a regression on the measurement, or an
+# [correlation](../../../docs/terms/correlation.md), a trend test, a regression on the measurement, or an
 # ordinal regression (Module 48).
 
 # %% [markdown]

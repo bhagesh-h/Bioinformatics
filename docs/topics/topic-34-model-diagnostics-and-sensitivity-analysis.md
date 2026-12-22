@@ -1,0 +1,131 @@
+# Topic 34: Model diagnostics and sensitivity analysis
+
+**Notebook:** `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 70 in the [reading order](../guide/reading-order.md).
+
+## The question
+
+Would this conclusion survive a different reasonable analyst making different
+reasonable choices?
+
+## Key equations
+
+**[Residual](../terms/residual.md) diagnostics by model family.**
+
+| Model | Residual to plot | Looks wrong when |
+|---|---|---|
+| Linear | Standardised $r_i$ (11.10) vs fitted | Curvature, funnel shape |
+| [GLM](../terms/generalised-linear-model.md) | [Deviance](../terms/deviance.md) or [randomised](../terms/randomisation.md) [quantile](../terms/quantile.md) residuals | Trend, [overdispersion](../terms/overdispersion.md) |
+| Mixed | Conditional and marginal residuals, per level | Structure within cluster |
+| Cox | Scaled Schoenfeld (28.11), martingale, deviance | Time trend in $\beta$ |
+| Count omics | Mean-variance (3.6), [dispersion](../terms/dispersion.md) plot | Trend not captured |
+
+**[Randomised quantile residuals](../terms/randomised-quantile-residual.md)** deserve a special mention because they solve
+the awkwardness of discrete-outcome residuals:
+
+$$r_i = \Phi^{-1}\big(u_i\big), \quad
+u_i \sim \mathrm{Uniform}\big(F(y_i - 1;\hat\theta),\ F(y_i;\hat\theta)\big). \tag{34.1}$$
+
+where $y_i$ is an observed count, $F(\cdot;\hat\theta)$ the fitted model's cdf,
+$u_i$ a random number drawn uniformly between the cdf just below $y_i$ and at
+$y_i$ (this spreads the probability step of a discrete count over an interval),
+$\Phi^{-1}$ the [standard normal](../terms/standard-normal-and-z-score.md) quantile function, and $r_i$ the randomised
+quantile residual.
+
+![Randomised quantile residuals](../figures/topics/t34_rqr.png)
+
+*Left: raw residuals of counts fall on bands and are hard to judge. Middle: randomised quantile residuals from a correct model lie on the diagonal. Right: the same residuals reveal a Poisson model fitted to overdispersed data.*
+
+Under a correct model these are exactly $\mathcal{N}(0,1)$, so a Q-Q plot is
+interpretable even for [Poisson](../terms/poisson-distribution.md)/[NB](../terms/negative-binomial-distribution.md)/[binomial](../terms/binomial-distribution.md) outcomes - where raw residuals form
+useless discrete bands.
+
+**Influence.** [Cook's distance](../terms/leverage-and-cooks-distance.md) (11.11); for GLM/Cox use `dfbeta`:
+
+$$\mathrm{dfbeta}_{ik} = \hat\beta_k - \hat\beta_k^{(-i)}. \tag{34.2}$$
+
+where $\hat\beta_k$ is coefficient $k$ fitted on all data and
+$\hat\beta_k^{(-i)}$ the same coefficient fitted without observation $i$.
+
+For omics, the analogous question is **leave-one-sample-out** and
+**leave-one-batch-out**: refit the whole pipeline $n$ times and record how the
+result list changes. If dropping one sample removes 40% of your discoveries,
+that is the headline, not a footnote.
+
+**Specification curve / multiverse analysis.** Enumerate the defensible analytic
+choices - [normalisation](../terms/normalisation.md) $\times$ filtering $\times$ [covariate](../terms/covariate.md) set $\times$
+transformation $\times$ test - fit all $S$ combinations, and plot the estimate
+and interval for each, ordered by magnitude:
+
+$$\big\{\hat\theta_s, \mathrm{CI}_s\big\}_{s=1}^{S}, \qquad
+S = \prod_{c} (\text{options in choice } c). \tag{34.3}$$
+
+where $s$ indexes specifications, $\hat\theta_s$ and $\mathrm{CI}_s$ are the
+estimate and interval from specification $s$, $c$ runs over the analysis
+choices, and $S$ the total number of specifications (2 normalisations
+$\times$ 3 filters $\times$ 2 covariate sets $\times$ 2 transforms $\times$
+2 tests gives $S = 48$).
+
+Then ask: is the sign stable across the curve? What fraction of specifications
+give $p<0.05$? Which single choice moves the result most? A conclusion that
+holds in 5 of 48 specifications is a specification-dependent conclusion, and
+saying so is a scientific finding.
+
+**Negative and positive controls.** Run the exact pipeline on:
+- permuted outcome labels - should produce a flat [p-value](../terms/p-value.md) [histogram](../terms/histogram.md) and
+  near-zero discoveries. If not, the pipeline is broken (usually [leakage](../terms/data-leakage.md) or an
+  unmodelled dependence);
+- a known-true positive (sex genes with sex, a spike-in, a known treatment
+  effect) - should be recovered.
+
+These two checks catch more real bugs than any amount of code review.
+
+**Simulation-based calibration** for any complex pipeline: simulate data from the
+assumed model with known parameters, run the analysis, and verify that nominal
+95% intervals cover in about 95% of replicates and that the false-positive rate
+is at its nominal level.
+
+## Decision rules
+
+1. Diagnose every model you report, using residuals appropriate to its family.
+2. Run leave-one-sample-out and leave-one-batch-out for any small-$n$ omics
+   result.
+3. Pre-register or at least pre-specify the primary analysis; report the
+   multiverse around it.
+4. Always run the permuted-label negative control.
+
+## Why this topic matters
+
+Learn to challenge every important conclusion with diagnostics and alternative reasonable specifications. A statistically sophisticated model is not trustworthy if it depends on one undocumented filtering rule, one [outlier](../terms/outlier.md), or one batch-correction setting.
+
+### What it covers
+
+- Residual, leverage, influence, and calibration diagnostics.
+- Distributional and mean-variance checks.
+- Alternative transformations and [link functions](../terms/link-function.md).
+- Robust [standard errors](../terms/standard-error.md) and robust regression.
+- Leave-one-sample and leave-one-batch analyses.
+- Alternative covariate sets based on causal reasoning.
+- Alternative normalization and filtering rules.
+- Sensitivity to cell-type labels and cluster resolutions.
+- Negative controls and falsification outcomes.
+- Multiverse and specification-curve reasoning.
+- Replication in independent datasets.
+
+### Data to practise on
+
+- Any completed differential or regression analysis.
+- Multi-batch datasets.
+- Small cohorts with influential samples.
+- Analyses involving inferred cell types or latent factors.
+
+### What you should be able to decide
+
+- Identify which conclusions are stable and which are specification-dependent.
+- Distinguish a diagnostic warning from a cosmetic imperfection.
+- Report sensitivity findings as part of the scientific result.
+
+<!-- BEGIN crossref:nav -->
+---
+
+Previous: [Topic 33: Bayesian reasoning and hierarchical shrinkage](topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md) | Next: [Topic 35: Reproducible statistical workflows](topic-35-reproducible-statistical-workflows.md) | [All topics](../../README.md#topics)
+<!-- END crossref:nav -->

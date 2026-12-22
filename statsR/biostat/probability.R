@@ -31,7 +31,7 @@ screening_test <- function(n_people, prevalence, sensitivity, specificity) {
   data.frame(diseased = diseased, positive = positive)
 }
 
-# P(diseased | positive) from Bayes' theorem (stats.md eq. (0.9)).
+# P(diseased | positive) from Bayes' theorem (eq. (0.9)).
 positive_predictive_value <- function(prevalence, sensitivity, specificity) {
   p_positive <- sensitivity * prevalence + (1 - specificity) * (1 - prevalence)
   sensitivity * prevalence / p_positive

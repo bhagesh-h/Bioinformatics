@@ -6,9 +6,9 @@
 
 #' # Foundations 1: Variables, populations, and samples
 #'
-#' **Curriculum link:** `stats.md` -> Part 0, §0.2-§0.3
-#' ([0.2 Variables](../../../stats.md#02-variables-the-things-you-measure),
-#' [0.3 Populations and samples](../../../stats.md#03-populations-and-samples))
+#' **Curriculum link:** Part 0, §0.2-§0.3
+#' ([0.2 Variables](../../../docs/topics/basics-02-variables-the-things-you-measure.md),
+#' [0.3 Populations and samples](../../../docs/topics/basics-03-populations-and-samples.md))
 #' **Assumes:** nothing. This is the first module; it also teaches the first
 #' **Reading order:** step 1 of 70, about 135 minutes.
 #' pieces of R.
@@ -37,10 +37,10 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | a [variable](../../../glossary.md#variable), a [unit](../../../glossary.md#unit), and what $n$ counts | names, values and types (`numeric`, `integer`, `character`, `logical`) |
+#' | a [variable](../../../docs/terms/variable.md), a [unit](../../../docs/terms/unit.md), and what $n$ counts | names, values and types (`numeric`, `integer`, `character`, `logical`) |
 #' | the types of variable and what arithmetic each allows | vectors (`c()`) and a table (`data.frame`) |
-#' | [population](../../../glossary.md#population) vs [sample](../../../glossary.md#sample); [parameter](../../../glossary.md#parameter) vs [statistic](../../../glossary.md#statistic) | random numbers (`stats::rnorm`, `sample`) |
-#' | [bias](../../../glossary.md#bias) vs precision; why the sample *size*, not the *fraction*, matters | `for` loops: repeating a step |
+#' | [population](../../../docs/terms/population.md) vs [sample](../../../docs/terms/sample.md); [parameter](../../../docs/terms/parameter.md) vs [statistic](../../../docs/terms/statistic.md) | random numbers (`stats::rnorm`, `sample`) |
+#' | [bias](../../../docs/terms/bias.md) vs precision; why the sample *size*, not the *fraction*, matters | `for` loops: repeating a step |
 #' | many cells from one mouse are still one mouse (a SuperPlot) | your first figures with base R graphics |
 #'
 
@@ -81,7 +81,7 @@
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -104,7 +104,7 @@ set.seed(1)                          # random numbers, seed 1
 #' |---|---|---|
 #' | `integer` (whole number) | `8L` | a count: number of mice, number of reads |
 #' | `numeric` (decimal number) | `23.4` | a measurement: weight, expression level |
-#' | `character` (text) | `"drug"` | a label: group, [genotype](../../../glossary.md#genotype), tissue |
+#' | `character` (text) | `"drug"` | a label: group, [genotype](../../../docs/terms/genotype.md), tissue |
 #' | `logical` (TRUE or FALSE) | `TRUE` | a yes/no answer: responded, mutated |
 #'
 #' The `L` in `8L` tells R you mean a whole number; a plain `8` is stored as a
@@ -141,7 +141,7 @@ print(n_mice / 2)
 #' one with `c()` ("combine"). Arithmetic on a vector works on every element
 #' at once, which is what we want for measurements.
 #'
-#' The first summary anyone computes is the **[mean](../../../glossary.md#mean)**.
+#' The first summary anyone computes is the **[mean](../../../docs/terms/mean.md)**.
 #' For $n$ values $y_1, \dots, y_n$ it is
 #'
 #' $$\bar y = \frac{1}{n}\sum_{i=1}^{n} y_i$$
@@ -187,7 +187,7 @@ print(weights / 1000)                              # maths on every value at onc
 #' | R | Meaning |
 #' |---|---|
 #' | `stats::rnorm(8, 24, 2)` | 8 random numbers from a bell curve with mean 24 and spread 2 |
-#' | `stats::rbinom(8, 1, 0.5)` | 8 random 0s and 1s (each 1 with [probability](../../../glossary.md#probability) 0.5) |
+#' | `stats::rbinom(8, 1, 0.5)` | 8 random 0s and 1s (each 1 with [probability](../../../docs/terms/probability.md) 0.5) |
 #' | `sample(c("I", "II", "III"), 8, replace = TRUE)` | pick 8 labels at random (base R) |
 #' | `rep("control", 4)` | repeat a value 4 times |
 #' | `paste0("m", 1:8)` | glue text to numbers: "m1", ..., "m8"; `1:8` is 1, 2, ..., 8 |
@@ -220,14 +220,14 @@ course$show_table(mice)
 #'
 #' | Column | Type | Average it? | Why |
 #' |---|---|---|---|
-#' | `weight_g`, `marker` | [continuous](../../../glossary.md#continuous-variable) | yes | any value in a range; differences mean something |
-#' | `responded` | [binary](../../../glossary.md#binary-variable) | yes | coded 0/1, so the mean is the proportion of 1s |
-#' | `grade` | [ordinal](../../../glossary.md#ordinal-variable) | careful | ordered, but is III minus II the same step as II minus I? |
-#' | `treatment` | [categorical](../../../glossary.md#categorical-variable) | no | labels, not amounts |
+#' | `weight_g`, `marker` | [continuous](../../../docs/terms/continuous-variable.md) | yes | any value in a range; differences mean something |
+#' | `responded` | [binary](../../../docs/terms/binary-variable.md) | yes | coded 0/1, so the mean is the proportion of 1s |
+#' | `grade` | [ordinal](../../../docs/terms/ordinal-variable.md) | careful | ordered, but is III minus II the same step as II minus I? |
+#' | `treatment` | [categorical](../../../docs/terms/categorical-variable.md) | no | labels, not amounts |
 #'
 #' The binary row follows from the formula for the mean. If every $y_i$ is 0
 #' or 1, the sum $\sum y_i$ just counts the 1s, so $\bar y$ is the
-#' **proportion** of 1s (eqs. (0.1) and (0.2) in `stats.md`).
+#' **proportion** of 1s (eqs. (0.1) and (0.2)).
 #'
 #' | R | Meaning |
 #' |---|---|
@@ -245,15 +245,15 @@ cat("\nhow many mice in each grade:\n")
 print(table(mice$grade))
 
 #' **What you see.** The two numbers are the same: the mean of a 0/1 variable
-#' *is* a proportion. That small fact lets yes/no [outcomes](../../../glossary.md#outcome)
-#' use the same tools as measurements ([logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio), Topic 13).
+#' *is* a proportion. That small fact lets yes/no [outcomes](../../../docs/terms/outcome.md)
+#' use the same tools as measurements ([logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md), Topic 13).
 #'
 #' The categorical case is where software can mislead you. If `treatment` had
 #' been coded 1 and 2 instead of "control" and "drug", R would happily report
 #' an "average treatment" of 1.5 and never warn you.
 #'
 #' Each type also has its own picture. Continuous values go in a
-#' [histogram](../../../glossary.md#histogram): the range is cut into intervals
+#' [histogram](../../../docs/terms/histogram.md): the range is cut into intervals
 #' (bins) and each bar shows how many values fall in one interval. Labels go in
 #' a bar chart of counts. Here are the four types side by side.
 #'
@@ -295,7 +295,7 @@ course$show_plot("variable_types", function() {
 #' So far we have 8 mice. The lab's real question is about all mice of the
 #' strain, the **population**. A number that describes the whole population is
 #' a **parameter**. The two we use most are the population mean and the
-#' population [standard deviation](../../../glossary.md#standard-deviation):
+#' population [standard deviation](../../../docs/terms/standard-deviation.md):
 #'
 #' $$\mu = \frac{1}{N}\sum_{j=1}^{N} y_j, \qquad \sigma = \sqrt{\frac{1}{N}\sum_{j=1}^{N} (y_j - \mu)^2}$$
 #'
@@ -352,7 +352,7 @@ course$show_plot("population", function() {
 #' **What you see.** A symmetric bell shape centred on $\mu = 24$ g. Most mice
 #' weigh within one $\sigma$ of the mean (22 to 26 g), and very few weigh more
 #' than 30 g. This shape is the
-#' [normal distribution](../../../glossary.md#normal-distribution), which F3
+#' [normal distribution](../../../docs/terms/normal-distribution.md), which F3
 #' introduces properly.
 #'
 
@@ -360,7 +360,7 @@ course$show_plot("population", function() {
 #'
 #' Now we play the lab. A real experiment does not see the population; it
 #' measures a **sample**, a few units drawn from it. A number computed from the
-#' sample is a **statistic**, and it [estimates](../../../glossary.md#estimate)
+#' sample is a **statistic**, and it [estimates](../../../docs/terms/estimate.md)
 #' the matching parameter: the sample mean $\bar y$ estimates $\mu$. The
 #' partner rule to the one above: **Latin letters are your estimates**. You
 #' know them, but they change from experiment to experiment.
@@ -446,7 +446,7 @@ course$show_plot("error_by_n", function() {
 #' over sample sizes, the inner loop repeats the experiment 1,000 times.
 #'
 #' The collection of 1,000 sample means at one size is the
-#' **[sampling distribution](../../../glossary.md#sampling-distribution)** of the
+#' **[sampling distribution](../../../docs/terms/sampling-distribution.md)** of the
 #' mean. It shows every answer the experiment could have given, and how often.
 #'
 #' `means_by_size` is a **list**: unlike a vector, a list can hold whole
@@ -485,17 +485,17 @@ course$show_table(summary_table)
 #'   average*, even with $n = 3$. It has no **bias**.
 #' - **sd_of_means** shrinks as $n$ grows. Bigger samples are more *precise*.
 #'   This spread has a name, the
-#'   **[standard error](../../../glossary.md#standard-error)** (SE). It is the
+#'   **[standard error](../../../docs/terms/standard-error.md)** (SE). It is the
 #'   answer to "how much should I trust this number?"
 #' - The last column is a formula for it, which F4 derives:
 #'
 #' $$\mathrm{SE}(\bar y) = \frac{\sigma}{\sqrt{n}}$$
 #'
 #' where $\sigma$ is the SD of single values and $n$ the sample size
-#' (`stats.md` eq. (0.28)). The simulated column and the formula agree.
+#' (eq. (0.28)). The simulated column and the formula agree.
 #' Because of the square root, four times as many mice only halves the SE.
 #'
-#' The four sampling [distributions](../../../glossary.md#distribution) side by side make this visible.
+#' The four sampling [distributions](../../../docs/terms/distribution.md) side by side make this visible.
 
 #+ fig_sampling_distributions
 course$show_plot("sampling_distributions", function() {
@@ -532,8 +532,8 @@ course$show_plot("sampling_distributions", function() {
 #' more alike than cells from different mice, so they are not independent
 #' copies of the experiment. The unit that varies independently, the one the
 #' treatment was given to, is the mouse. Counting the 160 cells as 160
-#' [independent observations](../../../glossary.md#independence-of-observations) is called
-#' [pseudoreplication](../../../glossary.md#pseudoreplication), and it is one
+#' [independent observations](../../../docs/terms/independence-of-observations.md) is called
+#' [pseudoreplication](../../../docs/terms/pseudoreplication.md), and it is one
 #' of the most common errors in published biology.
 #'
 #' A **SuperPlot** (Lord et al. 2020) makes the problem visible. It shows
@@ -633,7 +633,7 @@ cat("n for designs A to E:", n_units, "\n")
 #' - **C:** the wells are technical replicates of their flask: $n = 3$.
 #' - **D:** the 20,000 genes are *variables*, not units: $n = 200$. There are
 #'   also 20,000 tests, which is the
-#'   [multiple testing](../../../glossary.md#multiple-testing) problem (Topic 8).
+#'   [multiple testing](../../../docs/terms/multiple-testing.md) problem (Topic 8).
 #' - **E:** 20,000 cells from 4 people: $n = 4$. This is the single-cell
 #'   version of pseudoreplication (Topic 21).
 #'
@@ -676,7 +676,7 @@ course$show_table(fraction, digits = 5)
 #'
 #' In theory the small population's spread is slightly smaller, because
 #' sampling 5% of it without replacement uses up a little of its variation.
-#' `stats.md` eq. (0.32) gives the correction factor $\sqrt{(N - n)/(N - 1)}$,
+#' eq. (0.32) gives the correction factor $\sqrt{(N - n)/(N - 1)}$,
 #' which is 0.975 for $N = 2{,}000$ and 1.000 for $N = 2{,}000{,}000$. With 600
 #' repeats that 2.5% difference is lost in the simulation noise.
 
@@ -717,7 +717,7 @@ course$show_plot("fraction_sampled", function() {
 #' The figure shows which part of the population you are sampling from.
 #'
 #' `stats::quantile(population, 0.40)` is the weight below which 40% of the
-#' population lies (the 0.40 [quantile](../../../glossary.md#quantile)).
+#' population lies (the 0.40 [quantile](../../../docs/terms/quantile.md)).
 #' `population[population > cut]` keeps only the values above it: the
 #' condition `population > cut` gives one TRUE or FALSE per mouse, and the
 #' square brackets keep the TRUE ones.
@@ -765,7 +765,7 @@ cat(sprintf("truth mu = %.3f\n", mu))
 #' estimate *more precisely wrong*, which gives you more confidence in a false
 #' answer. Sample size fixes **noise**; it does nothing about **bias**. How
 #' you choose units matters more than how many you choose. That is why
-#' [randomisation](../../../glossary.md#randomisation) is the most valuable
+#' [randomisation](../../../docs/terms/randomisation.md) is the most valuable
 #' single step in an experiment (Topic 1).
 #'
 
@@ -774,7 +774,7 @@ cat(sprintf("truth mu = %.3f\n", mu))
 #' Here are 20 weights from the population as a dot plot. Now suppose one of
 #' them was typed as 240 instead of 24.0, a misplaced decimal point.
 #'
-#' The **[median](../../../glossary.md#median)** is the middle value after
+#' The **[median](../../../docs/terms/median.md)** is the middle value after
 #' sorting (for an even count, the average of the two middle values). Unlike
 #' the mean, it uses only the *order* of the values.
 
@@ -815,7 +815,7 @@ course$show_table(data.frame(
 #' median moves by at most half the gap between two neighbouring values: it is
 #' **robust** to the typo. The SD moves most of all, because it *squares*
 #' distances from the mean, so a single
-#' [outlier](../../../glossary.md#outlier) inflates the spread even more than
+#' [outlier](../../../docs/terms/outlier.md) inflates the spread even more than
 #' the mean.
 #'
 #' This is why you always plot data before analysing it (Topic 3). The median

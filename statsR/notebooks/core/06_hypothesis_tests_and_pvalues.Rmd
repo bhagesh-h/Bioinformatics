@@ -5,8 +5,8 @@ output: html_notebook
 
 # Module 06: Hypothesis tests and p-values
 
-**Curriculum link:** `stats.md` -> Topic 6, equations (6.1)-(6.8)
-([Topic 6](../../../stats.md#topic-6-hypothesis-tests-and-p-values))
+**Curriculum link:** Topic 6, equations (6.1)-(6.8)
+([Topic 6](../../../docs/topics/topic-6-hypothesis-tests-and-p-values.md))
 **Assumes:** `05`, `F5`.
 **Reading order:** step 14 of 70, about 60 minutes.
 
@@ -14,9 +14,9 @@ output: html_notebook
 
 ## Where we are
 
-Module 05 showed that a [confidence interval](../../../glossary.md#confidence-interval) and a test are two views of
+Module 05 showed that a [confidence interval](../../../docs/terms/confidence-interval.md) and a test are two views of
 the same thing, and spent its time on the interval. This module looks at
-the test. A [p-value](../../../glossary.md#p-value) answers one narrow
+the test. A [p-value](../../../docs/terms/p-value.md) answers one narrow
 question, under a whole set of assumptions, and almost every misuse comes
 from forgetting one of them. We check five things in turn: what a p-value
 looks like when the assumptions hold and when they fail; how often a
@@ -27,16 +27,16 @@ what one-sided means; and how to pool weak evidence from several studies.
 
 | Statistics | R |
 |---|---|
-| p-values are [uniform](../../../glossary.md#uniform-distribution) under the null, eqs. (6.1)-(6.2); reading p-value [histograms](../../../glossary.md#histogram) | four broken and working analyses from library simulators |
+| p-values are [uniform](../../../docs/terms/uniform-distribution.md) under the null, eqs. (6.1)-(6.2); reading p-value [histograms](../../../docs/terms/histogram.md) | four broken and working analyses from library simulators |
 | false-positive risk (PPV), eqs. (6.3)-(6.4) | reusing the F2 screening-test formula |
 | Type S and Type M errors (the winner's curse), eq. (6.5) | a library function for both |
-| one- vs [two-sided](../../../glossary.md#one-sided-and-two-sided-tests), eq. (6.5a) | `alternative = "greater"` |
+| one- vs [two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md), eq. (6.5a) | `alternative = "greater"` |
 | combining p-values: Fisher and Stouffer, eqs. (6.6)-(6.7); p as surprise (S-values) | `stats::pchisq`, `stats::qnorm` |
 ## 0. Setup
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -56,16 +56,16 @@ A p-value is a probability computed under a model (eqs. (6.1)-(6.2)):
 
 $$p = \Pr\big(T \ge t_{\text{obs}} \mid H_0 \text{ and all model assumptions}\big), \qquad p \mid H_0 \sim \mathrm{Uniform}(0,1)$$
 
-where $T$ is the [test statistic](../../../glossary.md#test-statistic) and
+where $T$ is the [test statistic](../../../docs/terms/test-statistic.md) and
 $t_{\text{obs}}$ its observed value. The condition includes the **whole
-model**: [independence](../../../glossary.md#independence-of-observations),
+model**: [independence](../../../docs/terms/independence-of-observations.md),
 the distribution, the right unit. If any of it fails, null p-values are no
 longer flat, and the histogram shows it (F3 Section 6).
 
 We make four sets of 5,000 p-values with library simulators we already
 have:
 
-- A: valid [t-tests](../../../glossary.md#t-test), no effects (`simulate$two_group_pvalues`, F3);
+- A: valid [t-tests](../../../docs/terms/t-test.md), no effects (`simulate$two_group_pvalues`, F3);
 - B: the same with real effects in 20% of tests;
 - C: paired data (F4's `simulate$paired_measurements`) analysed as two
   independent groups;
@@ -99,14 +99,14 @@ the value of its last line each time.
 
 **What you see.** A: flat. B: flat plus a spike near 0 (signal). C: too few
 small p-values; ignoring the pairing overstates the
-[variance](../../../glossary.md#variance), so the test is conservative and
-loses [power](../../../glossary.md#power). D: too many small p-values everywhere; the test is
-anti-conservative ([pseudoreplication](../../../glossary.md#pseudoreplication)).
+[variance](../../../docs/terms/variance.md), so the test is conservative and
+loses [power](../../../docs/terms/power.md). D: too many small p-values everywhere; the test is
+anti-conservative ([pseudoreplication](../../../docs/terms/pseudoreplication.md)).
 The shape of the histogram diagnoses the analysis.
 
 ### Example 1: Diagnose a histogram
 
-Histogram D came from ignoring [clustering](../../../glossary.md#clustering). **Goal.** Compute the
+Histogram D came from ignoring [clustering](../../../docs/terms/clustering.md). **Goal.** Compute the
 fraction of `p_clustering_ignored` below 0.05 and the fraction above 0.5 (a
 valid null would give 0.05 and 0.5).
 
@@ -133,7 +133,7 @@ $$\alpha = \Pr(\text{reject} \mid H_0), \quad \beta = \Pr(\text{fail to reject} 
 where PPV, the positive predictive value, is the fraction of significant
 results that are true. This is the F2 screening test again: "has the
 disease" is "the hypothesis is true" (prevalence $\pi$), "tests positive"
-is "p < 0.05", the sensitivity is the power $1 - \beta$ and the [specificity](../../../glossary.md#sensitivity-and-specificity)
+is "p < 0.05", the sensitivity is the power $1 - \beta$ and the [specificity](../../../docs/terms/sensitivity-and-specificity.md)
 is $1 - \alpha$. So the library function from F2 draws the curves.
 
 ```{r fig_ppv}
@@ -154,14 +154,14 @@ course$show_plot("ppv", function() {
 }, width = 7, height = 3.8)
 ```
 
-**What you see.** With plausible [priors](../../../glossary.md#prior-and-posterior) and low power, significance is weak
+**What you see.** With plausible [priors](../../../docs/terms/prior-and-posterior.md) and low power, significance is weak
 evidence. Power (Module 09) and multiplicity (Module 08) are not
 bureaucracy.
 
 ## 3. Type S and Type M errors: the winner's curse
 
 Low power does a second kind of damage. Among the results that do reach
-significance, the estimates are [biased](../../../glossary.md#bias). Two error rates describe it (eq.
+significance, the estimates are [biased](../../../docs/terms/bias.md). Two error rates describe it (eq.
 (6.5)):
 
 $$\text{Type S} = \Pr\big(\operatorname{sign}(\hat\theta) \ne \operatorname{sign}(\theta) \mid |\hat\theta| > c\big), \qquad \text{Type M} = \frac{\mathbb{E}\big[|\hat\theta| \;\big|\; |\hat\theta| > c\big]}{|\theta|}$$
@@ -226,8 +226,8 @@ course$show_table(data.frame(
   one_sided_p_greater = c(one_sided(x, y), one_sided(y, x))), digits = 4)
 ```
 
-In the picture, each p-value is a tail area of the null [t distribution](../../../glossary.md#t-distribution) (22
-[degrees of freedom](../../../glossary.md#degrees-of-freedom)). `stats::pt(t, df, lower.tail = FALSE)` is the area to
+In the picture, each p-value is a tail area of the null [t distribution](../../../docs/terms/t-distribution.md) (22
+[degrees of freedom](../../../docs/terms/degrees-of-freedom.md)). `stats::pt(t, df, lower.tail = FALSE)` is the area to
 the right of $t$.
 
 ```{r fig_one_two_sided}
@@ -268,10 +268,10 @@ p-values (eqs. (6.6)-(6.7)):
 $$X^2 = -2\sum_{k=1}^{K}\log p_k \sim \chi^2_{2K}, \qquad Z = \frac{\sum_k w_k \Phi^{-1}(1 - p_k)}{\sqrt{\sum_k w_k^2}}, \quad w_k \propto \sqrt{n_k}$$
 
 where $p_k$ is the one-sided p-value of study $k$, $K$ the number of
-studies, $\chi^2_{2K}$ the [chi-squared distribution](../../../glossary.md#chi-square-distribution) with $2K$ degrees of
-freedom, $\Phi^{-1}$ the normal [quantile](../../../glossary.md#quantile)
+studies, $\chi^2_{2K}$ the [chi-squared distribution](../../../docs/terms/chi-square-distribution.md) with $2K$ degrees of
+freedom, $\Phi^{-1}$ the normal [quantile](../../../docs/terms/quantile.md)
 function and $n_k$ the study size. Fisher's method adds up $-\log p$;
-Stouffer's turns each p back into a [z-score](../../../glossary.md#standard-normal-and-z-score) and adds those, weighted by
+Stouffer's turns each p back into a [z-score](../../../docs/terms/standard-normal-and-z-score.md) and adds those, weighted by
 study size. Both go into the library; Topic 30 combines omics layers with
 them.
 
@@ -318,8 +318,8 @@ course$show_plot("combine_p", function() {
 
 **What you see.** Only one study is below 0.05 on its own, but together
 they are clearly significant. Combined p-values test "no study has an
-effect"; they give no [effect size](../../../glossary.md#effect-size), and
-a [meta-analysis](../../../glossary.md#meta-analysis) (Module 38) is
+effect"; they give no [effect size](../../../docs/terms/effect-size.md), and
+a [meta-analysis](../../../docs/terms/meta-analysis.md) (Module 38) is
 usually the better tool.
 
 [Module 07](07_ttests_ranks_permutation.nb.html) applies all of this to the

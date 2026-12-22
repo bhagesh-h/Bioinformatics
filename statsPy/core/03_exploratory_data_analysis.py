@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 03: Exploratory data analysis and QC
 #
-# **Curriculum link:** `stats.md` -> Topic 3, equations (3.1)-(3.11)
-# ([Topic 3](../../../stats.md#topic-3-exploratory-data-analysis))
+# **Curriculum link:** Topic 3, equations (3.1)-(3.11)
+# ([Topic 3](../../../docs/topics/topic-3-exploratory-data-analysis.md))
 # **Assumes:** `02`, `F3`.
 # **Reading order:** step 11 of 70, about 135 minutes.
 #
@@ -26,7 +26,7 @@
 #
 # Module 02 laid the data out and put them on a sensible scale. Before any
 # test, the next step is always to *look*: at the shape of each variable, at
-# [outliers](../../../glossary.md#outlier) and failed samples, at how the spread changes with the level, and
+# [outliers](../../../docs/terms/outlier.md) and failed samples, at how the spread changes with the level, and
 # at the large patterns across samples. What we see here decides the
 # probability model of Module 04 and every analysis after it.
 
@@ -38,9 +38,9 @@
 # | the empirical CDF and how far it can be from the truth, eqs. (3.1)-(3.2) | an ECDF plot with a confidence band |
 # | showing a whole distribution: kernel density, violin, raincloud, ridgeline | a `describe` library file and three plot functions |
 # | robust spread: the MAD and the single-cell QC rule, eqs. (3.3)-(3.5) | outlier flags as True/False arrays |
-# | the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../glossary.md#variance); NB count simulation |
+# | the mean-variance plot as the assay's fingerprint, eq. (3.6) | per-row means and [variances](../../../docs/terms/variance.md); NB count simulation |
 # | why "test for normality first" fails, eq. (3.7) | `stats.shapiro` |
-# | the standard QC plots: [library size](../../../glossary.md#library-size), [correlation](../../../glossary.md#correlation) heatmap, [PCA](../../../glossary.md#principal-component-analysis) by batch | log-CPM and principal components with `np.linalg.svd` |
+# | the standard QC plots: [library size](../../../docs/terms/library-size.md), [correlation](../../../docs/terms/correlation.md) heatmap, [PCA](../../../docs/terms/principal-component-analysis.md) by batch | log-CPM and principal components with `np.linalg.svd` |
 
 # %% [markdown]
 # ## 0. Setup
@@ -50,7 +50,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -143,7 +143,7 @@ course.show(fig, "ecdf_dkw")
 # a distribution as a bar (the mean) with an error bar, and that hides
 # almost everything: the number of points, the shape, a second peak. Modern
 # figures show the shape itself. Most of those pictures rest on one tool, the
-# **kernel density estimate** (KDE): a smooth version of a [histogram](../../../glossary.md#histogram). Put a
+# **kernel density estimate** (KDE): a smooth version of a [histogram](../../../docs/terms/histogram.md). Put a
 # small bell curve (the kernel $K$, here a standard normal) on every data
 # point and add them up (eq. (3.8)):
 #
@@ -151,7 +151,7 @@ course.show(fig, "ecdf_dkw")
 #
 # where $\hat f(t)$ is the estimated density at $t$, $y_i$ the $n$ data
 # points, $h$ the **bandwidth** (the width of each little bell), $s$ the sample
-# SD and IQR the [interquartile range](../../../glossary.md#range-and-interquartile-range)
+# SD and IQR the [interquartile range](../../../docs/terms/range-and-interquartile-range.md)
 # (the spread of the middle half of the data). The second formula is
 # Silverman's rule of thumb for $h$: too small and the curve is spiky, too
 # large and real peaks are smoothed away.
@@ -329,7 +329,7 @@ course.show(fig, "distribution_plots")
 # $$\mathrm{MAD} = \operatorname{median}_i |y_i - \operatorname{median}(y)|, \qquad \hat\sigma_{\mathrm{MAD}} = 1.4826 \times \mathrm{MAD}, \qquad \text{flag } i \text{ if } |y_i - \operatorname{median}(y)| > k\,\hat\sigma_{\mathrm{MAD}}$$
 #
 # where 1.4826 makes $\hat\sigma_{\mathrm{MAD}}$ equal to the SD for normal
-# data (the MAD of a [standard normal](../../../glossary.md#standard-normal-and-z-score)
+# data (the MAD of a [standard normal](../../../docs/terms/standard-normal-and-z-score.md)
 # is 0.6745 = 1/1.4826), and $k$ is 3 or 5. The MAD tolerates up to 50% bad
 # values; the SD tolerates none.
 
@@ -410,13 +410,13 @@ print(f"MAD = {mad:.3f}, sigma_hat = {sigma_hat:.3f} (library: {mad_sigma(log_co
 # $$s_g^2 \approx \bar{y}_g \Rightarrow \text{Poisson}; \qquad s_g^2 \approx \bar{y}_g + \phi \bar{y}_g^2 \Rightarrow \text{negative binomial}; \qquad s_g^2 \approx \text{const} \Rightarrow \text{normal}$$
 #
 # where $\phi$ is the
-# [NB](../../../glossary.md#negative-binomial-distribution)
-# [dispersion](../../../glossary.md#dispersion) (F3).
+# [NB](../../../docs/terms/negative-binomial-distribution.md)
+# [dispersion](../../../docs/terms/dispersion.md) (F3).
 #
 # To try it we need a whole matrix of counts, genes x samples, each gene with
 # its own mean. RNA-seq modules will need this again and again, so the
 # simulator goes into the library. It is the two-step NB recipe of F3 (a
-# gamma rate, then a [Poisson](../../../glossary.md#poisson-distribution) count) applied to a matrix of means at once.
+# gamma rate, then a [Poisson](../../../docs/terms/poisson-distribution.md) count) applied to a matrix of means at once.
 
 # %%
 # Saved in the course library as biostat/simulate.py
@@ -481,7 +481,7 @@ course.show(fig, "mean_variance")
 # **What you see.** Counts follow the NB curve (the variance grows like the
 # mean squared); log intensities scatter around a constant variance. This
 # plot tells you which
-# [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to
+# [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to
 # use; edgeR and DESeq2 fit exactly this curve (Topic 20).
 
 # %% [markdown]
@@ -511,14 +511,14 @@ print(f"median moment estimate of phi: {phi_hat:.3f} (truth 0.15)")
 # A common habit is to run a normality test and pick the analysis from its
 # verdict. Section 1 already hinted at the problem: small samples say little
 # about shape. The usual shape summaries are the sample
-# [skewness](../../../glossary.md#skewness) and excess kurtosis (eq. (3.7)):
+# [skewness](../../../docs/terms/skewness.md) and excess kurtosis (eq. (3.7)):
 #
 # $$g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} - 3, \qquad m_k = \frac{1}{n}\sum_i (y_i - \bar y)^k$$
 #
 # where $m_k$ is the $k$-th central moment; under normality
 # $\operatorname{Var}(g_1) \approx 6/n$, so with small $n$ the skewness itself
 # is very noisy. We run the Shapiro-Wilk test (`stats.shapiro`) 2,000 times
-# on clearly skewed [log-normal](../../../glossary.md#log-normal-distribution) samples of several sizes.
+# on clearly skewed [log-normal](../../../docs/terms/log-normal-distribution.md) samples of several sizes.
 
 # %%
 rows = []
@@ -540,7 +540,7 @@ course.show(fig, "normality_pretest")
 
 # %% [markdown]
 # **What you see.** With 5 or 10 values the test rarely notices clear skew,
-# which is when the [t-test](../../../glossary.md#t-test) would be most
+# which is when the [t-test](../../../docs/terms/t-test.md) would be most
 # affected; with 200 it flags skew so mild that the t-test does not care.
 # Choose the method from knowledge of the measurement (Section 4), not from a
 # pretest.
@@ -556,7 +556,7 @@ course.show(fig, "normality_pretest")
 # Two more library helpers make them. `log_cpm` turns counts into log counts
 # per million (each sample scaled to the same total, then $\log_2$ with a
 # pseudocount; Topic 20 explains why). `principal_components` finds the
-# directions along which samples differ most, with the [singular value](../../../glossary.md#eigenvalue-and-singular-value)
+# directions along which samples differ most, with the [singular value](../../../docs/terms/eigenvalue-and-singular-value.md)
 # decomposition (`np.linalg.svd`); Topic 17 explains PCA properly, and for now
 # it is enough that PC1 is the biggest pattern across samples.
 
@@ -640,13 +640,13 @@ course.show(fig, "qc_battery")
 # and each can mislead when its assumptions fail.
 #
 # **Grubbs' test** asks whether the most extreme value of a sample is too
-# far from the rest for a [normal distribution](../../../glossary.md#normal-distribution) (eq. (3.9)):
+# far from the rest for a [normal distribution](../../../docs/terms/normal-distribution.md) (eq. (3.9)):
 #
 # $$G = \frac{\max_i |x_i - \bar x|}{s}, \qquad G_{\text{crit}} = \frac{n - 1}{\sqrt n}\sqrt{\frac{t^2}{n - 2 + t^2}}, \quad t = t_{\alpha/(2n),\, n-2}$$
 #
 # where $\bar x$ and $s$ are the sample mean and SD, $n$ the sample size,
 # and $t_{\alpha/(2n), n-2}$ the upper $\alpha/(2n)$ point of a t
-# distribution with $n - 2$ [degrees of freedom](../../../glossary.md#degrees-of-freedom). If $G > G_{\text{crit}}$ the
+# distribution with $n - 2$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md). If $G > G_{\text{crit}}$ the
 # value is called an outlier; papers often remove it and repeat. The catch:
 # the test assumes the data are normal. On skewed data (Section 1) it flags
 # perfectly real values.
@@ -706,12 +706,12 @@ for label, values in [("raw log2 counts", raw), ("log-CPM", expression)]:
 # %% [markdown]
 # **What you see.** On raw counts the failed library's distribution is
 # shifted far down (a tenth of the reads), and KS calls it very different. On
-# log-CPM the two distributions nearly coincide: [normalisation](../../../glossary.md#normalisation) removed the
+# log-CPM the two distributions nearly coincide: [normalisation](../../../docs/terms/normalisation.md) removed the
 # library-size difference, which is what it is for. So a KS test on
 # normalised data is a check that normalisation worked; a large $D$ there
 # would point to a problem it cannot fix. With 1,000 genes read $D$, the
-# size of the gap, more than the [p-value](../../../glossary.md#p-value), and remember that genes are not
-# [independent observations](../../../glossary.md#independence-of-observations).
+# size of the gap, more than the [p-value](../../../docs/terms/p-value.md), and remember that genes are not
+# [independent observations](../../../docs/terms/independence-of-observations.md).
 # 
 # **A PCA screen for outlying samples.** Measure how far each sample lies
 # from the centre of the PCA plot, in robust units per component (eq. (3.11)):
@@ -747,6 +747,6 @@ course.show_table(pd.DataFrame({"sample": sample_names, "robust PCA distance": d
 # 4. The mean-variance plot identifies the likelihood.
 # 5. Do not pretest normality; choose methods from the measurement process.
 # 6. Always plot library sizes, correlations and PCA by every
-#    [covariate](../../../glossary.md#covariate).
+#    [covariate](../../../docs/terms/covariate.md).
 #
 # **Next:** [Module 04](04_probability_and_sampling.ipynb).

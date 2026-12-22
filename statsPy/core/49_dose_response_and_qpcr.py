@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 49: Curves, qPCR and derived quantities
 #
-# **Curriculum link:** `stats.md` -> Topic 49, equations (49.1)-(49.6)
-# ([Topic 49](../../../stats.md#topic-49-curves-qpcr-and-derived-quantities))
+# **Curriculum link:** Topic 49, equations (49.1)-(49.6)
+# ([Topic 49](../../../docs/topics/topic-49-curves-qpcr-and-derived-quantities.md))
 # **Assumes:** `05`, `11`, `13`, `14`.
 # **Reading order:** step 25 of 70, about 90 minutes.
 #
@@ -27,17 +27,17 @@
 # Three everyday lab calculations sit just outside the models so far.
 #
 # - A **dose-response curve** is S-shaped and flat at both ends, so neither
-#   a straight line (Module 11) nor a [GLM](../../../glossary.md#generalised-linear-model) (Module 13) fits it. Its key
+#   a straight line (Module 11) nor a [GLM](../../../docs/terms/generalised-linear-model.md) (Module 13) fits it. Its key
 #   number, the dose that gives half the effect ($EC_{50}$), is a
 #   parameter *inside* a curve. We fit it the way Module 13 fitted GLMs:
-#   by a loop of [least-squares](../../../glossary.md#least-squares) steps.
+#   by a loop of [least-squares](../../../docs/terms/least-squares.md) steps.
 # - **qPCR** reports a cycle number, $C_t$, that sits on a log scale. The
 #   standard $\Delta\Delta C_t$ calculation is a difference of logs, and its
 #   statistics are simple once you see that; the common mistakes are
 #   counting wells instead of samples and assuming perfect efficiency.
 # - Many clinical variables are **computed from other measurements**: LDL
 #   cholesterol by the Friedewald formula, HOMA-IR from glucose and insulin,
-#   a protein "surrogate" predicted from [CpGs](../../../glossary.md#cpg). Each carries the errors of its
+#   a protein "surrogate" predicted from [CpGs](../../../docs/terms/cpg.md). Each carries the errors of its
 #   inputs, which the delta method of Module 05 tracks.
 
 # %% [markdown]
@@ -45,13 +45,13 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | the [four-parameter logistic](../../../glossary.md#four-parameter-logistic-curve) (Hill) curve and $EC_{50}$, eq. (49.1) | |
+# | the [four-parameter logistic](../../../docs/terms/four-parameter-logistic-curve.md) (Hill) curve and $EC_{50}$, eq. (49.1) | |
 # | fitting a curve by Gauss-Newton steps, eq. (49.2) | a numerical Jacobian; `scipy.optimize.curve_fit` as the reference |
 # | comparing $EC_{50}$ between drugs across independent experiments | |
 # | qPCR efficiency from a standard curve, eq. (49.3); $\Delta\Delta C_t$ and the Pfaffl ratio, eq. (49.4) | |
 # | technical versus biological replicates in qPCR | |
-# | error carried into derived variables (Friedewald LDL, HOMA-IR), eq. (49.5) | a [Monte Carlo](../../../glossary.md#monte-carlo-simulation) check of the delta method |
-# | a predicted surrogate used as a predictor: [shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) slope and too-small SE, eq. (49.6) | a two-stage [bootstrap](../../../glossary.md#bootstrap) |
+# | error carried into derived variables (Friedewald LDL, HOMA-IR), eq. (49.5) | a [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md) check of the delta method |
+# | a predicted surrogate used as a predictor: [shrunken](../../../docs/terms/shrinkage-and-empirical-bayes.md) slope and too-small SE, eq. (49.6) | a two-stage [bootstrap](../../../docs/terms/bootstrap.md) |
 
 # %% [markdown]
 # ## 0. Setup
@@ -61,7 +61,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -134,8 +134,8 @@ def gauss_newton(curve, x, y, start, max_steps=100):
 #
 # $$\boldsymbol\beta^{(t+1)} = \boldsymbol\beta^{(t)} + (\mathbf J^\top\mathbf J)^{-1}\mathbf J^\top\big(\mathbf y - f(\mathbf x, \boldsymbol\beta^{(t)})\big)$$
 #
-# where $f$ is the curve and $\mathbf y - f$ the current [residuals](../../../glossary.md#residual). It is
-# the same idea as IRLS in Module 13, and at the end the [standard errors](../../../glossary.md#standard-error) come
+# where $f$ is the curve and $\mathbf y - f$ the current [residuals](../../../docs/terms/residual.md). It is
+# the same idea as IRLS in Module 13, and at the end the [standard errors](../../../docs/terms/standard-error.md) come
 # from $\hat\sigma^2(\mathbf J^\top\mathbf J)^{-1}$, as in Module 11 with
 # $\mathbf J$ in place of $\mathbf X$. A sensible start matters: we start
 # top and bottom at the largest and smallest responses, $EC_{50}$ at the
@@ -169,7 +169,7 @@ course.show(fig, "dose_response")
 
 # %% [markdown]
 # `optimize.curve_fit(curve, x, y, p0=start, method="trf")` is scipy's
-# nonlinear least squares; it returns the estimates and their [covariance](../../../glossary.md#covariance) matrix.
+# nonlinear least squares; it returns the estimates and their [covariance](../../../docs/terms/covariance.md) matrix.
 # **What you see.** Our Gauss-Newton loop and scipy agree to three decimals.
 # The $EC_{50}$ interval is narrow because the doses span the whole fall of
 # the curve. If all doses sat on the top plateau, the data would say almost
@@ -218,10 +218,10 @@ course.show(fig, "two_drugs")
 # **What you see.** Each run gives its own curve, and the runs of the same
 # drug differ from day to day. B's curves tend to sit to the left (its true
 # $EC_{50}$ is half of A's), but with only 4 runs per drug the test is
-# weak and the [p-value](../../../glossary.md#p-value) may or may not fall below 0.05: that is the honest
+# weak and the [p-value](../../../docs/terms/p-value.md) may or may not fall below 0.05: that is the honest
 # uncertainty of 4 experiments. Treating all 96 wells as independent would
 # make the comparison look far more certain than it is, because wells within
-# a run share that run's shift (the [pseudoreplication](../../../glossary.md#pseudoreplication) of Foundations 1).
+# a run share that run's shift (the [pseudoreplication](../../../docs/terms/pseudoreplication.md) of Foundations 1).
 # More runs, not more wells, would make the comparison sharper.
 
 # %% [markdown]
@@ -245,7 +245,7 @@ course.show(fig, "two_drugs")
 #
 # $$\Delta C_t = C_t^{\text{target}} - C_t^{\text{ref}}, \qquad \Delta\Delta C_t = \overline{\Delta C_t}_{\text{treated}} - \overline{\Delta C_t}_{\text{control}}, \qquad \text{fold change} = 2^{-\Delta\Delta C_t}$$
 #
-# The [fold change](../../../glossary.md#fold-change-and-log-fold-change) assumes both genes double perfectly. With measured
+# The [fold change](../../../docs/terms/fold-change-and-log-fold-change.md) assumes both genes double perfectly. With measured
 # efficiencies $E_t$ (target) and $E_r$ (reference) the **Pfaffl ratio** is
 #
 # $$\text{ratio} = \frac{(1 + E_t)^{\Delta C_t^{\text{target}}(\text{control} - \text{treated})}}{(1 + E_r)^{\Delta C_t^{\text{ref}}(\text{control} - \text{treated})}}$$
@@ -281,7 +281,7 @@ def pfaffl_ratio(efficiency_target, efficiency_reference, delta_target, delta_re
 # %% [markdown]
 # `np.polyfit(x, y, 1)` fits a straight line and returns the slope and
 # intercept. `test.confidence_interval()` gives the interval for the
-# difference in means that goes with the [t-test](../../../glossary.md#t-test). A standard curve for the
+# difference in means that goes with the [t-test](../../../docs/terms/t-test.md). A standard curve for the
 # target gene (5 tenfold dilutions, 3 wells each, true efficiency 0.92):
 
 # %%
@@ -381,8 +381,8 @@ print(f"efficiency {efficiency:.3f};  fold change assuming doubling {2 ** 2:.2f}
 # $$\operatorname{Var}(\text{LDL}) \approx \sigma^2_{TC} + \sigma^2_{HDL} + \tfrac{1}{25}\sigma^2_{TG}, \qquad \text{CV}^2(\text{HOMA-IR}) \approx \text{CV}^2_{\text{glucose}} + \text{CV}^2_{\text{insulin}}$$
 #
 # where the $\sigma$ are the measurement SDs of the inputs (independent
-# errors assumed) and CV is the [coefficient of variation](../../../glossary.md#coefficient-of-variation), SD divided by the
-# mean. A sum or difference adds [variances](../../../glossary.md#variance); a product or ratio adds squared
+# errors assumed) and CV is the [coefficient of variation](../../../docs/terms/coefficient-of-variation.md), SD divided by the
+# mean. A sum or difference adds [variances](../../../docs/terms/variance.md); a product or ratio adds squared
 # relative errors. Because LDL is a *difference*, its error is large
 # relative to its value. We check both formulas against a Monte Carlo
 # simulation: perturb the inputs many times and look at the spread of the
@@ -417,7 +417,7 @@ course.show_table(pd.DataFrame(rows), digits=3)
 # because the variances add. HOMA-IR's relative error is about
 # $\sqrt{0.027^2 + 0.10^2} \approx 0.10$, driven almost entirely by insulin,
 # the noisier input. Separately, a formula with a fixed ratio such as TG/5
-# carries a *[bias](../../../glossary.md#bias)* where its assumption fails (high TG), which no amount of
+# carries a *[bias](../../../docs/terms/bias.md)* where its assumption fails (high TG), which no amount of
 # repeat measurement removes; for LDL, guidelines switch method above TG of
 # about 400 mg/dL.
 

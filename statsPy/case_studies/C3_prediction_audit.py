@@ -15,8 +15,8 @@
 # %% [markdown]
 # # Case study 3: Audit a biomarker classifier
 #
-# **Curriculum link:** `stats.md` -> Topics 18, 21, 31
-# ([Topic 31](../../../stats.md#topic-31-statistical-learning-and-biomarker-prediction))
+# **Curriculum link:** Topics 18, 21, 31
+# ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
 # **Core modules used:** 18, 21, 31, 28b
 #
 # **Reading order:** step 40 of 70, about 30 minutes.
@@ -28,11 +28,11 @@
 # ## The brief
 #
 # A group reports a 40-gene signature that predicts treatment response with a
-# very high [cross-validated](../../../glossary.md#cross-validation) [AUC](../../../glossary.md#auc) in 200 patients from 4 hospitals. Their
+# very high [cross-validated](../../../docs/terms/cross-validation.md) [AUC](../../../docs/terms/auc.md) in 200 patients from 4 hospitals. Their
 # pipeline, paraphrased:
 #
 # > 1. Standardise all 2,000 genes across the full cohort.
-# > 2. Keep the 40 genes most associated with response ([t-test](../../../glossary.md#t-test) on all patients).
+# > 2. Keep the 40 genes most associated with response ([t-test](../../../docs/terms/t-test.md) on all patients).
 # > 3. Fit a classifier on those 40 genes.
 # > 4. Report 10-fold cross-validated AUC.
 #
@@ -52,7 +52,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
@@ -125,15 +125,15 @@ print(f"selection leak: {vals[0] - vals[1]:.3f};  site leak: {vals[1] - vals[2]:
 # moves inside the folds; leave-site-out removes a little more.
 #
 # **Why.** Selection outside the loop is almost always the dominant
-# leak. Site [leakage](../../../glossary.md#data-leakage) matters when hospitals differ in both the features and the
+# leak. Site [leakage](../../../docs/terms/data-leakage.md) matters when hospitals differ in both the features and the
 # outcome: a model can then partly recognise the hospital.
 #
 # ## Step 3: The clinical baseline
 #
-# **What this cell does.** Nothing yet: you fit a [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) on
+# **What this cell does.** Nothing yet: you fit a [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on
 # stage and age, with leave-site-out folds.
 #
-# **Goal.** Complete the [design matrix](../../../glossary.md#design-matrix) with the two clinical variables.
+# **Goal.** Complete the [design matrix](../../../docs/terms/design-matrix.md) with the two clinical variables.
 
 # %%
 Z = np.column_stack([np.ones(n), stage, age])
@@ -167,7 +167,7 @@ print(f"EPV = {epv:.3f}")
 # 40-gene signature is not possible.
 #
 # **Why.** EPV counts candidates, not the survivors of selection;
-# selecting 40 from 2,000 uses up the [degrees of freedom](../../../glossary.md#degrees-of-freedom) of all 2,000.
+# selecting 40 from 2,000 uses up the [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) of all 2,000.
 #
 # ## The audit, in four sentences
 #

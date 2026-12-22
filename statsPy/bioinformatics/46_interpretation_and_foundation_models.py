@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Applied 46: Model interpretation and pretrained models
 #
-# **Curriculum link:** `stats.md` -> Topic 46, equations (46.1)-(46.3)
-# ([Topic 46](../../../stats.md#topic-46-model-interpretation-and-pretrained-models))
+# **Curriculum link:** Topic 46, equations (46.1)-(46.3)
+# ([Topic 46](../../../docs/topics/topic-46-model-interpretation-and-pretrained-models.md))
 # **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #
 # **Reading order:** step 69 of 70, about 45 minutes.
@@ -33,11 +33,11 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [permutation](../../../glossary.md#permutation-test) importance, eq. (46.1) | shuffling one column of the test set |
-# | correlated features split the credit; stability of rankings | [bootstrap](../../../glossary.md#bootstrap) refits |
-# | permutation leaves the data manifold | [scatter plots](../../../glossary.md#scatter-plot) |
+# | [permutation](../../../docs/terms/permutation-test.md) importance, eq. (46.1) | shuffling one column of the test set |
+# | correlated features split the credit; stability of rankings | [bootstrap](../../../docs/terms/bootstrap.md) refits |
+# | permutation leaves the data manifold | [scatter plots](../../../docs/terms/scatter-plot.md) |
 # | Shapley values and additivity, eq. (46.2)-(46.3) | enumerating feature subsets |
-# | explanations that are about batch | [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio); [AUC](../../../glossary.md#auc) on an external batch |
+# | explanations that are about batch | [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md); [AUC](../../../docs/terms/auc.md) on an external batch |
 #
 # **Where this fits.** The prediction story of Module 31 ends with
 # interpretation: what a model is using, why explanations can mislead, and how
@@ -58,7 +58,7 @@
 # %%
 import sys, pathlib, itertools, math
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
@@ -74,7 +74,7 @@ rng = np.random.default_rng(46)
 #
 # **What this cell does.** Five features; the outcome is
 # $2x_1 + x_3 + 0.5x_4 + \text{noise}$; $x_2$ is a near-copy of $x_1$
-# ($r = 0.95$). Fits a [linear model](../../../glossary.md#linear-regression) on 500 training samples, computes PI on 500
+# ($r = 0.95$). Fits a [linear model](../../../docs/terms/linear-regression.md) on 500 training samples, computes PI on 500
 # test samples (20 shuffles each), with and without the copy in the model.
 # **Output:** a two-panel figure.
 
@@ -116,7 +116,7 @@ show(fig, "permutation_importance")
 # %% [markdown]
 # ### Example 1: Permutation importance from two losses
 #
-# **Goal.** Test [MSE](../../../glossary.md#mean-squared-error) is 1.0; after shuffling feature $j$ it averages 1.2.
+# **Goal.** Test [MSE](../../../docs/terms/mean-squared-error.md) is 1.0; after shuffling feature $j$ it averages 1.2.
 # What is $\text{PI}_j$ (eq. (46.1))?
 
 # %%
@@ -191,7 +191,7 @@ show(fig, "off_manifold")
 # The weight is the share of feature orderings in which exactly $S$ comes
 # before $j$.
 #
-# **What this cell does.** For a model with an [interaction](../../../glossary.md#interaction),
+# **What this cell does.** For a model with an [interaction](../../../docs/terms/interaction.md),
 # $\hat f(x) = x_1 + x_2 + 2x_1x_3$ (4 features, $x_4$ unused), computes exact
 # Shapley values for one sample by enumerating all subsets, and checks
 # additivity. **Output:** a figure.
@@ -293,8 +293,8 @@ show(fig, "batch_explanation")
 # the model's accuracy falls sharply on data where batch no longer tracks
 # disease. For pretrained ("foundation") models the same logic applies with
 # more force: check whether your test samples were in the pretraining data,
-# whether the [embedding](../../../glossary.md#embedding) separates batch or site, and whether the model beats a
-# simple baseline (a linear model on [pseudobulk](../../../glossary.md#pseudobulk)) on the same splits.
+# whether the [embedding](../../../docs/terms/embedding.md) separates batch or site, and whether the model beats a
+# simple baseline (a linear model on [pseudobulk](../../../docs/terms/pseudobulk.md)) on the same splits.
 #
 
 # %% [markdown]

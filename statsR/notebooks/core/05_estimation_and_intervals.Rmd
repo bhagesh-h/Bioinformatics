@@ -1,12 +1,12 @@
 ---
-title: "Module 05 - Estimation, effect sizes, and [confidence intervals](../../../glossary.md#confidence-interval)"
+title: "Module 05 - Estimation, effect sizes, and [confidence intervals](../../../docs/terms/confidence-interval.md)"
 output: html_notebook
 ---
 
 # Module 05: Estimation, effect sizes, and confidence intervals
 
-**Curriculum link:** `stats.md` -> Topic 5, equations (5.1)-(5.15)
-([Topic 5](../../../stats.md#topic-5-estimation-effect-sizes-and-confidence-intervals))
+**Curriculum link:** Topic 5, equations (5.1)-(5.15)
+([Topic 5](../../../docs/topics/topic-5-estimation-effect-sizes-and-confidence-intervals.md))
 **Assumes:** `04`, `F4`, `F5`.
 **Reading order:** step 13 of 70, about 105 minutes.
 
@@ -14,8 +14,8 @@ output: html_notebook
 
 ## Where we are
 
-Module 04 ended with the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood): a model gives an estimate, and the
-curvature of the likelihood gives its [standard error](../../../glossary.md#standard-error). This module is about
+Module 04 ended with the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md): a model gives an estimate, and the
+curvature of the likelihood gives its [standard error](../../../docs/terms/standard-error.md). This module is about
 what to report. Which estimate is "best"? How should an effect be put on a
 scale people can compare? How do you get an interval when there is no
 formula, or when the formula's assumptions fail? And how do you show that
@@ -25,17 +25,17 @@ two things are *the same*, which a non-significant test never does?
 
 | Statistics | R |
 |---|---|
-| bias-variance trade-off and [MSE](../../../glossary.md#mean-squared-error), eq. (5.1) | |
+| bias-variance trade-off and [MSE](../../../docs/terms/mean-squared-error.md), eq. (5.1) | |
 | CI coverage and the CI/test duality, eqs. (5.3)-(5.4) | a p-value function |
-| [effect sizes](../../../glossary.md#effect-size): Cohen's d, Hedges' g, eqs. (5.5)-(5.6) | the gamma function, `gamma()` |
-| [odds ratios](../../../glossary.md#logistic-regression-and-odds-ratio) and the delta method, eqs. (5.7)-(5.10) | a 2 x 2 table function returning an interval |
-| [bootstrap](../../../glossary.md#bootstrap) intervals; resample the unit, eqs. (5.12)-(5.13) | a cluster bootstrap for the library |
+| [effect sizes](../../../docs/terms/effect-size.md): Cohen's d, Hedges' g, eqs. (5.5)-(5.6) | the gamma function, `gamma()` |
+| [odds ratios](../../../docs/terms/logistic-regression-and-odds-ratio.md) and the delta method, eqs. (5.7)-(5.10) | a 2 x 2 table function returning an interval |
+| [bootstrap](../../../docs/terms/bootstrap.md) intervals; resample the unit, eqs. (5.12)-(5.13) | a cluster bootstrap for the library |
 | robust (sandwich) SEs, eq. (5.14); equivalence (TOST), eq. (5.15) | the sandwich formula with matrices |
 ## 0. Setup
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -58,12 +58,12 @@ experiment. The **mean squared error** (MSE) counts both kinds of error
 
 $$\mathrm{MSE}(\hat\theta) = \mathbb{E}\big[(\hat\theta - \theta)^2\big] = \big(\mathbb{E}[\hat\theta] - \theta\big)^2 + \operatorname{Var}(\hat\theta)$$
 
-where $\hat\theta$ is an [estimator](../../../glossary.md#estimator) of
-$\theta$; the first term is the squared [bias](../../../glossary.md#bias),
-the second the [variance](../../../glossary.md#variance). A slightly biased
+where $\hat\theta$ is an [estimator](../../../docs/terms/estimator.md) of
+$\theta$; the first term is the squared [bias](../../../docs/terms/bias.md),
+the second the [variance](../../../docs/terms/variance.md). A slightly biased
 estimator with much smaller variance can have a smaller MSE. Every
-[shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) method in
-the course (limma, DESeq2's [fold changes](../../../glossary.md#fold-change-and-log-fold-change), [ridge regression](../../../glossary.md#lasso-and-ridge-regression)) uses this.
+[shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md) method in
+the course (limma, DESeq2's [fold changes](../../../docs/terms/fold-change-and-log-fold-change.md), [ridge regression](../../../docs/terms/lasso-and-ridge-regression.md)) uses this.
 
 A test case: estimate a true mean of 1 from 5 values with SD 3, using the
 sample mean multiplied by a weight $w$ between 0 and 1. $w = 1$ is the
@@ -110,11 +110,11 @@ reject (eqs. (5.3)-(5.4)):
 
 $$\bar{Y} \pm t_{1-\alpha/2,\,n-1}\cdot \frac{s}{\sqrt{n}}, \qquad \mathrm{CI}_{1-\alpha} = \{\theta_0 : p(\theta_0) > \alpha\}$$
 
-where $p(\theta_0)$ is the [p-value](../../../glossary.md#p-value) of the
+where $p(\theta_0)$ is the [p-value](../../../docs/terms/p-value.md) of the
 test of $H_0: \theta = \theta_0$ and $\alpha$ the
-[significance level](../../../glossary.md#significance-level).
+[significance level](../../../docs/terms/significance-level.md).
 
-To see it, compute the one-sample [t-test](../../../glossary.md#t-test) p-value
+To see it, compute the one-sample [t-test](../../../docs/terms/t-test.md) p-value
 (`stats::t.test(sample, mu = theta_0)`) for every candidate $\theta_0$ on a
 grid. The curve of p against $\theta_0$ is called the **p-value function**;
 it crosses 0.05 exactly at the ends of the 95% CI, which
@@ -152,7 +152,7 @@ giving a standardised effect size (eqs. (5.5)-(5.6)):
 $$d = \frac{\bar{y}_1 - \bar{y}_2}{s_p}, \quad s_p^2 = \frac{(n_1 - 1)s_1^2 + (n_2 - 1)s_2^2}{n_1 + n_2 - 2}, \qquad g = J(\nu)\,d, \quad J(\nu) = \frac{\Gamma(\nu/2)}{\sqrt{\nu/2}\;\Gamma\big((\nu-1)/2\big)}$$
 
 where $d$ is Cohen's d, $s_p$ the pooled SD, $\nu = n_1 + n_2 - 2$ the
-[degrees of freedom](../../../glossary.md#degrees-of-freedom), $\Gamma$ the gamma function (base R's `gamma`) and $g$
+[degrees of freedom](../../../docs/terms/degrees-of-freedom.md), $\Gamma$ the gamma function (base R's `gamma`) and $g$
 Hedges' bias-corrected effect size. Both go into the library.
 
 ```{r effect_size_functions}
@@ -236,7 +236,7 @@ squared times the variance.
 
 The library function returns an interval object (F5): the interval is
 built for $\log$ OR as estimate $\pm 1.96$ SE, and its ends are
-exponentiated. [GWAS](../../../glossary.md#gwas) (Topic 24) and [enrichment](../../../glossary.md#gene-set-and-enrichment) (Topic 29) report odds ratios
+exponentiated. [GWAS](../../../docs/terms/gwas.md) (Topic 24) and [enrichment](../../../docs/terms/gene-set-and-enrichment.md) (Topic 29) report odds ratios
 this way.
 
 ```{r odds_ratio_function}
@@ -282,7 +282,7 @@ course$show_plot("odds_ratio", function() {
 ```
 
 **What you see.** The formula matches the simulation. The OR itself is
-[skewed](../../../glossary.md#skewness); its log is symmetric, which is why
+[skewed](../../../docs/terms/skewness.md); its log is symmetric, which is why
 intervals are computed on the log scale. Note that the interval for the
 typical study is not symmetric around 2.43.
 
@@ -291,7 +291,7 @@ typical study is not symmetric around 2.43.
 Odds ratios had a formula. Many statistics do not: a median, a ratio of
 two medians, the slope of a robust line. F4 met the bootstrap SE; here it
 gives an interval. The **percentile** interval takes the
-[quantiles](../../../glossary.md#quantile) of the bootstrap estimates
+[quantiles](../../../docs/terms/quantile.md) of the bootstrap estimates
 $\hat\theta^*$; the **basic** interval reflects them around $\hat\theta$
 (eq. (5.12)):
 
@@ -360,26 +360,26 @@ course$show_plot("boot_unit", function() {
 
 **What you see.** Resampling cells covers the truth in fewer than a
 quarter of datasets: the bootstrap faithfully reproduces
-[pseudoreplication](../../../glossary.md#pseudoreplication). Resampling
+[pseudoreplication](../../../docs/terms/pseudoreplication.md). Resampling
 donors comes much closer to 95% (with only 5 donors the percentile
 interval is still a bit narrow). Always resample the
-**[experimental unit](../../../glossary.md#unit-of-replication)**.
+**[experimental unit](../../../docs/terms/unit-of-replication.md)**.
 
 ## 6. Robust (sandwich) standard errors
 
 The bootstrap repairs an interval when the data are clustered. A second
 common failure is unequal noise: if the variance of the outcome differs
-across observations, the usual [least-squares](../../../glossary.md#least-squares) SE is wrong. The **sandwich**
+across observations, the usual [least-squares](../../../docs/terms/least-squares.md) SE is wrong. The **sandwich**
 estimator replaces the single noise variance by each observation's own
-squared [residual](../../../glossary.md#residual) (eq. (5.14)):
+squared [residual](../../../docs/terms/residual.md) (eq. (5.14)):
 
 $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf{X}^\top\mathbf{X})^{-1}\Big(\sum_i \hat e_i^2\, \mathbf{x}_i\mathbf{x}_i^\top\Big)(\mathbf{X}^\top\mathbf{X})^{-1}$$
 
-where $\mathbf X$ is the [design matrix](../../../glossary.md#design-matrix),
+where $\mathbf X$ is the [design matrix](../../../docs/terms/design-matrix.md),
 $\mathbf x_i$ its row $i$ and $\hat e_i$ the residual of observation $i$.
 The two outer factors are the "bread" and the middle sum the "meat". The
 common HC3 version divides each $\hat e_i^2$ by $(1 - h_{ii})^2$, where
-$h_{ii}$ is the [leverage](../../../glossary.md#leverage-and-cooks-distance)
+$h_{ii}$ is the [leverage](../../../docs/terms/leverage-and-cooks-distance.md)
 of point $i$ (how strongly it pulls the fit); that corrects the residuals of
 high-leverage points, which are too small.
 
@@ -461,7 +461,7 @@ one most often skipped: showing that an effect is *small*. A
 non-significant test cannot do it ("absence of evidence"). The
 **two one-sided tests** (TOST) procedure can. Choose a margin $\Delta$
 below which a difference does not matter, and test two
-[one-sided](../../../glossary.md#one-sided-and-two-sided-tests) nulls
+[one-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) nulls
 (eq. (5.15)):
 
 $$H_{01}: \theta \le -\Delta \quad\text{and}\quad H_{02}: \theta \ge +\Delta$$

@@ -186,9 +186,9 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
   <p class="meta" id="meta">Pick a topic, then read it as a Python or R notebook, already run,
      right here in the browser. New to statistics? Start with
      <a href="python/foundations/F1_variables_populations_samples.html">F1</a>.
-     Reading: <a href="stats.html">the maths</a> &middot; <a href="glossary.html">glossary</a>
-     &middot; <a href="cheatsheet.html">cheat sheet</a> &middot; <a href="study.html">how to study</a>
-     &middot; <a href="guide.html">guide</a>.</p>
+     Reading: <a href="contents.html">all topics and terms</a>
+     &middot; <a href="guide/how-to-study.html">how to study</a>
+     &middot; <a href="guide/getting-started.html">getting started</a>.</p>
 </header>
 
 <div class="bar" id="bar">
@@ -304,7 +304,7 @@ function infoHTML(id) {
      <h2>${n.key} &nbsp;${n.title}</h2>
      <div class="t">${n.topic} &nbsp;/ ${LABEL[n.track]}</div>
      <p>${n.desc || ""}</p>
-     <div class="read"><a href="python/${n.track}/${n.id}.html">Read in Python</a><a href="r/${n.track}/${n.id}.html">Read in R</a>${n.math ? `<a href="stats.html#${n.math}">The maths</a>` : ""}</div>
+     <div class="read"><a href="python/${n.track}/${n.id}.html">Read in Python</a><a href="r/${n.track}/${n.id}.html">Read in R</a>${n.math ? `<a href="topics/${n.math}.html">The maths</a>` : ""}</div>
      <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>

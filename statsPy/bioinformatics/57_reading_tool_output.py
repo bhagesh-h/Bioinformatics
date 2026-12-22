@@ -15,8 +15,8 @@
 # %% [markdown]
 # # Module 57: Reading the output of real tools
 #
-# **Curriculum link:** `stats.md` -> Topic 57, equations (57.1)-(57.4)
-# ([Topic 57](../../../stats.md#topic-57-reading-the-output-of-real-tools))
+# **Curriculum link:** Topic 57, equations (57.1)-(57.4)
+# ([Topic 57](../../../docs/topics/topic-57-reading-the-output-of-real-tools.md))
 # **Assumes:** `13`, `20`, `24`, `33`.
 # **Reading order:** step 55 of 70, about 45 minutes.
 #
@@ -27,9 +27,9 @@
 #
 # This course builds each method by hand, so that you know what it does. In
 # your own work you will run a package: DESeq2 (or pydeseq2) for RNA-seq
-# counts, limma for log-expression, PLINK for [genotypes](../../../glossary.md#genotype). Their output tables
+# counts, limma for log-expression, PLINK for [genotypes](../../../docs/terms/genotype.md). Their output tables
 # use their own column names, and reading them is a skill of its own. This
-# module runs our hand-built [estimator](../../../glossary.md#estimator) and the real tool on the **same
+# module runs our hand-built [estimator](../../../docs/terms/estimator.md) and the real tool on the **same
 # data**, and goes through the output column by column, so that every number
 # in a results table has a meaning you have seen before.
 
@@ -39,7 +39,7 @@
 # | Statistics | Python |
 # |---|---|
 # | DESeq2's columns: `baseMean`, `log2FoldChange`, `lfcSE`, `stat`, `pvalue`, `padj`, eqs. (57.1)-(57.2) | `pydeseq2` |
-# | why the tool's [p-values](../../../glossary.md#p-value) and ours differ: [dispersion](../../../glossary.md#dispersion) [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes), [Cook's distance](../../../glossary.md#leverage-and-cooks-distance), [independent filtering](../../../glossary.md#weighted-bh-and-independent-filtering) | |
+# | why the tool's [p-values](../../../docs/terms/p-value.md) and ours differ: [dispersion](../../../docs/terms/dispersion.md) [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md), [Cook's distance](../../../docs/terms/leverage-and-cooks-distance.md), [independent filtering](../../../docs/terms/weighted-bh-and-independent-filtering.md) | |
 # | limma's columns: `logFC`, `AveExpr`, `t`, `P.Value`, `adj.P.Val`, `B`; the moderated t, eq. (57.3) | |
 # | PLINK's association columns, eq. (57.4) | Module 13's `GeneralizedLinearModel` |
 
@@ -51,7 +51,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -70,9 +70,9 @@ rng = np.random.default_rng(57)
 # %% [markdown]
 # ## 1. The data
 #
-# 1,000 genes, 6 control and 6 treated samples, [negative-binomial](../../../glossary.md#negative-binomial-distribution) counts
+# 1,000 genes, 6 control and 6 treated samples, [negative-binomial](../../../docs/terms/negative-binomial-distribution.md) counts
 # (Module 13) with dispersion falling as expression rises, different
-# sequencing depths, and 100 genes changed by treatment ([log2 fold change](../../../glossary.md#fold-change-and-log-fold-change)
+# sequencing depths, and 100 genes changed by treatment ([log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md)
 # $\pm 1$).
 
 # %%
@@ -93,8 +93,8 @@ print(f"counts: {counts.shape[0]} genes x {counts.shape[1]} samples; library siz
 # %% [markdown]
 # ## 2. DESeq2's table, column by column
 #
-# DESeq2 fits a negative-binomial [GLM](../../../glossary.md#generalised-linear-model) per gene (Module 13) with the sample's
-# [size factor](../../../glossary.md#size-factor) as an [offset](../../../glossary.md#offset) (Module 20):
+# DESeq2 fits a negative-binomial [GLM](../../../docs/terms/generalised-linear-model.md) per gene (Module 13) with the sample's
+# [size factor](../../../docs/terms/size-factor.md) as an [offset](../../../docs/terms/offset.md) (Module 20):
 #
 # $$K_{gj} \sim \text{NB}(\mu_{gj}, \alpha_g), \qquad \log \mu_{gj} = \log s_j + \beta_{g0} + \beta_{g1}\,\text{treated}_j \tag{57.1}$$
 #
@@ -107,10 +107,10 @@ print(f"counts: {counts.shape[0]} genes x {counts.shape[1]} samples; library siz
 # |---|---|
 # | `baseMean` | mean of the counts divided by size factors, over all samples |
 # | `log2FoldChange` | $\hat\beta_{g1} / \log 2$: the treatment effect on the log2 scale |
-# | `lfcSE` | its [standard error](../../../glossary.md#standard-error), from the GLM's information (eq. (13.5)), divided by $\log 2$ |
+# | `lfcSE` | its [standard error](../../../docs/terms/standard-error.md), from the GLM's information (eq. (13.5)), divided by $\log 2$ |
 # | `stat` | the Wald statistic, `log2FoldChange / lfcSE` |
 # | `pvalue` | $2\,P(Z > |\text{stat}|)$ |
-# | `padj` | [Benjamini-Hochberg](../../../glossary.md#benjamini-hochberg) adjusted p (Module 08), after independent filtering; `NA` for filtered or [outlier](../../../glossary.md#outlier) genes |
+# | `padj` | [Benjamini-Hochberg](../../../docs/terms/benjamini-hochberg.md) adjusted p (Module 08), after independent filtering; `NA` for filtered or [outlier](../../../docs/terms/outlier.md) genes |
 #
 # We run pydeseq2, then rebuild the same columns by hand: median-of-ratios
 # size factors, and our `GeneralizedLinearModel` with the dispersion that
@@ -178,13 +178,13 @@ course.show(fig, "deseq2_columns")
 # ## 3. limma's table and the moderated t
 #
 # limma works on log-scale values (for counts, log-CPM with voom weights)
-# and fits one [linear model](../../../glossary.md#linear-regression) per gene (Module 11). Its key step is the
-# **moderated t**: each gene's [residual](../../../glossary.md#residual) [variance](../../../glossary.md#variance) $s_g^2$ is shrunk toward a
+# and fits one [linear model](../../../docs/terms/linear-regression.md) per gene (Module 11). Its key step is the
+# **moderated t**: each gene's [residual](../../../docs/terms/residual.md) [variance](../../../docs/terms/variance.md) $s_g^2$ is shrunk toward a
 # common prior value $s_0^2$ (Module 33) (eq. (57.3)):
 #
 # $$\tilde s_g^2 = \frac{d_0 s_0^2 + d_g s_g^2}{d_0 + d_g}, \qquad \tilde t_g = \frac{\hat\beta_g}{\tilde s_g\sqrt{c_g}}$$
 #
-# where $d_g$ is the gene's residual [degrees of freedom](../../../glossary.md#degrees-of-freedom), $d_0$ the prior
+# where $d_g$ is the gene's residual [degrees of freedom](../../../docs/terms/degrees-of-freedom.md), $d_0$ the prior
 # degrees of freedom estimated from all genes, and $c_g$ the unscaled
 # variance of the coefficient ($[(\mathbf X^\top\mathbf X)^{-1}]_{11}$). The
 # moderated t has $d_0 + d_g$ degrees of freedom. limma's `topTable` reports:
@@ -194,7 +194,7 @@ course.show(fig, "deseq2_columns")
 # | `logFC` | $\hat\beta_g$, the difference in mean log2 expression |
 # | `AveExpr` | the gene's average log2 expression |
 # | `t` | the moderated t, $\tilde t_g$ |
-# | `P.Value` | from a [t distribution](../../../glossary.md#t-distribution) with $d_0 + d_g$ df |
+# | `P.Value` | from a [t distribution](../../../docs/terms/t-distribution.md) with $d_0 + d_g$ df |
 # | `adj.P.Val` | BH adjusted |
 # | `B` | log-odds that the gene is differentially expressed (an empirical Bayes quantity) |
 #
@@ -239,8 +239,8 @@ course.show_table(top.assign(**{"P.Value": top["P.Value"].map("{:.2g}".format)})
 # %% [markdown]
 # ## 4. PLINK's association columns
 #
-# PLINK tests each variant with a regression of the trait on the [allele](../../../glossary.md#allele)
-# count (0, 1 or 2 copies of A1), with [covariates](../../../glossary.md#covariate): logistic for case/control
+# PLINK tests each variant with a regression of the trait on the [allele](../../../docs/terms/allele.md)
+# count (0, 1 or 2 copies of A1), with [covariates](../../../docs/terms/covariate.md): logistic for case/control
 # (`--logistic`), linear for a quantitative trait (`--linear`). For a
 # case/control trait each row reports (eq. (57.4)):
 #
@@ -250,7 +250,7 @@ course.show_table(top.assign(**{"P.Value": top["P.Value"].map("{:.2g}".format)})
 # | `A1` | the allele being counted (the effect allele) |
 # | `TEST` | `ADD`: the additive allele-count term (other rows are covariates) |
 # | `NMISS` | number of people with a genotype |
-# | `OR` | $e^{\hat\beta}$, the [odds ratio](../../../glossary.md#logistic-regression-and-odds-ratio) per copy of A1 (`BETA` for `--linear`) |
+# | `OR` | $e^{\hat\beta}$, the [odds ratio](../../../docs/terms/logistic-regression-and-odds-ratio.md) per copy of A1 (`BETA` for `--linear`) |
 # | `STAT` | the Wald z (or t), $\hat\beta / \text{SE}$ |
 # | `P` | its p-value |
 #
@@ -277,7 +277,7 @@ course.show_table(plink.assign(P=plink["P"].map("{:.2g}".format)), digits=4)
 # **What you see.** A PLINK-style table: one row per variant, with the odds
 # ratio per copy of the effect allele, its Wald statistic and p-value. Two
 # reading tips: check which allele is A1 before comparing ORs across studies
-# (a flipped allele turns OR into 1/OR), and in a [GWAS](../../../glossary.md#gwas) compare `P` with the
+# (a flipped allele turns OR into 1/OR), and in a [GWAS](../../../docs/terms/gwas.md) compare `P` with the
 # genome-wide threshold $5 \times 10^{-8}$ (Module 24), not with 0.05.
 
 # %% [markdown]

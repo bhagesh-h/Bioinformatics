@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 15: Missing data, censoring, and detection limits
 #
-# **Curriculum link:** `stats.md` -> Topic 15, equations (15.1)-(15.9)
-# ([Topic 15](../../../stats.md#topic-15-missing-data-censoring-and-measurement-limits))
+# **Curriculum link:** Topic 15, equations (15.1)-(15.9)
+# ([Topic 15](../../../docs/topics/topic-15-missing-data-censoring-and-measurement-limits.md))
 # **Assumes:** `11`, `13`.
 # **Reading order:** step 28 of 70, about 45 minutes.
 #
@@ -29,7 +29,7 @@
 # |---|---|
 # | MCAR, MAR, MNAR and what complete-case analysis does under each, eqs. (15.1)-(15.3) | missing values (`np.nan`, `dropna`) |
 # | multiple imputation and Rubin's rules, eqs. (15.4)-(15.7) | a loop over imputed datasets |
-# | detection limits: [censoring](../../../glossary.md#censoring), not missingness, eq. (15.8) | maximising a [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) |
+# | detection limits: [censoring](../../../docs/terms/censoring.md), not missingness, eq. (15.8) | maximising a [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) |
 # | inverse-probability weighting, eq. (15.9) | weighted means |
 #
 # **Where this fits.** The models so far assume complete data. Real data have
@@ -51,7 +51,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
 from scipy.optimize import minimize
@@ -94,7 +94,7 @@ ax[0].set_ylabel("biomarker"); ax[0].legend(markerscale=4)
 show(fig, "mechanisms")
 
 # %% [markdown]
-# **What you see.** MCAR: nothing [biased](../../../glossary.md#bias). MAR: the mean of $y$ is biased (older
+# **What you see.** MCAR: nothing [biased](../../../docs/terms/bias.md). MAR: the mean of $y$ is biased (older
 # people are missing) but the slope on age is fine, because the analysis
 # conditions on age. MNAR: both are biased, and the observed data alone cannot
 # tell you by how much.
@@ -108,10 +108,10 @@ show(fig, "mechanisms")
 # $$\bar{Q} = \frac{1}{M}\sum_{m} \hat{Q}_m, \quad \bar{U} = \frac{1}{M}\sum_m U_m, \quad B = \frac{1}{M-1}\sum_m (\hat{Q}_m - \bar{Q})^2, \quad T = \bar{U} + \Big(1 + \frac{1}{M}\Big)B$$
 #
 # where $\hat Q_m$ is the estimate and $U_m$ its squared SE in dataset $m$, $B$
-# the between-imputation [variance](../../../glossary.md#variance) and $T$ the total variance (SE $= \sqrt T$).
+# the between-imputation [variance](../../../docs/terms/variance.md) and $T$ the total variance (SE $= \sqrt T$).
 #
 # **What this cell does.** Under the MAR scenario, imputes $y$ from a regression
-# on age with *parameter and [residual](../../../glossary.md#residual)* uncertainty (proper imputation), $M = 20$
+# on age with *parameter and [residual](../../../docs/terms/residual.md)* uncertainty (proper imputation), $M = 20$
 # times, estimates the mean of $y$ each time, and pools. Compares with
 # complete-case and with single imputation. **Output:** a table.
 
@@ -158,14 +158,14 @@ show(fig, "imputations")
 # **What you see.** The complete-case mean is biased because older people
 # skipped the measurement. The imputations centre near the truth, and their
 # spread is the between-imputation variance $B$ that Rubin's rules add to the
-# [standard error](../../../glossary.md#standard-error).
+# [standard error](../../../docs/terms/standard-error.md).
 #
 
 # %% [markdown]
 # ### Example 1: Rubin's total variance
 #
 # **Goal.** From `Ubar` and `B` of section 2, recompute $T$ and the pooled
-# [degrees of freedom](../../../glossary.md#degrees-of-freedom) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
+# [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) $\nu = (M-1)\big(1 + \bar U/((1 + 1/M)B)\big)^2$ (eq. (15.7)).
 
 # %%
 M = 20
@@ -188,7 +188,7 @@ print(f"T = {T2:.3e} (SE {np.sqrt(T2):.4f});  nu = {nu:.0f}")
 #
 # $$L(\mu,\sigma) = \prod_{i:\,y_i > L}\frac{1}{\sigma}\phi\!\left(\frac{y_i-\mu}{\sigma}\right) \prod_{i:\,y_i \le L}\Phi\!\left(\frac{L-\mu}{\sigma}\right)$$
 #
-# where $\phi$ and $\Phi$ are the [standard normal](../../../glossary.md#standard-normal-and-z-score) density and CDF: a detected
+# where $\phi$ and $\Phi$ are the [standard normal](../../../docs/terms/standard-normal-and-z-score.md) density and CDF: a detected
 # value contributes its density, an undetected one the probability of being
 # below $L$.
 #
@@ -246,7 +246,7 @@ print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};
 # $$\hat\theta_{\mathrm{IPW}} = \frac{\sum_i \mathbb{1}\{M_i=0\}\,h(Y_i)/\hat\pi_i}{\sum_i \mathbb{1}\{M_i=0\}/\hat\pi_i}$$
 #
 # where $\hat\pi_i$ is the estimated probability that unit $i$ is observed given
-# its [covariates](../../../glossary.md#covariate) and $h(Y) = Y$ for a mean.
+# its [covariates](../../../docs/terms/covariate.md) and $h(Y) = Y$ for a mean.
 #
 # **What this cell does.** Under the MAR scenario, fits a logistic model for
 # "observed" on age and computes the weighted mean of $y$.

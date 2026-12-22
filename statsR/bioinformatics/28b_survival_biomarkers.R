@@ -6,9 +6,9 @@
 
 #' # Applied 28b: Survival analysis with molecular biomarkers
 #'
-#' **Curriculum link:** `stats.md` -> Topic 28, equations (28.6)-(28.12)
-#' ([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
-#' **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../glossary.md#bias)), 08 (multiplicity)
+#' **Curriculum link:** Topic 28, equations (28.6)-(28.12)
+#' ([Topic 28](../../../docs/topics/topic-28-time-course-longitudinal-and-survival-data.md))
+#' **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../docs/terms/bias.md)), 08 (multiplicity)
 #'
 #' **Reading order:** step 59 of 70, about 45 minutes.
 #' **Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.nb.html).
@@ -19,8 +19,8 @@
 #' | | |
 #' |---|---|
 #' | **Real analogue** | a TCGA-style cohort: tumour expression plus overall survival |
-#' | **Assay** | gene expression (standardised log2 [CPM](../../../glossary.md#tpm-and-cpm)) + time to death with [censoring](../../../glossary.md#censoring) |
-#' | **Key threats** | optimal cut-point bias, [overfitting](../../../glossary.md#overfitting), [immortal time](../../../glossary.md#selection-bias-and-immortal-time) |
+#' | **Assay** | gene expression (standardised log2 [CPM](../../../docs/terms/tpm-and-cpm.md)) + time to death with [censoring](../../../docs/terms/censoring.md) |
+#' | **Key threats** | optimal cut-point bias, [overfitting](../../../docs/terms/overfitting.md), [immortal time](../../../docs/terms/selection-bias-and-immortal-time.md) |
 #' | **Here** | 300 patients, 200 genes, one truly prognostic gene (HR 1.6 per SD) |
 #'
 #' **The question.** Which genes predict survival, and how well does a score
@@ -31,10 +31,10 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve) with an at-risk table, eq. (28.6)-(28.7) | `survival::survfit` |
+#' | [Kaplan-Meier](../../../docs/terms/kaplan-meier-curve.md) with an at-risk table, eq. (28.6)-(28.7) | `survival::survfit` |
 #' | gene-wise Cox screening, eq. (28.9)-(28.10) | `coxph` in a loop |
-#' | the optimal cut-point trap | scanning [log-rank tests](../../../glossary.md#log-rank-test) |
-#' | RMST, eq. (28.12); proportional [hazards](../../../glossary.md#hazard-and-hazard-ratio) check, eq. (28.11) | area under a step function |
+#' | the optimal cut-point trap | scanning [log-rank tests](../../../docs/terms/log-rank-test.md) |
+#' | RMST, eq. (28.12); proportional [hazards](../../../docs/terms/hazard-and-hazard-ratio.md) check, eq. (28.11) | area under a step function |
 #' | building and validating a risk score (C-index) | train/test split |
 #' | immortal time bias and landmark analysis | time-dependent classification |
 #'
@@ -54,7 +54,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 suppressPackageStartupMessages(library(survival))
 
@@ -65,8 +65,8 @@ set.seed(282)
 #'
 #' Proportional hazards (eq. (28.9)): $h_i(t) = h_0(t)\exp(\mathbf x_i^\top\boldsymbol\beta)$,
 #' where $h_0$ is the baseline hazard and $\mathbf x_i$ patient $i$'s
-#' [covariates](../../../glossary.md#covariate). We simulate exponential survival with gene 1 raising the hazard
-#' by $\exp(0.47) = 1.6$ per SD, plus [uniform](../../../glossary.md#uniform-distribution) censoring.
+#' [covariates](../../../docs/terms/covariate.md). We simulate exponential survival with gene 1 raising the hazard
+#' by $\exp(0.47) = 1.6$ per SD, plus [uniform](../../../docs/terms/uniform-distribution.md) censoring.
 #'
 #' **What this cell does.** Simulates the cohort and draws Kaplan-Meier curves
 #' (eq. (28.6), $\hat S(t) = \prod_{t_i\le t}(1 - d_i/n_i)$, with $d_i$ deaths
@@ -98,7 +98,7 @@ show_plot("km_gene1", function() {
 #' **Goal.** Schoenfeld's formula gives the number of **events** needed to
 #' detect a hazard ratio HR with a 1:1 split:
 #' $d = (z_{1-\alpha/2} + z_{1-\beta})^2 / (p(1-p)(\log \mathrm{HR})^2)$ with
-#' $p = 0.5$. Compute $d$ for HR = 1.5, $\alpha = 0.05$, [power](../../../glossary.md#power) 0.8.
+#' $p = 0.5$. Compute $d$ for HR = 1.5, $\alpha = 0.05$, [power](../../../docs/terms/power.md) 0.8.
 
 #+ example_1
 za <- qnorm(0.975); zb <- qnorm(0.8); HR <- 1.5
@@ -114,10 +114,10 @@ cat(sprintf("events needed: %.0f\n", d_needed))
 #' ## 2. Gene-wise Cox screening
 #'
 #' For each gene fit a Cox model (eq. (28.9)); $\hat\beta$ maximises the partial
-#' [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) (eq. (28.10)), which compares each patient who dies with those
+#' [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) (eq. (28.10)), which compares each patient who dies with those
 #' still at risk at that time. $\exp(\hat\beta)$ is the hazard ratio per SD.
 #'
-#' **What this cell does.** Fits 200 one-gene Cox models, applies [BH](../../../glossary.md#benjamini-hochberg), and plots
+#' **What this cell does.** Fits 200 one-gene Cox models, applies [BH](../../../docs/terms/benjamini-hochberg.md), and plots
 #' log hazard ratio against $-\log_{10} p$. **Output:** a figure.
 
 #+ coxscreen
@@ -132,7 +132,7 @@ show_plot("cox_screen", function() {
 }, width = 6, height = 4.2)
 
 #' **What you see.** Gene 1 stands far above the rest; the null genes form a
-#' symmetric cloud near 0 with a few nominal [p-values](../../../glossary.md#p-value) below 0.05, as expected
+#' symmetric cloud near 0 with a few nominal [p-values](../../../docs/terms/p-value.md) below 0.05, as expected
 #' among 199 null tests.
 #'
 
@@ -155,7 +155,7 @@ cat(sprintf("HR per SD = %.2f;  per 2 SD = %.2f\n", exp(b3), exp(2 * b3)))
 #' **What this cell does.** For each of 199 **null** genes, splits patients
 #' into high and low at every 5th percentile from the 20th to the 80th, runs a
 #' log-rank test at each, and keeps the smallest p-value (the "optimal"
-#' cut-point). **Output:** a [histogram](../../../glossary.md#histogram) of those minimum p-values.
+#' cut-point). **Output:** a [histogram](../../../docs/terms/histogram.md) of those minimum p-values.
 
 #+ cutpoint
 cuts <- seq(20, 80, 5)
@@ -180,7 +180,7 @@ show_plot("cutpoint_trap", function() {
 #' $\mathrm{RMST}(\tau) = \int_0^\tau S(t)\,dt$, is the average survival time up
 #' to a horizon $\tau$: the area under the KM curve. It needs no proportional
 #' hazards assumption and is in years, which patients understand. The PH
-#' assumption itself is checked with scaled Schoenfeld [residuals](../../../glossary.md#residual) (eq. (28.11)).
+#' assumption itself is checked with scaled Schoenfeld [residuals](../../../docs/terms/residual.md) (eq. (28.11)).
 #'
 #' **What this cell does.** Splits at the median of gene 1 (pre-specified),
 #' computes RMST to 8 years in each group from the KM step function, and runs
@@ -293,7 +293,7 @@ show_plot("immortal_time", function() {
 #' ## What to take away
 #'
 #' 1. Show KM curves with at-risk numbers; power depends on events.
-#' 2. Screen genes with continuous Cox models and control [FDR](../../../glossary.md#false-discovery-rate).
+#' 2. Screen genes with continuous Cox models and control [FDR](../../../docs/terms/false-discovery-rate.md).
 #' 3. Never report an "optimal" cut-point p-value.
 #' 4. Report RMST alongside hazard ratios and check proportional hazards.
 #' 5. Validate risk scores on patients not used to build them.

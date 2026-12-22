@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 16: Matrix algebra for statistics
 #
-# **Curriculum link:** `stats.md` -> Topic 16, equations (16.1)-(16.11)
-# ([Topic 16](../../../stats.md#topic-16-matrix-algebra-for-high-dimensional-biology))
+# **Curriculum link:** Topic 16, equations (16.1)-(16.11)
+# ([Topic 16](../../../docs/topics/topic-16-matrix-algebra-for-high-dimensional-biology.md))
 # **Assumes:** `11`.
 # **Reading order:** step 29 of 70, about 45 minutes.
 #
@@ -27,17 +27,17 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | inner products, projection = regression = [correlation](../../../glossary.md#correlation), eqs. (16.1)-(16.2) | `a @ b` |
-# | the centring matrix; [covariance](../../../glossary.md#covariance) vs Gram matrix, eqs. (16.3)-(16.4) | `np.eye`, `np.ones` |
+# | inner products, projection = regression = [correlation](../../../docs/terms/correlation.md), eqs. (16.1)-(16.2) | `a @ b` |
+# | the centring matrix; [covariance](../../../docs/terms/covariance.md) vs Gram matrix, eqs. (16.3)-(16.4) | `np.eye`, `np.ones` |
 # | rank and identifiability, eq. (16.5) | `np.linalg.matrix_rank` |
-# | [SVD](../../../glossary.md#eigenvalue-and-singular-value) and the best low-rank approximation, eqs. (16.6)-(16.8) | `np.linalg.svd` |
+# | [SVD](../../../docs/terms/eigenvalue-and-singular-value.md) and the best low-rank approximation, eqs. (16.6)-(16.8) | `np.linalg.svd` |
 # | pseudoinverse and condition number, eqs. (16.9)-(16.10) | `np.linalg.pinv` |
 # | quadratic forms and $\chi^2$, eq. (16.11) | |
 #
 # **Where this fits.** With many features per sample, the natural language is
-# matrices: [design matrices](../../../glossary.md#design-matrix) (Module 11), covariance matrices, projections and
-# the singular value decomposition. This module builds that toolkit for [PCA](../../../glossary.md#principal-component-analysis)
-# (17) and [clustering](../../../glossary.md#clustering) (18).
+# matrices: [design matrices](../../../docs/terms/design-matrix.md) (Module 11), covariance matrices, projections and
+# the singular value decomposition. This module builds that toolkit for [PCA](../../../docs/terms/principal-component-analysis.md)
+# (17) and [clustering](../../../docs/terms/clustering.md) (18).
 #
 
 # %% [markdown]
@@ -53,7 +53,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("16_matrix_algebra")
@@ -72,7 +72,7 @@ rng = np.random.default_rng(16)
 #
 # **What this cell does.** Centres two variables, computes the cosine of the angle
 # and the projection coefficient, and compares them with the correlation and the
-# [least-squares](../../../glossary.md#least-squares) slope. **Output:** a table.
+# [least-squares](../../../docs/terms/least-squares.md) slope. **Output:** a table.
 
 # %%
 x = rng.normal(0, 1, 50); y = 0.6 * x + rng.normal(0, 0.8, 50)
@@ -214,7 +214,7 @@ show(fig, "rank_designs")
 #
 # **What this cell does.** Builds a 60 x 40 matrix from 3 patterns plus noise,
 # computes the SVD, checks the Eckart-Young identity for $k = 3$, and shows the
-# original, the rank-3 reconstruction and the [residual](../../../glossary.md#residual). **Output:** numbers and a
+# original, the rank-3 reconstruction and the [residual](../../../docs/terms/residual.md). **Output:** numbers and a
 # figure.
 
 # %%
@@ -325,7 +325,7 @@ ax.legend(); ax.set_title(f"rank of I - H = {np.linalg.matrix_rank(A)}")
 show(fig, "quadratic_form")
 
 # %% [markdown]
-# **What you see.** The [histogram](../../../glossary.md#histogram) follows $\chi^2_{17}$: [degrees of freedom](../../../glossary.md#degrees-of-freedom) are
+# **What you see.** The [histogram](../../../docs/terms/histogram.md) follows $\chi^2_{17}$: [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) are
 # ranks of projection matrices.
 #
 
@@ -344,7 +344,7 @@ print("idempotent:", np.allclose(C @ C, C), ";  rank:", np.linalg.matrix_rank(C)
 # **What you see.** `True`, `True`, and a rank of $n - 1$.
 #
 # **Why.** Centring is a projection that removes one dimension (the
-# mean), which is why the sample [variance](../../../glossary.md#variance) has $n - 1$ degrees of freedom.
+# mean), which is why the sample [variance](../../../docs/terms/variance.md) has $n - 1$ degrees of freedom.
 #
 
 # %% [markdown]

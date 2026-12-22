@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Link glossary terms in stats.md to their entries in glossary.md.
+"""Link terms in the topic pages and the modules to their term pages.
 
-Rule: in every section of stats.md (Part 0 as a whole, each Topic, each
-Appendix) the FIRST plain-text use of a glossary term becomes a link to its
-glossary entry, unless that section already links to the entry. Very common
-words (sample, mean, model, ...) are linked once, in Part 0 only, where they
-are taught.
+Rule: on every topic page (docs/topics/*.md) the FIRST plain-text use of a
+term becomes a link to its page in docs/terms/, unless that page already
+links to it. Very common words (sample, mean, model, ...) are linked only on
+the Part 0 pages ("0.x ..."), where they are taught.
 
 Text inside maths, code, links, headings, footnotes and HTML comments is
 never touched, so the script is safe to re-run; a second run changes nothing.
 tools/check_docs.py runs it in --check mode to keep links complete.
 
-    python3 tools/link_glossary.py           # rewrite stats.md in place
+    python3 tools/link_glossary.py           # rewrite the topic pages in place
     python3 tools/link_glossary.py --check   # exit 1 if links are missing
     python3 tools/link_glossary.py --list    # print every link it would add
     python3 tools/link_glossary.py --modules          # also link terms in the
@@ -26,12 +25,18 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATS = os.path.join(ROOT, "stats.md")
-GLOSSARY = os.path.join(ROOT, "glossary.md")
+TOPICS = os.path.join(ROOT, "docs", "topics")
+TERMS = os.path.join(ROOT, "docs", "terms")
 
 # heading -> regex of the words that mean it. (?-i:...) marks case-sensitive
 # acronyms. Headings not listed use their own lowercased text (plural allowed).
 PATTERNS = {
+    "Statistic": r"statistic",
+    "Variant allele fraction": r"variant allele fractions?|(?-i:VAF)",
+    "Misclassification": r"misclassif(?:ication|ied)",
+    "Sample overlap": r"sample overlap|(?:people|participants) (?:are )?shared|shared (?:people|participants)",
+    "Frisch-Waugh-Lovell theorem": r"Frisch-Waugh-Lovell(?: theorem)?",
+    "eQTM and mQTL": r"(?-i:eQTMs?|mQTLs?)",                # singular only: "statistics" is the field
     "AIC and BIC": r"(?-i:AIC|BIC)",
     "Mixture model and EM": r"mixture models?|(?-i:EM) algorithm",
     "Four-parameter logistic curve": r"four-parameter logistic(?: curve)?",
@@ -233,7 +238,7 @@ PROTECT = [re.compile(p, re.S) for p in (r"```.*?```", r"\$\$.*?\$\$", r"<!--.*?
     re.compile(p, re.M) for p in (
         r"(?<![\\$])\$[^$\n]+?\$", r"`[^`\n]+`", r"!?\[[^\]\n]*\]\([^)\n]*\)",
         r"\[\^[^\]\n]+\]", r"<[^>\n]+>", r"https?://\S+", r"^#{1,6} .*$",
-        r"^\*\*Module:\*\*.*$", r"^\[\^.*$", r"^\*\*(?:Assumes|Next):?\*\*.*$")]
+        r"^\*\*(?:Module|Notebook):\*\*.*$", r"^\[\^.*$", r"^\*\*(?:Assumes|Next):?\*\*.*$")]
 
 
 # phrases where a glossary word is used in a different sense; never linked
@@ -273,32 +278,20 @@ def slug(heading):
 
 
 def glossary_terms():
-    heads = re.findall(r"^### (.+)$", open(GLOSSARY).read(), re.M)
+    """(title, file stem, regex) for every term page, longest titles first."""
     terms = []
-    for h in heads:
+    for fn in sorted(os.listdir(TERMS)):
+        if not fn.endswith(".md"):
+            continue
+        with open(os.path.join(TERMS, fn), encoding="utf-8") as f:
+            h = f.readline().lstrip("# ").strip()
         if h.endswith("(code)"):
             continue
         pat = PATTERNS.get(h, re.escape(h.lower()) + r"s?")
-        terms.append((h, slug(h), re.compile(r"(?<![\w-])(?:" + pat + r")(?![\w-])", re.I)))
+        terms.append((h, fn[:-3], re.compile(r"(?<![\w-])(?:" + pat + r")(?![\w-])", re.I)))
     # longest patterns first so "selection bias" wins over "bias"
     terms.sort(key=lambda t: -len(t[0]))
     return terms
-
-
-def sections(text):
-    """(start, end, is_part0) spans that each get their own first-use links."""
-    starts = [m.start() for m in re.finditer(
-        r"(?m)^(?:## 0\.1 |## Topic \d+:|# Appendix |# References)", text)]
-    spans = []
-    for i, s in enumerate(starts):
-        e = starts[i + 1] if i + 1 < len(starts) else len(text)
-        head = text[s:text.index("\n", s)]
-        if head.startswith("# References"):
-            break
-        spans.append((s, e, head.startswith("## 0.1 ")))
-    # Part 0 runs from 0.1 up to Topic 1 as one section
-    part0_end = next(s for s, e, p in spans if not p)
-    return [(spans[0][0], part0_end, True)] + [sp for sp in spans if not sp[2]]
 
 
 def protected_mask(chunk):
@@ -309,40 +302,44 @@ def protected_mask(chunk):
     return mask
 
 
-def link_section(chunk, terms, is_part0):
+def link_section(chunk, terms, is_part0, prefix="../terms/"):
     """Return (new_chunk, [(term, matched_text), ...])."""
     added = []
     name = chunk[:chunk.index("\n")].lstrip("# ") if "\n" in chunk else ""
-    for head, anchor, rx in terms:
+    for head, stem, rx in terms:
         if head in GENERIC and not is_part0:
             continue
         if skipped(head, name):
             continue
-        if f"glossary.md#{anchor})" in chunk:
+        if f"{prefix}{stem}.md)" in chunk:
             continue
         mask = protected_mask(chunk)
         for m in rx.finditer(chunk):
             if any(mask[m.start():m.end()]):
                 continue
-            link = f"[{m.group(0)}](glossary.md#{anchor})"
-            chunk = chunk[:m.start()] + link + chunk[m.end():]
+            chunk = chunk[:m.start()] + f"[{m.group(0)}]({prefix}{stem}.md)" + chunk[m.end():]
             added.append((head, m.group(0)))
             break
     return chunk, added
 
 
-def run(text):
+def pages_main(check, listing):
     terms = glossary_terms()
-    out, pos, report = [], 0, []
-    for s, e, is_part0 in sections(text):
-        out.append(text[pos:s])
-        new, added = link_section(text[s:e], terms, is_part0)
-        name = text[s:text.index("\n", s)].lstrip("# ")
-        report += [(name, h, w) for h, w in added]
-        out.append(new)
-        pos = e
-    out.append(text[pos:])
-    return "".join(out), report
+    total = 0
+    for fn in sorted(os.listdir(TOPICS)):
+        path = os.path.join(TOPICS, fn)
+        text = open(path, encoding="utf-8").read()
+        new, added = link_section(text, terms, text.startswith("# 0."))
+        total += len(added)
+        if listing:
+            for head, word in added:
+                print(f"{fn[:40]:40s}  {word!r:32s} -> {head}")
+        if added and not check and not listing:
+            open(path, "w", encoding="utf-8").write(new)
+    if check and total:
+        print(f"topic pages: {total} terms not linked; run python3 tools/link_glossary.py")
+        sys.exit(1)
+    print(f"topic pages: {total} term links {'missing' if check else 'added'}")
 
 
 def link_module(path, terms):
@@ -371,13 +368,13 @@ def link_module(path, terms):
             continue
         if head == "Distance" and not os.path.basename(path).startswith("18_"):
             continue                       # elsewhere "distance" is the everyday word
-        if f"glossary.md#{anchor})" in chunk:
+        if f"../../../docs/terms/{anchor}.md)" in chunk:
             continue
         mask = protected_mask(chunk)
         for m in rx.finditer(chunk):
             if any(mask[m.start():m.end()]):
                 continue
-            chunk = chunk[:m.start()] + f"[{m.group(0)}](../../../glossary.md#{anchor})" + chunk[m.end():]
+            chunk = chunk[:m.start()] + f"[{m.group(0)}](../../../docs/terms/{anchor}.md)" + chunk[m.end():]
             added.append((head, m.group(0)))
             break
     new = chunk.split("\n")
@@ -412,20 +409,7 @@ def modules_main(check):
 def main():
     if "--modules" in sys.argv:
         return modules_main("--check" in sys.argv)
-    text = open(STATS).read()
-    new, report = run(text)
-    if "--list" in sys.argv:
-        for name, head, word in report:
-            print(f"{name[:40]:40s}  {word!r:32s} -> {head}")
-    if "--check" in sys.argv or "--list" in sys.argv:
-        if report and "--check" in sys.argv:
-            print(f"stats.md: {len(report)} glossary terms not linked; "
-                  "run python3 tools/link_glossary.py")
-            sys.exit(1)
-        return
-    if new != text:
-        open(STATS, "w").write(new)
-    print(f"stats.md: {len(report)} glossary links added")
+    return pages_main("--check" in sys.argv, "--list" in sys.argv)
 
 
 if __name__ == "__main__":

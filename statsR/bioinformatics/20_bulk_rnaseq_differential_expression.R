@@ -6,9 +6,9 @@
 
 #' # Applied 20: Bulk RNA-seq differential expression
 #'
-#' **Curriculum link:** `stats.md` -> Topic 20, equations (20.1)-(20.7a)
-#' ([Topic 20](../../../stats.md#topic-20-bulk-rna-seq-differential-expression))
-#' **Core modules used:** 04 ([negative binomial](../../../glossary.md#negative-binomial-distribution)), 08 ([FDR](../../../glossary.md#false-discovery-rate)), 13 ([GLM](../../../glossary.md#generalised-linear-model)), 19 (batch), 33 ([shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes))
+#' **Curriculum link:** Topic 20, equations (20.1)-(20.7a)
+#' ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
+#' **Core modules used:** 04 ([negative binomial](../../../docs/terms/negative-binomial-distribution.md)), 08 ([FDR](../../../docs/terms/false-discovery-rate.md)), 13 ([GLM](../../../docs/terms/generalised-linear-model.md)), 19 (batch), 33 ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md))
 #'
 #' **Reading order:** step 48 of 70, about 75 minutes.
 #' **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.nb.html).
@@ -20,7 +20,7 @@
 #' |---|---|
 #' | **Real analogue** | `airway` (Himes et al. 2014, GSE52778): 4 donors x (untreated, dexamethasone) |
 #' | **Design** | Paired: each donor gives one untreated and one treated sample |
-#' | **Assay** | Poly(A) RNA-seq, gene-level [read counts](../../../glossary.md#gene-expression-and-read-counts) |
+#' | **Assay** | Poly(A) RNA-seq, gene-level [read counts](../../../docs/terms/gene-expression-and-read-counts.md) |
 #' | **Here** | Simulated with the same structure, so we know which genes truly change |
 #'
 #' **The biological question.** Which genes respond to dexamethasone in airway
@@ -31,16 +31,16 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the NB GLM with a [size-factor](../../../glossary.md#size-factor) [offset](../../../glossary.md#offset), eq. (20.1) | simulating counts with `rnbinom` |
-#' | filtering on expression before testing | [counts per million](../../../glossary.md#tpm-and-cpm) |
-#' | median-of-ratios [normalisation](../../../glossary.md#normalisation) and composition [bias](../../../glossary.md#bias), eq. (20.2) | geometric means, row-wise medians |
-#' | [dispersion](../../../glossary.md#dispersion) estimation and shrinkage, eq. (20.3), (20.6) | method of moments per gene |
+#' | the NB GLM with a [size-factor](../../../docs/terms/size-factor.md) [offset](../../../docs/terms/offset.md), eq. (20.1) | simulating counts with `rnbinom` |
+#' | filtering on expression before testing | [counts per million](../../../docs/terms/tpm-and-cpm.md) |
+#' | median-of-ratios [normalisation](../../../docs/terms/normalisation.md) and composition [bias](../../../docs/terms/bias.md), eq. (20.2) | geometric means, row-wise medians |
+#' | [dispersion](../../../docs/terms/dispersion.md) estimation and shrinkage, eq. (20.3), (20.6) | method of moments per gene |
 #' | fitting the GLM by IRLS and testing, eq. (20.1) | a hand-written IRLS loop, checked against `glm` |
-#' | [log fold change](../../../glossary.md#fold-change-and-log-fold-change) shrinkage, eq. (20.7); threshold tests, eq. (20.7a) | normal-normal shrinkage (Module 33) |
-#' | why the paired design matters | [PCA](../../../glossary.md#principal-component-analysis); comparing two designs |
+#' | [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) shrinkage, eq. (20.7); threshold tests, eq. (20.7a) | normal-normal shrinkage (Module 33) |
+#' | why the paired design matters | [PCA](../../../docs/terms/principal-component-analysis.md); comparing two designs |
 #'
 #' **Where this fits.** The core track built GLMs (13), shrinkage (33) and
-#' [multiple testing](../../../glossary.md#multiple-testing) (08, 36) separately; bulk RNA-seq is where they meet. Later
+#' [multiple testing](../../../docs/terms/multiple-testing.md) (08, 36) separately; bulk RNA-seq is where they meet. Later
 #' applied modules reuse this pipeline in some form.
 #'
 
@@ -55,7 +55,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("20_bulk_rnaseq_differential_expression")
@@ -71,15 +71,15 @@ set.seed(20)
 #' $\phi_g$ the gene's dispersion, so that
 #' $\operatorname{Var}(K_{gj}) = \mu_{gj} + \phi_g\mu_{gj}^2$ (eq. (4.9)),
 #' $s_j$ the sample's size factor (sequencing depth), $\mathbf x_j$ the
-#' sample's row of the [design matrix](../../../glossary.md#design-matrix) (intercept, treatment, donor indicators) and
+#' sample's row of the [design matrix](../../../docs/terms/design-matrix.md) (intercept, treatment, donor indicators) and
 #' $\boldsymbol\beta_g$ the gene's coefficients.
 #'
 #' **What this cell does.** Simulates 4,000 genes x 8 samples (4 donors x 2
-#' conditions): gene baselines from a [log-normal](../../../glossary.md#log-normal-distribution), donor effects, 400 genes
+#' conditions): gene baselines from a [log-normal](../../../docs/terms/log-normal-distribution.md), donor effects, 400 genes
 #' changed by dexamethasone ($|\log_2\mathrm{FC}|$ between 0.5 and 2), plus 5
 #' very highly expressed genes that go up 8-fold (they will cause composition
 #' bias), dispersions around a trend $0.05 + 0.5/\mu$, and unequal depths.
-#' **Output:** a figure of [library sizes](../../../glossary.md#library-size) and count distributions.
+#' **Output:** a figure of [library sizes](../../../docs/terms/library-size.md) and count distributions.
 
 #+ simulate
 G <- 4000; donors <- 4
@@ -107,13 +107,13 @@ show_plot("libraries", function() {
 
 #' **What you see.** Depths differ between samples (and treated libraries are
 #' inflated by the 5 very high genes). Most genes have modest counts and many
-#' are near zero: the reason RNA-seq needs count models, not [t-tests](../../../glossary.md#t-test) on raw
+#' are near zero: the reason RNA-seq needs count models, not [t-tests](../../../docs/terms/t-test.md) on raw
 #' values.
 #'
 
 #' ### Example 1: More reads or more donors?
 #'
-#' **Goal.** For NB counts the squared [coefficient of variation](../../../glossary.md#coefficient-of-variation) is
+#' **Goal.** For NB counts the squared [coefficient of variation](../../../docs/terms/coefficient-of-variation.md) is
 #' $\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
 #' at $\mu = 10$, 100 and 10,000 reads.
 
@@ -194,11 +194,11 @@ show_plot("size_factors", function() {
 
 #' ## 4. Dispersion: estimate per gene, then shrink
 #'
-#' With 8 samples and 5 coefficients, each gene has only $d = 3$ [residual](../../../glossary.md#residual) degrees
+#' With 8 samples and 5 coefficients, each gene has only $d = 3$ [residual](../../../docs/terms/residual.md) degrees
 #' of freedom, so a per-gene dispersion is very noisy. DESeq2 fits a
 #' mean-dispersion trend and shrinks each gene towards it (eq. (20.3)). Here we
 #' use a simpler version of the same idea: a method-of-moments estimate per gene,
-#' $\hat\phi_g = (v_g - m_g\,\overline{1/s})/m_g^2$ from the residual [variance](../../../glossary.md#variance)
+#' $\hat\phi_g = (v_g - m_g\,\overline{1/s})/m_g^2$ from the residual [variance](../../../docs/terms/variance.md)
 #' $v_g$ and mean $m_g$ of the normalised counts $K_{gj}/s_j$, a trend
 #' $\phi(\mu) = a + b/\mu$, and the weighted average of eq. (20.6),
 #' $\tilde\phi_g = (d_0\,\phi^{\text{trend}}_g + d\,\hat\phi_g)/(d_0 + d)$ with
@@ -236,17 +236,17 @@ show_plot("dispersion", function() {
 
 #' ## 5. Fitting the NB GLM and testing
 #'
-#' For each gene, eq. (20.1) is fitted by **iteratively reweighted [least squares](../../../glossary.md#least-squares)
+#' For each gene, eq. (20.1) is fitted by **iteratively reweighted [least squares](../../../docs/terms/least-squares.md)
 #' (IRLS)** with the dispersion fixed at $\tilde\phi_g$: repeat
 #' $\boldsymbol\beta \leftarrow (\mathbf X^\top\mathbf W\mathbf X)^{-1}\mathbf X^\top\mathbf W\mathbf z$,
 #' (plus a tiny ridge, $10^{-6}$, for numerical stability) with weights $w_j = \mu_j/(1+\phi\mu_j)$ and working response
 #' $z_j = \eta_j - \log s_j + (K_j - \mu_j)/\mu_j$, where $\eta_j = \log\mu_j$.
-#' The [standard errors](../../../glossary.md#standard-error) are the square roots of the diagonal of
+#' The [standard errors](../../../docs/terms/standard-error.md) are the square roots of the diagonal of
 #' $(\mathbf X^\top\mathbf W\mathbf X)^{-1}$; the Wald statistic for treatment
 #' is $\hat\beta_{g,\text{trt}}/\mathrm{SE}$.
 #'
 #' **What this cell does.** Implements IRLS, checks it on one gene against the
-#' standard GLM routine, fits all genes, applies [BH](../../../glossary.md#benjamini-hochberg), and scores the result
+#' standard GLM routine, fits all genes, applies [BH](../../../docs/terms/benjamini-hochberg.md), and scores the result
 #' against the truth. **Output:** a check line and a table.
 
 #+ glmfit
@@ -277,8 +277,8 @@ score <- function(r, truth) { sig <- r$padj < 0.05
 show_table(t(data.frame("paired NB GLM, median-of-ratios" = score(res, de_f), check.names = FALSE)))
 
 #' **What this cell does.** Draws the MA plot (log2 fold change against mean
-#' expression, significant genes in red, true changes circled) and the [p-value](../../../glossary.md#p-value)
-#' [histogram](../../../glossary.md#histogram). **Output:** a two-panel figure.
+#' expression, significant genes in red, true changes circled) and the [p-value](../../../docs/terms/p-value.md)
+#' [histogram](../../../docs/terms/histogram.md). **Output:** a two-panel figure.
 
 #+ maplot
 show_plot("ma_plot", function() {
@@ -293,7 +293,7 @@ show_plot("ma_plot", function() {
 #' **What you see.** Significant genes (red) sit where the true changes
 #' (circles) are; at low counts only large changes reach significance. The
 #' p-value histogram has the healthy shape: a flat floor of nulls and a spike
-#' near 0. The [FDP](../../../glossary.md#false-discovery-proportion) in the table is close to or below 0.05.
+#' near 0. The [FDP](../../../docs/terms/false-discovery-proportion.md) in the table is close to or below 0.05.
 #'
 
 #' ### Example 2: Testing against a threshold
@@ -320,10 +320,10 @@ cat(sprintf("p (beta = 0) = %.1e;  p (|beta| <= tau) = %.3f\n", p_zero, p_thr))
 #' ## 6. Shrink the fold change for ranking, not for testing
 #'
 #' At low counts the estimated log fold change is extremely noisy. Eq. (20.7)
-#' takes the [posterior](../../../glossary.md#prior-and-posterior) mode under a prior $\pi(\beta)$:
+#' takes the [posterior](../../../docs/terms/prior-and-posterior.md) mode under a prior $\pi(\beta)$:
 #' $\hat\beta^{\text{shrunk}}_g = \arg\max_\beta[\ell_g(\beta) + \log\pi(\beta)]$,
 #' where $\ell_g$ is the gene's log-likelihood. With a normal prior
-#' $\mathcal N(0, \tau^2)$ and a normal approximation to the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) this is
+#' $\mathcal N(0, \tau^2)$ and a normal approximation to the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) this is
 #' the normal-normal result of Module 33 (eq. (33.3)):
 #' $\hat\beta^{\text{shrunk}} = \hat\beta\,\tau^2/(\tau^2 + \mathrm{SE}^2)$. We
 #' estimate $\tau^2$ from all genes by the method of moments,
@@ -350,7 +350,7 @@ show_plot("lfc_shrinkage", function() {
 #' **What you see.** Raw fold changes fan out at low counts; shrinkage pulls
 #' the uncertain ones towards 0 and leaves the precise ones alone. Ranking by
 #' shrunken fold change puts more real changes at the top. Use shrunken values
-#' for ranking and plots; keep the unshrunken [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) for p-values.
+#' for ranking and plots; keep the unshrunken [Wald test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) for p-values.
 #'
 
 #' ## 7. Why the paired design matters

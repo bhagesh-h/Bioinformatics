@@ -6,8 +6,8 @@
 
 #' # Module 19: Batch effects and unwanted variation
 #'
-#' **Curriculum link:** `stats.md` -> Topic 19, equations (19.1)-(19.6)
-#' ([Topic 19](../../../stats.md#topic-19-batch-effects-and-unwanted-variation))
+#' **Curriculum link:** Topic 19, equations (19.1)-(19.6)
+#' ([Topic 19](../../../docs/topics/topic-19-batch-effects-and-unwanted-variation.md))
 #' **Assumes:** `11`, `17`.
 #' **Reading order:** step 33 of 70, about 45 minutes.
 #'
@@ -18,13 +18,13 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the location-scale [batch effect](../../../glossary.md#batch-effect) model, eq. (19.1) | simulating a gene x sample matrix |
-#' | diagnosing with [PCA](../../../glossary.md#principal-component-analysis) before correcting | |
+#' | the location-scale [batch effect](../../../docs/terms/batch-effect.md) model, eq. (19.1) | simulating a gene x sample matrix |
+#' | diagnosing with [PCA](../../../docs/terms/principal-component-analysis.md) before correcting | |
 #' | identifiability and confounded designs, eq. (19.3) | matrix rank |
 #' | a ComBat-style correction, with and without the design, eq. (19.2) | per-batch means and SDs |
 #' | adjusting in the model instead, eq. (19.4); surrogate variables, eq. (19.5) | |
 #'
-#' **Where this fits.** PCA and [clustering](../../../glossary.md#clustering) (17-18) often reveal batch before
+#' **Where this fits.** PCA and [clustering](../../../docs/terms/clustering.md) (17-18) often reveal batch before
 #' biology. This module models batch effects, shows when they can be corrected
 #' and when a confounded design cannot be rescued (Module 01), and prepares the
 #' applied modules, where batch is everywhere.
@@ -41,7 +41,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("19_batch_effects")
@@ -72,7 +72,7 @@ pca_plot <- function(Z, title, cnd = cond) plot(Z, pch = c(19, 15, 17)[batch], c
 show_plot("pca_before", function() pca_plot(pca2(Y), "Before correction: batch (shape) dominates, condition (colour) hidden"), width = 6, height = 4.2)
 
 #' **What you see.** Samples cluster by batch (marker shape); condition (colour)
-#' is invisible. Always look at this plot, coloured by every [covariate](../../../glossary.md#covariate), before
+#' is invisible. Always look at this plot, coloured by every [covariate](../../../docs/terms/covariate.md), before
 #' any test.
 #'
 
@@ -82,7 +82,7 @@ show_plot("pca_before", function() pca_plot(pca2(Y), "Before correction: batch (
 #' (eq. (19.3)) $\mathbf{X} = [\mathbf{1}\ \mathbf{A}\ \mathbf{B}]$. If every
 #' control is in one batch and every treated sample in another, $\mathbf A$ is a
 #' combination of the $\mathbf B$ columns, the rank drops, and the condition effect
-#' is not identifiable. Partial [confounding](../../../glossary.md#confounder) inflates the SE by $\sqrt{\mathrm{VIF}}$
+#' is not identifiable. Partial [confounding](../../../docs/terms/confounder.md) inflates the SE by $\sqrt{\mathrm{VIF}}$
 #' (eq. (11.12)).
 #'
 #' **What this cell does.** Checks the rank for the balanced design and for a
@@ -123,7 +123,7 @@ show_plot("ident_designs", function() {
 #' ### Example 1: How much does partial confounding cost?
 #'
 #' **Goal.** With condition regressed on batch giving $R^2 = 0.8$, compute the
-#' [VIF](../../../glossary.md#variance-inflation-factor) and the SE inflation factor.
+#' [VIF](../../../docs/terms/variance-inflation-factor.md) and the SE inflation factor.
 
 #+ example_1
 R2 <- 0.8
@@ -182,7 +182,7 @@ show_plot("pca_after", function() {
 #' ## 4. Adjusting in the model, and surrogate variables
 #'
 #' Include batch as a covariate (eq. (19.4)); if batch is unrecorded, estimate it
-#' from the [residuals](../../../glossary.md#residual) (eq. (19.5)):
+#' from the [residuals](../../../docs/terms/residual.md) (eq. (19.5)):
 #'
 #' $$\mathbb{E}[Y_{g}] = \beta_{0g} + \beta_{1g}\,\text{condition} + \sum_{b}\gamma_{bg}\,\mathbb{1}\{\text{batch}=b\}, \qquad \mathbf{R} = \mathbf{Y} - \hat{\mathbf{Y}}_{\text{bio}} = \mathbf{U}\mathbf{D}\mathbf{V}^\top$$
 #'
@@ -212,14 +212,14 @@ show_plot("surrogate", function() {
 
 #' **What you see.** Ignoring batch leaves its variation in the residuals and
 #' weakens the tests; adding batch (or surrogate variables, when batch is
-#' unknown) restores [power](../../../glossary.md#power). The first surrogate variable separates the three
+#' unknown) restores [power](../../../docs/terms/power.md). The first surrogate variable separates the three
 #' batches without being told.
 #'
 
 #' ### Example 2: Correlate the surrogate variable with batch
 #'
 #' **Goal.** Compute the $R^2$ of the first surrogate variable on batch
-#' (one-way [ANOVA](../../../glossary.md#anova): [variance](../../../glossary.md#variance) of the batch means of SV1 over the variance of SV1).
+#' (one-way [ANOVA](../../../docs/terms/anova.md): [variance](../../../docs/terms/variance.md) of the batch means of SV1 over the variance of SV1).
 
 #+ example_2
 sv1 <- sv[, 1]

@@ -59,3 +59,22 @@ matched_enrichment <- function(is_hit, in_annotation, matching_bins, n_sets) {
   })
   c(observed = observed, matched_mean = mean(counts), p = (1 + sum(counts >= observed)) / (1 + n_sets))
 }
+
+
+# ---- built in 53_ewas_start_to_finish, section 6. Who counts as a carrier: clone size and misclassification ----
+# Chance that a clone with variant allele fraction `vaf` is called at
+# sequencing `depth` when the caller needs `min_reads` mutant reads (eq. (53.6)).
+detection_probability <- function(vaf, depth, min_reads = 3) {
+  stats::pbinom(min_reads - 1, depth, vaf, lower.tail = FALSE)
+}
+
+
+# ---- built in 53_ewas_start_to_finish, section 7. Pooling cohorts: genomic control and shared participants ----
+# Fixed-effect meta-analysis of two correlated estimates (eq. (53.9)).
+# Returns the pooled estimate and its standard error.
+overlap_meta <- function(estimates, ses, rho) {
+  v1 <- ses[[1]]^2; v2 <- ses[[2]]^2
+  w1 <- 1 / v1; w2 <- 1 / v2
+  list(estimate = (w1 * estimates[[1]] + w2 * estimates[[2]]) / (w1 + w2),
+       se = sqrt((w1^2 * v1 + w2^2 * v2 + 2 * w1 * w2 * rho * sqrt(v1 * v2)) / (w1 + w2)^2))
+}

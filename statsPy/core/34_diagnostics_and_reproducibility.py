@@ -14,9 +14,9 @@
 # %% [markdown]
 # # Module 34: Diagnostics, sensitivity analysis, and reproducibility
 #
-# **Curriculum link:** `stats.md` -> Topics 34-35, equations (34.1)-(34.3)
-# ([Topic 34](../../../stats.md#topic-34-model-diagnostics-and-sensitivity-analysis),
-# [Topic 35](../../../stats.md#topic-35-reproducible-statistical-workflows))
+# **Curriculum link:** Topics 34-35, equations (34.1)-(34.3)
+# ([Topic 34](../../../docs/topics/topic-34-model-diagnostics-and-sensitivity-analysis.md),
+# [Topic 35](../../../docs/topics/topic-35-reproducible-statistical-workflows.md))
 # **Assumes:** `11`, `13`.
 # **Reading order:** step 39 of 70, about 60 minutes.
 #
@@ -28,11 +28,11 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [randomised](../../../glossary.md#randomisation) [quantile](../../../glossary.md#quantile) [residuals](../../../glossary.md#residual) for counts, eq. (34.1) | cdf and quantile functions; Q-Q plots |
+# | [randomised](../../../docs/terms/randomisation.md) [quantile](../../../docs/terms/quantile.md) [residuals](../../../docs/terms/residual.md) for counts, eq. (34.1) | cdf and quantile functions; Q-Q plots |
 # | influence: dfbeta and leave-one-out, eq. (34.2) | refitting in a loop |
 # | multiverse / specification curve, eq. (34.3) | looping over every combination of choices |
 # | negative controls with permuted labels | shuffling labels |
-# | checking interval coverage by simulation | [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error |
+# | checking interval coverage by simulation | [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md) error |
 # | tests for statistical code, and seeds | assertions; `np.random.default_rng` |
 #
 # The story: a fitted model always returns numbers. This module is about
@@ -54,7 +54,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import itertools
 import statsmodels.api as sm
@@ -66,18 +66,18 @@ rng = np.random.default_rng(34)
 # ## 1. Residuals that work for counts
 #
 # Raw residuals of counts fall on bands and are hard to judge. The randomised
-# [quantile residual](../../../glossary.md#randomised-quantile-residual) (eq. (34.1)) maps each count onto the normal scale:
+# [quantile residual](../../../docs/terms/randomised-quantile-residual.md) (eq. (34.1)) maps each count onto the normal scale:
 #
 # $$r_i = \Phi^{-1}(u_i),\qquad u_i \sim \mathrm{Uniform}\big(F(y_i - 1;\hat\theta),\ F(y_i;\hat\theta)\big)$$
 #
 # where $y_i$ is the observed count, $F(\cdot;\hat\theta)$ the fitted model's
-# cumulative distribution function, $u_i$ a [uniform](../../../glossary.md#uniform-distribution) draw across the probability
-# step at $y_i$, and $\Phi^{-1}$ the [standard normal](../../../glossary.md#standard-normal-and-z-score) quantile function. If the
+# cumulative distribution function, $u_i$ a [uniform](../../../docs/terms/uniform-distribution.md) draw across the probability
+# step at $y_i$, and $\Phi^{-1}$ the [standard normal](../../../docs/terms/standard-normal-and-z-score.md) quantile function. If the
 # model is right, the $r_i$ are exactly $\mathcal N(0, 1)$.
 #
 # **What this cell does.** Simulates 300 counts with $\log\mu = 0.5 + 0.8x$,
-# once [Poisson](../../../glossary.md#poisson-distribution) and once [negative binomial](../../../glossary.md#negative-binomial-distribution) ([overdispersed](../../../glossary.md#overdispersion), size 2); fits a
-# Poisson [GLM](../../../glossary.md#generalised-linear-model) to both; plots raw residuals and Q-Q plots of the randomised
+# once [Poisson](../../../docs/terms/poisson-distribution.md) and once [negative binomial](../../../docs/terms/negative-binomial-distribution.md) ([overdispersed](../../../docs/terms/overdispersion.md), size 2); fits a
+# Poisson [GLM](../../../docs/terms/generalised-linear-model.md) to both; plots raw residuals and Q-Q plots of the randomised
 # quantile residuals. **Output:** a three-panel figure.
 
 # %%
@@ -105,7 +105,7 @@ show(fig, "quantile_residuals")
 # say little. Middle: with the right model the quantile residuals lie on the
 # diagonal. Right: fitted to overdispersed data, the Poisson model's residuals
 # fan out at both ends: the tails are much heavier than the model allows, so its
-# [standard errors](../../../glossary.md#standard-error) and [p-values](../../../glossary.md#p-value) are too small.
+# [standard errors](../../../docs/terms/standard-error.md) and [p-values](../../../docs/terms/p-value.md) are too small.
 #
 
 # %% [markdown]
@@ -173,8 +173,8 @@ check(my_dfb, dfb[20], what="dfbeta of sample 21")
 # the estimate and interval from specification $s$, and $c$ runs over the
 # choices. Plot them sorted: a **specification curve**.
 #
-# **What this cell does.** A treatment effect on a [skewed](../../../glossary.md#skewness) biomarker (80
-# patients), with three choices: transform (raw, log), [outlier](../../../glossary.md#outlier) rule (none, drop
+# **What this cell does.** A treatment effect on a [skewed](../../../docs/terms/skewness.md) biomarker (80
+# patients), with three choices: transform (raw, log), [outlier](../../../docs/terms/outlier.md) rule (none, drop
 # $|z| > 3$, drop $|z| > 2$) and age adjustment (no, yes), so $S = 2\times3\times2 = 12$.
 # Each effect is divided by the residual SD so that raw and log scales are
 # comparable. **Output:** a specification curve with the choices marked below.
@@ -212,7 +212,7 @@ print(f"{(spec.lo > 0).mean():.0%} of specifications have a CI above 0")
 # %% [markdown]
 # ### Example 2: How big is the multiverse?
 #
-# **Goal.** Two normalisations, three filters, two [covariate](../../../glossary.md#covariate) sets, two
+# **Goal.** Two normalisations, three filters, two [covariate](../../../docs/terms/covariate.md) sets, two
 # transforms and two tests. Compute $S$ (eq. (34.3)).
 
 # %%
@@ -234,8 +234,8 @@ check(int(np.prod(options)), 48, what="S")
 # error-rate terms, and its p-values are uniform.
 #
 # **What this cell does.** 2,000 genes, 6 vs 6 samples, 100 genes truly
-# changed; runs gene-wise [t-tests](../../../glossary.md#t-test) + [BH](../../../glossary.md#benjamini-hochberg) with the real labels and with shuffled
-# labels. **Output:** p-value [histograms](../../../glossary.md#histogram) and discovery counts.
+# changed; runs gene-wise [t-tests](../../../docs/terms/t-test.md) + [BH](../../../docs/terms/benjamini-hochberg.md) with the real labels and with shuffled
+# labels. **Output:** p-value [histograms](../../../docs/terms/histogram.md) and discovery counts.
 
 # %%
 Gq = 2000; lab = np.repeat([0, 1], 6)
@@ -270,7 +270,7 @@ show(fig, "negative_control")
 #
 # **What this cell does.** For $n = 5, 10, 30$ compares three intervals for a
 # mean: the $z$ interval ($\bar x \pm 1.96\,s/\sqrt n$) and the $t$ interval on
-# normal data, and the $t$ interval on skewed ([log-normal](../../../glossary.md#log-normal-distribution)) data; 4,000
+# normal data, and the $t$ interval on skewed ([log-normal](../../../docs/terms/log-normal-distribution.md)) data; 4,000
 # simulations each. **Output:** a figure with coverage and Monte Carlo error
 # bars.
 

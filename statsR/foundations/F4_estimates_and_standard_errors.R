@@ -6,8 +6,8 @@
 
 #' # Foundations 4: Estimates, standard errors, and the central limit theorem
 #'
-#' **Curriculum link:** `stats.md` -> Part 0, §0.6, equations (0.27)-(0.33)
-#' ([0.6 Estimates, standard errors](../../../stats.md#06-estimates-standard-errors-and-why-averaging-works))
+#' **Curriculum link:** Part 0, §0.6, equations (0.27)-(0.33)
+#' ([0.6 Estimates, standard errors](../../../docs/topics/basics-06-estimates-standard-errors-and-why-averaging-works.md))
 #' **Assumes:** `F1`-`F3`.
 #' **Reading order:** step 4 of 70, about 120 minutes.
 #'
@@ -16,14 +16,14 @@
 
 #' ## Where we are
 #'
-#' F1 showed that a sample [mean](../../../glossary.md#mean) changes from experiment to experiment. F2
+#' F1 showed that a sample [mean](../../../docs/terms/mean.md) changes from experiment to experiment. F2
 #' gave the rule behind it, $\sigma/\sqrt{n}$. F3 named the shapes data come
 #' in. Now we can ask the question every result in a paper should answer:
 #' **how much should you trust this number?** If you ran the whole experiment
 #' again, how different would the answer be? That spread is the
-#' **[standard error](../../../glossary.md#standard-error)**. The surprise of
+#' **[standard error](../../../docs/terms/standard-error.md)**. The surprise of
 #' this notebook is that you can estimate it from the one
-#' [sample](../../../glossary.md#sample) you have.
+#' [sample](../../../docs/terms/sample.md) you have.
 #'
 #' On the code side, the last three notebooks quietly built a small library
 #' of our own functions and objects. This notebook opens it up: how R loads
@@ -34,11 +34,11 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [estimator](../../../glossary.md#estimator) vs [estimate](../../../glossary.md#estimate) | `source()`, packages, `::`, and environments |
-#' | the [sampling distribution](../../../glossary.md#sampling-distribution) and the SE | looking inside the library: `ls()`, `args()` |
+#' | [estimator](../../../docs/terms/estimator.md) vs [estimate](../../../docs/terms/estimate.md) | `source()`, packages, `::`, and environments |
+#' | the [sampling distribution](../../../docs/terms/sampling-distribution.md) and the SE | looking inside the library: `ls()`, `args()` |
 #' | SD vs SE vs 95% CI, and what an error bar shows | adding a child constructor to the library |
-#' | the [central limit theorem](../../../glossary.md#central-limit-theorem) | many experiments at once with a matrix |
-#' | [bootstrap](../../../glossary.md#bootstrap) SEs for [statistics](../../../glossary.md#statistic) with no formula | passing a function as an argument |
+#' | the [central limit theorem](../../../docs/terms/central-limit-theorem.md) | many experiments at once with a matrix |
+#' | [bootstrap](../../../docs/terms/bootstrap.md) SEs for [statistics](../../../docs/terms/statistic.md) with no formula | passing a function as an argument |
 
 #' ## 0. Setup
 #'
@@ -47,7 +47,7 @@
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -66,7 +66,7 @@ set.seed(3)
 #' **Running a file.** `source("file.R")` runs every line of an R file, as if
 #' you had typed it. The first chunk of every notebook uses it to run
 #' `statsR/course.R`, which makes the `course` helpers. The folder search
-#' before it (walking up from the current folder until it finds `stats.md`)
+#' before it (walking up from the current folder until it finds `LICENSE`)
 #' is only there so the notebook works wherever you open it.
 #'
 #' **Packages.** A package is a bundle of R functions that someone wrote,
@@ -113,11 +113,11 @@ print(args(plots$hist_with_lines))
 #'
 #' **Adding to the library.** The central limit theorem in Section 6 needs
 #' two shapes that F3 did not cover: the flat
-#' [uniform](../../../glossary.md#uniform-distribution) and the skewed
+#' [uniform](../../../docs/terms/uniform-distribution.md) and the skewed
 #' exponential (waiting times, such as time to the next cell division). They
 #' become two new child constructors built on the library's
 #' `new_distribution`. The exponential with rate $\lambda$ has mean
-#' $1/\lambda$, [variance](../../../glossary.md#variance) $1/\lambda^2$ and density $\lambda e^{-\lambda y}$; the
+#' $1/\lambda$, [variance](../../../docs/terms/variance.md) $1/\lambda^2$ and density $\lambda e^{-\lambda y}$; the
 #' uniform on $[a, b]$ has mean $(a + b)/2$ and variance $(b - a)^2/12$.
 #'
 #' Inside the library file, `new_distribution` is defined a few lines above
@@ -155,7 +155,7 @@ course$show_table(distributions$compare_with_simulation(waiting))
 
 #' **What you see.** The new object works at once with the shared function
 #' written in F3, `compare_with_simulation`, because it carries the same
-#' "[distribution](../../../glossary.md#distribution)" label and the same parts as every other distribution.
+#' "[distribution](../../../docs/terms/distribution.md)" label and the same parts as every other distribution.
 #'
 
 #' ## 2. Estimator vs estimate
@@ -170,7 +170,7 @@ course$show_table(distributions$compare_with_simulation(waiting))
 #'
 #' Our running example: a measurement with true mean $\mu = 20$ and SD
 #' $\sigma = 4$, and an experiment that measures 12 mice. With the library,
-#' the [population](../../../glossary.md#population) is one object.
+#' the [population](../../../docs/terms/population.md) is one object.
 
 #+ one_estimate
 population <- distributions$normal_model(20, 4)
@@ -246,9 +246,9 @@ course$show_plot("sampling_distribution", function() {
 })
 
 #' **What you see.** The estimates centre on 20 (no
-#' [bias](../../../glossary.md#bias)) and their SD equals
+#' [bias](../../../docs/terms/bias.md)) and their SD equals
 #' $4/\sqrt{12} = 1.155$. About 68% land within 1 SE and 95% within 2 SE of
-#' the truth. **The spread of this [histogram](../../../glossary.md#histogram) is the standard error.**
+#' the truth. **The spread of this [histogram](../../../docs/terms/histogram.md) is the standard error.**
 #' Everything else in this notebook is about estimating it without repeating
 #' the experiment.
 #'
@@ -263,7 +263,7 @@ course$show_plot("sampling_distribution", function() {
 #' $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mathrm{SE}}(\bar y) = \frac{s}{\sqrt n}$$
 #'
 #' where $y_i$ are the $n$ observations and $\bar y$ their mean (Example 1
-#' explains the $n - 1$). A 95% [confidence interval](../../../glossary.md#confidence-interval) (F5) reaches about
+#' explains the $n - 1$). A 95% [confidence interval](../../../docs/terms/confidence-interval.md) (F5) reaches about
 #' $t_{0.975,\,n-1} \times \widehat{\mathrm{SE}}$ either side of the mean,
 #' where $t_{0.975,\,n-1}$ is the t cut-off of F3 (2.26 for $n = 10$).
 #'
@@ -427,16 +427,16 @@ course$show_plot("se_estimates", function() {
 #'
 #' $$\bar{Y}_n \longrightarrow \mu, \qquad \frac{\bar{Y} - \mu}{\sigma / \sqrt{n}} \ \xrightarrow{\ d\ }\ \mathcal{N}(0, 1)$$
 #'
-#' where the first is the [law of large numbers](../../../glossary.md#law-of-large-numbers)
+#' where the first is the [law of large numbers](../../../docs/terms/law-of-large-numbers.md)
 #' (the mean settles on $\mu$) and the second the central limit theorem (CLT;
 #' $\xrightarrow{d}$ means "its distribution approaches"). The
-#' **[skewness](../../../glossary.md#skewness)**
+#' **[skewness](../../../docs/terms/skewness.md)**
 #' $g = \frac{1}{n}\sum (y_i - \bar y)^3 / \hat\sigma^3$ measures asymmetry (0
 #' for a symmetric shape), where $\hat\sigma$ divides by $n$. F3 wrote it as a
 #' small function; it now goes into the library.
 #'
 #' We test the theorem on four very different sources, all distribution
-#' objects: flat, skewed, coin flips (a [binomial](../../../glossary.md#binomial-distribution) with one trial), and very
+#' objects: flat, skewed, coin flips (a [binomial](../../../docs/terms/binomial-distribution.md) with one trial), and very
 #' skewed. For each, `skewness_of_averages` averages $k$ values 30,000 times
 #' and returns the skewness of those averages.
 
@@ -472,7 +472,7 @@ course$show_table(clt_table, digits = 2)
 #'
 #' Now the picture for the exponential source: averages of 1, 2 and 30
 #' values, each rescaled to mean 0 and SD 1 so they share an axis, against the
-#' [standard normal](../../../glossary.md#standard-normal-and-z-score) curve from the library.
+#' [standard normal](../../../docs/terms/standard-normal-and-z-score.md) curve from the library.
 
 #+ fig_clt
 course$show_plot("clt", function() {
@@ -498,7 +498,7 @@ course$show_plot("clt", function() {
 #' average): flat, skewed and 0/1 data all give bell-shaped averages. That is why methods built
 #' on the normal work far more often than the data look normal. They need the
 #' *estimate* to be normal, not the data. But the
-#' [log-normal](../../../glossary.md#log-normal-distribution) column is still
+#' [log-normal](../../../docs/terms/log-normal-distribution.md) column is still
 #' skewed at $n = 30$: "$n = 30$ is enough" is folklore.
 #'
 
@@ -527,7 +527,7 @@ course$show_plot("se_cost", function() {
 #' shrink $\sigma$ itself instead of fighting the square root (Topic 9).
 #'
 #' F5 turns the SE into the two tools every paper uses: the confidence
-#' interval and the [p-value](../../../glossary.md#p-value).
+#' interval and the [p-value](../../../docs/terms/p-value.md).
 #'
 
 #' ### Example 1: Why divide by $n - 1$?
@@ -561,7 +561,7 @@ course$show_table(result)
 #' every $n$.
 #'
 #' **Why.** Measuring distances from $\bar y$ uses up one piece of
-#' information (one [degree of freedom](../../../glossary.md#degrees-of-freedom)),
+#' information (one [degree of freedom](../../../docs/terms/degrees-of-freedom.md)),
 #' so the sum of squares is on average $(n - 1)\sigma^2$, not $n\sigma^2$. The
 #' bias matters most in exactly the small samples biology uses.
 #'
@@ -571,8 +571,8 @@ course$show_table(result)
 #' Section 5 relied on independence. The library's
 #' `simulate$clustered_sample` (F2) makes data without it.
 #'
-#' **Goal.** 50 measurements come as 5 [units](../../../glossary.md#unit) x 10 sub-samples. Vary the
-#' [intraclass correlation](../../../glossary.md#intraclass-correlation)
+#' **Goal.** 50 measurements come as 5 [units](../../../docs/terms/unit.md) x 10 sub-samples. Vary the
+#' [intraclass correlation](../../../docs/terms/intraclass-correlation.md)
 #' $\rho$ and compare the true SE of the mean with $s/\sqrt{50}$ and with eq.
 #' (0.33), $\sqrt{\sigma^2 [1 + (m-1)\rho] / (nm)}$.
 #'
@@ -600,14 +600,14 @@ course$show_table(result)
 #'
 #' **Why.** $s/\sqrt{n}$ assumes 50 independent values; with 5 units
 #' the data carry far less information. Eq. (0.33) gets it right because it
-#' includes the [design effect](../../../glossary.md#design-effect)
+#' includes the [design effect](../../../docs/terms/design-effect.md)
 #' $1 + (m - 1)\rho$.
 #'
 
 #' ### Example 3: A standard error with no formula: the bootstrap
 #'
 #' $s/\sqrt n$ is the SE of a *mean*. The
-#' [median](../../../glossary.md#median) has no simple formula. The
+#' [median](../../../docs/terms/median.md) has no simple formula. The
 #' **bootstrap** estimates any SE by resampling your own data *with
 #' replacement* many times and taking the SD of the statistic across the
 #' resamples.
@@ -666,9 +666,9 @@ course$show_table(data.frame(
 #' **Why.** Resampling the data mimics drawing new samples from the
 #' population, because the sample is our best picture of the population. It
 #' works for any statistic, but it inherits every flaw of the sample: resample
-#' the **independent units** ([donors](../../../glossary.md#donor), not
+#' the **independent units** ([donors](../../../docs/terms/donor.md), not
 #' cells), or the bootstrap repeats the
-#' [pseudoreplication](../../../glossary.md#pseudoreplication) error (Topic 5).
+#' [pseudoreplication](../../../docs/terms/pseudoreplication.md) error (Topic 5).
 #'
 
 #' ## What to take away
@@ -680,7 +680,7 @@ course$show_table(data.frame(
 #'    points, and say which bar you drew.
 #' 4. The **CLT** makes averages normal, but not instantly.
 #' 5. Precision costs $n$ squared; better design beats more samples.
-#' 6. All of it rests on **[independence](../../../glossary.md#independence-of-observations)**.
+#' 6. All of it rests on **[independence](../../../docs/terms/independence-of-observations.md)**.
 #' 7. In R: `source()` runs a file; `package::function` reaches into an
 #'    installed package; `course$library()` loads one of our files into an
 #'    environment, and `box$function` takes a function out of it.

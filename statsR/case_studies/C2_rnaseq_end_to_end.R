@@ -6,8 +6,8 @@
 
 #' # Case study 2: A differential expression analysis, end to end
 #'
-#' **Curriculum link:** `stats.md` -> Topics 8, 13, 20, 29
-#' ([Topic 20](../../../stats.md#topic-20-bulk-rna-seq-differential-expression))
+#' **Curriculum link:** Topics 8, 13, 20, 29
+#' ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 #' **Core modules used:** 08, 13, 20, 29
 #'
 #' **Reading order:** step 62 of 70, about 30 minutes.
@@ -24,23 +24,23 @@
 #'
 #' | Q | Step | The thing that goes wrong |
 #' |---|---|---|
-#' | 1 | [Normalisation](../../../glossary.md#normalisation) | a few huge genes distort every library (composition [bias](../../../glossary.md#bias)) |
-#' | 2 | [Dispersion](../../../glossary.md#dispersion) | per-gene estimates are hopeless with 6 per group |
-#' | 3 | Testing and [FDR](../../../glossary.md#false-discovery-rate) | how many calls, and how many are right |
-#' | 4 | [Enrichment](../../../glossary.md#gene-set-and-enrichment) | the universe must be the tested genes |
+#' | 1 | [Normalisation](../../../docs/terms/normalisation.md) | a few huge genes distort every library (composition [bias](../../../docs/terms/bias.md)) |
+#' | 2 | [Dispersion](../../../docs/terms/dispersion.md) | per-gene estimates are hopeless with 6 per group |
+#' | 3 | Testing and [FDR](../../../docs/terms/false-discovery-rate.md) | how many calls, and how many are right |
+#' | 4 | [Enrichment](../../../docs/terms/gene-set-and-enrichment.md) | the universe must be the tested genes |
 #' | 5 | Negative control | does the pipeline return nothing on a null? |
 #'
 #' ## Setup: the data and the pipeline functions
 #'
 #' **What this cell does.** Simulates the counts (the truth is kept aside for
 #' checking: 300 changed genes plus 5 very highly expressed genes that rise
-#' 8-fold) and defines the pipeline pieces of Applied 20: [size factors](../../../glossary.md#size-factor),
-#' filtering, dispersion estimates, an [NB](../../../glossary.md#negative-binomial-distribution) [GLM](../../../glossary.md#generalised-linear-model) fitted by IRLS, and [BH](../../../glossary.md#benjamini-hochberg).
+#' 8-fold) and defines the pipeline pieces of Applied 20: [size factors](../../../docs/terms/size-factor.md),
+#' filtering, dispersion estimates, an [NB](../../../docs/terms/negative-binomial-distribution.md) [GLM](../../../docs/terms/generalised-linear-model.md) fitted by IRLS, and [BH](../../../docs/terms/benjamini-hochberg.md).
 #' **Output:** a summary line.
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("C2_rnaseq_end_to_end")
@@ -129,16 +129,16 @@ show_plot("dispersion", function() {
 phi_shr <- (dsp$d0 * dsp$trend + dsp$d * dsp$raw) / (dsp$d0 + dsp$d)
 cat(sprintf("SD of log10 dispersion: raw %.2f, shrunken %.2f\n", sd(log10(pmax(dsp$raw, 1e-4))), sd(log10(phi_shr))))
 
-#' **What you see.** [Shrunken](../../../glossary.md#shrinkage-and-empirical-bayes) values much closer to the trend; their
+#' **What you see.** [Shrunken](../../../docs/terms/shrinkage-and-empirical-bayes.md) values much closer to the trend; their
 #' spread (SD of log values) is far smaller than the raw ones'.
 #'
-#' **Why.** With 10 [residual](../../../glossary.md#residual) [degrees of freedom](../../../glossary.md#degrees-of-freedom) a gene's dispersion is
+#' **Why.** With 10 [residual](../../../docs/terms/residual.md) [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) a gene's dispersion is
 #' very uncertain; borrowing strength from all genes stabilises it.
 #'
 #' ## Step 3: Testing and FDR
 #'
 #' **What this cell does.** Fits the NB GLM per gene with the shrunken
-#' dispersions (from Step 2), applies BH and draws the [p-value](../../../glossary.md#p-value) [histogram](../../../glossary.md#histogram). **Output:** a figure.
+#' dispersions (from Step 2), applies BH and draws the [p-value](../../../docs/terms/p-value.md) [histogram](../../../docs/terms/histogram.md). **Output:** a figure.
 
 #+ q3plot
 phi_use <- if (exists("phi_shr")) phi_shr else dsp$trend
@@ -148,7 +148,7 @@ show_plot("pvalues", function() {
 }, width = 6, height = 3.6)
 
 #' **Goal.** Count the discoveries at FDR 0.05, the true ones among them,
-#' and the [false discovery proportion](../../../glossary.md#false-discovery-proportion).
+#' and the [false discovery proportion](../../../docs/terms/false-discovery-proportion.md).
 
 #+ q3
 sig <- padj < 0.05
@@ -184,7 +184,7 @@ print(signif(phyper(overlap - 1, 50, N_univ - 50, sum(sig_q4), lower.tail = FALS
 #'
 #' **Why.** Using all 4,000 genes (including those filtered out) would
 #' make every p-value smaller; real pathways are also correlated, which calls
-#' for competitive tests with a [correlation](../../../glossary.md#correlation) correction (Applied 29).
+#' for competitive tests with a [correlation](../../../docs/terms/correlation.md) correction (Applied 29).
 #'
 #' ## Step 5: The negative control
 #'

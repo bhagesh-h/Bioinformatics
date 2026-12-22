@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 38: Meta-analysis and evidence synthesis
 #
-# **Curriculum link:** `stats.md` -> Topic 38, equations (38.1)-(38.7)
-# ([Topic 38](../../../stats.md#topic-38-meta-analysis-and-evidence-synthesis))
+# **Curriculum link:** Topic 38, equations (38.1)-(38.7)
+# ([Topic 38](../../../docs/topics/topic-38-meta-analysis-and-evidence-synthesis.md))
 # **Assumes:** `05`, `14`.
 # **Reading order:** step 45 of 70, about 45 minutes.
 #
@@ -29,9 +29,9 @@
 # |---|---|
 # | inverse-variance (fixed-effect) pooling, eq. (38.1) | weighted means |
 # | heterogeneity: $Q$, $I^2$, $\tau^2$, eq. (38.2)-(38.4) | writing a small function that returns several results |
-# | [random effects](../../../glossary.md#fixed-and-random-effects) and the [prediction interval](../../../glossary.md#prediction-interval), eq. (38.5)-(38.6) | drawing a forest plot |
-# | publication [bias](../../../glossary.md#bias): funnel plots and Egger's test | regression on precision |
-# | combining [p-values](../../../glossary.md#p-value) (Fisher), eq. (38.7) | the [chi-square distribution](../../../glossary.md#chi-square-distribution) |
+# | [random effects](../../../docs/terms/fixed-and-random-effects.md) and the [prediction interval](../../../docs/terms/prediction-interval.md), eq. (38.5)-(38.6) | drawing a forest plot |
+# | publication [bias](../../../docs/terms/bias.md): funnel plots and Egger's test | regression on precision |
+# | combining [p-values](../../../docs/terms/p-value.md) (Fisher), eq. (38.7) | the [chi-square distribution](../../../docs/terms/chi-square-distribution.md) |
 #
 # The story: several studies (or datasets) estimate the same effect. Pooling
 # them is more than averaging: precise studies should count more, and when the
@@ -51,7 +51,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("38_meta_analysis")
@@ -64,12 +64,12 @@ rng = np.random.default_rng(38)
 #
 # $$w_i = 1/\sigma_i^2,\qquad \hat\theta_{\text{FE}} = \frac{\sum w_i\hat\theta_i}{\sum w_i},\qquad \operatorname{Var}(\hat\theta_{\text{FE}}) = \frac{1}{\sum w_i}$$
 #
-# where $\hat\theta_i$ is study $i$'s estimate, $\sigma_i$ its [standard error](../../../glossary.md#standard-error) and
+# where $\hat\theta_i$ is study $i$'s estimate, $\sigma_i$ its [standard error](../../../docs/terms/standard-error.md) and
 # $w_i$ its weight. **Heterogeneity** (eq. (38.2)-(38.4)):
 # $Q = \sum w_i(\hat\theta_i - \hat\theta_{\text{FE}})^2$, which is
 # $\chi^2_{k-1}$ if all studies share one $\theta$ ($k$ = number of studies);
 # $I^2 = \max\{0, (Q-(k-1))/Q\}$, the share of variation beyond chance; and the
-# DerSimonian-Laird between-study [variance](../../../glossary.md#variance)
+# DerSimonian-Laird between-study [variance](../../../docs/terms/variance.md)
 # $\hat\tau^2 = \max\{0, (Q-(k-1))/(\sum w_i - \sum w_i^2/\sum w_i)\}$.
 # **Random effects** (eq. (38.5)) re-weight with $w_i^* = 1/(\sigma_i^2 + \hat\tau^2)$,
 # and the **prediction interval** for a new study (eq. (38.6)) is
@@ -162,7 +162,7 @@ show_table(pd.DataFrame({"n per arm": n_arm, "estimate": est1, "SE": se1, "weigh
 
 # %% [markdown]
 # **What you see.** Larger studies have narrower intervals and bigger boxes
-# (more weight). $Q$ is close to its [expected value](../../../glossary.md#expected-value) $k - 1 = 7$, so $I^2$ is
+# (more weight). $Q$ is close to its [expected value](../../../docs/terms/expected-value.md) $k - 1 = 7$, so $I^2$ is
 # near 0, fixed and random effects coincide, and the pooled interval is much
 # narrower than any single study's.
 #
@@ -189,7 +189,7 @@ show_table(pd.DataFrame({k_: [m2[k_]] for k_ in ["fe", "se_fe", "re", "se_re", "
 # prediction interval (red bar) is much wider still: it is where a new study's
 # true effect is expected to fall, possibly on the other side of 0.
 #
-# **What this cell does.** Shows how $Q$ behaves: 2,000 [meta-analyses](../../../glossary.md#meta-analysis) of 8
+# **What this cell does.** Shows how $Q$ behaves: 2,000 [meta-analyses](../../../docs/terms/meta-analysis.md) of 8
 # homogeneous studies, against the $\chi^2_7$ density, and 2,000 heterogeneous
 # ones. **Output:** a figure.
 
@@ -260,7 +260,7 @@ show(fig, "funnel")
 # $$-2\sum_i \ln p_i \sim \chi^2_{2k}$$
 #
 # under the global null that **no** study has an effect, where $p_i$ is study
-# $i$'s p-value. It gives no [effect size](../../../glossary.md#effect-size), no direction and no interval.
+# $i$'s p-value. It gives no [effect size](../../../docs/terms/effect-size.md), no direction and no interval.
 #
 # **What this cell does.** Five studies: one very strong, four null; and five
 # studies with moderate effects in opposite directions. Compares Fisher's

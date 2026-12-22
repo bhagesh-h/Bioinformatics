@@ -6,9 +6,9 @@
 
 #' # Applied 41: Trajectory inference and pseudotime
 #'
-#' **Curriculum link:** `stats.md` -> Topic 41, equations (41.1)-(41.3)
-#' ([Topic 41](../../../stats.md#topic-41-trajectory-inference-and-pseudotime))
-#' **Core modules used:** 11 ([splines](../../../glossary.md#spline)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 18 (double dipping), 21 (single cell)
+#' **Curriculum link:** Topic 41, equations (41.1)-(41.3)
+#' ([Topic 41](../../../docs/topics/topic-41-trajectory-inference-and-pseudotime.md))
+#' **Core modules used:** 11 ([splines](../../../docs/terms/spline.md)), 13 ([GLMs](../../../docs/terms/generalised-linear-model.md)), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 18 (double dipping), 21 (single cell)
 #'
 #' **Reading order:** step 63 of 70, about 45 minutes.
 #' **Next:** [Applied 42 Deconvolution and integration](42_deconvolution_and_integration.nb.html).
@@ -18,11 +18,11 @@
 #'
 #' | | |
 #' |---|---|
-#' | **Real analogue** | [scRNA-seq](../../../glossary.md#single-cell-data) of a differentiation process (e.g. haematopoiesis) |
+#' | **Real analogue** | [scRNA-seq](../../../docs/terms/single-cell-data.md) of a differentiation process (e.g. haematopoiesis) |
 #' | **Here** | 600 cells on a known time course, 100 genes (30 dynamic); cells dwell in a middle stage |
 #'
 #' **The single most important fact.** Each cell is observed once, at one
-#' moment. [Pseudotime](../../../glossary.md#pseudotime) is an ordering inferred from expression, and testing
+#' moment. [Pseudotime](../../../docs/terms/pseudotime.md) is an ordering inferred from expression, and testing
 #' genes against it reuses the same data.
 #'
 
@@ -31,9 +31,9 @@
 #' | Statistics | R |
 #' |---|---|
 #' | pseudotime as projection onto a curve, eq. (41.1) | PCA, a fitted curve, nearest points |
-#' | testing genes along pseudotime, eq. (41.2) | [Poisson](../../../glossary.md#poisson-distribution) GLM with a polynomial basis, [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) ratio test |
+#' | testing genes along pseudotime, eq. (41.2) | [Poisson](../../../docs/terms/poisson-distribution.md) GLM with a polynomial basis, [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) ratio test |
 #' | double dipping and a gene-split defence | splitting genes |
-#' | pseudotime is not time | [rank correlation](../../../glossary.md#rank-correlation) |
+#' | pseudotime is not time | [rank correlation](../../../docs/terms/rank-correlation.md) |
 #' | RNA velocity steady state, eq. (41.3) | a phase portrait |
 #'
 #' **Where this fits.** Single cells (Applied 21) can be ordered along a
@@ -53,7 +53,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("41_trajectory_and_pseudotime")
@@ -64,7 +64,7 @@ set.seed(41)
 #' **What this cell does.** Draws 600 cells at true times between 0 and 1,
 #' with more cells in the middle stage (0.35-0.65), as if cells dwell there.
 #' 30 genes change smoothly with time (rising, falling or peaking); 70 do not.
-#' Counts are Poisson around a [size factor](../../../glossary.md#size-factor) times the gene's mean. Then
+#' Counts are Poisson around a [size factor](../../../docs/terms/size-factor.md) times the gene's mean. Then
 #' log-normalises and computes the first two principal components.
 #' **Output:** a figure.
 
@@ -143,7 +143,7 @@ show_plot("pseudotime", function() {
 }, width = 10, height = 4.2)
 
 #' **What you see.** The ordering matches true time well (high rank
-#' [correlation](../../../glossary.md#correlation)), but the relation is S-shaped: the crowded middle stage takes up
+#' [correlation](../../../docs/terms/correlation.md)), but the relation is S-shaped: the crowded middle stage takes up
 #' most of the pseudotime axis. Pseudotime is an ordering, not a clock. The
 #' direction (which end is "early") also had to be supplied from outside.
 #'
@@ -154,9 +154,9 @@ show_plot("pseudotime", function() {
 #' where $Y_{gi}$ is gene $g$'s count in cell $i$, $s_i$ its size factor and
 #' $b_k$ basis functions of pseudotime (here $t, t^2, t^3$; tradeSeq uses
 #' splines). Test $H_0: \beta_{g1} = \dots = \beta_{gK} = 0$ by a likelihood ratio
-#' test with $K = 3$ [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#' test with $K = 3$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md).
 #'
-#' **What this cell does.** Tests all 100 genes and plots the [p-values](../../../glossary.md#p-value) of
+#' **What this cell does.** Tests all 100 genes and plots the [p-values](../../../docs/terms/p-value.md) of
 #' dynamic and static genes. **Output:** a figure.
 
 #+ genetests
@@ -180,7 +180,7 @@ show_plot("gene_tests", function() {
 
 #' ### Example 2: The critical value of the trajectory test
 #'
-#' **Goal.** The [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) of eq. (41.2) with $K = 3$ basis
+#' **Goal.** The [likelihood ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) of eq. (41.2) with $K = 3$ basis
 #' functions compares twice the log-likelihood gain with $\chi^2_3$. Find the
 #' 5% critical value.
 
@@ -198,7 +198,7 @@ cat(sprintf("chi-square(3) 95%% quantile: %.2f\n", qchisq(0.95, 3)))
 #' **What this cell does.** Simulates cells with **no** dynamic genes at all,
 #' runs the same pipeline (PCA, curve, pseudotime, tests), and compares with a
 #' gene-split version: build the pseudotime from genes 1-50 and test only genes
-#' 51-100. **Output:** p-value [histograms](../../../glossary.md#histogram).
+#' 51-100. **Output:** p-value [histograms](../../../docs/terms/histogram.md).
 
 #+ doubledip
 c0 <- cells(0)

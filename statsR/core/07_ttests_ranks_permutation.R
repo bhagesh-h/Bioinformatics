@@ -6,8 +6,8 @@
 
 #' # Module 07: t-tests, rank tests, and permutation tests
 #'
-#' **Curriculum link:** `stats.md` -> Topic 7, equations (7.1)-(7.10)
-#' ([Topic 7](../../../stats.md#topic-7-t-tests-rank-tests-and-permutation-tests))
+#' **Curriculum link:** Topic 7, equations (7.1)-(7.10)
+#' ([Topic 7](../../../docs/topics/topic-7-t-tests-rank-tests-and-permutation-tests.md))
 #' **Assumes:** `06`.
 #' **Reading order:** step 15 of 70, about 75 minutes.
 #'
@@ -29,18 +29,18 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | paired, pooled and Welch [t-tests](../../../glossary.md#t-test) from their formulas, eqs. (7.1)-(7.4) | a test function that returns a list |
-#' | why Welch is the safe default; a t-test is a [linear model](../../../glossary.md#linear-regression), eq. (7.5) | `stats::t.test` (Welch is its default) |
-#' | what [Mann-Whitney](../../../glossary.md#mann-whitney-test) tests: $P(Y_1 > Y_2)$, eqs. (7.6)-(7.7) | `rank`, `stats::wilcox.test` |
-#' | exact sign-flip [permutation](../../../glossary.md#permutation-test) for pairs, eq. (7.7a) | every sign pattern with `expand.grid` |
+#' | paired, pooled and Welch [t-tests](../../../docs/terms/t-test.md) from their formulas, eqs. (7.1)-(7.4) | a test function that returns a list |
+#' | why Welch is the safe default; a t-test is a [linear model](../../../docs/terms/linear-regression.md), eq. (7.5) | `stats::t.test` (Welch is its default) |
+#' | what [Mann-Whitney](../../../docs/terms/mann-whitney-test.md) tests: $P(Y_1 > Y_2)$, eqs. (7.6)-(7.7) | `rank`, `stats::wilcox.test` |
+#' | exact sign-flip [permutation](../../../docs/terms/permutation-test.md) for pairs, eq. (7.7a) | every sign pattern with `expand.grid` |
 #' | more than two groups: Kruskal-Wallis, eq. (7.8) | `stats::kruskal.test` |
-#' | yes/no outcomes: [chi-squared](../../../glossary.md#chi-square-distribution) and Fisher's exact test, eqs. (7.9)-(7.10) | the [hypergeometric distribution](../../../glossary.md#hypergeometric-distribution), `stats::dhyper` |
+#' | yes/no outcomes: [chi-squared](../../../docs/terms/chi-square-distribution.md) and Fisher's exact test, eqs. (7.9)-(7.10) | the [hypergeometric distribution](../../../docs/terms/hypergeometric-distribution.md), `stats::dhyper` |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -54,7 +54,7 @@ set.seed(7)
 
 #' ## 1. The three t-tests from their formulas
 #'
-#' All three t-tests divide a difference by its [standard error](../../../glossary.md#standard-error); they differ
+#' All three t-tests divide a difference by its [standard error](../../../docs/terms/standard-error.md); they differ
 #' in how the SE is computed. Paired (7.1), pooled (7.2) and Welch
 #' (7.3)-(7.4):
 #'
@@ -62,7 +62,7 @@ set.seed(7)
 #'
 #' where $\bar d$, $s_d$ are the mean and SD of $n$ paired differences, $s_p$
 #' the pooled SD (Module 05), $s_1^2, s_2^2$ the group
-#' [variances](../../../glossary.md#variance) and $\nu$ Welch's degrees of
+#' [variances](../../../docs/terms/variance.md) and $\nu$ Welch's degrees of
 #' freedom, which need not be a whole number. The paired test uses the
 #' differences within each pair, so the shared level of each pair cancels
 #' (Module 04, Section 1).
@@ -148,7 +148,7 @@ course$show_plot("welch_calibration", function() {
 #'
 #' where $x_i$ is 1 for group 2 and 0 for group 1. It is worth one more
 #' check, because everything from Topic 11 onwards
-#' ([ANOVA](../../../glossary.md#anova), [covariates](../../../glossary.md#covariate),
+#' ([ANOVA](../../../docs/terms/anova.md), [covariates](../../../docs/terms/covariate.md),
 #' limma) extends this one model.
 
 #+ t_as_lm
@@ -166,7 +166,7 @@ course$show_table(data.frame(method = c("regression slope", "pooled t-test"),
 #' ## 3. What Mann-Whitney actually tests
 #'
 #' The t-tests compare means. The rank test most people reach for when data
-#' look [skewed](../../../glossary.md#skewness), Mann-Whitney (also called the Wilcoxon rank-sum test, R's
+#' look [skewed](../../../docs/terms/skewness.md), Mann-Whitney (also called the Wilcoxon rank-sum test, R's
 #' `stats::wilcox.test`), is often described as comparing medians. It does
 #' not. Rank all $N = n_1 + n_2$ values together, and let $R_1$ be the sum of
 #' group 1's ranks (eqs. (7.6)-(7.7)):
@@ -212,9 +212,9 @@ course$show_plot("mann_whitney", function() {
 })
 
 #' **What you see.** The medians agree (the black line), yet $P(Y_1 > Y_2)$
-#' is not 0.5 and the [p-value](../../../glossary.md#p-value) may be small: Mann-Whitney detected a
+#' is not 0.5 and the [p-value](../../../docs/terms/p-value.md) may be small: Mann-Whitney detected a
 #' difference in *distribution*, not in medians. Report it as a probability
-#' of superiority (an [AUC](../../../glossary.md#auc)), not as "the medians
+#' of superiority (an [AUC](../../../docs/terms/auc.md)), not as "the medians
 #' differ". The raincloud from Module 03 shows why.
 #'
 
@@ -323,7 +323,7 @@ course$show_plot("kruskal_wallis", function() {
 #' **What you see.** Our formula and R agree (without ties the tie correction
 #' changes nothing). A significant H says that at least one group tends to
 #' differ; which ones need follow-up comparisons, with the multiplicity care of
-#' Module 08 and the [contrasts](../../../glossary.md#contrast) of Topic 12.
+#' Module 08 and the [contrasts](../../../docs/terms/contrast.md) of Topic 12.
 #'
 
 #' ## 6. Yes/no outcomes: chi-squared and Fisher's exact test
@@ -342,15 +342,15 @@ course$show_plot("kruskal_wallis", function() {
 #'
 #' **Fisher's exact test** needs no approximation. Fix the row and column
 #' totals; then the top-left count follows the
-#' [hypergeometric distribution](../../../glossary.md#hypergeometric-distribution),
+#' [hypergeometric distribution](../../../docs/terms/hypergeometric-distribution.md),
 #' the distribution of the number of marked balls when you draw without
 #' replacement (eq. (7.10)):
 #'
 #' $$P(a) = \frac{\binom{a+b}{a}\binom{c+d}{c}}{\binom{n}{a+c}}, \qquad p = \sum_{\text{tables with } P \le P(a_{\text{obs}})} P(a)$$
 #'
-#' where $\binom{n}{k}$ counts the ways to choose $k$ of $n$. The [two-sided](../../../glossary.md#one-sided-and-two-sided-tests) p
+#' where $\binom{n}{k}$ counts the ways to choose $k$ of $n$. The [two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) p
 #' adds the probabilities of every table at least as unlikely as the one
-#' observed. The same distribution drives gene-set [enrichment](../../../glossary.md#gene-set-and-enrichment) (Topic 29),
+#' observed. The same distribution drives gene-set [enrichment](../../../docs/terms/gene-set-and-enrichment.md) (Topic 29),
 #' which is why both tests go into the library. `stats::dhyper(x, m, n, k)` is
 #' the hypergeometric probability of `x` marked balls in a draw of `k`, from
 #' `m` marked and `n` unmarked balls.
@@ -434,7 +434,7 @@ cat(sprintf("(a) nu = %.1f;  (b) nu = %.1f\n", df_a, df_b))
 
 #' **What you see.** About 18 in (a); close to 4 in (b): Welch uses
 #' the small, noisy group's
-#' [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+#' [degrees of freedom](../../../docs/terms/degrees-of-freedom.md).
 #'
 #' **Why.** When one group dominates the SE, its degrees of freedom
 #' dominate $\nu$, and the critical value widens accordingly.

@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 01: Statistical thinking: units, estimands, and pseudoreplication
 #
-# **Curriculum link:** `stats.md` -> Topic 1, equations (1.1)-(1.9)
-# ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
+# **Curriculum link:** Topic 1, equations (1.1)-(1.9)
+# ([Topic 1](../../../docs/topics/topic-1-statistical-thinking-for-biological-experiments.md))
 # **Assumes:** `00`, `F1`-`F6`.
 # **Reading order:** step 9 of 70, about 105 minutes.
 #
@@ -43,9 +43,9 @@
 # |---|---|
 # | the two-level model $Y_{ij} = \mu + b_i + e_{ij}$ and eq. (1.5) | reusing `simulate.clustered_sample` from F2 |
 # | the floor $\sigma_b^2/n$ that more cells cannot beat, eq. (1.6) | a `design` library file: variance, design effect, effective $n$ |
-# | [ICC](../../../glossary.md#intraclass-correlation), [design effect](../../../glossary.md#design-effect), effective $n$, eqs. (1.7)-(1.9) | a SuperPlot function for the library |
-# | naive per-cell tests vs [pseudobulk](../../../glossary.md#pseudobulk) | a unit-level [t-test](../../../glossary.md#t-test) for the library |
-# | the [estimand](../../../glossary.md#estimand) and why [randomisation](../../../glossary.md#randomisation) identifies it, eqs. (1.1)-(1.3) | potential outcomes in a table |
+# | [ICC](../../../docs/terms/intraclass-correlation.md), [design effect](../../../docs/terms/design-effect.md), effective $n$, eqs. (1.7)-(1.9) | a SuperPlot function for the library |
+# | naive per-cell tests vs [pseudobulk](../../../docs/terms/pseudobulk.md) | a unit-level [t-test](../../../docs/terms/t-test.md) for the library |
+# | the [estimand](../../../docs/terms/estimand.md) and why [randomisation](../../../docs/terms/randomisation.md) identifies it, eqs. (1.1)-(1.3) | potential outcomes in a table |
 # | designs that cannot answer the question (confounded batch) | the rank of a matrix (`np.linalg.matrix_rank`) |
 
 # %% [markdown]
@@ -56,7 +56,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -82,7 +82,7 @@ rng = np.random.default_rng(101)
 # where $\mu$ is the population mean, $b_i$ donor $i$'s deviation (biological
 # variation, SD $\sigma_b$), and $e_{ij}$ the measurement noise (technical
 # variation, SD $\sigma_e$); "$\sim (0, \sigma^2)$" means "random with mean 0
-# and [variance](../../../glossary.md#variance) $\sigma^2$".
+# and [variance](../../../docs/terms/variance.md) $\sigma^2$".
 #
 # This is exactly the model `simulate.clustered_sample` from F2 draws from:
 # `sd_between` is $\sigma_b$ and `sd_within` is $\sigma_e$. We put its output
@@ -281,11 +281,11 @@ course.show(fig, "effective_n")
 # %% [markdown]
 # ## 4. The consequence: false positives from per-cell tests
 #
-# A [standard error](../../../glossary.md#standard-error) that is 5 times too small does not stay inside a table.
-# It goes into a t statistic and a [p-value](../../../glossary.md#p-value). Two library test functions make
+# A [standard error](../../../docs/terms/standard-error.md) that is 5 times too small does not stay inside a table.
+# It goes into a t statistic and a [p-value](../../../docs/terms/p-value.md). Two library test functions make
 # the comparison: `naive_ttest` uses every measurement as if it were
 # independent; `unit_level_ttest` first averages the measurements of each unit
-# (this average is called a **[pseudobulk](../../../glossary.md#pseudobulk)**
+# (this average is called a **[pseudobulk](../../../docs/terms/pseudobulk.md)**
 # in single-cell work, Topic 21) and then compares the unit means.
 
 # %%
@@ -430,7 +430,7 @@ course.show_table(patients.head())
 # %% [markdown]
 # Three estimates of $\tau$: the randomised difference in means, the crude
 # observational difference, and the observational difference adjusted for
-# severity with [least squares](../../../glossary.md#least-squares) (`np.linalg.lstsq` solves the least-squares
+# severity with [least squares](../../../docs/terms/least-squares.md) (`np.linalg.lstsq` solves the least-squares
 # problem for a matrix of predictors; its second coefficient is the treatment
 # effect at fixed severity, as in F6).
 
@@ -461,10 +461,10 @@ course.show(fig, "estimands")
 
 # %% [markdown]
 # **What you see.** The randomised difference recovers 2. The crude
-# observational difference is badly [biased](../../../glossary.md#bias),
+# observational difference is badly [biased](../../../docs/terms/bias.md),
 # because the treated group is sicker: the causal diagram (from F6) has an
 # arrow from severity into treatment. Adjusting for the measured
-# [confounder](../../../glossary.md#confounder) recovers the truth; an
+# [confounder](../../../docs/terms/confounder.md) recovers the truth; an
 # unmeasured one could not be adjusted for (F6, Topic 32).
 
 # %% [markdown]
@@ -473,9 +473,9 @@ course.show(fig, "estimands")
 # Randomisation fixes confounding by people's choices. A lab can create the
 # same problem with its own schedule. If every control sample is processed in
 # batch 1 and every treated sample in batch 2, the
-# [design matrix](../../../glossary.md#design-matrix) (one row per sample, one
+# [design matrix](../../../docs/terms/design-matrix.md) (one row per sample, one
 # column per term of the model) has two identical columns, and the condition
-# effect cannot be separated from the [batch effect](../../../glossary.md#batch-effect) by any analysis.
+# effect cannot be separated from the [batch effect](../../../docs/terms/batch-effect.md) by any analysis.
 #
 # The **rank** of a matrix is the number of its columns that are not
 # combinations of the others; a model can estimate as many terms as the rank.

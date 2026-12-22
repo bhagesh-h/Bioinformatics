@@ -5,8 +5,8 @@ output: html_notebook
 
 # Foundations 7: A little more maths, and one gene from start to finish
 
-**Curriculum link:** `stats.md` -> Part 0, §0.12, equations (0.44)-(0.47)
-([§0.12](../../../stats.md#012-a-little-more-maths-logs-slopes-and-matrices))
+**Curriculum link:** Part 0, §0.12, equations (0.44)-(0.47)
+([§0.12](../../../docs/topics/basics-12-a-little-more-maths-logs-slopes-and-matrices.md))
 **Assumes:** `F1`-`F6`.
 **Reading order:** step 7 of 70, about 30 minutes.
 
@@ -14,19 +14,19 @@ output: html_notebook
 
 ## Where we are
 
-Foundations 1 to 6 built the ideas of [statistics](../../../glossary.md#statistic) with as little maths as
+Foundations 1 to 6 built the ideas of [statistics](../../../docs/terms/statistic.md) with as little maths as
 possible. The core modules use three more pieces of maths all the time:
 
-- **logs and exponentials**, because biology multiplies ([fold changes](../../../glossary.md#fold-change-and-log-fold-change),
+- **logs and exponentials**, because biology multiplies ([fold changes](../../../docs/terms/fold-change-and-log-fold-change.md),
   growth, doubling);
-- **slopes (derivatives)**, because "the best [estimate](../../../glossary.md#estimate)" is usually the top
+- **slopes (derivatives)**, because "the best [estimate](../../../docs/terms/estimate.md)" is usually the top
   of a curve, where the slope is zero;
-- **vectors and matrices**, because a [model](../../../glossary.md#model) for many [samples](../../../glossary.md#sample) is written as
+- **vectors and matrices**, because a [model](../../../docs/terms/model.md) for many [samples](../../../docs/terms/sample.md) is written as
   one matrix product.
 
 This notebook explains each with one small example, then puts everything
 together on a single gene, from raw numbers to a test, a confidence
-interval and the same answer from a [linear model](../../../glossary.md#linear-regression). It is the bridge from
+interval and the same answer from a [linear model](../../../docs/terms/linear-regression.md). It is the bridge from
 the foundations to the core modules.
 
 ## What you will learn
@@ -36,12 +36,12 @@ the foundations to the core modules.
 | logs turn ratios into differences, eq. (0.44) | `log2`, `exp` |
 | the slope of a curve, and why a maximum has slope zero, eq. (0.45) | a slope from two nearby points |
 | vectors, dot products and matrix-vector products, eq. (0.46) | the `%*%` operator |
-| one gene: [mean](../../../glossary.md#mean), SE, [t-test](../../../glossary.md#t-test), interval, and the same as a linear model, eq. (0.47) | |
+| one gene: [mean](../../../docs/terms/mean.md), SE, [t-test](../../../docs/terms/t-test.md), interval, and the same as a linear model, eq. (0.47) | |
 ## 0. Setup
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -92,7 +92,7 @@ At the top of a hill the curve is flat, so $f'(x) = 0$ there. This is how
 for each value of the unknown (the **log-likelihood**, Module 04) and find
 where its slope is zero.
 
-Example: counts of colonies on 6 plates, assumed [Poisson](../../../glossary.md#poisson-distribution) (Foundations 3)
+Example: counts of colonies on 6 plates, assumed [Poisson](../../../docs/terms/poisson-distribution.md) (Foundations 3)
 with unknown mean $\lambda$. The log-likelihood is
 $\ell(\lambda) = \sum_i (y_i \log\lambda - \lambda) + \text{constant}$, and
 its slope is $\sum_i y_i/\lambda - n$. Setting the slope to zero gives
@@ -124,8 +124,8 @@ course$show_plot("slope", function() {
 
 **What you see.** Left of the top the slope is positive (the curve
 rises), right of it negative, and at $\bar y = 11.33$ it is zero: the
-maximum. Every "fit" in the core modules, from [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio) to
-[mixed models](../../../glossary.md#mixed-model), finds such a flat point, often with a computer search.
+maximum. Every "fit" in the core modules, from [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) to
+[mixed models](../../../docs/terms/mixed-model.md), finds such a flat point, often with a computer search.
 
 ## 3. Vectors and matrices: many calculations at once
 
@@ -135,7 +135,7 @@ up; a matrix times a vector does one dot product per row (eq. (0.46)):
 
 $$\mathbf a^\top\mathbf b = \sum_j a_j b_j, \qquad (\mathbf X\boldsymbol\beta)_i = \sum_j X_{ij}\beta_j$$
 
-where $\mathbf X$ has one row per sample and one column per [predictor](../../../glossary.md#predictor), and
+where $\mathbf X$ has one row per sample and one column per [predictor](../../../docs/terms/predictor.md), and
 $\boldsymbol\beta$ holds one number per column. So $\mathbf X\boldsymbol\beta$
 gives a prediction for every sample at once: this is how every model of
 Modules 11 to 14 is written. In R, `%*%` is matrix multiplication.
@@ -159,7 +159,7 @@ samples. One matrix product makes all four predictions.
 
 Now everything together. A gene's expression (log2 scale) in 4 control and
 4 treated mice. We compute what the foundations taught (means, SDs,
-[standard error](../../../glossary.md#standard-error), [confidence interval](../../../glossary.md#confidence-interval), t-test), then get the *same* answer
+[standard error](../../../docs/terms/standard-error.md), [confidence interval](../../../docs/terms/confidence-interval.md), t-test), then get the *same* answer
 from a linear model written with the matrix of Section 3, which is how the
 core modules work. The link is (eq. (0.47)):
 
@@ -167,7 +167,7 @@ $$\mathbf y = \mathbf X\boldsymbol\beta + \boldsymbol\varepsilon, \qquad \hat{\b
 
 where $\mathbf y$ holds the 8 expression values, $\mathbf X$ the
 intercept and treatment columns, and $\boldsymbol\varepsilon$ the noise;
-$\hat{\boldsymbol\beta}$ is the [least-squares](../../../glossary.md#least-squares) estimate (Foundations 6,
+$\hat{\boldsymbol\beta}$ is the [least-squares](../../../docs/terms/least-squares.md) estimate (Foundations 6,
 Module 11). Its second number is exactly the difference in means.
 
 ```{r fig_one_gene}

@@ -6,8 +6,8 @@
 
 #' # Module 55: Statistics for intervention studies
 #'
-#' **Curriculum link:** `stats.md` -> Topic 55, equations (55.1)-(55.5)
-#' ([Topic 55](../../../stats.md#topic-55-statistics-for-intervention-studies))
+#' **Curriculum link:** Topic 55, equations (55.1)-(55.5)
+#' ([Topic 55](../../../docs/topics/topic-55-statistics-for-intervention-studies.md))
 #' **Assumes:** `07`, `08`, `11`, `37`, `38`.
 #' **Reading order:** step 44 of 70, about 45 minutes.
 #'
@@ -19,7 +19,7 @@
 #' recent studies measure a biomarker (often an aging clock) before and after
 #' an intervention. A large review of 51 such studies and more than 100 clocks
 #' (Sehgal et al. 2026) shows the statistical choices that decide whether a
-#' reported effect means anything. Module 37 showed [regression to the mean](../../../glossary.md#regression-to-the-mean);
+#' reported effect means anything. Module 37 showed [regression to the mean](../../../docs/terms/regression-to-the-mean.md);
 #' this module puts it to work with the other choices:
 #'
 #' - with no control group, a fall after treatment may be no effect at all;
@@ -37,15 +37,15 @@
 #' | why single-arm pre/post designs mislead | |
 #' | change score versus ANCOVA, eq. (55.1) | Module 11's `linear_model` |
 #' | standardising by an external reference SD, eq. (55.2) | |
-#' | the [effective number of tests](../../../glossary.md#effective-number-of-tests) for correlated outcomes, eq. (55.3) | `eigen` |
-#' | equal-weight [t-test](../../../glossary.md#t-test) of study effects versus random-effects [meta-analysis](../../../glossary.md#meta-analysis), eq. (55.4) | |
-#' | the [minimal clinically important difference](../../../glossary.md#minimal-clinically-important-difference), eq. (55.5) | |
+#' | the [effective number of tests](../../../docs/terms/effective-number-of-tests.md) for correlated outcomes, eq. (55.3) | `eigen` |
+#' | equal-weight [t-test](../../../docs/terms/t-test.md) of study effects versus random-effects [meta-analysis](../../../docs/terms/meta-analysis.md), eq. (55.4) | |
+#' | the [minimal clinically important difference](../../../docs/terms/minimal-clinically-important-difference.md), eq. (55.5) | |
 
 #' ## 0. Setup
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -58,7 +58,7 @@ set.seed(55)
 
 #' ## 1. No control group: a fall that is not an effect
 #'
-#' A clinic enrols people whose "[age acceleration](../../../glossary.md#age-acceleration)" (in years) is high at a
+#' A clinic enrols people whose "[age acceleration](../../../docs/terms/age-acceleration.md)" (in years) is high at a
 #' screening visit, gives them a supplement that does **nothing**, and
 #' measures them again. Each person has a stable true value plus visit-to-visit
 #' noise (the reliability of Module 37). People selected for a high reading
@@ -83,9 +83,9 @@ course$show_plot("regression_to_mean", function() {
 }, width = 6.5, height = 4.2)
 
 #' **What you see.** The enrolled group (red) "improves" by more than a
-#' year, with a tiny [p-value](../../../glossary.md#p-value), after an inert supplement. This is regression
+#' year, with a tiny [p-value](../../../docs/terms/p-value.md), after an inert supplement. This is regression
 #' to the mean, plus any trend over time, and a single-arm study cannot
-#' separate it from a real effect. A [randomised](../../../glossary.md#randomisation) control group, enrolled the
+#' separate it from a real effect. A [randomised](../../../docs/terms/randomisation.md) control group, enrolled the
 #' same way, would show the same fall.
 #'
 #' ## 2. With a control group: change score or ANCOVA?
@@ -101,7 +101,7 @@ course$show_plot("regression_to_mean", function() {
 #' where $\tau$ is the treatment effect and $\beta$ is estimated from the
 #' data. The change score is the special case $\beta = 1$. When baseline and
 #' follow-up are not perfectly correlated, $\hat\beta < 1$ fits better, so
-#' ANCOVA has a smaller [standard error](../../../glossary.md#standard-error) and more [power](../../../glossary.md#power), and it remains
+#' ANCOVA has a smaller [standard error](../../../docs/terms/standard-error.md) and more [power](../../../docs/terms/power.md), and it remains
 #' unbiased under randomisation. We compare the two over 2,000 simulated
 #' trials.
 
@@ -132,7 +132,7 @@ course$show_table(data.frame(analysis = c("change score", "ANCOVA"),
 #'
 #' ## 3. One scale for many biomarkers
 #'
-#' Clocks are measured in different units (years, rates, [z-scores](../../../glossary.md#standard-normal-and-z-score)). To compare
+#' Clocks are measured in different units (years, rates, [z-scores](../../../docs/terms/standard-normal-and-z-score.md)). To compare
 #' effects across clocks, divide each change by that clock's SD in a large
 #' **reference** cohort, after removing its dependence on age
 #' (eq. (55.2)):
@@ -157,17 +157,17 @@ course$show_table(effects, digits = 3)
 #' ## 4. Many correlated outcomes: the effective number of tests
 #'
 #' A study that tests 20 clocks makes 20 tests, but the clocks are correlated:
-#' they share much of their signal. [Bonferroni](../../../glossary.md#bonferroni-correction) at $\alpha/20$ is then too
+#' they share much of their signal. [Bonferroni](../../../docs/terms/bonferroni-correction.md) at $\alpha/20$ is then too
 #' strict, and nominal $\alpha$ is too lenient. The **effective number of
 #' tests** $M_e$ counts how many independent tests the 20 are worth, from the
-#' [eigenvalues](../../../glossary.md#eigenvalue-and-singular-value) $\lambda_k$ of their [correlation](../../../glossary.md#correlation) matrix (Li and Ji 2005)
+#' [eigenvalues](../../../docs/terms/eigenvalue-and-singular-value.md) $\lambda_k$ of their [correlation](../../../docs/terms/correlation.md) matrix (Li and Ji 2005)
 #' (eq. (55.3)):
 #'
 #' $$M_e = \sum_{k=1}^{M} \Big[\mathbb 1(\lambda_k \ge 1) + \big(\lambda_k - \lfloor\lambda_k\rfloor\big)\Big]$$
 #'
 #' where $M$ is the number of tests and $\lfloor\cdot\rfloor$ rounds down. An
 #' eigenvalue of 3.4 counts as 1.4 tests; one of 0.3 as 0.3. A simpler rule
-#' counts the principal components needed to explain 90% of the [variance](../../../glossary.md#variance).
+#' counts the principal components needed to explain 90% of the [variance](../../../docs/terms/variance.md).
 #' Then test each clock at $\alpha / M_e$.
 
 #+ effective_tests
@@ -251,7 +251,7 @@ course$show_plot("funnel", function() {
 #' A large trial can find a change of 0.1 years in a clock with a tiny
 #' p-value. Whether that matters needs a **minimal clinically important
 #' difference** (MCID): the smallest change that would matter to a patient or
-#' predict a real outcome. With an MCID, read the [confidence interval](../../../glossary.md#confidence-interval) against
+#' predict a real outcome. With an MCID, read the [confidence interval](../../../docs/terms/confidence-interval.md) against
 #' it (eq. (55.5)):
 #'
 #' $$\text{meaningful benefit shown if } \text{upper limit of the CI} < -\text{MCID}; \qquad \text{no meaningful effect shown if the CI lies inside } (-\text{MCID}, \text{MCID})$$

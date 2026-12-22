@@ -64,3 +64,22 @@ def matched_enrichment(is_hit, in_annotation, matching_bins, n_sets, rng):
             chosen.append(rng.choice(pool, np.sum(is_hit[pool]), replace=False))
         counts[b] = np.sum(in_annotation[np.concatenate(chosen)])
     return observed, counts.mean(), (1 + np.sum(counts >= observed)) / (1 + n_sets)
+
+
+# ---- built in 53_ewas_start_to_finish, section 6. Who counts as a carrier: clone size and misclassification ----
+def detection_probability(vaf, depth, min_reads=3):
+    """Chance that a clone with variant allele fraction `vaf` is called at
+    sequencing `depth` when the caller needs `min_reads` mutant reads (eq. (53.6))."""
+    return stats.binom.sf(min_reads - 1, depth, vaf)
+
+
+# ---- built in 53_ewas_start_to_finish, section 7. Pooling cohorts: genomic control and shared participants ----
+def overlap_meta(estimates, ses, rho):
+    """Fixed-effect meta-analysis of two correlated estimates (eq. (53.9)).
+    Returns the pooled estimate and its standard error."""
+    e1, e2 = estimates
+    v1, v2 = np.asarray(ses[0]) ** 2, np.asarray(ses[1]) ** 2
+    w1, w2 = 1 / v1, 1 / v2
+    estimate = (w1 * e1 + w2 * e2) / (w1 + w2)
+    variance = (w1 ** 2 * v1 + w2 ** 2 * v2 + 2 * w1 * w2 * rho * np.sqrt(v1 * v2)) / (w1 + w2) ** 2
+    return estimate, np.sqrt(variance)

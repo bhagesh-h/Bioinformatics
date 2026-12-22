@@ -5,8 +5,8 @@ output: html_notebook
 
 # Module 48: Choosing a model, and ordered outcomes
 
-**Curriculum link:** `stats.md` -> Topic 48, equations (48.1)-(48.5)
-([Topic 48](../../../stats.md#topic-48-choosing-a-model-and-ordered-outcomes))
+**Curriculum link:** Topic 48, equations (48.1)-(48.5)
+([Topic 48](../../../docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md))
 **Assumes:** `11`, `13`.
 **Reading order:** step 24 of 70, about 75 minutes.
 
@@ -19,13 +19,13 @@ meet two more questions. First, **which model?** Should age enter as a
 straight line or a curve, should batch be in the model, how many terms are
 enough? A model with more terms always fits the data in hand better, so
 "best fit" cannot be the rule. We need a score that also charges for
-complexity: the [likelihood-ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) when the question is planned, and
-[AIC](../../../glossary.md#aic-and-bic), BIC or [cross-validation](../../../glossary.md#cross-validation) when it is not.
+complexity: the [likelihood-ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) when the question is planned, and
+[AIC](../../../docs/terms/aic-and-bic.md), BIC or [cross-validation](../../../docs/terms/cross-validation.md) when it is not.
 
 Second, some outcomes are **ordered categories**: plaque grade none, thin,
 moderate, thick; tumour stage I to IV; a symptom score. Module 47 showed
 that cutting a measurement into bins loses information. When the outcome
-*is* a set of ordered categories, the [proportional-odds model](../../../glossary.md#proportional-odds-model) of
+*is* a set of ordered categories, the [proportional-odds model](../../../docs/terms/proportional-odds-model.md) of
 section 4 uses both the categories and their order.
 
 ## What you will learn
@@ -42,7 +42,7 @@ section 4 uses both the categories and their order.
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -59,9 +59,9 @@ set.seed(48)
 
 Sixty samples, an expression level that depends on age through a gentle
 curve (a cubic), plus noise. We fit polynomials of degree 1 to 8: degree
-$d$ uses the columns $1, x, x^2, \dots, x^d$ in the [design matrix](../../../glossary.md#design-matrix) of
-Module 11. For each fit we record the [residual](../../../glossary.md#residual) sum of squares on the 60
-training samples, and the [mean squared error](../../../glossary.md#mean-squared-error) on 1,000 new samples drawn
+$d$ uses the columns $1, x, x^2, \dots, x^d$ in the [design matrix](../../../docs/terms/design-matrix.md) of
+Module 11. For each fit we record the [residual](../../../docs/terms/residual.md) sum of squares on the 60
+training samples, and the [mean squared error](../../../docs/terms/mean-squared-error.md) on 1,000 new samples drawn
 the same way.
 
 ```{r fig_overfitting}
@@ -102,11 +102,11 @@ course$show_plot("overfitting", function() {
 }, width = 11, height = 4)
 ```
 
-`outer(x, 0:d, "^")` raises every value of $x$ to every [power](../../../glossary.md#power) from 0 to
+`outer(x, 0:d, "^")` raises every value of $x$ to every [power](../../../docs/terms/power.md) from 0 to
 $d$, giving the design matrix in one call. **What you see.** The training
 error falls with every added term, all the way to degree 8. The error on
 new data falls until the true degree (3), then creeps up: the extra terms
-fit noise that will not come back. No model gets below the noise [variance](../../../glossary.md#variance)
+fit noise that will not come back. No model gets below the noise [variance](../../../docs/terms/variance.md)
 of 1. So we need a score that can be computed from the training data
 alone but behaves like the error on new data.
 
@@ -119,7 +119,7 @@ $$\text{AIC} = -2\hat\ell + 2k, \qquad \text{AIC}_c = \text{AIC} + \frac{2k(k+1)
 
 where $n$ is the number of observations. Lower is better. AIC$_c$ is AIC
 with a correction for small samples; it matters when $n/k$ is below about
-40, and it turns into AIC as $n$ grows. For a [linear model](../../../glossary.md#linear-regression) with normal
+40, and it turns into AIC as $n$ grows. For a [linear model](../../../docs/terms/linear-regression.md) with normal
 errors the maximised log-likelihood is
 $\hat\ell = -\tfrac{n}{2}\left[\log\!\left(2\pi\,\mathrm{RSS}/n\right) + 1\right]$,
 and $k$ counts the coefficients plus one for the noise variance. AIC aims
@@ -168,7 +168,7 @@ cross_validated_error <- function(X, y, n_folds) {
 
 `sample(seq_along(y))` shuffles the sample numbers and `split` deals them
 into 10 folds. `X[-held_out, ]` drops the held-out rows, and `qr.solve`
-solves [least squares](../../../glossary.md#least-squares) directly. Now every score for every degree:
+solves [least squares](../../../docs/terms/least-squares.md) directly. Now every score for every degree:
 
 ```{r fig_aic_bic}
 selection <- do.call(rbind, lapply(degrees, function(d) {
@@ -231,10 +231,10 @@ essentially no support ($e^{-10/2} \approx 0.007$ relative to the best).
 | Which small model is the true one (if one is)? | BIC |
 | How well does the chosen model do on new data? | Cross-validation or a held-out set (Module 31), never the same data used to choose |
 
-Two warnings. A [p-value](../../../glossary.md#p-value) from a model chosen by AIC or by stepwise
+Two warnings. A [p-value](../../../docs/terms/p-value.md) from a model chosen by AIC or by stepwise
 selection is too small, because the same data chose the model and then
 tested it (selective inference, Topic 8). And the AIC formula assumes the
-model was fitted by [maximum likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to the same observations: you
+model was fitted by [maximum likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to the same observations: you
 cannot compare the AIC of a model for $y$ with one for $\log y$.
 
 ## 4. Ordered outcomes: the proportional-odds model
@@ -251,7 +251,7 @@ where $Y$ is the grade, $K$ the number of grades, $\theta_0 < \theta_1 <
 \dots$ the **thresholds** (the cut points of the hidden scale, on the
 log-odds scale) and $\beta$ the effect of $x$. One $\beta$ serves every
 cut point: that is the "proportional odds" assumption. $e^\beta$ is the
-[odds ratio](../../../glossary.md#logistic-regression-and-odds-ratio) of being in a *higher* grade rather than a lower one, for
+[odds ratio](../../../docs/terms/logistic-regression-and-odds-ratio.md) of being in a *higher* grade rather than a lower one, for
 each unit of $x$, whichever cut point you use.
 
 The probability of grade $j$ is the difference of two neighbouring
@@ -401,7 +401,7 @@ $$\log\frac{P(Y > j \mid x)}{P(Y \le j \mid x)} = \alpha_j + x\beta_j, \qquad j 
 where $\alpha_j$ and $\beta_j$ are that cut's own intercept and slope. If
 the slopes $\beta_j$ agree within their uncertainty, one common $\beta$ is
 fine. If they differ a lot, the marker acts differently at different
-grades, and a model with separate slopes (or a [multinomial](../../../glossary.md#multinomial-distribution) model) is
+grades, and a model with separate slopes (or a [multinomial](../../../docs/terms/multinomial-distribution.md) model) is
 needed.
 
 ```{r fig_proportional_odds_check}

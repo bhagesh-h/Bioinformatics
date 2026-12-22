@@ -6,9 +6,9 @@
 
 #' # Applied 23: DNA methylation and epigenomics
 #'
-#' **Curriculum link:** `stats.md` -> Topic 23, equations (23.1)-(23.3b)
-#' ([Topic 23](../../../stats.md#topic-23-dna-methylation-and-epigenomics))
-#' **Core modules used:** 02 (M-values), 11 ([linear models](../../../glossary.md#linear-regression)), 13 ([GLMs](../../../glossary.md#generalised-linear-model)), 32 ([confounder](../../../glossary.md#confounder) or [mediator](../../../glossary.md#mediator)), 33 (beta-binomial)
+#' **Curriculum link:** Topic 23, equations (23.1)-(23.3b)
+#' ([Topic 23](../../../docs/topics/topic-23-dna-methylation-and-epigenomics.md))
+#' **Core modules used:** 02 (M-values), 11 ([linear models](../../../docs/terms/linear-regression.md)), 13 ([GLMs](../../../docs/terms/generalised-linear-model.md)), 32 ([confounder](../../../docs/terms/confounder.md) or [mediator](../../../docs/terms/mediator.md)), 33 (beta-binomial)
 #'
 #' **Reading order:** step 51 of 70, about 45 minutes.
 #' **Next:** [Applied 24 GWAS](24_gwas_association.nb.html).
@@ -23,18 +23,18 @@
 #' | **Here** | Simulated: 60 people, 2,000 CpGs, 2 blood cell types, and a known truth |
 #'
 #' **The three decisions.** Which scale to model on (beta or M), what to do about
-#' cell composition, and whether to test single [CpGs](../../../glossary.md#cpg) or regions.
+#' cell composition, and whether to test single [CpGs](../../../docs/terms/cpg.md) or regions.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [beta and M-values](../../../glossary.md#beta-value-and-m-value), eq. (23.1) | logit base 2 and its inverse |
-#' | probe-wise linear models, with and without adjustment | vectorised [least squares](../../../glossary.md#least-squares) over many CpGs |
-#' | reference-based [deconvolution](../../../glossary.md#deconvolution), eq. (23.3) | constrained least squares |
-#' | [beta-binomial](../../../glossary.md#beta-binomial-distribution) models for bisulfite counts, eq. (23.2) | maximising a [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) with `optim` |
-#' | regions versus positions | running means and label [permutation](../../../glossary.md#permutation-test) |
+#' | [beta and M-values](../../../docs/terms/beta-value-and-m-value.md), eq. (23.1) | logit base 2 and its inverse |
+#' | probe-wise linear models, with and without adjustment | vectorised [least squares](../../../docs/terms/least-squares.md) over many CpGs |
+#' | reference-based [deconvolution](../../../docs/terms/deconvolution.md), eq. (23.3) | constrained least squares |
+#' | [beta-binomial](../../../docs/terms/beta-binomial-distribution.md) models for bisulfite counts, eq. (23.2) | maximising a [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) with `optim` |
+#' | regions versus positions | running means and label [permutation](../../../docs/terms/permutation-test.md) |
 #'
 #' **Where this fits.** Methylation brings bounded proportions (beta values)
 #' and a dominant confounder, cell composition, whose causal role must be
@@ -53,7 +53,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("23_methylation_epigenomics")
@@ -171,7 +171,7 @@ show_plot("deconvolution", function() {
 #' ## 4. Probe-wise tests, with and without the composition
 #'
 #' **What this cell does.** For every CpG fits $M \sim \text{case}$ and
-#' $M \sim \text{case} + \hat w$ by least squares (all CpGs at once), applies [BH](../../../glossary.md#benjamini-hochberg),
+#' $M \sim \text{case} + \hat w$ by least squares (all CpGs at once), applies [BH](../../../docs/terms/benjamini-hochberg.md),
 #' and counts discoveries by CpG class. **Output:** a figure.
 
 #+ probewise
@@ -224,13 +224,13 @@ for (k3 in c(1, 10, 40)) cat(sprintf("k = %d: P(at least one hit) = %.2f\n", k3,
 #' $$y_{ij}\mid\pi_{ij}\sim\mathrm{Bin}(N_{ij},\pi_{ij}),\quad \pi_{ij}\sim\mathrm{Beta}(a_{ij},b_{ij}),\quad \operatorname{logit}\mathbb E[\pi_{ij}] = \mathbf x_j^\top\boldsymbol\beta_i$$
 #'
 #' where $\pi_{ij}$ is the sample's true methylation fraction, varying between
-#' people. Its [variance](../../../glossary.md#variance) $N\pi(1-\pi)[1+(N-1)\rho]$, with $\rho = 1/(a+b+1)$,
-#' exceeds the [binomial](../../../glossary.md#binomial-distribution)'s: a plain binomial model treats a 200x CpG as 100 times
+#' people. Its [variance](../../../docs/terms/variance.md) $N\pi(1-\pi)[1+(N-1)\rho]$, with $\rho = 1/(a+b+1)$,
+#' exceeds the [binomial](../../../docs/terms/binomial-distribution.md)'s: a plain binomial model treats a 200x CpG as 100 times
 #' more certain than a 2x one and ignores biological variability.
 #'
 #' **What this cell does.** 300 CpGs with **no** group difference, 10 vs 10
 #' samples, coverage from 2 to 200 reads, between-person variability
-#' $\rho = 0.05$. Tests each CpG with a [likelihood ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) (Module 13) under
+#' $\rho = 0.05$. Tests each CpG with a [likelihood ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) (Module 13) under
 #' a binomial model (closed form) and a beta-binomial model (maximised
 #' numerically). **Output:** a figure of the false positive rates.
 
@@ -264,7 +264,7 @@ show_plot("betabinomial", function() {
 #' **What you see.** The binomial model calls a large share of null CpGs
 #' significant: it treats reads as the replicates and ignores that people
 #' differ. The beta-binomial holds close to 5%. (DSS, methylKit with
-#' [overdispersion](../../../glossary.md#overdispersion), and edgeR's methylation workflow all build this in.)
+#' [overdispersion](../../../docs/terms/overdispersion.md), and edgeR's methylation workflow all build this in.)
 #'
 
 #' ### Example 3: How much overdispersion?
@@ -285,7 +285,7 @@ for (N2 in c(2, 200)) cat(sprintf("N = %d: variance inflation %.2f\n", N2, 1 + (
 #' ## 6. Regions beat single positions
 #'
 #' Neighbouring CpGs are correlated and often change together. Combining
-#' adjacent statistics gains [power](../../../glossary.md#power), but the [correlation](../../../glossary.md#correlation) makes naive combination
+#' adjacent statistics gains [power](../../../docs/terms/power.md), but the [correlation](../../../docs/terms/correlation.md) makes naive combination
 #' anti-conservative, so significance is assessed by permuting sample labels.
 #'
 #' **What this cell does.** 200 CpGs along a region with correlated noise
@@ -316,7 +316,7 @@ show_plot("regions", function() {
   legend("topleft", "permutation 95% threshold", lty = 2, col = COL["red"], bty = "n", cex = 0.8)
 }, width = 8, height = 5.2)
 
-#' **What you see.** Top: few single CpGs pass a [Bonferroni](../../../glossary.md#bonferroni-correction) line. Bottom: the
+#' **What you see.** Top: few single CpGs pass a [Bonferroni](../../../docs/terms/bonferroni-correction.md) line. Bottom: the
 #' smoothed statistic rises clearly above the permutation threshold across the
 #' true region. The permutation keeps the neighbour correlation intact, so the
 #' threshold is honest.

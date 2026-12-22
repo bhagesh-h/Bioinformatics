@@ -6,9 +6,9 @@
 
 #' # Applied 30: Networks and multi-omics integration
 #'
-#' **Curriculum link:** `stats.md` -> Topic 30, equations (30.1)-(30.6)
-#' ([Topic 30](../../../stats.md#topic-30-networks-and-multivariate-integration))
-#' **Core modules used:** 10 (partial [correlation](../../../glossary.md#correlation)), 16-17 ([SVD](../../../glossary.md#eigenvalue-and-singular-value), [PCA](../../../glossary.md#principal-component-analysis)), 18 ([clustering](../../../glossary.md#clustering)), 19 (batch)
+#' **Curriculum link:** Topic 30, equations (30.1)-(30.6)
+#' ([Topic 30](../../../docs/topics/topic-30-networks-and-multivariate-integration.md))
+#' **Core modules used:** 10 (partial [correlation](../../../docs/terms/correlation.md)), 16-17 ([SVD](../../../docs/terms/eigenvalue-and-singular-value.md), [PCA](../../../docs/terms/principal-component-analysis.md)), 18 ([clustering](../../../docs/terms/clustering.md)), 19 (batch)
 #'
 #' **Reading order:** step 61 of 70, about 45 minutes.
 #' **Next:** [Applied 41 Trajectories and pseudotime](41_trajectory_and_pseudotime.nb.html).
@@ -32,7 +32,7 @@
 #' |---|---|
 #' | soft-thresholded co-expression and topological overlap, eq. (30.1)-(30.2) | matrix powers and products |
 #' | modules and eigengenes, eq. (30.3) | `hclust`; PC1 |
-#' | marginal versus [partial correlation](../../../glossary.md#precision-matrix-and-partial-correlation), eq. (30.4), (10.6) | inverting a [covariance](../../../glossary.md#covariance) matrix |
+#' | marginal versus [partial correlation](../../../docs/terms/precision-matrix-and-partial-correlation.md), eq. (30.4), (10.6) | inverting a [covariance](../../../docs/terms/covariance.md) matrix |
 #' | multi-block latent factors, eq. (30.6) | SVD of concatenated blocks |
 #' | stability and sample size | Rand index over repeated simulations |
 #'
@@ -52,7 +52,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("30_networks_and_multiomics")
@@ -162,7 +162,7 @@ for (r1 in c(0.9, 0.5)) cat(sprintf("|r| = %.1f: a = %.3f\n", r1, r1^6))
 #' partial correlation removes that: from the precision matrix
 #' $\boldsymbol\Theta = \boldsymbol\Sigma^{-1}$ (eq. (10.6)),
 #' $\rho_{ij\cdot\text{rest}} = -\Theta_{ij}/\sqrt{\Theta_{ii}\Theta_{jj}}$, and
-#' $\Theta_{ij} = 0$ means no direct edge. The graphical [lasso](../../../glossary.md#lasso-and-ridge-regression) (eq. (30.4))
+#' $\Theta_{ij} = 0$ means no direct edge. The graphical [lasso](../../../docs/terms/lasso-and-ridge-regression.md) (eq. (30.4))
 #' estimates a sparse $\boldsymbol\Theta$ when features outnumber samples; here
 #' $n$ is large, so plain inversion suffices.
 #'
@@ -211,7 +211,7 @@ cat(sprintf("partial correlation = %.2f\n", -Th2[1, 2] / sqrt(Th2[1, 1] * Th2[2,
 #' take the SVD (Module 16); the left singular vectors estimate $\mathbf Z$.
 #'
 #' **What this cell does.** Extracts 3 factors, computes how much of each
-#' assay's [variance](../../../glossary.md#variance) each factor explains, and how well each matches a true
+#' assay's [variance](../../../docs/terms/variance.md) each factor explains, and how well each matches a true
 #' factor. **Output:** a heatmap and a table.
 
 #+ factors
@@ -236,7 +236,7 @@ show_table(abs(cor(Zh, Z)))
 #' ### Example 3: Variance explained
 #'
 #' **Goal.** An assay has total sum of squares 200; after regressing on a
-#' factor the [residual](../../../glossary.md#residual) sum of squares is 150. What fraction does the factor
+#' factor the [residual](../../../docs/terms/residual.md) sum of squares is 150. What fraction does the factor
 #' explain?
 
 #+ example_3
@@ -268,7 +268,7 @@ show_plot("stability", function() {
 
 #' **What you see.** With 10-15 samples the modules only partly match the
 #' truth; agreement improves steadily with more samples. Check module stability
-#' ([bootstrap](../../../glossary.md#bootstrap), or preservation in an independent cohort) before naming a module
+#' ([bootstrap](../../../docs/terms/bootstrap.md), or preservation in an independent cohort) before naming a module
 #' a biological programme.
 #'
 

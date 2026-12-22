@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 39: Conformal prediction and distribution-free uncertainty
 #
-# **Curriculum link:** `stats.md` -> Topic 39, equations (39.1)-(39.5a)
-# ([Topic 39](../../../stats.md#topic-39-conformal-prediction-and-distribution-free-uncertainty))
+# **Curriculum link:** Topic 39, equations (39.1)-(39.5a)
+# ([Topic 39](../../../docs/topics/topic-39-conformal-prediction-and-distribution-free-uncertainty.md))
 # **Assumes:** `31`.
 # **Reading order:** step 46 of 70, about 45 minutes.
 #
@@ -27,12 +27,12 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | split [conformal prediction](../../../glossary.md#conformal-prediction) intervals, eq. (39.1)-(39.3) | [residual](../../../glossary.md#residual) scores and an order statistic |
+# | split [conformal prediction](../../../docs/terms/conformal-prediction.md) intervals, eq. (39.1)-(39.3) | [residual](../../../docs/terms/residual.md) scores and an order statistic |
 # | why the $\lceil (n+1)(1-\alpha)\rceil$ correction matters | simulation of coverage |
 # | marginal versus conditional coverage | coverage within bins |
-# | conformalised [quantile](../../../glossary.md#quantile) regression, eq. (39.4) | nearest-neighbour quantiles |
+# | conformalised [quantile](../../../docs/terms/quantile.md) regression, eq. (39.4) | nearest-neighbour quantiles |
 # | prediction sets for classification, eq. (39.5) | class probabilities and sets |
-# | exchangeability, eq. (39.5a), and what breaks it | [covariate](../../../glossary.md#covariate) shift |
+# | exchangeability, eq. (39.5a), and what breaks it | [covariate](../../../docs/terms/covariate.md) shift |
 #
 # The story: any model, even a wrong one, can be wrapped to give prediction
 # intervals with a guaranteed coverage, using only a held-out calibration set.
@@ -53,7 +53,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("39_conformal_prediction")
@@ -259,7 +259,7 @@ show(fig, "cqr")
 # labels; a very unusual cell can get none.
 #
 # **What this cell does.** Three overlapping cell types in a 2-D marker space;
-# a simple [Gaussian](../../../glossary.md#normal-distribution) classifier (class means from training data, SD 0.8);
+# a simple [Gaussian](../../../docs/terms/normal-distribution.md) classifier (class means from training data, SD 0.8);
 # calibrates at 90% and summarises set sizes on 1,000 test cells. **Output:** a
 # two-panel figure.
 

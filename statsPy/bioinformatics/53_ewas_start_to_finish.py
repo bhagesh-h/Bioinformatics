@@ -15,10 +15,10 @@
 # %% [markdown]
 # # Module 53: An epigenome-wide association study, start to finish
 #
-# **Curriculum link:** `stats.md` -> Topic 53, equations (53.1)-(53.5)
-# ([Topic 53](../../../stats.md#topic-53-an-epigenome-wide-association-study-start-to-finish))
+# **Curriculum link:** Topic 53, equations (53.1)-(53.10)
+# ([Topic 53](../../../docs/topics/topic-53-an-epigenome-wide-association-study-start-to-finish.md))
 # **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
-# **Reading order:** step 53 of 70, about 60 minutes.
+# **Reading order:** step 53 of 70, about 105 minutes.
 #
 # **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.ipynb).
 
@@ -26,11 +26,11 @@
 # ## Where we are
 #
 # Module 23 covered the units of methylation data (beta and M values) and
-# cell-type adjustment. Module 24 covered genomic inflation in [GWAS](../../../glossary.md#gwas), Module 38
-# [meta-analysis](../../../glossary.md#meta-analysis), and Module 47 the [sign test](../../../glossary.md#sign-test). Papers on clonal
+# cell-type adjustment. Module 24 covered genomic inflation in [GWAS](../../../docs/terms/gwas.md), Module 38
+# [meta-analysis](../../../docs/terms/meta-analysis.md), and Module 47 the [sign test](../../../docs/terms/sign-test.md). Papers on clonal
 # haematopoiesis (CHIP) and methylation chain all of these together: one
-# regression per [CpG](../../../glossary.md#cpg), a check of inflation, replication in a second cohort,
-# a meta-analysis, and an [enrichment](../../../glossary.md#gene-set-and-enrichment) test. This module runs that chain once,
+# regression per [CpG](../../../docs/terms/cpg.md), a check of inflation, replication in a second cohort,
+# a meta-analysis, and an [enrichment](../../../docs/terms/gene-set-and-enrichment.md) test. This module runs that chain once,
 # on simulated data where we know the truth, and stops at the two places
 # where it most often goes wrong: correcting inflation that is real signal,
 # and testing enrichment against the wrong background.
@@ -40,11 +40,14 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | one [linear model](../../../glossary.md#linear-regression) per CpG, all at once with matrices, eq. (53.1) | `np.linalg.lstsq` on a whole matrix |
-# | genomic inflation $\lambda$, and why it overcorrects in an [EWAS](../../../glossary.md#ewas), eq. (53.2) | |
+# | one [linear model](../../../docs/terms/linear-regression.md) per CpG, all at once with matrices, eq. (53.1) | `np.linalg.lstsq` on a whole matrix |
+# | genomic inflation $\lambda$, and why it overcorrects in an [EWAS](../../../docs/terms/ewas.md), eq. (53.2) | |
 # | an empirical null from the centre of the z-values, eq. (53.3) | |
-# | replication by [FDR](../../../glossary.md#false-discovery-rate) and direction; inverse-variance meta-analysis, eq. (53.4) | |
-# | enrichment against a matched background, eq. (53.5) | [permutation](../../../glossary.md#permutation-test) within bins |
+# | replication by [FDR](../../../docs/terms/false-discovery-rate.md) and direction; inverse-variance meta-analysis, eq. (53.4) | |
+# | enrichment against a matched background, eq. (53.5) | [permutation](../../../docs/terms/permutation-test.md) within bins |
+# | detecting a clone from reads, and [misclassified](../../../docs/terms/misclassification.md) carriers, eqs. (53.6)-(53.7) | `stats.binom.sf` |
+# | genomic control per cohort; cohorts that share people, eqs. (53.8)-(53.9) | |
+# | comparing two EWAS; [eQTM](../../../docs/terms/eqtm-and-mqtl.md) on [residuals](../../../docs/terms/residual.md), eq. (53.10) | a projection matrix with `np.linalg.pinv` |
 
 # %% [markdown]
 # ## 0. Setup
@@ -54,7 +57,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -73,9 +76,9 @@ rng = np.random.default_rng(53)
 #
 # Each person has an age, a sex, a processing batch, a neutrophil fraction
 # (blood cell mix), and CHIP status (about 15% carry it, more often when
-# older). Methylation, on the [M-value](../../../glossary.md#beta-value-and-m-value) scale, depends on age at many CpGs, on
+# older). Methylation, on the [M-value](../../../docs/terms/beta-value-and-m-value.md) scale, depends on age at many CpGs, on
 # neutrophil fraction at many CpGs, and on CHIP at 150 CpGs (5%). CHIP also
-# raises the neutrophil fraction, so cell mix is a [confounder](../../../glossary.md#confounder) (Topic 23).
+# raises the neutrophil fraction, so cell mix is a [confounder](../../../docs/terms/confounder.md) (Topic 23).
 # Real CpGs also differ in their mean level; at intermediate levels (near
 # 50% methylated) a CpG has more room to move, and we let effects be larger
 # there.
@@ -119,8 +122,8 @@ print(f"discovery: {len(discovery)} people, {discovery.chip.mean():.0%} with CHI
 # $$M_{ij} = \beta_{0j} + \beta_{1j}\,\text{CHIP}_i + \boldsymbol\gamma_j^\top \mathbf c_i + \varepsilon_{ij}$$
 #
 # where $M_{ij}$ is the M-value of CpG $j$ in person $i$, $\beta_{1j}$ the
-# CHIP effect we test, and $\mathbf c_i$ the [covariates](../../../glossary.md#covariate) (age, age$^2$, sex,
-# batch, neutrophils). The [design matrix](../../../glossary.md#design-matrix) is the same for every CpG, so all
+# CHIP effect we test, and $\mathbf c_i$ the [covariates](../../../docs/terms/covariate.md) (age, age$^2$, sex,
+# batch, neutrophils). The [design matrix](../../../docs/terms/design-matrix.md) is the same for every CpG, so all
 # 3,000 fits are one matrix calculation: $\hat{\mathbf B} =
 # (\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top\mathbf M^\top$. We fit it twice,
 # with and without the neutrophil fraction.
@@ -159,7 +162,7 @@ for label, result in [("without cell adjustment", unadjusted), ("with cell adjus
     print(f"{label:>24}: {hits.sum()} CpGs at FDR 5%, of which {np.sum(hits & ~is_target)} are not CHIP targets")
 
 # %% [markdown]
-# `np.linalg.lstsq(X, Y.T)` solves all 3,000 [least-squares](../../../glossary.md#least-squares) problems at once,
+# `np.linalg.lstsq(X, Y.T)` solves all 3,000 [least-squares](../../../docs/terms/least-squares.md) problems at once,
 # one column of `Y.T` per CpG. **What you see.** Without the neutrophil
 # fraction, many CpGs that respond only to cell mix look like CHIP hits,
 # because CHIP carriers have more neutrophils. With it, the false hits
@@ -173,8 +176,8 @@ for label, result in [("without cell adjustment", unadjusted), ("with cell adjus
 # $$\lambda = \frac{\operatorname{median}(z_j^2)}{0.455}$$
 #
 # where $z_j$ is the z-value of CpG $j$ (here the t-value) and 0.455 the
-# median of a $\chi^2_1$ variable. In a GWAS most [SNPs](../../../glossary.md#snp) have no effect, so
-# $\lambda > 1$ signals [bias](../../../glossary.md#bias). In an EWAS of age, smoking or CHIP, *many* CpGs
+# median of a $\chi^2_1$ variable. In a GWAS most [SNPs](../../../docs/terms/snp.md) have no effect, so
+# $\lambda > 1$ signals [bias](../../../docs/terms/bias.md). In an EWAS of age, smoking or CHIP, *many* CpGs
 # truly change, which also pushes the median up. Dividing every $z^2$ by
 # $\lambda$ (genomic control) then removes real signal.
 #
@@ -292,7 +295,7 @@ course.show(fig, "replication")
 # %% [markdown]
 # **What you see.** Nearly every discovery hit has the same sign in the
 # replication cohort, and the sign test is overwhelming. Fewer pass FDR in
-# the smaller cohort: replication [power](../../../glossary.md#power) is lower, and the discovery effects
+# the smaller cohort: replication [power](../../../docs/terms/power.md) is lower, and the discovery effects
 # are inflated by selection (the winner's curse of Topic 43). The
 # meta-analysis finds more true targets than either cohort alone, and
 # Cochran's Q flags about the expected 5% of CpGs, as it should when the
@@ -357,6 +360,242 @@ print(f"matched background: {matched_mean:.1f} expected, permutation p = {matche
 # correction for gene sets in Module 23.
 
 # %% [markdown]
+# ## 6. Who counts as a carrier: clone size and misclassification
+#
+# CHIP is called from sequencing reads. A clone that makes up a fraction
+# $f$ of the reads at a site (the **[variant allele fraction](../../../docs/terms/variant-allele-fraction.md)**, VAF) gives a
+# number of mutant reads $A$ out of the $d$ reads covering the site (the
+# **depth**) that follows a [binomial distribution](../../../docs/terms/binomial-distribution.md) (Module 04). A caller that
+# needs at least $a$ mutant reads finds the clone with probability
+# (eq. (53.6)):
+#
+# $$P(\text{called} \mid f, d) = P(A \ge a) = 1 - \sum_{k=0}^{a-1} \binom{d}{k} f^k (1-f)^{d-k}$$
+#
+# where $f$ is the VAF, $d$ the depth and $a$ the smallest number of mutant
+# reads the caller accepts. At the 40x depth of whole-genome sequencing
+# small clones are often missed, so some true carriers are counted as
+# controls. If a share $m$ of the people called controls are in fact
+# carriers, the called controls have mean $(1-m)\mu_0 + m\,\mu_{\text{missed}}$,
+# and the difference we estimate is (eq. (53.7)):
+#
+# $$\hat\Delta = \mu_{\text{called}} - \big[(1-m)\,\mu_0 + m\,\mu_{\text{missed}}\big] = (\mu_{\text{called}} - \mu_0) - m\,(\mu_{\text{missed}} - \mu_0)$$
+#
+# where $\mu_{\text{called}}$, $\mu_{\text{missed}}$ and $\mu_0$ are the mean
+# methylation of called carriers, missed carriers and true non-carriers.
+# The last term is the **misclassification** of carriers as controls, and
+# it always pulls the estimate toward zero. A second force pushes the other
+# way: a mutant clone changes methylation only in its own cells, so the
+# shift in a blood sample grows with the clone's share of the cells, and
+# the carriers we do call are the larger clones. Papers therefore repeat the
+# EWAS with a stricter definition (VAF above 10%) as a sensitivity analysis.
+
+# %%
+# Saved in the course library as biostat/epigenome.py
+def detection_probability(vaf, depth, min_reads=3):
+    """Chance that a clone with variant allele fraction `vaf` is called at
+    sequencing `depth` when the caller needs `min_reads` mutant reads (eq. (53.6))."""
+    return stats.binom.sf(min_reads - 1, depth, vaf)
+
+# %%
+vafs = np.linspace(0.005, 0.3, 200)
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+for depth, colour in [(40, "red"), (150, "blue"), (500, "green")]:
+    axes[0].plot(vafs, detection_probability(vafs, depth), color=plots.PALETTE[colour], label=f"depth {depth}x")
+axes[0].axvline(0.02, color="black", linestyle=":", linewidth=0.8)
+axes[0].axvline(0.10, color="black", linestyle="--", linewidth=0.8)
+axes[0].set_xlabel("variant allele fraction (VAF)")
+axes[0].set_ylabel("chance the clone is called")
+axes[0].set_title("Small clones are missed at low depth")
+axes[0].legend(fontsize=8)
+for f in (0.02, 0.05, 0.10):
+    print(f"VAF {f:.0%}: called with probability {detection_probability(f, 40):.2f} at 40x, "
+          f"{detection_probability(f, 150):.2f} at 150x")
+
+# One CpG in 20,000 people. 15% carry a clone; its VAF is skewed toward small
+# values. Methylation shifts in proportion to the share of mutant cells
+# (2 x VAF for a heterozygous mutation), by 1.5 M-value units for a full clone.
+n_people = 20000
+carrier = rng.random(n_people) < 0.15
+vaf = np.where(carrier, np.clip(rng.lognormal(np.log(0.06), 0.8, n_people), 0.005, 0.45), 0.0)
+methylation = 1.5 * 2 * vaf + rng.normal(0, 0.5, n_people)
+called = carrier & (stats.binom.rvs(40, np.maximum(vaf, 1e-9), random_state=rng) >= 3) & (vaf > 0.02)
+large = called & (vaf > 0.10)
+rows = []
+for label, case, control in [("true carriers vs true non-carriers", carrier, ~carrier),
+                             ("called carriers (VAF > 2%, 40x) vs called controls", called, ~called),
+                             ("large clones (VAF > 10%) vs called controls", large, ~called)]:
+    rows.append({"comparison": label, "cases": case.sum(),
+                 "difference": methylation[case].mean() - methylation[control].mean()})
+course.show_table(pd.DataFrame(rows), digits=3)
+m = np.mean(carrier[~called])
+mu_called, mu_missed = methylation[called].mean(), methylation[carrier & ~called].mean()
+mu_0 = methylation[~carrier].mean()
+print(f"means: called carriers {mu_called:.3f}, missed carriers {mu_missed:.3f}, non-carriers {mu_0:.3f};  m = {m:.3f}")
+print(f"eq. (53.7): {(mu_called - mu_0) - m * (mu_missed - mu_0):.3f}  (the difference in the table: "
+      f"{methylation[called].mean() - methylation[~called].mean():.3f})")
+
+axes[1].hist(vaf[carrier], bins=60, color=plots.PALETTE["light"], label="all carriers")
+axes[1].hist(vaf[called], bins=60, color=plots.PALETTE["blue"], label="called at 40x")
+axes[1].set_xlabel("variant allele fraction")
+axes[1].set_ylabel("people")
+axes[1].set_title("Called carriers are the larger clones")
+axes[1].legend(fontsize=8)
+course.show(fig, "clone_detection")
+
+# %% [markdown]
+# `stats.binom.sf(a - 1, d, f)` is $P(A \ge a)$. **What you see.** At 40x a
+# clone with VAF 2% is called about 5% of the time and one with VAF 10%
+# about 80% of the time; at 150x even 5% clones are found almost always.
+# In the simulated cohort fewer than half of the carriers are called, and
+# the missed ones sit among the controls (about 8% of the called controls).
+# Eq. (53.7) reproduces the estimated difference exactly: the missed
+# carriers subtract $m(\mu_{\text{missed}} - \mu_0)$, a small amount
+# because their clones are small. The estimate is still larger than the
+# difference between all true carriers and non-carriers, because calling
+# keeps the large clones, and the stricter VAF > 10% comparison is larger
+# again. A stronger effect under the stricter definition is what this model
+# predicts, so it supports, rather than contradicts, the main analysis; the
+# estimate always describes the carriers that sequencing can see.
+
+# %% [markdown]
+# ## 7. Pooling cohorts: genomic control and shared participants
+#
+# Two checks come before a meta-analysis. First, a cohort whose
+# z-values are inflated by [bias](../../../docs/terms/bias.md) would get too much weight. Some papers
+# correct such a cohort with its own $\lambda$ before pooling (eq. (53.8)):
+#
+# $$z_{\text{GC}} = \frac{z}{\sqrt{\lambda}}, \qquad \text{SE}_{\text{GC}} = \text{SE}\,\sqrt{\lambda}$$
+#
+# which divides each $z^2$ by $\lambda$ and lowers that cohort's weight
+# $w = 1/\text{SE}^2$ by the factor $\lambda$. Section 3 showed the cost:
+# if the inflation is real signal, the correction removes signal too, which
+# is why papers apply it only above a high value such as $\lambda > 1.5$.
+#
+# Second, the meta-analysis formula (eq. (53.4)) assumes the cohorts are
+# **independent**. Cohorts sometimes share participants (one paper notes
+# people enrolled in two of its cohorts). Then the two estimates are
+# correlated, with correlation close to $\rho = n_s / \sqrt{n_1 n_2}$ under the
+# null, where $n_s$ is the number of [shared people](../../../docs/terms/sample-overlap.md) and $n_1, n_2$ the cohort
+# sizes. The [variance](../../../docs/terms/variance.md) of the pooled estimate is then (eq. (53.9)):
+#
+# $$\operatorname{Var}(\hat\beta_{\text{meta}}) = \frac{w_1^2 v_1 + w_2^2 v_2 + 2\,w_1 w_2\,\rho\,\sqrt{v_1 v_2}}{(w_1 + w_2)^2}$$
+#
+# where $v_k = \text{SE}_k^2$ and $w_k = 1/v_k$. The usual formula drops the
+# last term, so with shared people it reports a [standard error](../../../docs/terms/standard-error.md) that is too
+# small and too many hits. $\rho$ can also be estimated from the data, as the
+# correlation of the two cohorts' z-values over CpGs with no effect.
+
+# %%
+# Saved in the course library as biostat/epigenome.py
+def overlap_meta(estimates, ses, rho):
+    """Fixed-effect meta-analysis of two correlated estimates (eq. (53.9)).
+    Returns the pooled estimate and its standard error."""
+    e1, e2 = estimates
+    v1, v2 = np.asarray(ses[0]) ** 2, np.asarray(ses[1]) ** 2
+    w1, w2 = 1 / v1, 1 / v2
+    estimate = (w1 * e1 + w2 * e2) / (w1 + w2)
+    variance = (w1 ** 2 * v1 + w2 ** 2 * v2 + 2 * w1 * w2 * rho * np.sqrt(v1 * v2)) / (w1 + w2) ** 2
+    return estimate, np.sqrt(variance)
+
+# %%
+# 2,000 null CpGs measured in 1,600 people. Cohort A is people 0-999, cohort B
+# people 600-1,599, so 400 people are in both.
+n_null, pool = 2000, 1600
+exposure = (rng.random(pool) < 0.3).astype(float)
+M_null = rng.normal(0, 1, (n_null, pool))
+in_a, in_b = np.arange(pool) < 1000, np.arange(pool) >= 600
+design_a = np.column_stack([np.ones(in_a.sum()), exposure[in_a]])
+design_b = np.column_stack([np.ones(in_b.sum()), exposure[in_b]])
+fit_a = per_feature_regression(design_a, M_null[:, in_a])
+fit_b = per_feature_regression(design_b, M_null[:, in_b])
+rho_formula = 400 / np.sqrt(1000 * 1000)
+rho_data = np.corrcoef(fit_a.t, fit_b.t)[0, 1]
+rows = []
+for label, rho in [("ignore the overlap (rho = 0)", 0.0), ("rho from n_s / sqrt(n1 n2)", rho_formula),
+                   ("rho from the null z-values", rho_data)]:
+    estimate, se = overlap_meta((fit_a.estimate.values, fit_b.estimate.values),
+                                (fit_a.se.values, fit_b.se.values), rho)
+    p = 2 * stats.norm.sf(np.abs(estimate / se))
+    rows.append({"analysis": label, "rho": rho, "share of null CpGs with p < 0.05": np.mean(p < 0.05)})
+course.show_table(pd.DataFrame(rows), digits=3)
+
+# %% [markdown]
+# **What you see.** Every CpG here is null, so 5% of them should reach
+# $p < 0.05$. Ignoring the 400 shared people gives too many, because the
+# pooled standard error is too small. Using $\rho$ in eq. (53.9), from the
+# formula or from the correlation of the null z-values (both about 0.4),
+# brings the rate back to about 5%. When cohorts may overlap, find out how
+# many people they share, or estimate $\rho$ from the null CpGs.
+
+# %% [markdown]
+# ## 8. Comparing two EWAS, and linking CpGs to expression
+#
+# **Do two exposures change the same CpGs?** One paper compared its CHIP
+# EWAS with an EWAS of age by the [correlation](../../../docs/terms/correlation.md) of the two sets of z-values
+# across all CpGs. A z-value is the effect divided by its standard error,
+# and the standard error depends on the sample size, so the correlation of z
+# measures how similar the two patterns of effects are, but only if nothing
+# links the two analyses. Two things can create a correlation on their own:
+# shared people (section 7) and a shared [confounder](../../../docs/terms/confounder.md). CHIP becomes more common
+# with age, so a CHIP model without age picks up the age pattern.
+#
+# **From a CpG to a gene.** An expression quantitative trait methylation
+# (**eQTM**) analysis regresses the expression of a nearby gene on the
+# CpG's methylation, adjusting for covariates. One paper first removed the
+# covariates from both and then regressed residual on residual. The
+# [Frisch-Waugh-Lovell theorem](../../../docs/terms/frisch-waugh-lovell-theorem.md) says this gives exactly the same slope as the
+# full model (eq. (53.10)):
+#
+# $$\hat b = \frac{\tilde{\mathbf m}^\top \tilde{\mathbf e}}{\tilde{\mathbf m}^\top \tilde{\mathbf m}}, \qquad \tilde{\mathbf m} = (\mathbf I - \mathbf H_C)\,\mathbf m, \quad \tilde{\mathbf e} = (\mathbf I - \mathbf H_C)\,\mathbf e$$
+#
+# where $\mathbf m$ is the methylation of one CpG across people, $\mathbf e$
+# the gene's expression, $\mathbf C$ the covariate matrix and
+# $\mathbf H_C = \mathbf C(\mathbf C^\top\mathbf C)^{-1}\mathbf C^\top$ the
+# matrix that fits the covariates (Module 16). The slope is the same; the
+# standard error from the residual regression uses $n - 2$ degrees of
+# freedom instead of $n - p - 1$ (with $p$ the number of covariates), so it
+# is slightly too small unless corrected.
+
+# %%
+age_fit = per_feature_regression(ewas_design(discovery)[:, [0, 2, 1, 3, 4, 5, 6, 7]], M_discovery)   # age is now column 1
+chip_no_age = per_feature_regression(np.delete(ewas_design(discovery), [2, 3], axis=1), M_discovery)
+print(f"correlation of z-values, CHIP EWAS vs age EWAS: CHIP model with age {np.corrcoef(adjusted.t, age_fit.t)[0, 1]:.2f}, "
+      f"CHIP model without age {np.corrcoef(chip_no_age.t, age_fit.t)[0, 1]:.2f}")
+
+cpg = chip_targets[0]
+covariate_matrix = np.delete(ewas_design(discovery), 1, axis=1)          # intercept, age, age^2, sex, batch, neutrophils
+expression = 2.0 - 0.8 * M_discovery[cpg] + 1.5 * discovery.neutrophils + 0.01 * discovery.age + rng.normal(0, 0.5, len(discovery))
+full = np.linalg.lstsq(np.column_stack([covariate_matrix, M_discovery[cpg]]), expression, rcond=None)[0][-1]
+fit_covariates = covariate_matrix @ np.linalg.pinv(covariate_matrix)
+m_resid = M_discovery[cpg] - fit_covariates @ M_discovery[cpg]
+e_resid = expression - fit_covariates @ expression
+print(f"eQTM slope: full model {full:.4f};  residual on residual {m_resid @ e_resid / (m_resid @ m_resid):.4f}  (truth -0.8)")
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+axes[0].scatter(age_fit.t, chip_no_age.t, s=4, color=plots.PALETTE["red"], label="CHIP model without age")
+axes[0].scatter(age_fit.t, adjusted.t, s=4, color=plots.PALETTE["blue"], label="CHIP model with age")
+axes[0].set_xlabel("z-value, age EWAS")
+axes[0].set_ylabel("z-value, CHIP EWAS")
+axes[0].set_title("A shared confounder makes signatures look alike")
+axes[0].legend(fontsize=8)
+axes[1].scatter(m_resid, e_resid, s=8, color=plots.PALETTE["blue"])
+axes[1].set_xlabel("methylation, covariates removed")
+axes[1].set_ylabel("expression, covariates removed")
+axes[1].set_title("eQTM on residuals: same slope as the full model")
+course.show(fig, "signatures_and_eqtm")
+
+# %% [markdown]
+# `np.linalg.pinv(C)` gives $(\mathbf C^\top\mathbf C)^{-1}\mathbf C^\top$,
+# so `C @ pinv(C)` is the matrix $\mathbf H_C$ that fits the covariates.
+# **What you see.** In this simulation the CHIP and age effects were drawn
+# independently, so the honest correlation of the two signatures is near
+# zero, and that is what the CHIP model with age gives. Drop age from the
+# CHIP model and the two signatures appear related, only because carriers
+# are older. On the right, the residual-on-residual slope equals the
+# full-model slope to every printed digit (eq. (53.10)), and both are close
+# to the true $-0.8$.
+
+# %% [markdown]
 # ## What to take away
 #
 # 1. An EWAS is one linear model per CpG with the same design; adjust for
@@ -367,5 +606,12 @@ print(f"matched background: {matched_mean:.1f} expected, permutation p = {matche
 #    inverse-variance weights and check heterogeneity with Q.
 # 4. Test enrichment against a background matched on whatever makes a CpG
 #    detectable (methylation level, probe density, CpG content).
+# 5. Small clones are missed at low sequencing depth; missed carriers sit
+#    among the controls and pull the effect toward zero (eq. (53.7)). The
+#    estimate describes the clones sequencing can see, which are the large ones.
+# 6. Before pooling cohorts, check for inflation and for shared people;
+#    shared people need the correlation term of eq. (53.9).
+# 7. A correlation between two EWAS signatures can come from a shared
+#    confounder; residual-on-residual regression gives the full-model slope.
 #
 # **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.ipynb).

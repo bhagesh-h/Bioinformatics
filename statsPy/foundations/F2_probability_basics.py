@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Foundations 2: Probability, independence, and conditional probability
 #
-# **Curriculum link:** `stats.md` -> Part 0, §0.4, equations (0.5)-(0.16)
-# ([0.4 Probability from scratch](../../../stats.md#04-probability-from-scratch))
+# **Curriculum link:** Part 0, §0.4, equations (0.5)-(0.16)
+# ([0.4 Probability from scratch](../../../docs/topics/basics-04-probability-from-scratch.md))
 # **Assumes:** `F1`.
 # **Reading order:** step 2 of 70, about 135 minutes.
 #
@@ -24,12 +24,12 @@
 # %% [markdown]
 # ## Where we are
 #
-# F1 ended with two loose ends. The first was about the data: every [sample](../../../glossary.md#sample)
-# gave a different [mean](../../../glossary.md#mean), so any answer we compute "could have come out
+# F1 ended with two loose ends. The first was about the data: every [sample](../../../docs/terms/sample.md)
+# gave a different [mean](../../../docs/terms/mean.md), so any answer we compute "could have come out
 # otherwise". The mathematics of "could have come out otherwise" is
-# **[probability](../../../glossary.md#probability)**, and it sits underneath
-# every [p-value](../../../glossary.md#p-value),
-# [confidence interval](../../../glossary.md#confidence-interval) and error
+# **[probability](../../../docs/terms/probability.md)**, and it sits underneath
+# every [p-value](../../../docs/terms/p-value.md),
+# [confidence interval](../../../docs/terms/confidence-interval.md) and error
 # rate in this course.
 #
 # The second loose end was about code: we typed the same few lines again and
@@ -43,9 +43,9 @@
 # |---|---|
 # | probability as a long-run frequency | writing a function: `def`, arguments, `return` |
 # | the "or" and "and" rules, and the assumption the "and" rule needs | comparisons that give True/False; `&` and `\|` |
-# | [independence](../../../glossary.md#independent-events), the assumption biology breaks most often | a function that calls another function |
-# | [conditional probability](../../../glossary.md#conditional-probability) and [Bayes' theorem](../../../glossary.md#bayes-theorem) | default values, and returning a table |
-# | [expected value](../../../glossary.md#expected-value), [variance](../../../glossary.md#variance), and why averaging works | a function that draws a figure; the course library |
+# | [independence](../../../docs/terms/independent-events.md), the assumption biology breaks most often | a function that calls another function |
+# | [conditional probability](../../../docs/terms/conditional-probability.md) and [Bayes' theorem](../../../docs/terms/bayes-theorem.md) | default values, and returning a table |
+# | [expected value](../../../docs/terms/expected-value.md), [variance](../../../docs/terms/variance.md), and why averaging works | a function that draws a figure; the course library |
 
 # %% [markdown]
 # ## 0. Setup
@@ -58,7 +58,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -88,7 +88,7 @@ rng = np.random.default_rng(1)
 #
 # - `def` starts the definition; the name follows.
 # - The names in brackets are the **arguments**: the inputs. Inside the
-#   function they act like ordinary [variables](../../../glossary.md#variable).
+#   function they act like ordinary [variables](../../../docs/terms/variable.md).
 # - The text in triple quotes is the **docstring**. It says what the function
 #   does, what goes in and what comes out. `help(name_of_function)` prints it.
 # - `return` hands the answer back to whoever called the function.
@@ -129,7 +129,7 @@ def sampling_distribution(values, n, rng, n_repeats=1000):
 
 # %% [markdown]
 # Defining a function prints nothing; it only stores the recipe. Now we
-# **call** it. We remake F1's [population](../../../glossary.md#population) of 100,000 mouse weights and rebuild
+# **call** it. We remake F1's [population](../../../docs/terms/population.md) of 100,000 mouse weights and rebuild
 # F1's sampling-distribution table. In F1 that took a loop inside a loop; now
 # each row is one function call.
 #
@@ -159,7 +159,7 @@ course.show_table(pd.DataFrame(rows))
 # %% [markdown]
 # ## 2. A function that draws a figure
 #
-# F1 also drew many [histograms](../../../glossary.md#histogram), each followed by a vertical line for the true
+# F1 also drew many [histograms](../../../docs/terms/histogram.md), each followed by a vertical line for the true
 # mean and a legend. That is another repeated block, so it becomes another
 # function.
 #
@@ -209,7 +209,7 @@ def hist_with_lines(ax, values, lines=None, bins=40, color="#2166ac",
 # `i % len(LINE_COLOURS)` is the remainder after division, so the colours
 # start again from the first if there are more lines than colours.
 #
-# Here it is in use: the [sampling distribution](../../../glossary.md#sampling-distribution) for $n = 10$, now in four lines.
+# Here it is in use: the [sampling distribution](../../../docs/terms/sampling-distribution.md) for $n = 10$, now in four lines.
 
 # %%
 means_10 = sampling_distribution(population, 10, rng)
@@ -232,7 +232,7 @@ course.show(fig, "sampling_distribution_n10")
 #
 # "The probability of heads is 0.5" is a claim about what happens if you keep
 # flipping, not about the next flip. If you repeat a process $n$ times and the
-# [outcome](../../../glossary.md#outcome) $A$ happens $n_A$ times, then
+# [outcome](../../../docs/terms/outcome.md) $A$ happens $n_A$ times, then
 #
 # $$P(A) \approx \frac{n_A}{n} \quad\text{for large } n, \qquad \sum_{\text{all outcomes } o} P(o) = 1$$
 #
@@ -242,7 +242,7 @@ course.show(fig, "sampling_distribution_n10")
 #
 # To watch this happen we need two small functions. `simulate_events` makes
 # $n$ yes/no outcomes, each "yes" with a given probability. It works by
-# drawing [uniform](../../../glossary.md#uniform-distribution) random numbers between 0 and 1 (`rng.random(n)`): a number
+# drawing [uniform](../../../docs/terms/uniform-distribution.md) random numbers between 0 and 1 (`rng.random(n)`): a number
 # is below 0.3 with probability 0.3, so `rng.random(n) < 0.3` is True about
 # 30% of the time. `running_proportion` gives the proportion of "yes" after
 # each try: `np.cumsum` is the running total (1st, 1st + 2nd, ...), and
@@ -339,7 +339,7 @@ course.show(fig, "die")
 # ## 5. "And" multiplies, but only for independent events
 #
 # The second rule is the one that matters most in biology, because it comes
-# with a condition. Two [events](../../../glossary.md#event) are
+# with a condition. Two [events](../../../docs/terms/event.md) are
 # **independent** when knowing one happened tells you nothing about the other.
 # Then the chance of both is the product (eq. (0.7)):
 #
@@ -386,7 +386,7 @@ course.show(fig, "independence")
 # **What you see.** For separate coins the product (0.25) matches what
 # happened. For welded coins each coin is still fair, yet two heads happen half
 # the time, not a quarter: the rule is wrong by a factor of 2. The rule was
-# never about the single coins; it was about their **[independence](../../../glossary.md#independence-of-observations)**.
+# never about the single coins; it was about their **[independence](../../../docs/terms/independence-of-observations.md)**.
 #
 # `coins.iterrows()` loops over the rows of a table, giving each row's number
 # and its values.
@@ -400,14 +400,14 @@ course.show(fig, "independence")
 #
 # Compare two designs that each produce 120 numbers: **(a)** 120 independent
 # measurements; **(b)** 6 mice x 20 cells, where the cells of one mouse share
-# that mouse's level. For (b), `stats.md` eq. (0.33) gives the variance of the
+# that mouse's level. For (b), eq. (0.33) gives the variance of the
 # mean:
 #
 # $$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n m}\big[1 + (m - 1)\rho\big]$$
 #
 # where $n = 6$ mice, $m = 20$ cells per mouse, $\sigma^2$ the total variance
 # of one measurement, and $\rho$ the
-# [intraclass correlation](../../../glossary.md#intraclass-correlation): the
+# [intraclass correlation](../../../docs/terms/intraclass-correlation.md): the
 # share of the variance that lies between mice. The naive formula
 # $s/\sqrt{nm}$ leaves out the bracket. That is the product rule used where
 # independence fails.
@@ -469,7 +469,7 @@ course.show_table(pd.DataFrame({
 # **What you see.** Both designs have 120 rows, but the mean of (b) varies
 # about 3 times as much, exactly as eq. (0.33) predicts. The naive formula
 # reports the precision of (a) for data from (b). Our histogram function shows
-# the two sampling [distributions](../../../glossary.md#distribution); the arrow is the 95% range the naive formula
+# the two sampling [distributions](../../../docs/terms/distribution.md); the arrow is the 95% range the naive formula
 # claims for (b).
 
 # %%
@@ -490,7 +490,7 @@ course.show(fig, "pseudoreplication")
 # %% [markdown]
 # **What you see.** The blue histogram (independent data) is narrow; the red
 # one (clustered data) is about three times wider. The arrow fits blue, not
-# red. This is [pseudoreplication](../../../glossary.md#pseudoreplication) in
+# red. This is [pseudoreplication](../../../docs/terms/pseudoreplication.md) in
 # numbers. In case study C1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
 
 # %% [markdown]
@@ -537,7 +537,7 @@ def screening_test(n_people, prevalence, sensitivity, specificity, rng):
     return pd.DataFrame({"diseased": diseased, "positive": positive})
 
 def positive_predictive_value(prevalence, sensitivity, specificity):
-    """P(diseased | positive) from Bayes' theorem (stats.md eq. (0.9))."""
+    """P(diseased | positive) from Bayes' theorem (eq. (0.9))."""
     p_positive = sensitivity * prevalence + (1 - specificity) * (1 - prevalence)
     return sensitivity * prevalence / p_positive
 
@@ -605,7 +605,7 @@ course.show(fig, "screening")
 # where $E[\cdot]$ is the expected value (the long-run average), $\mu$ the
 # mean, $\operatorname{Var}(X)$ the variance (the long-run average *squared*
 # distance from $\mu$) and $\sigma$ the
-# [standard deviation](../../../glossary.md#standard-deviation), in the
+# [standard deviation](../../../docs/terms/standard-deviation.md), in the
 # original units.
 #
 # Why square the distances? Try the alternatives on 500,000 values with
@@ -659,7 +659,7 @@ course.show(fig, "sd_bands")
 #
 # We can now explain the $\sigma/\sqrt{n}$ that keeps appearing. It comes from
 # one more rule. The variance of a sum has a
-# [covariance](../../../glossary.md#covariance) term (eq. (0.15)):
+# [covariance](../../../docs/terms/covariance.md) term (eq. (0.15)):
 #
 # $$\operatorname{Var}(X + Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) + 2\operatorname{Cov}(X, Y)$$
 #
@@ -670,7 +670,7 @@ course.show(fig, "sd_bands")
 # $$\operatorname{Var}(\bar Y) = \frac{\sigma^2}{n}, \qquad \mathrm{SE}(\bar Y) = \frac{\sigma}{\sqrt n}$$
 #
 # where $\bar Y$ is the average of $n$ values each with SD $\sigma$, and SE the
-# [standard error](../../../glossary.md#standard-error).
+# [standard error](../../../docs/terms/standard-error.md).
 #
 # First the sum rule, for an independent pair and for a pair where the second
 # is a copy of the first.
@@ -802,10 +802,10 @@ course.show_table(pd.DataFrame(rows))
 # **Why.** With $\rho = 0$ the cells really are independent and the
 # naive formula is right. As $\rho$ grows, the "too small by" column follows
 # $\sqrt{1 + (m - 1)\rho}$, the square root of the
-# [design effect](../../../glossary.md#design-effect) (Topic 1, eq. (1.8)).
+# [design effect](../../../docs/terms/design-effect.md) (Topic 1, eq. (1.8)).
 # Even $\rho = 0.08$ costs a factor of 1.5. The fix is to analyse at the level
-# of the [unit](../../../glossary.md#unit) (F1, Example 3) or to [model](../../../glossary.md#model) the
-# grouping with a [mixed model](../../../glossary.md#mixed-model) (Topic 14).
+# of the [unit](../../../docs/terms/unit.md) (F1, Example 3) or to [model](../../../docs/terms/model.md) the
+# grouping with a [mixed model](../../../docs/terms/mixed-model.md) (Topic 14).
 
 # %% [markdown]
 # ### Example 3: Does the 68-95 rule survive skew?
@@ -825,11 +825,11 @@ hist_with_lines(ax, skewed[skewed < 800], bins=80, color=PALETTE["purple"],
 course.show(fig, "skewed")
 
 # %% [markdown]
-# This is a [log-normal](../../../glossary.md#log-normal-distribution)
+# This is a [log-normal](../../../docs/terms/log-normal-distribution.md)
 # variable, a shape typical of expression data; the mean sits well to the
-# right of the [median](../../../glossary.md#median).
+# right of the [median](../../../docs/terms/median.md).
 #
-# **Goal.** For the [skewed](../../../glossary.md#skewness) variable and
+# **Goal.** For the [skewed](../../../docs/terms/skewness.md) variable and
 # for its logarithm, use `fraction_within` to get the fraction within 1 SD and
 # 2 SD of the mean, and compute the fraction below the mean.
 
@@ -851,7 +851,7 @@ course.show_table(pd.DataFrame(rows))
 # logs turns multiplicative, skewed variation into additive, symmetric
 # variation, and the rule works again. This is why expression and
 # concentrations are analysed on a
-# [log scale](../../../glossary.md#log-transform) (Topic 2).
+# [log scale](../../../docs/terms/log-transform.md) (Topic 2).
 
 # %% [markdown]
 # ## What to take away

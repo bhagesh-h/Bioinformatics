@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 04: Probability models and sampling distributions
 #
-# **Curriculum link:** `stats.md` -> Topic 4, equations (4.1)-(4.12)
-# ([Topic 4](../../../stats.md#topic-4-probability-models-and-sampling-distributions))
+# **Curriculum link:** Topic 4, equations (4.1)-(4.12)
+# ([Topic 4](../../../docs/topics/topic-4-probability-models-and-sampling-distributions.md))
 # **Assumes:** `F2`-`F4`, `03`.
 # **Reading order:** step 12 of 70, about 75 minutes.
 #
@@ -27,7 +27,7 @@
 # Module 03 looked at data and saw patterns that need explaining: two
 # measurements of the same mouse that move together, cells whose spread
 # splits into a donor part and a cell part, counts that vary far more than a
-# [Poisson](../../../glossary.md#poisson-distribution) allows. This module gives the probability rules behind each of
+# [Poisson](../../../docs/terms/poisson-distribution.md) allows. This module gives the probability rules behind each of
 # those, and ends with the idea that turns a probability model into an
 # estimate with a standard error: the **likelihood**. Module 05 builds on it.
 
@@ -36,12 +36,12 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [variance](../../../glossary.md#variance) algebra and why pairing works, eqs. (4.1)-(4.3) | a paired-measurement simulator for the library |
+# | [variance](../../../docs/terms/variance.md) algebra and why pairing works, eqs. (4.1)-(4.3) | a paired-measurement simulator for the library |
 # | the law of total variance, eq. (4.4) | splitting variance into within and between parts |
-# | how fast the [CLT](../../../glossary.md#central-limit-theorem) works, eqs. (4.5)-(4.6) | the largest gap between two CDFs |
-# | [NB](../../../glossary.md#negative-binomial-distribution) as a gamma-Poisson mixture, eqs. (4.7)-(4.9) | reusing the F3 `NegativeBinomial` class |
-# | [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood), score, Fisher information, eqs. (4.10)-(4.11) | maximising a function numerically (`scipy.optimize`) |
-# | the +1 in [permutation](../../../glossary.md#permutation-test) [p-values](../../../glossary.md#p-value), eq. (4.12) | reusing `testing.permutation_test` |
+# | how fast the [CLT](../../../docs/terms/central-limit-theorem.md) works, eqs. (4.5)-(4.6) | the largest gap between two CDFs |
+# | [NB](../../../docs/terms/negative-binomial-distribution.md) as a gamma-Poisson mixture, eqs. (4.7)-(4.9) | reusing the F3 `NegativeBinomial` class |
+# | [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md), score, Fisher information, eqs. (4.10)-(4.11) | maximising a function numerically (`scipy.optimize`) |
+# | the +1 in [permutation](../../../docs/terms/permutation-test.md) [p-values](../../../docs/terms/p-value.md), eq. (4.12) | reusing `testing.permutation_test` |
 
 # %% [markdown]
 # ## 0. Setup
@@ -54,7 +54,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -80,15 +80,15 @@ rng = np.random.default_rng(4)
 #
 # The second formula takes $a = 1$, $b = -1$: each mouse is measured before
 # and after, with SD $\sigma$ each time and
-# [correlation](../../../glossary.md#correlation) $r$ between its two
-# measurements. The [covariance](../../../glossary.md#covariance) term is subtracted, so the more the two
+# [correlation](../../../docs/terms/correlation.md) $r$ between its two
+# measurements. The [covariance](../../../docs/terms/covariance.md) term is subtracted, so the more the two
 # measurements share, the less the difference varies.
 #
 # To simulate measurements with a chosen correlation $r$, give each mouse a
 # stable level with variance $r\sigma^2$ and each measurement its own noise
 # with variance $(1 - r)\sigma^2$. Both measurements then have variance
 # $\sigma^2$, and the share they have in common is $r$. Paired data come back
-# in Topic 7 (the paired [t-test](../../../glossary.md#t-test)), so the simulator goes into the library.
+# in Topic 7 (the paired [t-test](../../../docs/terms/t-test.md)), so the simulator goes into the library.
 
 # %%
 # Saved in the course library as biostat/simulate.py
@@ -166,7 +166,7 @@ print(f"independent groups: SE {se_independent:.2f};  paired: SE {se_paired:.2f}
 # variance inside one group and $\mathbb{E}[Y \mid Z]$ the group mean. In
 # words: total spread = average spread inside the groups + spread of the group
 # means. A small library function computes the two parts from data; mixed
-# models (Topic 14) and [batch effects](../../../glossary.md#batch-effect) (Topic 19) use the same split.
+# models (Topic 14) and [batch effects](../../../docs/terms/batch-effect.md) (Topic 19) use the same split.
 
 # %%
 # Saved in the course library as biostat/describe.py
@@ -205,7 +205,7 @@ course.show(fig, "total_variance")
 # between part close to the true $1.5^2 = 2.25$ (with only 50 donors it is
 # itself an estimate, so it can miss by half a unit or so), and the two parts add up
 # exactly to the total. Every variance component in a
-# [mixed model](../../../glossary.md#mixed-model) (Topic 14), and the NB
+# [mixed model](../../../docs/terms/mixed-model.md) (Topic 14), and the NB
 # variance in Section 4, is this identity.
 
 # %% [markdown]
@@ -217,10 +217,10 @@ course.show(fig, "total_variance")
 # $$\sqrt{n}\,\frac{\bar{Y}_n - \mu}{\sigma} \stackrel{d}{\to} \mathcal{N}(0,1), \qquad \sup_t \Big|\Pr\Big(\tfrac{\sqrt n(\bar Y_n - \mu)}{\sigma} \le t\Big) - \Phi(t)\Big| \le \frac{C\,\mathbb{E}|Y - \mu|^3}{\sigma^3\sqrt{n}}$$
 #
 # where $\Phi$ is the
-# [standard normal](../../../glossary.md#standard-normal-and-z-score) CDF and
+# [standard normal](../../../docs/terms/standard-normal-and-z-score.md) CDF and
 # $C < 0.4748$ (the Berry-Esseen bound). The largest gap between the real CDF
 # of a standardised mean and $\Phi$ shrinks like $1/\sqrt n$, and it is larger
-# for more [skewed](../../../glossary.md#skewness) data ($\mathbb{E}|Y - \mu|^3$ grows with skew).
+# for more [skewed](../../../docs/terms/skewness.md) data ($\mathbb{E}|Y - \mu|^3$ grows with skew).
 #
 # The function below measures that largest gap from simulated averages,
 # using the ECDF from Module 03.
@@ -250,7 +250,7 @@ course.show(fig, "berry_esseen")
 # %% [markdown]
 # **What you see.** Both gaps shrink roughly like $1/\sqrt n$ (a straight line
 # on log-log axes), but the
-# [log-normal](../../../glossary.md#log-normal-distribution) line sits well
+# [log-normal](../../../docs/terms/log-normal-distribution.md) line sits well
 # above: low-count genes and rare taxa need more data before normal
 # approximations hold.
 
@@ -266,7 +266,7 @@ course.show(fig, "berry_esseen")
 #
 # where $\lambda$ is a Poisson rate, $\Lambda$ each sample's own random rate
 # with mean $\mu$ and variance $\phi\mu^2$, and $\phi$ the
-# [dispersion](../../../glossary.md#dispersion). The law of total variance
+# [dispersion](../../../docs/terms/dispersion.md). The law of total variance
 # (Section 2) with "rate" as the grouping gives the result in one line:
 # $\operatorname{Var}(Y) = \mathbb{E}[\operatorname{Var}(Y \mid \Lambda)] + \operatorname{Var}(\mathbb{E}[Y \mid \Lambda]) = \mathbb{E}[\Lambda] + \operatorname{Var}(\Lambda) = \mu + \phi\mu^2$.
 #
@@ -375,14 +375,14 @@ course.show(fig, "likelihood")
 # %% [markdown]
 # **What you see.** The numerical maximum equals $\bar y$, and the SE from
 # the curvature matches both the formula and the spread over repeat
-# experiments. Every [GLM](../../../glossary.md#generalised-linear-model)
-# [standard error](../../../glossary.md#standard-error) in this course comes
+# experiments. Every [GLM](../../../docs/terms/generalised-linear-model.md)
+# [standard error](../../../docs/terms/standard-error.md) in this course comes
 # from this curvature (Topic 13).
 
 # %% [markdown]
 # ### Example 2: Maximum likelihood for a proportion
 #
-# Twelve of 50 patients respond. For a [binomial](../../../glossary.md#binomial-distribution) proportion the MLE is
+# Twelve of 50 patients respond. For a [binomial](../../../docs/terms/binomial-distribution.md) proportion the MLE is
 # $\hat\pi = k/n$ and the Fisher information is $\mathcal I(\pi) = n/[\pi(1-\pi)]$.
 #
 # **Goal.** Write the binomial log-likelihood with
@@ -415,7 +415,7 @@ print(f"MLE {estimate:.3f};  SE from curvature {proportion_fit['se']:.4f};  "
 # $$\hat{p} = \frac{1 + \sum_{b=1}^{B}\mathbb{1}\{T(\pi_b(\mathbf{y})) \ge T_{\text{obs}}\}}{B + 1}$$
 #
 # where $B$ is the number of random permutations $\pi_b$ of the labels, $T$ the
-# [test statistic](../../../glossary.md#test-statistic) and $T_{\text{obs}}$
+# [test statistic](../../../docs/terms/test-statistic.md) and $T_{\text{obs}}$
 # its observed value. The +1 counts the observed arrangement itself as one of
 # the permutations.
 #
@@ -449,7 +449,7 @@ course.show(fig, "plus_one")
 # **What you see.** With the +1 the error rate is about 5% (in theory
 # exactly 5/101 = 0.0495; the simulation adds a little noise); without it,
 # about 6% (6/101). Under the null the observed arrangement is just one of $B + 1$
-# equally likely ones, so its rank among them is [uniform](../../../glossary.md#uniform-distribution): the +1 version
+# equally likely ones, so its rank among them is [uniform](../../../docs/terms/uniform-distribution.md): the +1 version
 # rejects when at most 4 of the 100 shuffles are as extreme (5 of 101
 # arrangements), the naive version also when 5 are (6 of 101). The naive
 # formula is anti-conservative, and it can return $p = 0$, which no finite

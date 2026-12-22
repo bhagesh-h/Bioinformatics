@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 10: Correlation and dependence
 #
-# **Curriculum link:** `stats.md` -> Topic 10, equations (10.1)-(10.12)
-# ([Topic 10](../../../stats.md#topic-10-correlation-and-dependence))
+# **Curriculum link:** Topic 10, equations (10.1)-(10.12)
+# ([Topic 10](../../../docs/topics/topic-10-correlation-and-dependence.md))
 # **Assumes:** `F6`, `05`, `09`.
 # **Reading order:** step 20 of 70, about 120 minutes.
 #
@@ -29,7 +29,7 @@
 # transcription factor's expression rise with its target's? Does a cheap new
 # assay agree with the old one? Which of 30 genes move as a module?
 #
-# F6 met the [correlation](../../../glossary.md#correlation) coefficient as covariance on a
+# F6 met the [correlation](../../../docs/terms/correlation.md) coefficient as covariance on a
 # $-1$ to $1$ scale. This module takes it apart: what it measures and what it
 # misses, how sure we can be of it, how to tell a direct link from one passed
 # through a third variable, why repeated measurements and method comparisons
@@ -43,9 +43,9 @@
 # | Statistics | Python |
 # |---|---|
 # | Pearson's $r$, eqs. (10.1)-(10.2) | $r$ written from its formula, checked against `np.corrcoef` |
-# | [rank correlations](../../../glossary.md#rank-correlation): Spearman and Kendall's $\tau$, eq. (10.4) | `stats.rankdata`; all pairs with `np.triu_indices` |
-# | a [confidence interval](../../../glossary.md#confidence-interval) for $r$, eq. (10.3) | `np.arctanh`, `np.tanh` |
-# | [partial correlation](../../../glossary.md#precision-matrix-and-partial-correlation) and the precision matrix, eqs. (10.5)-(10.6) | `np.linalg.inv` |
+# | [rank correlations](../../../docs/terms/rank-correlation.md): Spearman and Kendall's $\tau$, eq. (10.4) | `stats.rankdata`; all pairs with `np.triu_indices` |
+# | a [confidence interval](../../../docs/terms/confidence-interval.md) for $r$, eq. (10.3) | `np.arctanh`, `np.tanh` |
+# | [partial correlation](../../../docs/terms/precision-matrix-and-partial-correlation.md) and the precision matrix, eqs. (10.5)-(10.6) | `np.linalg.inv` |
 # | repeated measures and Simpson's paradox, eq. (10.7) | `groupby(...).transform("mean")` |
 # | agreement is not correlation: Bland-Altman and Lin's CCC, eqs. (10.8)-(10.9) | a Bland-Altman plot for the library |
 # | many genes at once: a clustered heatmap, shrinkage, eq. (10.10) | `scipy.cluster.hierarchy` |
@@ -58,7 +58,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -79,7 +79,7 @@ rng = np.random.default_rng(10)
 #
 # Forty tissue samples, each with the expression of a transcription factor
 # and of a gene it regulates. When the factor is above its average, is the
-# target above its average too? The [covariance](../../../glossary.md#covariance) (F6) averages the
+# target above its average too? The [covariance](../../../docs/terms/covariance.md) (F6) averages the
 # product of the two distances from the means; dividing by both standard
 # deviations puts it on a $-1$ to $1$ scale (eqs. (10.1)-(10.2)):
 #
@@ -135,7 +135,7 @@ course.show(fig, "factor_and_target")
 # $$\tau = \frac{C - D}{\binom{n}{2}}, \qquad \operatorname{Var}_0(\tau) = \frac{2(2n+5)}{9n(n-1)}$$
 #
 # where $C$ and $D$ count the concordant and discordant pairs among all
-# $\binom{n}{2} = n(n-1)/2$ pairs, and $\operatorname{Var}_0$ is its [variance](../../../glossary.md#variance)
+# $\binom{n}{2} = n(n-1)/2$ pairs, and $\operatorname{Var}_0$ is its [variance](../../../docs/terms/variance.md)
 # when there is no association. Both depend only on the order of the values,
 # so they measure any relationship that keeps going up (or down), straight or
 # not, and one wild value can move them only a little.
@@ -193,7 +193,7 @@ print(f"Spearman:      ours {spearman(u, v):.4f}, scipy {stats.spearmanr(u, v).s
 # ## 3. How sure are we about $r$?
 #
 # With 40 samples $r = 0.8$ looks convincing, but $r$ from small samples
-# swings a lot, and its [sampling distribution](../../../glossary.md#sampling-distribution) is lopsided near $\pm 1$
+# swings a lot, and its [sampling distribution](../../../docs/terms/sampling-distribution.md) is lopsided near $\pm 1$
 # because it cannot pass 1. Fisher's transform straightens it out
 # (eq. (10.3)):
 #
@@ -328,7 +328,7 @@ course.show(fig, "partial_correlation")
 #
 # **Goal.** Using `gene_x`, `gene_y` and `regulator` from section 4,
 # remove the regulator from each gene with a straight-line fit and correlate
-# the [residuals](../../../glossary.md#residual). Compare with `partial_correlation`.
+# the [residuals](../../../docs/terms/residual.md). Compare with `partial_correlation`.
 
 # %%
 left_x = gene_x - np.polyval(np.polyfit(regulator, gene_x, 1), regulator)
@@ -479,7 +479,7 @@ course.show(fig, "agreement")
 # **What you see.** $r$ is about 0.99 while the new assay reads 30% high:
 # Lin's CCC is much lower, and the Bland-Altman plot shows the problem
 # directly. The differences average about 3 units and grow with the level
-# (a proportional [bias](../../../glossary.md#bias)), so the limits of agreement are wide and a single
+# (a proportional [bias](../../../docs/terms/bias.md)), so the limits of agreement are wide and a single
 # bias correction would not fix it.
 
 # %% [markdown]
@@ -505,7 +505,7 @@ print(f"r = {pearson(first, second):.3f}, CCC = {concordance_correlation(first, 
 # ## 7. Many genes at once
 #
 # With 30 genes there are 435 correlations. A heatmap shows them all, and
-# reordering its rows and columns by hierarchical [clustering](../../../glossary.md#clustering) (Topic 18)
+# reordering its rows and columns by hierarchical [clustering](../../../docs/terms/clustering.md) (Topic 18)
 # makes groups of co-expressed genes appear as blocks. The library function
 # below computes the clustering with `scipy.cluster.hierarchy`, draws the
 # tree of merges (a dendrogram) on top, and the reordered heatmap under it,
@@ -576,14 +576,14 @@ course.show(fig, "coexpression_heatmap")
 #
 # **Too few samples for the genes.** When there are more genes than samples
 # the sample correlation matrix is noisy, and it cannot even be inverted
-# (some [eigenvalues](../../../glossary.md#eigenvalue-and-singular-value) are exactly 0), so the partial correlations of section 4
+# (some [eigenvalues](../../../docs/terms/eigenvalue-and-singular-value.md) are exactly 0), so the partial correlations of section 4
 # are out of reach. Shrinking it toward a simple target helps (eq. (10.10)):
 #
 # $$\hat{\boldsymbol\Sigma}_{\text{shrunk}} = (1-\lambda)\mathbf{S} + \lambda \mathbf{T}$$
 #
 # where $\mathbf{S}$ is the sample correlation matrix, $\mathbf{T}$ the
 # target (here the identity: no correlation) and $\lambda$ between 0 and 1
-# the [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) intensity. Every
+# the [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md) intensity. Every
 # correlation is pulled toward 0 by the factor $1 - \lambda$.
 
 # %%
@@ -653,7 +653,7 @@ print(f"women r = 0.45 (n = 150), men r = 0.25 (n = 140): z = {z:.2f}, p = {p:.3
 # %% [markdown]
 # **What you see.** A difference of 0.20 in Spearman's correlation between
 # groups of this size is not clearly beyond chance ($p$ above 0.05). "Stronger
-# in women" needs this test, not two separate [p-values](../../../glossary.md#p-value).
+# in women" needs this test, not two separate [p-values](../../../docs/terms/p-value.md).
 #
 # **A different $r$ is not a different slope.** The correlation depends on
 # how spread out $x$ is (range restriction, Module 54). If men's marker
@@ -673,8 +673,8 @@ for label, x_values, y_values in [("women", women_x, women_y), ("men", men_x, me
 # %% [markdown]
 # **What you see.** Both sexes have a slope near the true 0.5, but the
 # correlation in men is much lower, only because their marker varies less.
-# To ask whether the *effect* differs, compare slopes (an [interaction](../../../glossary.md#interaction) in a
-# [linear model](../../../glossary.md#linear-regression), Module 12), not correlations.
+# To ask whether the *effect* differs, compare slopes (an [interaction](../../../docs/terms/interaction.md) in a
+# [linear model](../../../docs/terms/linear-regression.md), Module 12), not correlations.
 #
 # **A robust correlation.** Pearson's $r$ can be dragged by a single
 # extreme sample. Spearman's correlation uses ranks. The **biweight

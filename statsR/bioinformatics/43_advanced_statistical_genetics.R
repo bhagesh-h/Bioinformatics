@@ -1,14 +1,14 @@
 #' ---
-#' title: "Applied 43 - [Fine-mapping](../../../glossary.md#fine-mapping-and-credible-set), [colocalisation](../../../glossary.md#colocalisation), and [heritability](../../../glossary.md#heritability)"
+#' title: "Applied 43 - [Fine-mapping](../../../docs/terms/fine-mapping-and-credible-set.md), [colocalisation](../../../docs/terms/colocalisation.md), and [heritability](../../../docs/terms/heritability.md)"
 #' output: html_notebook
 #' ---
 #'
 
 #' # Applied 43: Fine-mapping, colocalisation, and heritability
 #'
-#' **Curriculum link:** `stats.md` -> Topic 43, equations (43.1)-(43.8)
-#' ([Topic 43](../../../stats.md#topic-43-fine-mapping-colocalisation-and-heritability))
-#' **Core modules used:** 24 ([GWAS](../../../glossary.md#gwas)), 33 ([Bayes factors](../../../glossary.md#bayes-factor)), 32 (instruments), 08 (selection)
+#' **Curriculum link:** Topic 43, equations (43.1)-(43.8)
+#' ([Topic 43](../../../docs/topics/topic-43-fine-mapping-colocalisation-and-heritability.md))
+#' **Core modules used:** 24 ([GWAS](../../../docs/terms/gwas.md)), 33 ([Bayes factors](../../../docs/terms/bayes-factor.md)), 32 (instruments), 08 (selection)
 #'
 #' **Reading order:** step 65 of 70, about 45 minutes.
 #' **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.nb.html).
@@ -19,7 +19,7 @@
 #' | | |
 #' |---|---|
 #' | **Real analogue** | GWAS summary statistics at a locus, an eQTL study for colocalisation, genome-wide LD scores |
-#' | **Here** | a 60-SNP locus with strong [LD](../../../glossary.md#linkage-disequilibrium) and one causal variant; a polygenic genome of 2,000 [SNPs](../../../glossary.md#snp); 30 MR instruments |
+#' | **Here** | a 60-SNP locus with strong [LD](../../../docs/terms/linkage-disequilibrium.md) and one causal variant; a polygenic genome of 2,000 [SNPs](../../../docs/terms/snp.md); 30 MR instruments |
 #'
 #' **What Applied 24 left unfinished.** A GWAS hit is a region, not a variant;
 #' a shared hit is not a shared cause; and a significant effect estimate is too
@@ -32,13 +32,13 @@
 #' |---|---|
 #' | approximate Bayes factors, PIPs and credible sets, eq. (43.1)-(43.3) | vectorised per-SNP regression |
 #' | colocalisation, eq. (43.4) | combining Bayes factors across traits |
-#' | LD score regression, eq. (43.5)-(43.6) | regressing [chi-square](../../../glossary.md#chi-square-distribution) on LD scores |
+#' | LD score regression, eq. (43.5)-(43.6) | regressing [chi-square](../../../docs/terms/chi-square-distribution.md) on LD scores |
 #' | MR-Egger and weighted median, eq. (43.7) | weighted regression, weighted median |
 #' | the winner's curse, eq. (43.8) | selection on significance |
 #'
 #' **Where this fits.** Applied 24 found associated loci. This module asks
 #' which variant is causal (Bayes factors, Module 33), whether two traits share
-#' it, how heritable a trait is, and why discovery [effect sizes](../../../glossary.md#effect-size) are inflated
+#' it, how heritable a trait is, and why discovery [effect sizes](../../../docs/terms/effect-size.md) are inflated
 #' (Module 08).
 #'
 
@@ -53,7 +53,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("43_advanced_statistical_genetics")
@@ -103,9 +103,9 @@ show_plot("locus", function() {
 #'
 #' $$\text{ABF} = \sqrt{\frac{s^2}{s^2+W}}\exp\!\Big(\frac{W}{s^2+W}\cdot\frac{\hat\beta^2}{2s^2}\Big)$$
 #'
-#' where $\hat\beta$ and $s$ are the SNP's estimate and [standard error](../../../glossary.md#standard-error) and $W$
-#' the prior [variance](../../../glossary.md#variance) of true effects ($0.15^2$ here). Assuming exactly one
-#' causal variant, the [posterior](../../../glossary.md#prior-and-posterior) inclusion probability (eq. (43.2)) is
+#' where $\hat\beta$ and $s$ are the SNP's estimate and [standard error](../../../docs/terms/standard-error.md) and $W$
+#' the prior [variance](../../../docs/terms/variance.md) of true effects ($0.15^2$ here). Assuming exactly one
+#' causal variant, the [posterior](../../../docs/terms/prior-and-posterior.md) inclusion probability (eq. (43.2)) is
 #' $\text{PIP}_j = \text{ABF}_j/\sum_k \text{ABF}_k$, and the 95% credible set
 #' (eq. (43.3)) is the smallest set of SNPs whose PIPs sum to at least 0.95.
 #'
@@ -203,7 +203,7 @@ show_plot("coloc", function() {
 #' $\hat h^2 = \frac{M}{N}\times\text{slope}$, where $\chi^2_j$ is SNP $j$'s
 #' association statistic, $\ell_j = \sum_k r^2_{jk}$ its LD score (how much it
 #' tags), $N$ the sample size, $M$ the number of SNPs, $h^2$ the SNP
-#' heritability and $a$ [confounding](../../../glossary.md#confounder). Polygenic signal raises the slope;
+#' heritability and $a$ [confounding](../../../docs/terms/confounder.md). Polygenic signal raises the slope;
 #' confounding raises the intercept.
 #'
 #' **What this cell does.** Simulates 3,000 people and 2,000 SNPs in 100
@@ -292,7 +292,7 @@ show_plot("mendelian_randomisation", function() {
 #' ## 6. The winner's curse
 #'
 #' An effect estimated in the same data that declared it significant is
-#' [biased](../../../glossary.md#bias) away from 0 (eq. (43.8)):
+#' [biased](../../../docs/terms/bias.md) away from 0 (eq. (43.8)):
 #'
 #' $$\mathbb E[\hat\beta\mid|\hat\beta|>c] \approx \beta + s\frac{\phi(c/s - \beta/s)}{1-\Phi(c/s-\beta/s)}$$
 #'
@@ -331,7 +331,7 @@ show_plot("winners_curse", function() {
 #' 2. Overlapping signals are not shared causes; colocalise.
 #' 3. LDSC separates polygenicity (slope) from confounding (intercept).
 #' 4. With possibly invalid instruments, compare IVW, MR-Egger and median
-#'    [estimators](../../../glossary.md#estimator).
+#'    [estimators](../../../docs/terms/estimator.md).
 #' 5. Discovery effect sizes are inflated; shrink them before planning
 #'    replication.
 #'

@@ -14,9 +14,9 @@
 # %% [markdown]
 # # Applied 24: Genotypes, GWAS, and statistical genetics
 #
-# **Curriculum link:** `stats.md` -> Topic 24, equations (24.1)-(24.9)
-# ([Topic 24](../../../stats.md#topic-24-genotypes-gwas-and-statistical-genetics))
-# **Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../glossary.md#principal-component-analysis)), 31 ([leakage](../../../glossary.md#data-leakage)), 32 (instruments)
+# **Curriculum link:** Topic 24, equations (24.1)-(24.9)
+# ([Topic 24](../../../docs/topics/topic-24-genotypes-gwas-and-statistical-genetics.md))
+# **Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 31 ([leakage](../../../docs/terms/data-leakage.md)), 32 (instruments)
 #
 # **Reading order:** step 52 of 70, about 60 minutes.
 # **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.ipynb).
@@ -27,12 +27,12 @@
 #
 # | | |
 # |---|---|
-# | **Real analogue** | a two-ancestry [GWAS](../../../glossary.md#gwas) of a quantitative trait (1000 Genomes-like LD) |
-# | **Assay** | [SNP](../../../glossary.md#snp) dosages $g \in \{0, 1, 2\}$ |
-# | **Key threats** | [population structure](../../../glossary.md#population-structure), [linkage disequilibrium](../../../glossary.md#linkage-disequilibrium), extreme multiplicity |
+# | **Real analogue** | a two-ancestry [GWAS](../../../docs/terms/gwas.md) of a quantitative trait (1000 Genomes-like LD) |
+# | **Assay** | [SNP](../../../docs/terms/snp.md) dosages $g \in \{0, 1, 2\}$ |
+# | **Key threats** | [population structure](../../../docs/terms/population-structure.md), [linkage disequilibrium](../../../docs/terms/linkage-disequilibrium.md), extreme multiplicity |
 # | **Here** | 2,000 people from 2 populations, 3,000 SNPs in LD blocks, known causal variants |
 #
-# **The central problem.** [Allele](../../../glossary.md#allele) frequencies differ between ancestries, and
+# **The central problem.** [Allele](../../../docs/terms/allele.md) frequencies differ between ancestries, and
 # so, for non-genetic reasons, can the trait. Every SNP whose frequency differs
 # between populations then "associates" with the trait.
 #
@@ -43,16 +43,16 @@
 # | Statistics | Python |
 # |---|---|
 # | the additive model, eq. (24.1) | scanning thousands of SNPs with matrix algebra |
-# | Hardy-Weinberg QC, eq. (24.2) | [chi-square](../../../glossary.md#chi-square-distribution) from [genotype](../../../glossary.md#genotype) counts |
+# | Hardy-Weinberg QC, eq. (24.2) | [chi-square](../../../docs/terms/chi-square-distribution.md) from [genotype](../../../docs/terms/genotype.md) counts |
 # | genomic inflation $\lambda_{GC}$, eq. (24.4); the $5\times10^{-8}$ threshold, eq. (24.5) | Manhattan and Q-Q plots |
-# | ancestry PCs as [covariates](../../../glossary.md#covariate) (and the LMM, eq. (24.3)) | [SVD](../../../glossary.md#eigenvalue-and-singular-value) of the genotype matrix; residualising |
-# | LD and clumping, eq. (24.6) | [correlation](../../../glossary.md#correlation) between SNPs |
-# | [polygenic scores](../../../glossary.md#polygenic-score) and leakage, eq. (24.8); Mendelian [randomisation](../../../glossary.md#randomisation), eq. (24.9) | train/test splits |
+# | ancestry PCs as [covariates](../../../docs/terms/covariate.md) (and the LMM, eq. (24.3)) | [SVD](../../../docs/terms/eigenvalue-and-singular-value.md) of the genotype matrix; residualising |
+# | LD and clumping, eq. (24.6) | [correlation](../../../docs/terms/correlation.md) between SNPs |
+# | [polygenic scores](../../../docs/terms/polygenic-score.md) and leakage, eq. (24.8); Mendelian [randomisation](../../../docs/terms/randomisation.md), eq. (24.9) | train/test splits |
 #
 # **Where this fits.** Genetics tests hundreds of thousands of variants (the
 # multiplicity of Module 08 at its extreme), and population structure
 # confounds everything unless PCA (Module 17) is used to adjust. Applied 43
-# continues with [fine-mapping](../../../glossary.md#fine-mapping-and-credible-set) and [heritability](../../../glossary.md#heritability).
+# continues with [fine-mapping](../../../docs/terms/fine-mapping-and-credible-set.md) and [heritability](../../../docs/terms/heritability.md).
 #
 
 # %% [markdown]
@@ -68,7 +68,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 
 OUT = setup("24_gwas_association")
@@ -80,7 +80,7 @@ rng = np.random.default_rng(24)
 # **What this cell does.** Two populations of 1,000 people. Each SNP has an
 # ancestral allele frequency, shifted a little in each population. SNPs come in
 # 300 blocks of 10; within a block, neighbouring alleles are correlated (LD),
-# made by thresholding a correlated [Gaussian](../../../glossary.md#normal-distribution). Each person gets two haplotypes;
+# made by thresholding a correlated [Gaussian](../../../docs/terms/normal-distribution.md). Each person gets two haplotypes;
 # the genotype is the allele count. Then plots the LD ($r^2$) among the first
 # 30 SNPs. **Output:** a heatmap.
 
@@ -130,7 +130,7 @@ y = Gc @ beta_true + 0.5 * pop + rng.normal(0, 1, n)
 # homozygotes) cause strong deviations.
 #
 # **What this cell does.** Adds a calling error to 15 SNPs (30% of
-# heterozygotes miscalled), then computes the HWE [p-value](../../../glossary.md#p-value) per SNP within
+# heterozygotes miscalled), then computes the HWE [p-value](../../../docs/terms/p-value.md) per SNP within
 # population 0 and in the pooled sample, and draws Q-Q plots. **Output:** a
 # two-panel figure.
 
@@ -171,7 +171,7 @@ print(f"SNPs removed by QC: {(~keep).sum()} (of which bad calls: {np.isin(np.fla
 # $\mathbb E[y_i\mid g_i] = \beta_0 + \beta_g g_i + \mathbf z_i^\top\boldsymbol\gamma$,
 # where $g_i$ is person $i$'s allele count, $\beta_g$ the per-allele effect and
 # $\mathbf z_i$ covariates (none yet). The genomic inflation factor (eq. (24.4))
-# compares the median [test statistic](../../../glossary.md#test-statistic) with its null value:
+# compares the median [test statistic](../../../docs/terms/test-statistic.md) with its null value:
 # $\lambda_{GC} = \operatorname{median}(\chi^2_{\text{obs}})/0.4549$, where
 # 0.4549 is the median of $\chi^2_1$. The genome-wide threshold (eq. (24.5)) is
 # $5\times10^{-8} \approx 0.05/10^6$.
@@ -201,7 +201,7 @@ show(fig, "naive_scan")
 
 # %% [markdown]
 # **What you see.** Hits everywhere, and the Q-Q plot lifts off the diagonal
-# from the start ($\lambda_{GC}$ far above 1): the signature of [confounding](../../../glossary.md#confounder) by
+# from the start ($\lambda_{GC}$ far above 1): the signature of [confounding](../../../docs/terms/confounder.md) by
 # ancestry, not of biology.
 #
 
@@ -228,11 +228,11 @@ print(f"lambda_GC = {median_chi2 / 0.4549:.3f}")
 #
 # The top principal components of the standardised genotype matrix (Module 17)
 # capture ancestry. Adding them as covariates in (24.1) removes the
-# confounding. (A linear [mixed model](../../../glossary.md#mixed-model) with a genetic relationship matrix,
+# confounding. (A linear [mixed model](../../../docs/terms/mixed-model.md) with a genetic relationship matrix,
 # eq. (24.3), handles structure and relatedness together; with many PCs the two
 # agree.) By the Frisch-Waugh theorem, adjusting for covariates equals
 # regressing both $y$ and each SNP on the covariates and scanning the
-# [residuals](../../../glossary.md#residual).
+# [residuals](../../../docs/terms/residual.md).
 #
 # **What this cell does.** Computes the top 10 PCs, plots PC1 against PC2,
 # rescans with the PCs as covariates. **Output:** a three-panel figure.
@@ -380,11 +380,11 @@ print(f"IVW estimate = {ivw:.3f}")
 # %% [markdown]
 # ## What to take away
 #
-# 1. QC first: [MAF](../../../glossary.md#minor-allele-frequency), call rate, HWE within ancestry groups.
+# 1. QC first: [MAF](../../../docs/terms/minor-allele-frequency.md), call rate, HWE within ancestry groups.
 # 2. Ancestry confounds GWAS; adjust with PCs or an LMM and check
 #    $\lambda_{GC}$ and the Q-Q plot.
 # 3. Use $5\times10^{-8}$; hits come in LD blocks: clump, then fine-map.
 # 4. Evaluate polygenic scores only in independent people, and report ancestry.
-# 5. [Mendelian randomisation](../../../glossary.md#instrumental-variable-and-mendelian-randomisation) rests on an untestable exclusion restriction.
+# 5. [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) rests on an untestable exclusion restriction.
 #
 # **Next:** [Module 53](53_ewas_start_to_finish.ipynb).

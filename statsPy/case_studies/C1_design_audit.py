@@ -15,8 +15,8 @@
 # %% [markdown]
 # # Case study 1: Audit a confounded, pseudoreplicated experiment
 #
-# **Curriculum link:** `stats.md` -> Topics 1, 7, 9, 14, 19
-# ([Topic 1](../../../stats.md#topic-1-statistical-thinking-for-biological-experiments))
+# **Curriculum link:** Topics 1, 7, 9, 14, 19
+# ([Topic 1](../../../docs/topics/topic-1-statistical-thinking-for-biological-experiments.md))
 # **Core modules used:** 01, 07, 09, 14, 19
 #
 # **Reading order:** step 19 of 70, about 30 minutes.
@@ -30,7 +30,7 @@
 # A collaborator sends this result and asks you to "just check the stats":
 #
 # > *"We measured marker X by imaging in primary hepatocytes. Control n = 60
-# > cells, treated n = 60 cells, [t-test](../../../glossary.md#t-test) p < 0.0001. Highly significant."*
+# > cells, treated n = 60 cells, [t-test](../../../docs/terms/t-test.md) p < 0.0001. Highly significant."*
 #
 # On asking, you learn:
 #
@@ -51,7 +51,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.formula.api as smf
 
@@ -79,14 +79,14 @@ show(fig, "cells_by_mouse")
 #
 # ## Step 1: How much of that p-value is real?
 #
-# The cells within a mouse are correlated. With [intraclass correlation](../../../glossary.md#intraclass-correlation) $\rho$
-# (eq. (1.7)) and $m$ cells per mouse, the [design effect](../../../glossary.md#design-effect) is
+# The cells within a mouse are correlated. With [intraclass correlation](../../../docs/terms/intraclass-correlation.md) $\rho$
+# (eq. (1.7)) and $m$ cells per mouse, the [design effect](../../../docs/terms/design-effect.md) is
 # $\mathrm{DE} = 1 + (m-1)\rho$ (eq. (1.8)) and the effective sample size is
 # $N/\mathrm{DE}$.
 #
 # **What this cell does.** Runs the collaborator's cell-level t-test, then
 # estimates $\rho$ from a random-intercept model fitted within arms.
-# **Output:** a table (the naive test and the [variance](../../../glossary.md#variance) components).
+# **Output:** a table (the naive test and the [variance](../../../docs/terms/variance.md) components).
 
 # %%
 t_naive = st.ttest_ind(y[arm == 1], y[arm == 0])
@@ -96,7 +96,7 @@ show_table(pd.DataFrame({"naive t": [t_naive.statistic], "naive p": [t_naive.pva
 
 # %% [markdown]
 # **Goal.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
-# the design effect and the effective number of [independent observations](../../../glossary.md#independence-of-observations).
+# the design effect and the effective number of [independent observations](../../../docs/terms/independence-of-observations.md).
 
 # %%
 rho = var_mouse / (var_mouse + var_cell)
@@ -106,15 +106,15 @@ print(f"rho = {rho:.2f};  design effect = {deff:.1f};  effective N = {120 / deff
 # %% [markdown]
 # **What you see.** $\rho$ of roughly 0.1-0.3, a design effect of about
 # 3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
-# that was [randomised](../../../glossary.md#randomisation) is the mouse: 6).
+# that was [randomised](../../../docs/terms/randomisation.md) is the mouse: 6).
 #
 # **Why.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
-# The naive [p-value](../../../glossary.md#p-value) treats 20 measurements of one mouse as 20 independent facts
+# The naive [p-value](../../../docs/terms/p-value.md) treats 20 measurements of one mouse as 20 independent facts
 # about the treatment.
 #
 # ## Step 2: Analyse it at the level of the mouse
 #
-# **What this cell does.** Plots the six mouse means, the [experimental units](../../../glossary.md#unit-of-replication).
+# **What this cell does.** Plots the six mouse means, the [experimental units](../../../docs/terms/unit-of-replication.md).
 # **Output:** a figure.
 
 # %%
@@ -134,16 +134,16 @@ print(f"difference {mm.y[mm.arm == 1].mean() - mm.y[mm.arm == 0].mean():.2f};  t
 
 # %% [markdown]
 # **What you see.** The same difference in means as the naive test,
-# but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../glossary.md#degrees-of-freedom).
+# but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../../docs/terms/degrees-of-freedom.md).
 #
-# **Why.** With a balanced design and a [random intercept](../../../glossary.md#fixed-and-random-effects), the mixed
-# model gives the same estimate; with only 6 clusters its [Wald test](../../../glossary.md#wald-and-likelihood-ratio-tests) is
+# **Why.** With a balanced design and a [random intercept](../../../docs/terms/fixed-and-random-effects.md), the mixed
+# model gives the same estimate; with only 6 clusters its [Wald test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) is
 # anti-conservative, while the t-test on means correctly uses 4 degrees of
 # freedom (Module 14).
 #
 # ## Step 3: Can the treatment effect be separated from the imaging day?
 #
-# **What this cell does.** Builds the mouse-level [design matrix](../../../glossary.md#design-matrix) with
+# **What this cell does.** Builds the mouse-level [design matrix](../../../docs/terms/design-matrix.md) with
 # intercept, treatment and day. **Output:** the matrix.
 
 # %%
@@ -163,7 +163,7 @@ print(f"rank {np.linalg.matrix_rank(Xd)} of {Xd.shape[1]} columns")
 # these data can split it.
 #
 # **Why.** Here the true treatment effect is 0.3 and the day shift
-# 0.8: most of the observed difference is the day. [Confounding](../../../glossary.md#confounder) by design has
+# 0.8: most of the observed difference is the day. [Confounding](../../../docs/terms/confounder.md) by design has
 # no analytical remedy (Module 19); the experiment has to be repeated with
 # both arms imaged on each day.
 #
@@ -171,7 +171,7 @@ print(f"rank {np.linalg.matrix_rank(Xd)} of {Xd.shape[1]} columns")
 #
 # A mouse mean has variance $\sigma^2_m + \sigma^2_c/m$ (eq. (44.1) with one
 # mouse). For a two-sample comparison of mouse means, the number of mice per
-# arm for [power](../../../glossary.md#power) $1-\beta$ at level $\alpha$ is about
+# arm for [power](../../../docs/terms/power.md) $1-\beta$ at level $\alpha$ is about
 # $n = 2(z_{1-\alpha/2} + z_{1-\beta})^2\sigma^2/\delta^2$ (eq. (9.2)), with
 # $\sigma^2$ that variance and $\delta$ the effect to detect.
 #

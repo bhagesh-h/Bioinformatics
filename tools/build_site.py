@@ -99,25 +99,20 @@ def shorten(text, limit):
     return text.rstrip(" ,;:").rstrip()
 
 
-def slug(heading):
-    """The anchor GitHub and pandoc give a heading: lower case, punctuation
-    dropped, spaces turned into hyphens."""
-    text = re.sub(r"[^\w\- ]", "", heading.strip().lower())
-    return text.replace(" ", "-")
-
-
 def math_anchors():
-    """Map 'Topic 13' and '0.4' to the anchor of that heading in stats.md."""
+    """Map 'Topic 13' and '0.4' to the file stem of that topic page."""
     out = {}
-    for line in open(f"{ROOT}/stats.md", encoding="utf-8"):
-        m = re.match(r"^## ((Topic (\d+))|(0\.\d+))\b", line)
+    for path in sorted(glob.glob(f"{ROOT}/docs/topics/*.md")):
+        with open(path, encoding="utf-8") as f:
+            title = f.readline().lstrip("# ").strip()
+        m = re.match(r"(Topic \d+):|(0\.\d+) ", title)
         if m:
-            out[m.group(2) or m.group(4)] = slug(line[3:])
+            out[m.group(1) or m.group(2)] = os.path.basename(path)[:-3]
     return out
 
 
 def math_link(topic, anchors):
-    """The stats.md anchor for the first topic or section a header names."""
+    """The topic page for the first topic or section a header names."""
     m = re.search(r"Topics? (\d+)", topic)
     if m and f"Topic {m.group(1)}" in anchors:
         return anchors[f"Topic {m.group(1)}"]
@@ -139,6 +134,7 @@ def collect():
             mt = re.search(r"\*\*Curriculum link:\*\*\s*(.+)$", txt, re.M)
             topic = clean(mt.group(1)) if mt else ""
             topic = re.sub(r",?\s*equations.*$", "", topic).replace("stats.md -> ", "").strip()
+            topic = re.sub(r"\s*\(Topic \d+\)$", "", topic)
             # the header cell and the "Where we are" cell after it
             cell = "\n".join(txt.split("# %%")[1:3]) if "# %%" in txt else txt
             cell = "\n".join(re.sub(r"^#\s?", "", l) for l in cell.split("\n")
@@ -197,7 +193,7 @@ def main():
         data = collect()
         missing = [n["key"] for n in data["nodes"] if not n["math"]]
         if missing:
-            raise SystemExit(f"no stats.md section found for: {missing}")
+            raise SystemExit(f"no topic page found for: {missing}")
         print(f"course map: {len(data['nodes'])} modules parse")
         return
     write(f"{ROOT}/html/index.html")

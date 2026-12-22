@@ -6,9 +6,9 @@
 
 #' # Applied 29: Functional enrichment and pathway statistics
 #'
-#' **Curriculum link:** `stats.md` -> Topic 29, equations (29.1)-(29.5)
-#' ([Topic 29](../../../stats.md#topic-29-functional-enrichment-and-pathway-statistics))
-#' **Core modules used:** 01 ([design effect](../../../glossary.md#design-effect)), 07 ([permutation](../../../glossary.md#permutation-test)), 08 (multiplicity), 20 (differential expression)
+#' **Curriculum link:** Topic 29, equations (29.1)-(29.5)
+#' ([Topic 29](../../../docs/topics/topic-29-functional-enrichment-and-pathway-statistics.md))
+#' **Core modules used:** 01 ([design effect](../../../docs/terms/design-effect.md)), 07 ([permutation](../../../docs/terms/permutation-test.md)), 08 (multiplicity), 20 (differential expression)
 #'
 #' **Reading order:** step 60 of 70, about 45 minutes.
 #' **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.nb.html).
@@ -19,10 +19,10 @@
 #' | | |
 #' |---|---|
 #' | **Real analogue** | MSigDB Hallmark or GO sets applied to an RNA-seq comparison |
-#' | **Here** | 2,000 genes, 10 vs 10 samples, 20 [gene sets](../../../glossary.md#gene-set-and-enrichment) of 50 genes; 2 sets truly changed; 6 sets co-regulated but unchanged |
+#' | **Here** | 2,000 genes, 10 vs 10 samples, 20 [gene sets](../../../docs/terms/gene-set-and-enrichment.md) of 50 genes; 2 sets truly changed; 6 sets co-regulated but unchanged |
 #'
 #' **The single most important fact.** Genes in a pathway are correlated, so
-#' they are not independent evidence. Tests that assume [independence](../../../glossary.md#independence-of-observations) find
+#' they are not independent evidence. Tests that assume [independence](../../../docs/terms/independence-of-observations.md) find
 #' "enriched" pathways in pure noise.
 #'
 
@@ -32,9 +32,9 @@
 #' |---|---|
 #' | over-representation analysis, eq. (29.1), and the universe | `phyper` |
 #' | self-contained versus competitive nulls, eq. (29.2)-(29.3) | permuting samples versus genes |
-#' | the inter-gene [correlation](../../../glossary.md#correlation) [VIF](../../../glossary.md#variance-inflation-factor), eq. (29.5) | simulation of a test's error rate |
+#' | the inter-gene [correlation](../../../docs/terms/correlation.md) [VIF](../../../docs/terms/variance-inflation-factor.md), eq. (29.5) | simulation of a test's error rate |
 #' | the GSEA running-sum enrichment score, eq. (29.4) | cumulative sums |
-#' | detectability [bias](../../../glossary.md#bias) | [power](../../../glossary.md#power) by gene length |
+#' | detectability [bias](../../../docs/terms/bias.md) | [power](../../../docs/terms/power.md) by gene length |
 #'
 #' **Where this fits.** Differential expression (Applied 20) produces a gene
 #' list; enrichment asks which pathways it points to. The key statistical issue
@@ -52,7 +52,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("29_gene_set_enrichment")
@@ -119,7 +119,7 @@ cat(sprintf("Jaccard = %.2f\n", both / (a3 + b3 - both)))
 #' more surprising.
 #'
 #' **What this cell does.** Takes genes with $|t| > 2.1$ ($p < 0.05$) as the
-#' list, and computes ORA [p-values](../../../glossary.md#p-value) with the correct universe (2,000 tested
+#' list, and computes ORA [p-values](../../../docs/terms/p-value.md) with the correct universe (2,000 tested
 #' genes) and with a genome-sized one (20,000). **Output:** a figure.
 
 #+ ora
@@ -163,7 +163,7 @@ cat(sprintf("expected overlap %.0f;  p = %.4f\n", n1 * K1 / N1, phyper(k1 - 1, K
 #' outside it. A naive competitive test treats the set's $m$ statistics as
 #' independent: $z = \sqrt m\,(\bar t_S - \bar t)/s_t$, with $\bar t_S$ the set's
 #' mean $t$, $\bar t$ and $s_t$ the mean and SD over all genes. Correlation
-#' inflates the [variance](../../../glossary.md#variance) of $\bar t_S$ by (eq. (29.5))
+#' inflates the [variance](../../../docs/terms/variance.md) of $\bar t_S$ by (eq. (29.5))
 #'
 #' $$\mathrm{VIF} = 1 + (m-1)\bar\rho$$
 #'
@@ -203,7 +203,7 @@ show_plot("vif_correction", function() {
 #' ### Example 3: How much does correlation inflate the set statistic?
 #'
 #' **Goal.** A set of $m = 100$ genes has mean inter-gene correlation
-#' 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../glossary.md#test-statistic).
+#' 0.05. Compute the VIF (eq. (29.5)) and the inflation of the [test statistic](../../../docs/terms/test-statistic.md).
 
 #+ example_3
 m2 <- 100; rho2 <- 0.05

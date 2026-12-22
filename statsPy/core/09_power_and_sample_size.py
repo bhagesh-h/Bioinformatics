@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 09: Power, sample size, and design
 #
-# **Curriculum link:** `stats.md` -> Topic 9, equations (9.1)-(9.10)
-# ([Topic 9](../../../stats.md#topic-9-power-sample-size-and-design-optimisation))
+# **Curriculum link:** Topic 9, equations (9.1)-(9.10)
+# ([Topic 9](../../../docs/topics/topic-9-power-sample-size-and-design-optimisation.md))
 # **Assumes:** `01`, `04`, `06`, `07`, `08`.
 # **Reading order:** step 18 of 70, about 90 minutes.
 #
@@ -28,7 +28,7 @@
 # decided before any data existed: with 8 samples per group the screen found
 # most of the real genes, and with 4 per group the same screen finds far
 # fewer. The chance that an experiment detects an effect that is really there
-# is its [power](../../../glossary.md#power), $1 - \beta$ (F5 met it next to
+# is its [power](../../../docs/terms/power.md), $1 - \beta$ (F5 met it next to
 # $\alpha$). It depends on three things known before the experiment: how big
 # the effect is, how noisy the measurements are, and the design (how many
 # samples, paired or not, donors or cells, replicates or reads).
@@ -60,7 +60,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -79,8 +79,8 @@ rng = np.random.default_rng(9)
 # ## 1. Power is a rate you can simulate
 #
 # Take the simplest experiment: two groups of $n$ mice and a true difference
-# of $d$ [standard deviations](../../../glossary.md#standard-deviation) between them ($d = 0.8$ is what Cohen called a
-# large effect). Run it once and the [t-test](../../../glossary.md#t-test) either rejects $H_0$ or it does
+# of $d$ [standard deviations](../../../docs/terms/standard-deviation.md) between them ($d = 0.8$ is what Cohen called a
+# large effect). Run it once and the [t-test](../../../docs/terms/t-test.md) either rejects $H_0$ or it does
 # not. Run it thousands of times on the computer, with the effect built in,
 # and the share of rejections is the power (eq. (9.10)):
 #
@@ -88,7 +88,7 @@ rng = np.random.default_rng(9)
 #
 # where $B$ is the number of simulated datasets and $\mathbb{1}\{\cdot\}$ is 1
 # when the analysis rejects and 0 when it does not. The answer is itself an
-# estimate from $B$ tries, so it has a Monte Carlo [standard error](../../../glossary.md#standard-error),
+# estimate from $B$ tries, so it has a Monte Carlo [standard error](../../../docs/terms/standard-error.md),
 # $\sqrt{\widehat{\text{power}}\,(1 - \widehat{\text{power}})/B}$ (Topic 40).
 #
 # The library function below does not know what the experiment is. It is
@@ -146,7 +146,7 @@ course.show(fig, "simulated_power")
 # **What you see.** With 10 mice per group a large effect is found in only
 # about 4 experiments out of 10; it takes about 26 per group to reach the
 # usual 80%. Each point is the share of 2,000 simulated experiments that
-# rejected, with a 95% band for its [Monte Carlo](../../../glossary.md#monte-carlo-simulation) error.
+# rejected, with a 95% band for its [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md) error.
 
 # %% [markdown]
 # ## 2. The same curve from a formula
@@ -162,7 +162,7 @@ course.show(fig, "simulated_power")
 # where $\delta$ is the true difference, $\sigma$ the SD, $\Phi$ the normal
 # CDF and $z_{1-\alpha/2}$ its cut-off (1.96). This ignores the far tail on
 # the wrong side, which is tiny. The exact version (eq. (9.4)) replaces the
-# normal by the [t distribution](../../../glossary.md#t-distribution) with $2n - 2$ [degrees of freedom](../../../glossary.md#degrees-of-freedom) and the
+# normal by the [t distribution](../../../docs/terms/t-distribution.md) with $2n - 2$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) and the
 # shifted centre by a **noncentral t** with noncentrality
 # $\lambda = d\sqrt{n/2}$; `stats.nct` gives it. Turning the formula round
 # gives the sample size for a target power (eqs. (9.2)-(9.3)):
@@ -228,7 +228,7 @@ course.show_table(pd.DataFrame(rows), digits=1)
 # answer, and `statsmodels` agrees (it reports the unrounded $n$).
 #
 # One picture summarises what a design can see. Each square below is the
-# power for one [effect size](../../../glossary.md#effect-size) and one $n$:
+# power for one [effect size](../../../docs/terms/effect-size.md) and one $n$:
 
 # %%
 effects = np.array([0.2, 0.5, 0.8, 1.2, 1.5, 2.0, 3.0])
@@ -252,7 +252,7 @@ course.show(fig, "power_map")
 #
 # Papers sometimes report "post-hoc" power, computed by plugging the observed
 # effect into the formula. It is a fixed function of the
-# [p-value](../../../glossary.md#p-value): turn $p$ into its [z-score](../../../glossary.md#standard-normal-and-z-score) and the
+# [p-value](../../../docs/terms/p-value.md): turn $p$ into its [z-score](../../../docs/terms/standard-normal-and-z-score.md) and the
 # observed power follows, with nothing new in it. The curve below is that
 # function, using the normal version of eq. (9.1).
 
@@ -279,20 +279,20 @@ course.show(fig, "observed_power")
 #
 # The design changes the noise, and with it the sample size. Module 04 showed
 # (eq. (4.3)) that the difference of two measurements on the same mouse has
-# [variance](../../../glossary.md#variance) $2\sigma^2(1 - r)$, where $r$ is the [correlation](../../../glossary.md#correlation) between the two
+# [variance](../../../docs/terms/variance.md) $2\sigma^2(1 - r)$, where $r$ is the [correlation](../../../docs/terms/correlation.md) between the two
 # measurements. A paired design therefore needs (eq. (9.5))
 #
 # $$n_{\text{pairs}} = \frac{\big(z_{1-\alpha/2}+z_{1-\beta}\big)^2 \cdot 2(1-r)\sigma^2}{\delta^2},$$
 #
 # which is the per-group $n$ of an unpaired design times $(1 - r)$. Nested measurements
 # work the other way. Module 01 showed that $m$ measurements on one unit,
-# with [intraclass correlation](../../../glossary.md#intraclass-correlation) $\rho$, count as
+# with [intraclass correlation](../../../docs/terms/intraclass-correlation.md) $\rho$, count as
 # only $m / [1 + (m-1)\rho]$ independent ones, so (eq. (9.6))
 #
 # $$n_{\text{clustered}} = n_{\text{indep}} \times \big[1 + (m-1)\rho\big]$$
 #
 # measurements are needed, where the bracket is the
-# [design effect](../../../glossary.md#design-effect) from the library.
+# [design effect](../../../docs/terms/design-effect.md) from the library.
 # Dividing by $m$ gives the number of units. As $m$ grows, the units needed
 # fall towards $n_{\text{indep}} \times \rho$ and never below it: extra cells
 # cannot replace mice.
@@ -397,13 +397,13 @@ course.show(fig, "donors_vs_cells")
 # %% [markdown]
 # ## 6. Replicates or sequencing depth in RNA-seq
 #
-# For a gene with mean count $\mu$ and [dispersion](../../../glossary.md#dispersion) $\phi$
-# (the [negative binomial](../../../glossary.md#negative-binomial-distribution) of F3 and Topic 4), the log fold change between two
+# For a gene with mean count $\mu$ and [dispersion](../../../docs/terms/dispersion.md) $\phi$
+# (the [negative binomial](../../../docs/terms/negative-binomial-distribution.md) of F3 and Topic 4), the log fold change between two
 # groups of $n$ has variance (eq. (9.8))
 #
 # $$\operatorname{Var}(\hat\lambda) \approx \frac{2}{n}\left(\frac{1}{\mu} + \phi\right)$$
 #
-# where $\hat\lambda$ is the estimated [log fold change](../../../glossary.md#fold-change-and-log-fold-change).
+# where $\hat\lambda$ is the estimated [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md).
 # The $1/\mu$ part is counting noise and shrinks with sequencing depth; the
 # $\phi$ part is real biological variation between samples and does not.
 # Power follows as in eq. (9.1), and turning it round gives the replicates
@@ -471,7 +471,7 @@ for d in [1.0, 2.0]:
 # **What you see.** 16 and 4 per group. At 16 the exact power is
 # 78%, just short of 80%; at 4 it is only 66%.
 #
-# **Why.** The rule uses the [normal distribution](../../../glossary.md#normal-distribution). With 4 per group
+# **Why.** The rule uses the [normal distribution](../../../docs/terms/normal-distribution.md). With 4 per group
 # the t-test has only 6 degrees of freedom, and the t distribution's heavier
 # tails cost real power. For small $n$, add one or two, or let
 # `sample_size_two_groups` count up exactly (it says 6).
@@ -480,7 +480,7 @@ for d in [1.0, 2.0]:
 # ## 7. Simulation for a design no formula covers
 #
 # Real designs are often messier than the formulas: cells nested in donors,
-# a [pseudobulk](../../../glossary.md#pseudobulk) test, a particular number of cells. Simulation handles them
+# a [pseudobulk](../../../docs/terms/pseudobulk.md) test, a particular number of cells. Simulation handles them
 # with the same function as section 1. One experiment: two groups of donors,
 # each donor with its own level (SD 0.45) and cells around it (SD 0.9, so
 # $\rho = 0.2$), the treated donors shifted by 0.6; the analysis is the

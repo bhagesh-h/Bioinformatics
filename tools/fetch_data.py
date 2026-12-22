@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the real public datasets that data/README.md maps to each module.
+"""Download the real public datasets that docs/guide/real-data.md maps to each module.
 
 Every module in this course simulates its own data, so nothing here is needed
 to run the curriculum. This script is for the step after a lesson has landed:
@@ -258,7 +258,7 @@ def do_list():
         mark = f"  [have: {human(here)}]" if os.path.isdir(here) else ""
         pkg = d["pkg"] or "base R"
         print(f"{k:<14}{d['module']:<28}{d['size']:<26}{pkg}{mark}")
-    print("\nDetails are in data/README.md. Fetch with --get <key> [<key> ...].")
+    print("\nDetails are in docs/guide/real-data.md. Fetch with --get <key> [<key> ...].")
 
 
 def fetch(key, force=False, dry=False):
@@ -298,7 +298,7 @@ def fetch(key, force=False, dry=False):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Fetch the public datasets listed in data/README.md.",
+        description="Fetch the public datasets listed in docs/guide/real-data.md.",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="show available datasets")
     ap.add_argument("--get", nargs="+", metavar="KEY", help="datasets to fetch")

@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 14: Mixed, multilevel, and repeated-measures models
 #
-# **Curriculum link:** `stats.md` -> Topic 14, equations (14.1)-(14.8)
-# ([Topic 14](../../../stats.md#topic-14-mixed-multilevel-and-repeated-measures-models))
+# **Curriculum link:** Topic 14, equations (14.1)-(14.8)
+# ([Topic 14](../../../docs/topics/topic-14-mixed-multilevel-and-repeated-measures-models.md))
 # **Assumes:** `01`, `11`, `13`.
 # **Reading order:** step 26 of 70, about 45 minutes.
 #
@@ -27,16 +27,16 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | the [mixed model](../../../glossary.md#mixed-model) and its [covariance](../../../glossary.md#covariance), eqs. (14.1)-(14.3) | `smf.mixedlm("y ~ x", d, groups="donor")` |
+# | the [mixed model](../../../docs/terms/mixed-model.md) and its [covariance](../../../docs/terms/covariance.md), eqs. (14.1)-(14.3) | `smf.mixedlm("y ~ x", d, groups="donor")` |
 # | three analyses of clustered data: wrong, crude, correct | |
-# | partial pooling ([shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes)) of cluster effects, eqs. (14.5)-(14.6) | |
+# | partial pooling ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)) of cluster effects, eqs. (14.5)-(14.6) | |
 # | random slopes for repeated measures | `re_formula="~time"` |
 # | GEE and the sandwich, eq. (14.8) | `smf.gee` |
 #
-# **Where this fits.** Modules 11-13 assumed [independent observations](../../../glossary.md#independence-of-observations);
+# **Where this fits.** Modules 11-13 assumed [independent observations](../../../docs/terms/independence-of-observations.md);
 # repeated measures, donors with many cells and batches break that. Mixed
-# models add [random effects](../../../glossary.md#fixed-and-random-effects), the formal fix for the [pseudoreplication](../../../glossary.md#pseudoreplication) of
-# Module 01. Module 15 deals with values that are missing or [censored](../../../glossary.md#censoring).
+# models add [random effects](../../../docs/terms/fixed-and-random-effects.md), the formal fix for the [pseudoreplication](../../../docs/terms/pseudoreplication.md) of
+# Module 01. Module 15 deals with values that are missing or [censored](../../../docs/terms/censoring.md).
 #
 
 # %% [markdown]
@@ -52,7 +52,7 @@
 # %%
 import sys, pathlib, warnings
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
@@ -69,9 +69,9 @@ rng = np.random.default_rng(14)
 # $$\mathbf{y} = \mathbf{X}\boldsymbol\beta + \mathbf{Z}\mathbf{b} + \boldsymbol\varepsilon, \quad \mathbf{b}\sim\mathcal{N}(\mathbf{0},\mathbf{G}), \quad \operatorname{Var}(\mathbf{y}) = \mathbf{Z}\mathbf{G}\mathbf{Z}^\top + \mathbf{R}, \qquad \rho = \frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2}$$
 #
 # where $\mathbf X\boldsymbol\beta$ are the fixed effects (the population
-# question), $\mathbf b$ the random effects (one per donor, [variance](../../../glossary.md#variance)
+# question), $\mathbf b$ the random effects (one per donor, [variance](../../../docs/terms/variance.md)
 # $\sigma_b^2$), $\mathbf Z$ says which donor each row belongs to, $\mathbf R =
-# \sigma_e^2\mathbf I$ the residual covariance and $\rho$ the [ICC](../../../glossary.md#intraclass-correlation). Rows from the
+# \sigma_e^2\mathbf I$ the residual covariance and $\rho$ the [ICC](../../../docs/terms/intraclass-correlation.md). Rows from the
 # same donor share $b$, so they are correlated.
 #
 # **What this cell does.** Simulates 6 donors per condition x 30 cells, a true
@@ -105,15 +105,15 @@ show(fig, "clustered_data")
 
 # %% [markdown]
 # **What you see.** All three estimate about 0.5, but the naive SE is far too
-# small (360 "independent" cells). The donor-means [t-test](../../../glossary.md#t-test) and the mixed model
-# agree on a realistic SE. (The R [p-value](../../../glossary.md#p-value) uses 10 [degrees of freedom](../../../glossary.md#degrees-of-freedom), the number
+# small (360 "independent" cells). The donor-means [t-test](../../../docs/terms/t-test.md) and the mixed model
+# agree on a realistic SE. (The R [p-value](../../../docs/terms/p-value.md) uses 10 [degrees of freedom](../../../docs/terms/degrees-of-freedom.md), the number
 # of donors minus 2; `lmerTest` or Kenward-Roger would give the same.)
 #
 
 # %% [markdown]
 # ### Example 1: The ICC from variance components
 #
-# **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../glossary.md#design-effect)
+# **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../docs/terms/design-effect.md)
 # $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
 
 # %%
@@ -222,12 +222,12 @@ show(fig, "random_slopes")
 #
 # $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = \mathbf{A}^{-1}\Big(\sum_{j=1}^{J}\mathbf{D}_j^\top\mathbf{V}_j^{-1}\mathbf{e}_j\mathbf{e}_j^\top\mathbf{V}_j^{-1}\mathbf{D}_j\Big)\mathbf{A}^{-1}$$
 #
-# where $J$ is the number of clusters, $\mathbf e_j$ their [residuals](../../../glossary.md#residual), $\mathbf V_j$
+# where $J$ is the number of clusters, $\mathbf e_j$ their [residuals](../../../docs/terms/residual.md), $\mathbf V_j$
 # the working covariance and $\mathbf D_j$ the derivatives of the mean. It is
 # robust to a wrong working covariance but needs **many clusters**.
 #
 # **What this cell does.** Estimates the false positive rate of GEE (exchangeable
-# working [correlation](../../../glossary.md#correlation)) with 6 and with 40 clusters under the null.
+# working [correlation](../../../docs/terms/correlation.md)) with 6 and with 40 clusters under the null.
 
 # %%
 def gee_fpr(n_clusters, reps=300):
@@ -257,7 +257,7 @@ ax.set_ylabel("false positive rate"); ax.set_title("Sandwich SEs need many clust
 show(fig, "gee_clusters")
 
 # %% [markdown]
-# **What you see.** With 6 clusters the robust [standard error](../../../glossary.md#standard-error) is itself too
+# **What you see.** With 6 clusters the robust [standard error](../../../docs/terms/standard-error.md) is itself too
 # uncertain and the test rejects well above 5%; with 40 clusters it is close
 # to 5%. (A fresh, smaller simulation than the table above, so the numbers
 # differ slightly.)
@@ -267,7 +267,7 @@ show(fig, "gee_clusters")
 # ## What to take away
 #
 # 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do not.
-# 2. Donor means ([pseudobulk](../../../glossary.md#pseudobulk)) are a simple, valid alternative for balanced designs.
+# 2. Donor means ([pseudobulk](../../../docs/terms/pseudobulk.md)) are a simple, valid alternative for balanced designs.
 # 3. Random effects are shrunk toward the mean in proportion to their noise.
 # 4. Add random slopes for effects that vary across subjects.
 # 5. GEE/sandwich needs many clusters.

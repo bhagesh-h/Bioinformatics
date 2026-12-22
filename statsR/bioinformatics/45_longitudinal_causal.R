@@ -6,9 +6,9 @@
 
 #' # Applied 45: Longitudinal and time-varying causal inference
 #'
-#' **Curriculum link:** `stats.md` -> Topic 45, equations (45.1)-(45.4)
-#' ([Topic 45](../../../stats.md#topic-45-longitudinal-and-time-varying-causal-inference))
-#' **Core modules used:** 14 (repeated measures), 28a (survival), 32 (IPTW), 28b ([immortal time](../../../glossary.md#selection-bias-and-immortal-time))
+#' **Curriculum link:** Topic 45, equations (45.1)-(45.4)
+#' ([Topic 45](../../../docs/topics/topic-45-longitudinal-and-time-varying-causal-inference.md))
+#' **Core modules used:** 14 (repeated measures), 28a (survival), 32 (IPTW), 28b ([immortal time](../../../docs/terms/selection-bias-and-immortal-time.md))
 #'
 #' **Reading order:** step 68 of 70, about 45 minutes.
 #' **Next:** [Applied 46 Model interpretation](46_interpretation_and_foundation_models.nb.html).
@@ -22,9 +22,9 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | time-varying [confounding](../../../glossary.md#confounder), eq. (45.1) | simulating a treatment history |
+#' | time-varying [confounding](../../../docs/terms/confounder.md), eq. (45.1) | simulating a treatment history |
 #' | why regression with or without the biomarker fails | two regressions, two different biases |
-#' | marginal structural models with stabilised weights, eq. (45.2)-(45.3) | logistic models for treatment; weighted [least squares](../../../glossary.md#least-squares) |
+#' | marginal structural models with stabilised weights, eq. (45.2)-(45.3) | logistic models for treatment; weighted [least squares](../../../docs/terms/least-squares.md) |
 #' | weight diagnostics and positivity | effective sample size; truncation |
 #' | multi-state transition intensities, eq. (45.4) | (described) |
 #'
@@ -44,7 +44,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("45_longitudinal_causal")
@@ -54,7 +54,7 @@ set.seed(45)
 #'
 #' Eq. (45.1): $A_0 \to L_1 \to A_1 \to Y$, $L_1 \to Y$, $A_0 \to Y$, where
 #' $A_0$ and $A_1$ are the two treatments, $L_1$ the biomarker in between and
-#' $Y$ the outcome. $L_1$ is a **[mediator](../../../glossary.md#mediator)** of $A_0$'s effect and a
+#' $Y$ the outcome. $L_1$ is a **[mediator](../../../docs/terms/mediator.md)** of $A_0$'s effect and a
 #' **confounder** of $A_1$'s effect at the same time.
 #'
 #' **What this cell does.** Draws the diagram, then simulates 5,000 patients:
@@ -145,7 +145,7 @@ cat(sprintf("total effect of A0 = %.1f\n", direct + a0_to_l1 * l1_to_y))
 #'
 #' where $a_{it}$ is the treatment patient $i$ actually received at time $t$,
 #' $\bar A_{t-1}$ the earlier treatments and $\bar L_t$ the confounder history.
-#' Here $A_0$ is [randomised](../../../glossary.md#randomisation), so only the $t = 1$ factor matters. The weighting
+#' Here $A_0$ is [randomised](../../../docs/terms/randomisation.md), so only the $t = 1$ factor matters. The weighting
 #' removes the $L_1 \to A_1$ arrow without conditioning on $L_1$.
 #'
 #' **What this cell does.** Fits the two logistic models for $A_1$, forms the
@@ -221,7 +221,7 @@ show_plot("weights", function() {
 
 #' **What you see.** As $L_1$ determines $A_1$ more strongly, some patients get
 #' huge weights, the effective sample size collapses and the estimate becomes
-#' unstable. Truncation reduces the [variance](../../../glossary.md#variance) but introduces [bias](../../../glossary.md#bias). Always report
+#' unstable. Truncation reduces the [variance](../../../docs/terms/variance.md) but introduces [bias](../../../docs/terms/bias.md). Always report
 #' the weight distribution and any truncation rule.
 #'
 
@@ -246,9 +246,9 @@ cat(sprintf("ESS = %.2f\n", sum(w3)^2 / sum(w3^2)))
 #' When patients move between states (healthy, relapse, death), the
 #' transition intensity (eq. (45.4)) is
 #' $\lambda_{gh}(t) = \lim_{\Delta\to0}\Pr(X_{t+\Delta} = h\mid X_t = g)/\Delta$,
-#' the [hazard](../../../glossary.md#hazard-and-hazard-ratio) of moving from state $g$ to state $h$, with $X_t$ the state at
-#' time $t$. [Competing risks](../../../glossary.md#competing-risks) (Topic 28) is the special case without recovery;
-#' the Aalen-Johansen [estimator](../../../glossary.md#estimator) generalises [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve). A [covariate](../../../glossary.md#covariate) that
+#' the [hazard](../../../docs/terms/hazard-and-hazard-ratio.md) of moving from state $g$ to state $h$, with $X_t$ the state at
+#' time $t$. [Competing risks](../../../docs/terms/competing-risks.md) (Topic 28) is the special case without recovery;
+#' the Aalen-Johansen [estimator](../../../docs/terms/estimator.md) generalises [Kaplan-Meier](../../../docs/terms/kaplan-meier-curve.md). A [covariate](../../../docs/terms/covariate.md) that
 #' changes state after baseline must enter as time-dependent (Applied 28b):
 #' the same immortal-time logic applies.
 #'

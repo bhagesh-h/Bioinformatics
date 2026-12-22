@@ -5,9 +5,9 @@ output: html_notebook
 
 # Applied 25: Proteomics: missing values, batch structure, and inference
 
-**Curriculum link:** `stats.md` -> Topic 25, equations (25.1)-(25.4)
-([Topic 25](../../../stats.md#topic-25-proteomics-and-metabolomics))
-**Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../glossary.md#censoring)), 19 (batch), 33 (moderation)
+**Curriculum link:** Topic 25, equations (25.1)-(25.4)
+([Topic 25](../../../docs/topics/topic-25-proteomics-and-metabolomics.md))
+**Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../docs/terms/censoring.md)), 19 (batch), 33 (moderation)
 
 **Reading order:** step 56 of 70, about 60 minutes.
 **Next:** [Applied 26 Microbiome](26_microbiome_compositional.nb.html).
@@ -30,12 +30,12 @@ The two need different treatment.
 
 | Statistics | R |
 |---|---|
-| [log transform](../../../glossary.md#log-transform) and median [normalisation](../../../glossary.md#normalisation), eq. (25.1)-(25.2) | NaN / NA-aware medians |
+| [log transform](../../../docs/terms/log-transform.md) and median [normalisation](../../../docs/terms/normalisation.md), eq. (25.1)-(25.2) | NaN / NA-aware medians |
 | diagnosing the missingness mechanism (Topic 15) | missing rate versus abundance |
 | peptide-to-protein summarisation by median polish, eq. (25.3) | `medpolish` |
 | imputation choices and their consequences | down-shifted random draws |
-| moderated tests with the plex as a block, eq. (25.4) | [least squares](../../../glossary.md#least-squares) per protein |
-| treating the detection limit as censoring, eq. (15.8) | a censored-normal [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) |
+| moderated tests with the plex as a block, eq. (25.4) | [least squares](../../../docs/terms/least-squares.md) per protein |
+| treating the detection limit as censoring, eq. (15.8) | a censored-normal [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) |
 
 **Where this fits.** Proteomics adds missing values whose mechanism depends
 on abundance (the censoring of Module 15) and batch structure by plex
@@ -52,7 +52,7 @@ printed.
 
 ```{r setup}
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("25_proteomics_missing_values")
@@ -62,7 +62,7 @@ set.seed(25)
 ## 1. Simulating a peptide-level TMT experiment
 
 On the log2 scale (eq. (25.1), $y = \log_2(\text{intensity})$), each peptide
-value is: protein abundance + peptide ionisation [offset](../../../glossary.md#offset) (peptides of one
+value is: protein abundance + peptide ionisation [offset](../../../docs/terms/offset.md) (peptides of one
 protein differ by orders of magnitude) + plex effect + condition effect +
 sample loading + run-order drift + noise. A value goes missing with high
 probability when it is below about $2^{19.5}$ (the detection limit: MNAR),
@@ -168,7 +168,7 @@ $\mu_i + \text{sample}_j$. Summing intensities instead lets a missing bright
 peptide look like a drop in the protein.
 
 **What this cell does.** Summarises every protein both ways and plots the
-estimated [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change) (treated minus control) against the truth.
+estimated [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md) (treated minus control) against the truth.
 **Output:** a two-panel figure.
 
 ```{r summarise}
@@ -186,7 +186,7 @@ show_plot("summarisation", function() {
 ```
 
 **What you see.** Median polish recovers the fold changes tightly around
-$-1$, 0 and $+1$. Summing is noisier, with [outliers](../../../glossary.md#outlier) where a dominant
+$-1$, 0 and $+1$. Summing is noisier, with [outliers](../../../docs/terms/outlier.md) where a dominant
 peptide went missing in some samples.
 
 ## 5. Imputation, then a moderated test with the plex as a block
@@ -194,7 +194,7 @@ peptide went missing in some samples.
 The test model (eq. (25.4)) is
 $y_{gj} = \beta_{0g} + \beta_{1g}\,\text{condition}_j + \gamma_{g,\text{plex}(j)} + \varepsilon_{gj}$,
 with $\beta_{1g}$ the condition effect and $\gamma_{g,\text{plex}(j)}$ the
-plex shift; [variances](../../../glossary.md#variance) are moderated as in eq. (20.6).
+plex shift; [variances](../../../docs/terms/variance.md) are moderated as in eq. (20.6).
 
 Four ways to handle protein-level missing values:
 - **observed only**: test the available values (proteins with fewer than 2
@@ -296,7 +296,7 @@ report how many proteins it removed.
 Instead of inventing values, a censored model (eq. (15.8)) uses what is
 known: a value below the limit $L$ is somewhere below $L$. The likelihood is
 $\prod_{\text{obs}} \frac{1}{\sigma}\phi\big(\frac{y_i-\mu}{\sigma}\big)\prod_{\text{cens}}\Phi\big(\frac{L-\mu}{\sigma}\big)$,
-where $\phi$ and $\Phi$ are the [standard normal](../../../glossary.md#standard-normal-and-z-score) density and cdf.
+where $\phi$ and $\Phi$ are the [standard normal](../../../docs/terms/standard-normal-and-z-score.md) density and cdf.
 
 **What this cell does.** 300 times, draws 10 values from
 $\mathcal N(20, 1)$, censors those below 19.5, and estimates the mean by the

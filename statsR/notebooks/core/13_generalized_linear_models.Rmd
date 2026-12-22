@@ -1,12 +1,12 @@
 ---
-title: "Module 13 - Generalised [linear models](../../../glossary.md#linear-regression)"
+title: "Module 13 - Generalised [linear models](../../../docs/terms/linear-regression.md)"
 output: html_notebook
 ---
 
 # Module 13: Generalised linear models
 
-**Curriculum link:** `stats.md` -> Topic 13, equations (13.1)-(13.12)
-([Topic 13](../../../stats.md#topic-13-generalised-linear-models))
+**Curriculum link:** Topic 13, equations (13.1)-(13.12)
+([Topic 13](../../../docs/topics/topic-13-generalised-linear-models.md))
 **Assumes:** `F3`, `04`, `11`, `12`.
 **Reading order:** step 23 of 70, about 105 minutes.
 
@@ -20,9 +20,9 @@ kinds of data in biology break that. **Counts** (sequencing reads,
 colonies, cells of a type) cannot be negative, and their noise grows with
 their mean (F3, Module 04). **Yes/no outcomes** (responded, died,
 mutated) live between 0 and 1. A straight line fitted to either can
-predict impossible values and gets the [standard errors](../../../glossary.md#standard-error) wrong.
+predict impossible values and gets the [standard errors](../../../docs/terms/standard-error.md) wrong.
 
-[Generalised linear models](../../../glossary.md#generalised-linear-model) keep the linear predictor of
+[Generalised linear models](../../../docs/terms/generalised-linear-model.md) keep the linear predictor of
 Module 11 and change two things: a **family** that says how the noise
 depends on the mean, and a **link** that maps the straight line onto the
 allowed range. They are fitted by a short loop of the weighted least
@@ -33,17 +33,17 @@ engine of RNA-seq analysis (Module 20).
 
 | Statistics | R |
 |---|---|
-| family, [link function](../../../glossary.md#link-function) and [variance](../../../glossary.md#variance) function, eqs. (13.1)-(13.2) | functions stored in a list; functions without a name |
-| fitting by iteratively reweighted [least squares](../../../glossary.md#least-squares), eqs. (13.3)-(13.5) | a model object that runs the loop and keeps every step |
-| [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio), odds ratios and separation, eqs. (13.6)-(13.7) | |
-| [offsets](../../../glossary.md#offset) for rates, eq. (13.8) | |
-| [overdispersion](../../../glossary.md#overdispersion), the [negative binomial](../../../glossary.md#negative-binomial-distribution) and extra zeros, eqs. (13.9)-(13.10) | a rate-ratio forest plot |
-| Wald, likelihood-ratio and score tests; the [deviance](../../../glossary.md#deviance), eqs. (13.11)-(13.12) | |
+| family, [link function](../../../docs/terms/link-function.md) and [variance](../../../docs/terms/variance.md) function, eqs. (13.1)-(13.2) | functions stored in a list; functions without a name |
+| fitting by iteratively reweighted [least squares](../../../docs/terms/least-squares.md), eqs. (13.3)-(13.5) | a model object that runs the loop and keeps every step |
+| [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md), odds ratios and separation, eqs. (13.6)-(13.7) | |
+| [offsets](../../../docs/terms/offset.md) for rates, eq. (13.8) | |
+| [overdispersion](../../../docs/terms/overdispersion.md), the [negative binomial](../../../docs/terms/negative-binomial-distribution.md) and extra zeros, eqs. (13.9)-(13.10) | a rate-ratio forest plot |
+| Wald, likelihood-ratio and score tests; the [deviance](../../../docs/terms/deviance.md), eqs. (13.11)-(13.12) | |
 ## 0. Setup
 
 ```{r setup}
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -68,9 +68,9 @@ $\mu_i = e^{\eta_i}$ is always positive), for yes/no the logit. The
 $$f(y;\theta,\varphi) = \exp\!\left\{\frac{y\theta - b(\theta)}{a(\varphi)} + c(y,\varphi)\right\}, \qquad \mathbb{E}[Y] = b'(\theta) = \mu, \quad \operatorname{Var}(Y) = b''(\theta)\,a(\varphi) = V(\mu)\,a(\varphi)$$
 
 where $\theta$ is the natural parameter, $\varphi$ the
-[dispersion](../../../glossary.md#dispersion), $b$ a function fixed by the
+[dispersion](../../../docs/terms/dispersion.md), $b$ a function fixed by the
 family, and $V(\mu)$ the **variance function**: how the variance depends
-on the mean. The normal, [Poisson](../../../glossary.md#poisson-distribution), [binomial](../../../glossary.md#binomial-distribution) and negative binomial
+on the mean. The normal, [Poisson](../../../docs/terms/poisson-distribution.md), [binomial](../../../docs/terms/binomial-distribution.md) and negative binomial
 distributions all have this form; what matters in practice is $V$:
 constant for the normal, $\mu$ for the Poisson, $\mu + \phi\mu^2$ for the
 negative binomial, $\mu(1 - \mu)$ for the binomial. Choosing a family is
@@ -314,12 +314,12 @@ The odds ratio is about 3.4 per unit of marker (the true value is
 $e^{1.2} = 3.32$): each unit multiplies the *odds* of responding by 3.4,
 not the probability. Odds ratios and risk ratios agree only when the
 outcome is rare (Example 2). Odds ratios have a second surprise: adding a
-[covariate](../../../glossary.md#covariate) changes them even when that covariate is unrelated to the
+[covariate](../../../docs/terms/covariate.md) changes them even when that covariate is unrelated to the
 marker (they are "non-collapsible"), so a shift in an odds ratio is not
-by itself a sign of [confounding](../../../glossary.md#confounder).
+by itself a sign of [confounding](../../../docs/terms/confounder.md).
 
 **When a predictor separates the outcomes perfectly**, for instance every
-patient with a marker above 0 responded and none below, the [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood)
+patient with a marker above 0 responded and none below, the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md)
 keeps rising as the coefficient grows: there is no finite estimate. Our
 loop shows it, as the coefficient climbs at every step:
 
@@ -399,7 +399,7 @@ course$show_plot("offset", function() {
 ```
 
 **What you see.** Without the offset B looks almost twice as high, with a tiny
-[p-value](../../../glossary.md#p-value), purely from sequencing depth. With the offset the rate ratio is
+[p-value](../../../docs/terms/p-value.md), purely from sequencing depth. With the offset the rate ratio is
 about 1. Both groups lie on the same line of counts against depth. Never
 divide counts by depth yourself before a count model: the offset keeps
 the counting noise right. (`get(fit_name)` fetches the object whose name
@@ -454,17 +454,17 @@ times, and calls most null experiments significant. Two repairs work.
 error by $\sqrt{\hat\varphi}$. The **negative binomial**, with the right
 $\phi$, is a real likelihood whose variance grows like the data's. Both
 hold the false positive rate near 5%. In practice $\phi$ is estimated
-from the data, gene by gene with [shrinkage](../../../glossary.md#shrinkage-and-empirical-bayes) (Module 20); `MASS::glm.nb`
+from the data, gene by gene with [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md) (Module 20); `MASS::glm.nb`
 estimates one $\phi$ for a single response.
 
 Some count data also have *more zeros* than even the negative binomial
 expects, because a separate process switches some samples off. A
-[zero-inflated](../../../glossary.md#zero-inflation) model mixes a spike of extra zeros (share $\pi$) with the
+[zero-inflated](../../../docs/terms/zero-inflation.md) model mixes a spike of extra zeros (share $\pi$) with the
 count distribution (eq. (13.10)):
 
 $$\Pr(Y=0) = \pi + (1-\pi)f(0;\mu), \qquad \Pr(Y=y) = (1-\pi)f(y;\mu),\ y>0$$
 
-where $f$ is the Poisson or negative binomial. For [UMI](../../../glossary.md#umi) single-cell data
+where $f$ is the Poisson or negative binomial. For [UMI](../../../docs/terms/umi.md) single-cell data
 the negative binomial alone usually explains the zeros (Topic 42), so
 check before reaching for it.
 
@@ -480,10 +480,10 @@ where $S$ is the set of coefficients tested, $\ell_1$ and $\ell_0$ the
 maximised log-likelihoods with and without them, $U$ the score (the slope
 of the log-likelihood) and $\mathcal I$ the information (Module 04), both
 at the null fit $\boldsymbol\beta_0$. **Wald** asks how far the estimate
-is from 0 in standard errors, the **[likelihood-ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests)** (LRT) how much
+is from 0 in standard errors, the **[likelihood-ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md)** (LRT) how much
 higher the log-likelihood climbs, and the **score** test how steep the
 log-likelihood is at the null. All three are about $\chi^2$ with $|S|$
-[degrees of freedom](../../../glossary.md#degrees-of-freedom) when the null is true. For logistic regression the
+[degrees of freedom](../../../docs/terms/degrees-of-freedom.md) when the null is true. For logistic regression the
 score is $\mathbf X^\top(\mathbf y - \boldsymbol\mu_0)$ and the information
 $\mathbf X^\top\mathbf W_0\mathbf X$, with the weights $\mu_0(1 - \mu_0)$ of
 the null fit. The **deviance** measures how far a model falls short of a
@@ -492,7 +492,7 @@ perfect fit (eq. (13.12)):
 $$D = 2\big(\ell_{\text{saturated}} - \ell_{\text{model}}\big)$$
 
 where the saturated model has one parameter per observation and fits
-every $y_i$ exactly. It plays the role of the [residual](../../../glossary.md#residual) sum of squares, and
+every $y_i$ exactly. It plays the role of the [residual](../../../docs/terms/residual.md) sum of squares, and
 the drop in deviance between nested models is the LRT.
 
 ```{r fig_ratio_forest}
@@ -523,7 +523,7 @@ course$show_plot("ratio_forest", function() {
 their sizes differ: the Wald statistic is the smallest and the LRT the
 largest. For a strong effect like this one (odds ratio 3.3) the Wald test
 understates the evidence, because the standard error grows with the
-effect; near separation it can lose [power](../../../glossary.md#power) entirely (the Hauck-Donner
+effect; near separation it can lose [power](../../../docs/terms/power.md) entirely (the Hauck-Donner
 effect). For small effects the three nearly coincide; when they
 disagree, trust the LRT. The drop in deviance from adding the marker is
 exactly the LRT statistic. The forest plot gathers the module's ratios:

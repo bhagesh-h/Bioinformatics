@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 32: Causal inference for observational bioinformatics
 #
-# **Curriculum link:** `stats.md` -> Topic 32, equations (32.1)-(32.8)
-# ([Topic 32](../../../stats.md#topic-32-causal-inference-for-observational-bioinformatics))
+# **Curriculum link:** Topic 32, equations (32.1)-(32.8)
+# ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 # **Assumes:** `01`, `11`, `13`.
 # **Reading order:** step 37 of 70, about 60 minutes.
 #
@@ -27,16 +27,16 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | [confounder](../../../glossary.md#confounder), [mediator](../../../glossary.md#mediator), [collider](../../../glossary.md#collider): when to adjust | simulating from a causal diagram; regression with and without a [covariate](../../../glossary.md#covariate) |
+# | [confounder](../../../docs/terms/confounder.md), [mediator](../../../docs/terms/mediator.md), [collider](../../../docs/terms/collider.md): when to adjust | simulating from a causal diagram; regression with and without a [covariate](../../../docs/terms/covariate.md) |
 # | selection on a collider | boolean filtering of a data frame |
 # | ATE and ATT, eq. (32.1); standardisation, eq. (32.2)-(32.2a) | predicting under a counterfactual treatment |
-# | [propensity score](../../../glossary.md#propensity-score), IPTW and AIPW, eq. (32.3)-(32.5) | [logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio); weighted means |
-# | overlap and balance diagnostics | mirrored [histograms](../../../glossary.md#histogram); standardised mean differences |
-# | mediation, eq. (32.6)-(32.7); [E-value](../../../glossary.md#e-value-sensitivity-analysis), eq. (32.8) | products of coefficients |
+# | [propensity score](../../../docs/terms/propensity-score.md), IPTW and AIPW, eq. (32.3)-(32.5) | [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md); weighted means |
+# | overlap and balance diagnostics | mirrored [histograms](../../../docs/terms/histogram.md); standardised mean differences |
+# | mediation, eq. (32.6)-(32.7); [E-value](../../../docs/terms/e-value-sensitivity-analysis.md), eq. (32.8) | products of coefficients |
 #
 # The story: in observational data, "treated" and "untreated" samples differ in
 # more than the treatment. Which variables to adjust for is decided by the causal
-# structure, not by the data or by [p-values](../../../glossary.md#p-value).
+# structure, not by the data or by [p-values](../../../docs/terms/p-value.md).
 #
 
 # %% [markdown]
@@ -52,7 +52,7 @@
 # %%
 import sys, pathlib
 ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "stats.md").exists())
+            if (p / "LICENSE").exists())
 sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 import statsmodels.api as sm
 
@@ -117,7 +117,7 @@ ax.set_title("Adjusting helps, hurts or changes the question"); ax.legend(fontsi
 show(fig, "adjust_or_not")
 
 # %% [markdown]
-# **What you see.** Confounder: unadjusted is [biased](../../../glossary.md#bias) (about 2), adjusted is 1.
+# **What you see.** Confounder: unadjusted is [biased](../../../docs/terms/bias.md) (about 2), adjusted is 1.
 # Mediator: unadjusted gives the total effect 2; adjusting gives the direct
 # effect 1, a different question. Collider: unadjusted is right (1); adjusting
 # for $C$ creates bias (here it wipes out the effect: about 0). The same regression
@@ -132,7 +132,7 @@ show(fig, "adjust_or_not")
 #
 # **What this cell does.** Two independent traits, "disease severity" and "RNA
 # quality", both raise the chance a biopsy is sequenced (their sum above a
-# threshold). Plots all samples and the selected ones, with [correlations](../../../glossary.md#correlation).
+# threshold). Plots all samples and the selected ones, with [correlations](../../../docs/terms/correlation.md).
 # **Output:** a figure.
 
 # %%
@@ -154,10 +154,10 @@ show(fig, "collider_selection")
 # %% [markdown]
 # ## 3. Estimating an average treatment effect
 #
-# With potential outcomes $Y(1)$, $Y(0)$ (eq. (1.1)), the [estimands](../../../glossary.md#estimand) are
+# With potential outcomes $Y(1)$, $Y(0)$ (eq. (1.1)), the [estimands](../../../docs/terms/estimand.md) are
 # (eq. (32.1)) $\mathrm{ATE} = \mathbb E[Y(1)-Y(0)]$ over everyone and
 # $\mathrm{ATT} = \mathbb E[Y(1)-Y(0)\mid A=1]$ over the treated. Given the
-# confounders $\mathbf Z$, three [estimators](../../../glossary.md#estimator):
+# confounders $\mathbf Z$, three [estimators](../../../docs/terms/estimator.md):
 #
 # **Standardisation (g-formula, eq. (32.2a)).**
 # $\mathbb E[Y(a)] = \sum_{\mathbf z}\mathbb E[Y\mid A=a,\mathbf Z=\mathbf z]\Pr(\mathbf Z=\mathbf z)$:
@@ -170,14 +170,14 @@ show(fig, "collider_selection")
 # $\widehat{\mathrm{ATE}} = \frac1n\sum_i w_i(2A_i-1)Y_i$, where $A_i \in \{0,1\}$
 # and $\hat e_i$ is the fitted propensity.
 #
-# **AIPW (eq. (32.5)).** Adds the IPTW-weighted [residuals](../../../glossary.md#residual) to the standardisation
+# **AIPW (eq. (32.5)).** Adds the IPTW-weighted [residuals](../../../docs/terms/residual.md) to the standardisation
 # estimate, with $\hat m_a(\mathbf Z)$ the outcome model's prediction under
 # treatment $a$; it is consistent if *either* model is right.
 #
 # **What this cell does.** Simulates 2,000 patients where older patients and
 # smokers are more often treated and also have worse outcomes; the true ATE is
 # 2. Fits the propensity model (logistic regression) and the outcome model
-# ([linear regression](../../../glossary.md#linear-regression)); computes the naive difference and the three estimators.
+# ([linear regression](../../../docs/terms/linear-regression.md)); computes the naive difference and the three estimators.
 # **Output:** a table and a figure.
 
 # %%
@@ -237,7 +237,7 @@ check(np.mean(w6 * (2 * A6 - 1) * Y6), 3.375, what="IPTW ATE")
 # treatment. Check it by plotting the propensity distributions by arm. Check
 # **balance** with the standardised mean difference of each covariate,
 # $\mathrm{SMD} = (\bar z_1 - \bar z_0)/\sqrt{(s_1^2 + s_0^2)/2}$, where
-# $\bar z_a$ and $s_a^2$ are the (weighted) mean and [variance](../../../glossary.md#variance) in arm $a$; aim for
+# $\bar z_a$ and $s_a^2$ are the (weighted) mean and [variance](../../../docs/terms/variance.md) in arm $a$; aim for
 # $|\mathrm{SMD}| < 0.1$. Do not use p-values for balance; they depend on $n$.
 #
 # **What this cell does.** Mirrored histograms of $\hat e$ by arm, and SMDs
@@ -290,7 +290,7 @@ check(my_smd, smd(age, A), what="SMD of age")
 # before weighting.
 #
 # **Why.** An SMD of 0.75 means the treated are three quarters of a
-# [standard deviation](../../../glossary.md#standard-deviation) older on average: far above the 0.1 target. The SMD, unlike a
+# [standard deviation](../../../docs/terms/standard-deviation.md) older on average: far above the 0.1 target. The SMD, unlike a
 # p-value, does not change with the sample size.
 #
 
@@ -302,7 +302,7 @@ check(my_smd, smd(age, A), what="SMD of age")
 # $\mathrm{NIE} = \mathbb E[Y(1, M(1))] - \mathbb E[Y(1, M(0))]$, where
 # $Y(a, m)$ is the outcome under exposure $a$ with the mediator set to $m$, and
 # $M(a)$ is the mediator value under exposure $a$. In linear models without
-# [interaction](../../../glossary.md#interaction), with $M = \alpha_0 + a A$ and $Y = \beta_0 + c' A + b M$, this
+# [interaction](../../../docs/terms/interaction.md), with $M = \alpha_0 + a A$ and $Y = \beta_0 + c' A + b M$, this
 # gives $\mathrm{NIE} = a\,b$ and $\mathrm{NDE} = c'$ (the "product of
 # coefficients").
 #

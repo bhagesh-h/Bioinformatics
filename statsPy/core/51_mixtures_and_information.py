@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 51: Mixtures, the EM algorithm, and information
 #
-# **Curriculum link:** `stats.md` -> Topic 51, equations (51.1)-(51.6)
-# ([Topic 51](../../../stats.md#topic-51-mixtures-the-em-algorithm-and-information))
+# **Curriculum link:** Topic 51, equations (51.1)-(51.6)
+# ([Topic 51](../../../docs/topics/topic-51-mixtures-the-em-algorithm-and-information.md))
 # **Assumes:** `04`, `10`, `48`.
 # **Reading order:** step 32 of 70, about 60 minutes.
 #
@@ -26,28 +26,28 @@
 #
 # Some measurements come from two or more hidden groups mixed together: a
 # surface marker that is "off" in some cells and "on" in others, a
-# methylation site that is unmethylated on one [allele](../../../glossary.md#allele) and methylated on the
-# other. The [histogram](../../../glossary.md#histogram) has two humps, and we want to know the groups without
-# being told who belongs where. A **[mixture model](../../../glossary.md#mixture-model-and-em)** describes this, and the
+# methylation site that is unmethylated on one [allele](../../../docs/terms/allele.md) and methylated on the
+# other. The [histogram](../../../docs/terms/histogram.md) has two humps, and we want to know the groups without
+# being told who belongs where. A **[mixture model](../../../docs/terms/mixture-model-and-em.md)** describes this, and the
 # **EM algorithm** fits it by alternating two easy steps. The same EM idea
-# fits the [hidden Markov models](../../../glossary.md#hidden-markov-model) of Module 50.
+# fits the [hidden Markov models](../../../docs/terms/hidden-markov-model.md) of Module 50.
 #
 # The second half of the module measures **information**: how uncertain a
-# distribution is ([entropy](../../../glossary.md#entropy)), how different two distributions are (KL
+# distribution is ([entropy](../../../docs/terms/entropy.md)), how different two distributions are (KL
 # divergence), and how much one variable tells you about another (mutual
-# information), which catches relationships that [correlation](../../../glossary.md#correlation) misses.
+# information), which catches relationships that [correlation](../../../docs/terms/correlation.md) misses.
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [Gaussian](../../../glossary.md#normal-distribution) mixture models, eq. (51.1) | |
+# | [Gaussian](../../../docs/terms/normal-distribution.md) mixture models, eq. (51.1) | |
 # | the EM algorithm: responsibilities and weighted updates, eq. (51.2) | `sklearn.mixture.GaussianMixture` as the reference |
-# | label switching; choosing the number of groups with [BIC](../../../glossary.md#aic-and-bic) | |
+# | label switching; choosing the number of groups with [BIC](../../../docs/terms/aic-and-bic.md) | |
 # | entropy, and the methylation entropy used in clock papers, eqs. (51.3)-(51.4) | |
-# | [KL divergence](../../../glossary.md#kullback-leibler-divergence) as an expected log ratio, eq. (51.5) | |
-# | [mutual information](../../../glossary.md#mutual-information) for non-linear association, eq. (51.6) | `np.histogram2d` |
+# | [KL divergence](../../../docs/terms/kullback-leibler-divergence.md) as an expected log ratio, eq. (51.5) | |
+# | [mutual information](../../../docs/terms/mutual-information.md) for non-linear association, eq. (51.6) | `np.histogram2d` |
 
 # %% [markdown]
 # ## 0. Setup
@@ -57,7 +57,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -84,7 +84,7 @@ rng = np.random.default_rng(51)
 #
 # where $K$ is the number of components, $\pi_k$ the mixing proportions
 # (they add up to 1), and $\phi(y; \mu, \sigma^2)$ the normal density with
-# mean $\mu$ and [variance](../../../glossary.md#variance) $\sigma^2$.
+# mean $\mu$ and [variance](../../../docs/terms/variance.md) $\sigma^2$.
 
 # %%
 is_positive = rng.random(2000) < 0.3
@@ -219,7 +219,7 @@ print(f"P(on | marker = 2.0) = {weighted[1] / weighted.sum():.3f}")
 # $H = 1$ bit, the most for two outcomes.
 #
 # Methylation clock papers summarise a whole methylome by its **normalised
-# Shannon entropy** (eq. (51.4)). Each [CpG](../../../glossary.md#cpg) $j$ has a methylation level
+# Shannon entropy** (eq. (51.4)). Each [CpG](../../../docs/terms/cpg.md) $j$ has a methylation level
 # $\beta_j$ between 0 and 1, read as the chance that a copy is methylated:
 #
 # $$H_{\text{methylome}} = \frac{1}{N}\sum_{j=1}^{N} \Big[-\beta_j \log_2 \beta_j - (1 - \beta_j)\log_2(1 - \beta_j)\Big]$$
@@ -266,7 +266,7 @@ print(f"methylome entropy: young {methylome_entropy(young):.3f}, old {methylome_
 # where $p$ and $q$ are two distributions over the same outcomes. It is 0
 # only when they are equal, and it is not symmetric. It is the expected
 # log-likelihood ratio: how much evidence per observation, on average, data
-# from $p$ give against $q$. That makes it the natural link to [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood):
+# from $p$ give against $q$. That makes it the natural link to [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md):
 # maximising a likelihood is the same as minimising the KL divergence from
 # the data's distribution to the model.
 
@@ -294,7 +294,7 @@ print(f"KL(p || q) = {kl_pq:.4f} nats, KL(q || p) = {kl_qp:.4f} nats: not symmet
 # where $p(x, y)$ is the joint probability and $p(x)$, $p(y)$ the marginal
 # ones. It is zero only for independence, and it detects any kind of
 # dependence, not just straight lines. For continuous data we estimate it
-# by binning both variables (a 2-D histogram); the estimate is [biased](../../../glossary.md#bias)
+# by binning both variables (a 2-D histogram); the estimate is [biased](../../../docs/terms/bias.md)
 # upwards, so we compare it with values from shuffled data, which show what
 # "no association" gives.
 
@@ -333,7 +333,7 @@ course.show(fig, "mutual_information")
 # `np.histogram2d(x, y, bins=10)` counts the points in a 10 x 10 grid.
 # **What you see.** For the straight line both measures see the association.
 # For the U shape the correlation is near 0, yet the mutual information is
-# large and the [permutation test](../../../glossary.md#permutation-test) is clear: $y$ depends strongly on $x$, just
+# large and the [permutation test](../../../docs/terms/permutation-test.md) is clear: $y$ depends strongly on $x$, just
 # not linearly. With no relation, the mutual information is small and no
 # larger than in shuffled data. Mutual information is used to build gene
 # networks (Topic 30) for exactly this reason.

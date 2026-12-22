@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 48: Choosing a model, and ordered outcomes
 #
-# **Curriculum link:** `stats.md` -> Topic 48, equations (48.1)-(48.5)
-# ([Topic 48](../../../stats.md#topic-48-choosing-a-model-and-ordered-outcomes))
+# **Curriculum link:** Topic 48, equations (48.1)-(48.5)
+# ([Topic 48](../../../docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md))
 # **Assumes:** `11`, `13`.
 # **Reading order:** step 24 of 70, about 75 minutes.
 #
@@ -29,13 +29,13 @@
 # straight line or a curve, should batch be in the model, how many terms are
 # enough? A model with more terms always fits the data in hand better, so
 # "best fit" cannot be the rule. We need a score that also charges for
-# complexity: the [likelihood-ratio test](../../../glossary.md#wald-and-likelihood-ratio-tests) when the question is planned, and
-# [AIC](../../../glossary.md#aic-and-bic), BIC or [cross-validation](../../../glossary.md#cross-validation) when it is not.
+# complexity: the [likelihood-ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) when the question is planned, and
+# [AIC](../../../docs/terms/aic-and-bic.md), BIC or [cross-validation](../../../docs/terms/cross-validation.md) when it is not.
 #
 # Second, some outcomes are **ordered categories**: plaque grade none, thin,
 # moderate, thick; tumour stage I to IV; a symptom score. Module 47 showed
 # that cutting a measurement into bins loses information. When the outcome
-# *is* a set of ordered categories, the [proportional-odds model](../../../glossary.md#proportional-odds-model) of
+# *is* a set of ordered categories, the [proportional-odds model](../../../docs/terms/proportional-odds-model.md) of
 # section 4 uses both the categories and their order.
 
 # %% [markdown]
@@ -58,7 +58,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -78,9 +78,9 @@ rng = np.random.default_rng(48)
 #
 # Sixty samples, an expression level that depends on age through a gentle
 # curve (a cubic), plus noise. We fit polynomials of degree 1 to 8: degree
-# $d$ uses the columns $1, x, x^2, \dots, x^d$ in the [design matrix](../../../glossary.md#design-matrix) of
-# Module 11. For each fit we record the [residual](../../../glossary.md#residual) sum of squares on the 60
-# training samples, and the [mean squared error](../../../glossary.md#mean-squared-error) on 1,000 new samples drawn
+# $d$ uses the columns $1, x, x^2, \dots, x^d$ in the [design matrix](../../../docs/terms/design-matrix.md) of
+# Module 11. For each fit we record the [residual](../../../docs/terms/residual.md) sum of squares on the 60
+# training samples, and the [mean squared error](../../../docs/terms/mean-squared-error.md) on 1,000 new samples drawn
 # the same way.
 
 # %%
@@ -125,7 +125,7 @@ course.show(fig, "overfitting")
 # x^d$ in one call. **What you see.** The training error falls with every
 # added term, all the way to degree 8. The error on new data falls until the
 # true degree (3), then creeps up: the extra terms fit noise that will not
-# come back. No model gets below the noise [variance](../../../glossary.md#variance) of 1. So we need a score
+# come back. No model gets below the noise [variance](../../../docs/terms/variance.md) of 1. So we need a score
 # that can be computed from the training data alone but behaves like the
 # error on new data.
 
@@ -252,10 +252,10 @@ print(f"AIC: line {aic_line:.1f}, cubic {aic_cubic:.1f};  weights {np.round(akai
 # | Which small model is the true one (if one is)? | BIC |
 # | How well does the chosen model do on new data? | Cross-validation or a held-out set (Module 31), never the same data used to choose |
 #
-# Two warnings. A [p-value](../../../glossary.md#p-value) from a model chosen by AIC or by stepwise
+# Two warnings. A [p-value](../../../docs/terms/p-value.md) from a model chosen by AIC or by stepwise
 # selection is too small, because the same data chose the model and then
 # tested it (selective inference, Topic 8). And the AIC formula assumes the
-# model was fitted by [maximum likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) to the same observations: you
+# model was fitted by [maximum likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to the same observations: you
 # cannot compare the AIC of a model for $y$ with one for $\log y$.
 
 # %% [markdown]
@@ -273,14 +273,14 @@ print(f"AIC: line {aic_line:.1f}, cubic {aic_cubic:.1f};  weights {np.round(akai
 # \dots$ the **thresholds** (the cut points of the hidden scale, on the
 # log-odds scale) and $\beta$ the effect of $x$. One $\beta$ serves every
 # cut point: that is the "proportional odds" assumption. $e^\beta$ is the
-# [odds ratio](../../../glossary.md#logistic-regression-and-odds-ratio) of being in a *higher* grade rather than a lower one, for
+# [odds ratio](../../../docs/terms/logistic-regression-and-odds-ratio.md) of being in a *higher* grade rather than a lower one, for
 # each unit of $x$, whichever cut point you use.
 #
 # The probability of grade $j$ is the difference of two neighbouring
 # cumulative probabilities. We maximise the log-likelihood with
 # `scipy.optimize.minimize`. To keep the thresholds in order, the optimiser
 # works with the first threshold and the logs of the gaps between them. The
-# [standard errors](../../../glossary.md#standard-error) come from the curvature of the log-likelihood at its
+# [standard errors](../../../docs/terms/standard-error.md) come from the curvature of the log-likelihood at its
 # maximum (the Fisher information of Module 04), which we compute by small
 # finite differences.
 
@@ -418,7 +418,7 @@ print(f"odds of a grade above thin: {odds_above_thin[0]:.3f} and {odds_above_thi
 # where $\alpha_j$ and $\beta_j$ are that cut's own intercept and slope. If
 # the slopes $\beta_j$ agree within their uncertainty, one common $\beta$ is
 # fine. If they differ a lot, the marker acts differently at different
-# grades, and a model with separate slopes (or a [multinomial](../../../glossary.md#multinomial-distribution) model) is
+# grades, and a model with separate slopes (or a [multinomial](../../../docs/terms/multinomial-distribution.md) model) is
 # needed.
 
 # %%

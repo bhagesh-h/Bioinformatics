@@ -14,8 +14,8 @@
 # %% [markdown]
 # # Module 12: ANOVA, factorial designs, and contrasts
 #
-# **Curriculum link:** `stats.md` -> Topic 12, equations (12.1)-(12.8)
-# ([Topic 12](../../../stats.md#topic-12-anova-factorial-designs-and-contrasts))
+# **Curriculum link:** Topic 12, equations (12.1)-(12.8)
+# ([Topic 12](../../../docs/topics/topic-12-anova-factorial-designs-and-contrasts.md))
 # **Assumes:** `07`, `11`.
 # **Reading order:** step 22 of 70, about 105 minutes.
 #
@@ -24,18 +24,18 @@
 # %% [markdown]
 # ## Where we are
 #
-# Module 11 fitted a [linear model](../../../glossary.md#linear-regression) with a continuous predictor (age) and a
+# Module 11 fitted a [linear model](../../../docs/terms/linear-regression.md) with a continuous predictor (age) and a
 # yes/no one (sex). Most experiments in biology compare *several* groups:
-# four doses, three [genotypes](../../../glossary.md#genotype), five cell lines. A predictor with several
+# four doses, three [genotypes](../../../docs/terms/genotype.md), five cell lines. A predictor with several
 # categories is a **factor**, and the classic analysis of a factor is
-# [ANOVA](../../../glossary.md#anova), the analysis of [variance](../../../glossary.md#variance). It is not a
+# [ANOVA](../../../docs/terms/anova.md), the analysis of [variance](../../../docs/terms/variance.md). It is not a
 # new method: it is Module 11's `LinearModel` with one 0/1 column per group.
 #
 # The overall ANOVA test only asks "are all the means equal?", which is
 # rarely the question. So this module moves quickly to the questions
 # biologists do ask: *does the high dose beat control? is there a trend with
 # dose? does the drug work differently in the knockout?* These are
-# [contrasts](../../../glossary.md#contrast) and [interactions](../../../glossary.md#interaction).
+# [contrasts](../../../docs/terms/contrast.md) and [interactions](../../../docs/terms/interaction.md).
 # We finish with an **estimation plot**, the modern way to show group
 # comparisons: the data, and every difference with its uncertainty.
 
@@ -44,11 +44,11 @@
 #
 # | Statistics | Python |
 # |---|---|
-# | a factor as 0/1 columns; the sum-of-squares split and the F test, eqs. (12.1)-(12.2) | a function that builds the [design matrix](../../../glossary.md#design-matrix) for a factor |
+# | a factor as 0/1 columns; the sum-of-squares split and the F test, eqs. (12.1)-(12.2) | a function that builds the [design matrix](../../../docs/terms/design-matrix.md) for a factor |
 # | contrasts: one precise question about the group means, eq. (12.3) | a contrast function for any linear model |
 # | coding schemes: treatment, sum-to-zero, cell means | |
 # | factorial designs and interaction, eqs. (12.4)-(12.5b) | an interaction plot |
-# | [effect size](../../../glossary.md#effect-size) $\omega^2$ and Tukey's all-pairs intervals, eqs. (12.6)-(12.7) | `stats.studentized_range`; an estimation plot |
+# | [effect size](../../../docs/terms/effect-size.md) $\omega^2$ and Tukey's all-pairs intervals, eqs. (12.6)-(12.7) | `stats.studentized_range`; an estimation plot |
 
 # %% [markdown]
 # ## 0. Setup
@@ -58,7 +58,7 @@ import sys
 import pathlib
 
 course_root = pathlib.Path.cwd()
-while not (course_root / "stats.md").exists() and course_root != course_root.parent:
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
     course_root = course_root.parent
 sys.path.insert(0, str(course_root / "statsPy"))
 
@@ -153,7 +153,7 @@ course.show_table(model.table(), digits=3)
 # where $y_{ij}$ is mouse $i$ in group $j$, $\bar y_j$ the mean of group $j$
 # with $n_j$ mice, $\bar y_{\cdot\cdot}$ the grand mean, $k$ the number of
 # groups and $N$ the number of mice. Each sum of squares divided by its
-# [degrees of freedom](../../../glossary.md#degrees-of-freedom) is a **mean square**; $F$ compares the spread of the
+# [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) is a **mean square**; $F$ compares the spread of the
 # group means with the noise inside groups. If all true means are equal it
 # follows the $F_{k-1,\,N-k}$ distribution. The effect size $\omega^2$
 # (eq. (12.6)) is the share of the total variance due to the groups:
@@ -162,7 +162,7 @@ course.show_table(model.table(), digits=3)
 #
 # where $\mathrm{MS}_{\text{within}} = \mathrm{SS}_{\text{within}}/(N-k)$.
 # The simpler $\eta^2 = \mathrm{SS}_{\text{between}}/\mathrm{SS}_{\text{total}}$
-# is [biased](../../../glossary.md#bias) upward, because group means differ a little even when the true
+# is [biased](../../../docs/terms/bias.md) upward, because group means differ a little even when the true
 # means do not; $\omega^2$ subtracts that chance part.
 
 # %%
@@ -209,7 +209,7 @@ course.show(fig, "anova")
 
 # %% [markdown]
 # **What you see.** Between plus within equals total exactly. $F$ is well
-# above 1 with a small [p-value](../../../glossary.md#p-value): the four means are not all equal. The same
+# above 1 with a small [p-value](../../../docs/terms/p-value.md): the four means are not all equal. The same
 # $F$ comes out of Module 11's nested model test (the intercept-only model
 # against the model with dose), and `statsmodels` agrees. About a third of
 # the variation is due to dose ($\omega^2 = 0.30$, a little below
@@ -229,7 +229,7 @@ print(f"t^2 = {t ** 2:.4f};  F = {one_way_anova(response[keep], dose[keep])['F']
 # %% [markdown]
 # **What you see.** $t^2$ and $F$ equal to every printed decimal.
 #
-# **Why.** With two groups the ANOVA and the pooled [t-test](../../../glossary.md#t-test) are the
+# **Why.** With two groups the ANOVA and the pooled [t-test](../../../docs/terms/t-test.md) are the
 # same linear model (eq. (7.5)), so $F = t^2$ exactly (Appendix B, eq. (B.6)).
 
 # %% [markdown]
@@ -295,7 +295,7 @@ course.show(fig, "contrasts")
 
 # %% [markdown]
 # **What you see.** Each row answers one question with its own estimate,
-# [standard error](../../../glossary.md#standard-error) and p-value. The weights below show exactly what is being
+# [standard error](../../../docs/terms/standard-error.md) and p-value. The weights below show exactly what is being
 # compared: one group against another, one against the average of three, or
 # a steady rise. With ordered doses the trend contrast uses every group and
 # is usually the most powerful single question.
@@ -424,7 +424,7 @@ course.show(fig, "interaction")
 #
 # $$\mathrm{SS}(B \mid A) = \mathrm{RSS}(y \sim A) - \mathrm{RSS}(y \sim A + B)$$
 #
-# where $\mathrm{RSS}(y \sim A)$ is the [residual](../../../glossary.md#residual) sum of squares of the model
+# where $\mathrm{RSS}(y \sim A)$ is the [residual](../../../docs/terms/residual.md) sum of squares of the model
 # with factor A alone. In a balanced design, such as the one above, it does
 # not matter whether genotype or drug comes first. When the factors are
 # correlated (here most knockouts happened to get the drug), it does:
@@ -459,7 +459,7 @@ print(f"drug after genotype:      SS(drug | genotype) = {rss_g - rss_both:.2f}")
 #
 # $$\bar{y}_i - \bar{y}_j \pm \frac{q_{1-\alpha;\,k,\,N-k}}{\sqrt{2}}\, \hat\sigma\sqrt{\frac{1}{n_i}+\frac{1}{n_j}}$$
 #
-# where $q_{1-\alpha;\,k,\,N-k}$ is the [quantile](../../../glossary.md#quantile) of the **studentized range**,
+# where $q_{1-\alpha;\,k,\,N-k}$ is the [quantile](../../../docs/terms/quantile.md) of the **studentized range**,
 # the distribution of the largest minus the smallest of $k$ group means in
 # units of their standard error; `stats.studentized_range` gives it.
 
@@ -504,7 +504,7 @@ course.show(fig, "tukey")
 # A table of p-values hides the sizes of the differences. An **estimation
 # plot** (Cumming 2012; Ho et al. 2019) shows the data and the differences
 # together: every mouse on top, and below, each group's difference from
-# control with its 95% interval and the [bootstrap](../../../glossary.md#bootstrap) distribution it comes from
+# control with its 95% interval and the [bootstrap](../../../docs/terms/bootstrap.md) distribution it comes from
 # (Module 05), drawn as a half violin with the library's kernel density
 # (Module 03).
 
@@ -609,7 +609,7 @@ print(f"same true effect in both sexes: significant in exactly one sex in {one_o
 # %% [markdown]
 # **What you see.** With the same effect in both sexes, about half of all
 # studies find it "significant" in one sex and not the other, purely because
-# each subgroup has modest [power](../../../glossary.md#power). The direct test of the difference rejects
+# each subgroup has modest [power](../../../docs/terms/power.md). The direct test of the difference rejects
 # at about the promised 5%. Always test the interaction (or the difference
 # in effects) before claiming that an effect differs between groups.
 #

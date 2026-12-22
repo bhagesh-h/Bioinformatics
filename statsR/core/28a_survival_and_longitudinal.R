@@ -6,8 +6,8 @@
 
 #' # Module 28a: Longitudinal data and survival analysis
 #'
-#' **Curriculum link:** `stats.md` -> Topic 28, equations (28.1)-(28.13)
-#' ([Topic 28](../../../stats.md#topic-28-time-course-longitudinal-and-survival-data))
+#' **Curriculum link:** Topic 28, equations (28.1)-(28.13)
+#' ([Topic 28](../../../docs/topics/topic-28-time-course-longitudinal-and-survival-data.md))
 #' **Assumes:** `14`, `13`.
 #' **Reading order:** step 34 of 70, about 45 minutes.
 #'
@@ -18,11 +18,11 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | repeated measures: the treatment x time [interaction](../../../glossary.md#interaction), eqs. (28.1)-(28.2) | [mixed models](../../../glossary.md#mixed-model) with random slopes |
+#' | repeated measures: the treatment x time [interaction](../../../docs/terms/interaction.md), eqs. (28.1)-(28.2) | [mixed models](../../../docs/terms/mixed-model.md) with random slopes |
 #' | between- vs within-person effects, eq. (28.3) | person means |
-#' | survival function, [hazard](../../../glossary.md#hazard-and-hazard-ratio), [censoring](../../../glossary.md#censoring), eqs. (28.4)-(28.5) | |
-#' | [Kaplan-Meier](../../../glossary.md#kaplan-meier-curve) and Greenwood's [variance](../../../glossary.md#variance) by hand, eqs. (28.6)-(28.7) | `survival::survfit` |
-#' | [log-rank test](../../../glossary.md#log-rank-test) and Cox regression, eqs. (28.8)-(28.10) | `coxph` |
+#' | survival function, [hazard](../../../docs/terms/hazard-and-hazard-ratio.md), [censoring](../../../docs/terms/censoring.md), eqs. (28.4)-(28.5) | |
+#' | [Kaplan-Meier](../../../docs/terms/kaplan-meier-curve.md) and Greenwood's [variance](../../../docs/terms/variance.md) by hand, eqs. (28.6)-(28.7) | `survival::survfit` |
+#' | [log-rank test](../../../docs/terms/log-rank-test.md) and Cox regression, eqs. (28.8)-(28.10) | `coxph` |
 #' | RMST, eq. (28.12) | |
 #'
 #' **Where this fits.** Many outcomes unfold over time: repeated measurements
@@ -42,7 +42,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 suppressPackageStartupMessages({ library(lme4); library(survival) })
 
@@ -54,12 +54,12 @@ set.seed(28)
 
 #' ## 1. The estimand is the treatment x time interaction
 #'
-#' With a [random intercept](../../../glossary.md#fixed-and-random-effects) and slope per subject (eqs. (28.1)-(28.2)):
+#' With a [random intercept](../../../docs/terms/fixed-and-random-effects.md) and slope per subject (eqs. (28.1)-(28.2)):
 #'
 #' $$y_{ij} = \beta_0 + b_{0i} + (\beta_1 + b_{1i})t_{ij} + \mathbf{x}_i^\top\boldsymbol\gamma + \varepsilon_{ij}, \qquad (b_{0i}, b_{1i}) \sim \mathcal{N}\big(\mathbf 0, \boldsymbol\Sigma_\tau\big)$$
 #'
 #' where $y_{ij}$ is subject $i$ at visit $j$, $t_{ij}$ the time, $b_{0i}, b_{1i}$
-#' subject deviations with [covariance](../../../glossary.md#covariance) matrix $\boldsymbol\Sigma_\tau$ (variances
+#' subject deviations with [covariance](../../../docs/terms/covariance.md) matrix $\boldsymbol\Sigma_\tau$ (variances
 #' $\tau_0^2, \tau_1^2$). "Do the groups diverge over time?" is the
 #' treatment x time coefficient, not the treatment main effect.
 #'
@@ -89,7 +89,7 @@ show_plot("trajectories", function() {
 #' ## 2. Between- versus within-person effects
 #'
 #' (eq. (28.3)): $y_{ij} = \beta_B\,\bar{t}_i + \beta_W\,(t_{ij}-\bar{t}_i) + \dots$,
-#' where $\bar t_i$ is person $i$'s average of a time-varying [covariate](../../../glossary.md#covariate) (such as
+#' where $\bar t_i$ is person $i$'s average of a time-varying [covariate](../../../docs/terms/covariate.md) (such as
 #' age) and $\beta_W$ the within-person effect.
 #'
 #' **What this cell does.** A covariate whose within-person effect is -1 but whose
@@ -143,7 +143,7 @@ show_plot("between_within", function() {
 #' observed.
 #'
 #' **What this cell does.** Simulates 200 patients with exponential event times
-#' (median 5 years) and [uniform](../../../glossary.md#uniform-distribution) censoring, and compares three wrong estimates of
+#' (median 5 years) and [uniform](../../../docs/terms/uniform-distribution.md) censoring, and compares three wrong estimates of
 #' the 5-year survival with the Kaplan-Meier estimate. **Output:** a table.
 
 #+ censor
@@ -153,7 +153,7 @@ km <- survfit(Surv(obs_t, event) ~ 1)
 show_table(data.frame(method = c("truth exp(-ln2)", "drop censored", "treat censoring as events", "ignore censoring (count survivors)", "Kaplan-Meier"),
                       S5 = c(0.5, mean(obs_t[event == 1] > 5), mean(obs_t > 5), 1 - mean(obs_t <= 5 & event == 1), summary(km, times = 5)$surv)))
 
-#' **What you see.** Each shortcut is [biased](../../../glossary.md#bias); Kaplan-Meier is close to the true
+#' **What you see.** Each shortcut is [biased](../../../docs/terms/bias.md); Kaplan-Meier is close to the true
 #' 0.5.
 #'
 
@@ -213,8 +213,8 @@ show_plot("kaplan_meier", function() {
 #'
 #' $$Z = \frac{\sum_i (d_{1i} - E_{1i})}{\sqrt{\sum_i V_i}}, \quad E_{1i} = d_i\frac{n_{1i}}{n_i}; \qquad h_i(t) = h_0(t)\exp\big(\mathbf{x}_i^\top\boldsymbol\beta\big)$$
 #'
-#' where $d_{1i}$ are group-1 events at time $i$, $E_{1i}$ their [expectation](../../../glossary.md#expected-value) under
-#' $H_0$, $V_i$ the [hypergeometric](../../../glossary.md#hypergeometric-distribution) variance, $h_0$ an unspecified baseline hazard
+#' where $d_{1i}$ are group-1 events at time $i$, $E_{1i}$ their [expectation](../../../docs/terms/expected-value.md) under
+#' $H_0$, $V_i$ the [hypergeometric](../../../docs/terms/hypergeometric-distribution.md) variance, $h_0$ an unspecified baseline hazard
 #' and $e^{\beta}$ the hazard ratio.
 #'
 #' **What this cell does.** Two groups with hazard ratio 0.5; runs the log-rank

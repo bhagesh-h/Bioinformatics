@@ -6,8 +6,8 @@
 
 #' # Foundations 3: Distributions
 #'
-#' **Curriculum link:** `stats.md` -> Part 0, §0.5, equations (0.17)-(0.26)
-#' ([0.5 Distributions](../../../stats.md#05-distributions))
+#' **Curriculum link:** Part 0, §0.5, equations (0.17)-(0.26)
+#' ([0.5 Distributions](../../../docs/topics/basics-05-distributions.md))
 #' **Assumes:** `F1`, `F2`.
 #' **Reading order:** step 3 of 70, about 150 minutes.
 #'
@@ -17,19 +17,19 @@
 #' ## Where we are
 #'
 #' In F2 we simulated mouse weights, coin flips and test results, and each
-#' time we drew a [histogram](../../../glossary.md#histogram) to see which values came up and how often. The
+#' time we drew a [histogram](../../../docs/terms/histogram.md) to see which values came up and how often. The
 #' histograms had recognisable shapes: a bell for weights, a skewed hump for
 #' expression. Those shapes have formulas. A formula for "which values, and
-#' how often" is a **[distribution](../../../glossary.md#distribution)**.
+#' how often" is a **[distribution](../../../docs/terms/distribution.md)**.
 #'
 #' Distributions matter because each one belongs to a **mechanism**. Averages
-#' of many small effects give a bell. Counting rare [events](../../../glossary.md#event) gives a Poisson.
-#' Counting reads from [samples](../../../glossary.md#sample) that genuinely differ gives a negative
+#' of many small effects give a bell. Counting rare [events](../../../docs/terms/event.md) gives a Poisson.
+#' Counting reads from [samples](../../../docs/terms/sample.md) that genuinely differ gives a negative
 #' binomial. Name the mechanism and you usually name the right method.
 #'
 #' On the code side, a distribution is several things that belong together:
-#' its settings (the [mean](../../../glossary.md#mean), the spread), a way to draw random values, its
-#' formula, its mean and [variance](../../../glossary.md#variance). Keeping things that belong together in one
+#' its settings (the [mean](../../../docs/terms/mean.md), the spread), a way to draw random values, its
+#' formula, its mean and [variance](../../../docs/terms/variance.md). Keeping things that belong together in one
 #' object, with a label that says what kind of object it is, is what a
 #' **class** is for. That is the new piece of R in this notebook.
 #'
@@ -39,10 +39,10 @@
 #' | Statistics | R |
 #' |---|---|
 #' | probabilities (pmf) and densities (pdf), eq. (0.17) | an object: a list of values and functions with a `class` label |
-#' | [normal](../../../glossary.md#normal-distribution), [binomial](../../../glossary.md#binomial-distribution), [Poisson](../../../glossary.md#poisson-distribution), [negative binomial](../../../glossary.md#negative-binomial-distribution), [log-normal](../../../glossary.md#log-normal-distribution) | one parent constructor and several child constructors |
-#' | [uniform](../../../glossary.md#uniform-distribution) [p-values](../../../glossary.md#p-value): the flat-histogram check | `stats::dbinom`, `stats::pnorm`, `stats::qt`: R's d/p/q/r functions |
-#' | the [t distribution](../../../glossary.md#t-distribution) of a [test statistic](../../../glossary.md#test-statistic) | a p-value histogram function for the library |
-#' | skew, the [log transform](../../../glossary.md#log-transform), and the QQ plot | a QQ plot function for the library |
+#' | [normal](../../../docs/terms/normal-distribution.md), [binomial](../../../docs/terms/binomial-distribution.md), [Poisson](../../../docs/terms/poisson-distribution.md), [negative binomial](../../../docs/terms/negative-binomial-distribution.md), [log-normal](../../../docs/terms/log-normal-distribution.md) | one parent constructor and several child constructors |
+#' | [uniform](../../../docs/terms/uniform-distribution.md) [p-values](../../../docs/terms/p-value.md): the flat-histogram check | `stats::dbinom`, `stats::pnorm`, `stats::qt`: R's d/p/q/r functions |
+#' | the [t distribution](../../../docs/terms/t-distribution.md) of a [test statistic](../../../docs/terms/test-statistic.md) | a p-value histogram function for the library |
+#' | skew, the [log transform](../../../docs/terms/log-transform.md), and the QQ plot | a QQ plot function for the library |
 
 #' ## 0. Setup
 #'
@@ -54,7 +54,7 @@
 
 #+ setup
 course_root <- getwd()
-while (!file.exists(file.path(course_root, "stats.md")) &&
+while (!file.exists(file.path(course_root, "LICENSE")) &&
        dirname(course_root) != course_root) {
   course_root <- dirname(course_root)
 }
@@ -67,10 +67,10 @@ set.seed(2)
 #' ## 1. What a distribution is
 #'
 #' A distribution answers one question: *which values does this
-#' [variable](../../../glossary.md#variable) take, and how often?* There are
+#' [variable](../../../docs/terms/variable.md) take, and how often?* There are
 #' two kinds, matching the two kinds of number in F1.
 #'
-#' - For a **count** (0, 1, 2, ...) the distribution lists a [probability](../../../glossary.md#probability) for
+#' - For a **count** (0, 1, 2, ...) the distribution lists a [probability](../../../docs/terms/probability.md) for
 #'   each value. This is the **probability mass function** (pmf), $p(y)$.
 #' - For a **measurement** (any value in a range) the probability of hitting
 #'   one exact value is zero, so the distribution is a curve, the
@@ -81,14 +81,14 @@ set.seed(2)
 #'
 #' $$p(y) = P(Y = y) \quad\text{(pmf)}, \qquad P(a \le Y \le b) = \int_a^b f(y)\,dy \quad\text{(pdf)}$$
 #'
-#' where $Y$ is the [random variable](../../../glossary.md#random-variable),
+#' where $Y$ is the [random variable](../../../docs/terms/random-variable.md),
 #' $y$ one of its values, $f$ the density, and $\int_a^b f(y)\,dy$ the area
 #' under $f$ between $a$ and $b$.
 #'
 #' R names its distribution tools with one letter in front of the
 #' distribution's name: `d` for the pmf or pdf (`stats::dnorm`), `p` for the
 #' cumulative probability $P(Y \le y)$ (`stats::pnorm`), `q` for the
-#' [quantile](../../../glossary.md#quantile), its inverse (`stats::qnorm`), and `r` for random draws
+#' [quantile](../../../docs/terms/quantile.md), its inverse (`stats::qnorm`), and `r` for random draws
 #' (`stats::rnorm`).
 #'
 #' Every distribution in this notebook can do the same four things: draw
@@ -98,7 +98,7 @@ set.seed(2)
 
 #' ## 2. An object: keeping a formula and its tools together
 #'
-#' An **object** bundles data (here: the [parameters](../../../glossary.md#parameter), such as $\mu$ and
+#' An **object** bundles data (here: the [parameters](../../../docs/terms/parameter.md), such as $\mu$ and
 #' $\sigma$) with the functions that use that data (draw values, evaluate the
 #' formula). R has several ways to make objects. This course uses the
 #' simplest one:
@@ -282,9 +282,9 @@ course$show_plot("binomial", function() {
 #' binomial objects, one per $\pi$, and asks each for its variance. The
 #' variance peaks at $\pi = 0.5$ and falls to 0 at the extremes: a proportion
 #' near 0 or 1 varies less than one near a half. That is why proportions get
-#' their own [model](../../../glossary.md#model)
-#' ([logistic regression](../../../glossary.md#logistic-regression-and-odds-ratio),
-#' Topic 13) rather than a [t-test](../../../glossary.md#t-test).
+#' their own [model](../../../docs/terms/model.md)
+#' ([logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md),
+#' Topic 13) rather than a [t-test](../../../docs/terms/t-test.md).
 #'
 
 #' ## 4. Poisson: counting events at a constant rate
@@ -349,9 +349,9 @@ course$show_plot("poisson", function() {
 #' The Poisson's fixed spread is exactly what fails with biological counts.
 #' Mice, patients and cultures genuinely differ, so each sample has its own
 #' rate, and the counts vary **more** than a Poisson allows. The extra spread
-#' is [overdispersion](../../../glossary.md#overdispersion). The negative
+#' is [overdispersion](../../../docs/terms/overdispersion.md). The negative
 #' binomial (NB) absorbs it with one extra number, the
-#' [dispersion](../../../glossary.md#dispersion) $\phi$ (eqs. (0.21)-(0.22)):
+#' [dispersion](../../../docs/terms/dispersion.md) $\phi$ (eqs. (0.21)-(0.22)):
 #'
 #' $$P(Y = k) = \frac{\Gamma(k + r)}{\Gamma(r)\,k!}\left(\frac{r}{r + \mu}\right)^{r}\left(\frac{\mu}{r + \mu}\right)^{k}, \quad r = \frac{1}{\phi}, \qquad \operatorname{Var}(Y) = \mu + \phi\mu^{2}$$
 #'
@@ -363,7 +363,7 @@ course$show_plot("poisson", function() {
 #'
 #' The `draw` function below builds NB counts the way nature does, in two
 #' steps. First each sample gets its own rate from a
-#' [gamma distribution](../../../glossary.md#gamma-distribution) with mean
+#' [gamma distribution](../../../docs/terms/gamma-distribution.md) with mean
 #' $\mu$ and variance $\phi\mu^2$; then a Poisson count is drawn at that rate.
 #' The formula comes from `stats::dnbinom(k, size = r, mu = mu)`, R's name for
 #' $r$ being `size`. The object hides that detail: the rest of the course only
@@ -425,7 +425,7 @@ course$show_plot("negative_binomial", function() {
 #'
 #' The distributions so far describe things we measure. The next two describe
 #' numbers we *compute* from data, starting with the p-value. The
-#' [uniform](../../../glossary.md#uniform-distribution) distribution on an
+#' [uniform](../../../docs/terms/uniform-distribution.md) distribution on an
 #' interval $[a, b]$ makes every value equally likely (eq. (0.23)):
 #'
 #' $$f(y) = \frac{1}{b - a} \quad\text{for } a \le y \le b$$
@@ -497,14 +497,14 @@ course$show_plot("uniform_pvalues", function() {
 #' ## 7. The t distribution: when sigma must be estimated
 #'
 #' The t-tests above turned each experiment into a number, the
-#' [test statistic](../../../glossary.md#test-statistic) $T$, before turning
+#' [test statistic](../../../docs/terms/test-statistic.md) $T$, before turning
 #' it into a p-value. $T$ has its own distribution (eq. (0.24)):
 #'
 #' $$T = \frac{\bar{y} - \mu}{s / \sqrt{n}} \ \sim\ t_{n - 1}$$
 #'
 #' where $\bar y$ is the sample mean, $s$ the sample SD (F4), $n$ the sample
 #' size, and $t_{n-1}$ the t distribution with $n - 1$
-#' [degrees of freedom](../../../glossary.md#degrees-of-freedom). It is the
+#' [degrees of freedom](../../../docs/terms/degrees-of-freedom.md). It is the
 #' normal's heavier-tailed cousin: using the estimate $s$ instead of the true
 #' $\sigma$ adds doubt, and the doubt shows up as fatter tails.
 #'
@@ -551,8 +551,8 @@ course$show_plot("t_distribution", function() {
 #'
 #' where $c$ is a small pseudocount added before logging counts that can be
 #' 0, and the second pair says that for a
-#' [log-normal](../../../glossary.md#log-normal-distribution) variable the
-#' mean is larger than the [median](../../../glossary.md#median) by the
+#' [log-normal](../../../docs/terms/log-normal-distribution.md) variable the
+#' mean is larger than the [median](../../../docs/terms/median.md) by the
 #' factor $e^{\sigma^2/2}$.
 #'
 #' The log-normal constructor reuses `normal_model`: a log-normal value is
@@ -602,7 +602,7 @@ course$show_plot("log_transform", function() {
 #' ($e^{1.1^2/2}$) and most values lie below it, so "mean +/- SD" would
 #' mislead. After $\log_2$ the mean and median coincide and the shape is
 #' symmetric. This is why expression is analysed as
-#' [log2 fold change](../../../glossary.md#fold-change-and-log-fold-change).
+#' [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md).
 #'
 
 #' ## 9. Checking a shape: the QQ plot
@@ -616,10 +616,10 @@ course$show_plot("log_transform", function() {
 #' curves show how it fails.
 #'
 #' The function compares data with a normal shape: `stats::qnorm(p)` gives
-#' the point below which a fraction `p` of a [standard normal](../../../glossary.md#standard-normal-and-z-score) lies (the
+#' the point below which a fraction `p` of a [standard normal](../../../docs/terms/standard-normal-and-z-score.md) lies (the
 #' **quantile** function, the inverse of the cdf). The reference line goes
 #' through the mean with slope equal to the SD. QQ plots return in Topic 3 and
-#' in the [GWAS](../../../glossary.md#gwas) module, where they check a whole genome of p-values.
+#' in the [GWAS](../../../docs/terms/gwas.md) module, where they check a whole genome of p-values.
 
 #+ qq_function
 # Saved in the course library as biostat/plots.R
@@ -727,7 +727,7 @@ course$show_plot("clt_source", function() {
 }, width = 7, height = 3.2)
 
 #' **Goal.** For each $n$, average $n$ draws 40,000 times and record the
-#' [skewness](../../../glossary.md#skewness) of the averages and the fraction
+#' [skewness](../../../docs/terms/skewness.md) of the averages and the fraction
 #' within 2 SD of their mean (a normal gives 0.954).
 #'
 #' **Hints.** `matrix(source_model$draw(40000 * n), ncol = n)` arranges the
@@ -747,19 +747,19 @@ course$show_table(result)
 #' **What you see.** Skewness falls towards 0 and the coverage climbs
 #' towards 0.954, but slowly: $n = 50$ is still visibly off.
 #'
-#' **Why.** The [central limit theorem](../../../glossary.md#central-limit-theorem) works: skewness falls steadily.
+#' **Why.** The [central limit theorem](../../../docs/terms/central-limit-theorem.md) works: skewness falls steadily.
 #' But "$n = 30$ is enough" is folklore, not a theorem: the nastier the
 #' source, the larger $n$ must be (Topic 4, eq. (4.6)). When in doubt, use a
 #' method that does not rely on the approximation, such as a
-#' [permutation test](../../../glossary.md#permutation-test) or the
-#' [bootstrap](../../../glossary.md#bootstrap) (Topics 5 and 7).
+#' [permutation test](../../../docs/terms/permutation-test.md) or the
+#' [bootstrap](../../../docs/terms/bootstrap.md) (Topics 5 and 7).
 #'
 
 #' ### Example 3: Reading p-value histograms
 #'
 #' Three analyses each produced 10,000 p-values. A has no real effects. B has
 #' 20% real effects. C uses a broken test, one that assumes the SD of its
-#' [statistic](../../../glossary.md#statistic) is 1 when it is really 1.3. Look first, using the library
+#' [statistic](../../../docs/terms/statistic.md) is 1 when it is really 1.3. Look first, using the library
 #' function from Section 6.
 
 #+ fig_three_histograms
@@ -777,7 +777,7 @@ course$show_plot("three_histograms", function() {
 }, width = 12, height = 3.4)
 
 #' **Goal.** For each analysis compute the fraction of p-values below
-#' 0.05 and an [estimate](../../../glossary.md#estimate) of the fraction of
+#' 0.05 and an [estimate](../../../docs/terms/estimate.md) of the fraction of
 #' true nulls, $\hat\pi_0 = \#\{p > 0.5\} / (0.5 \times 10{,}000)$, the height
 #' of the flat part (Topic 8, eq. (8.9)).
 
@@ -800,7 +800,7 @@ course$show_table(result)
 #' floor whose height gives $\hat\pi_0 \approx 0.8$. C looks like "lots of
 #' discoveries", but the whole histogram slopes: the test's idea of "no
 #' effect" is wrong (its SE is too small, as in Example 1 or in
-#' [pseudoreplication](../../../glossary.md#pseudoreplication)). The shape,
+#' [pseudoreplication](../../../docs/terms/pseudoreplication.md)). The shape,
 #' not the number of small p-values, tells these apart.
 #'
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the stats.md <-> module concordance, in both directions.
+"""Keep the topic pages, the modules, the guide tables and the README in step.
 
-Since the renumbering, a module's number IS its `stats.md` topic number, so
+A module's number IS its topic number, so
 the concordance is mostly mechanical. What is NOT mechanical, and what this
 tool exists to keep honest, is:
 
@@ -16,7 +16,10 @@ edited by hand and the tables are never edited by hand:
 
     <!-- BEGIN crossref:NAME -->   ... generated ...   <!-- END crossref:NAME -->
 
-Run after adding or renaming a module.  `tools/check_docs.py` verifies the
+It also writes the Notebook line and the previous/next links of every topic
+page (docs/topics/), and the topic and term lists in README.md.
+
+Run after adding or renaming a module or a page.  `tools/check_docs.py` verifies the
 committed files match what this would generate.
 """
 import os
@@ -42,16 +45,37 @@ READING_ORDER = [
 ]
 
 
-def topics_from_stats_md():
-    """topic number -> (title, part)."""
-    out, part = {}, ""
-    for line in open(os.path.join(ROOT, "stats.md")):
-        m = re.match(r"^# (Part [^:]+):", line)
+TOPICS = os.path.join(ROOT, "docs", "topics")
+TERMS = os.path.join(ROOT, "docs", "terms")
+
+
+def page_title(path):
+    with open(path, encoding="utf-8") as f:
+        return f.readline().lstrip("# ").strip()
+
+
+def topic_pages():
+    """Every topic page: file name -> title, in a stable order."""
+    return {fn: page_title(os.path.join(TOPICS, fn)) for fn in sorted(os.listdir(TOPICS)) if fn.endswith(".md")}
+
+
+def topics_from_pages():
+    """topic number -> (title, file name)."""
+    out = {}
+    for fn, title in topic_pages().items():
+        m = re.match(r"Topic (\d+): (.+)", title)
         if m:
-            part = m.group(1)
-        m = re.match(r"^## Topic (\d+): (.+)", line)
+            out[int(m.group(1))] = (m.group(2).strip(), fn)
+    return out
+
+
+def basics_pages():
+    """Part 0 section number -> file name."""
+    out = {}
+    for fn, title in topic_pages().items():
+        m = re.match(r"0\.(\d+) ", title)
         if m:
-            out[int(m.group(1))] = (m.group(2).strip(), part)
+            out[int(m.group(1))] = fn
     return out
 
 
@@ -68,7 +92,7 @@ def modules():
             stem = fn[:-3]
             txt = open(os.path.join(d, fn)).read()
             mid = stem.split("_")[0]
-            m = re.search(r"Curriculum link:\*{0,2}\s*`?stats\.md`?\s*->\s*(.+)", txt)
+            m = re.search(r"Curriculum link:\*{0,2}\s*(?:`?stats\.md`?\s*->\s*)?(.+)", txt)
             spec = m.group(1).strip() if m else ""
             head = re.sub(r"\(\d+\.\d+\)", "", spec.split("equation")[0])
             topics = [int(x) for x in re.findall(r"\b(\d+)\b", head)]
@@ -76,28 +100,34 @@ def modules():
                           txt, re.M)
             title = m.group(1).strip() if m else stem
             sections = re.findall(r"§[\d.]+(?:\s*-\s*§[\d.]+)?", spec)
+            covered = []
+            for sec in sections:
+                nums = [int(x) for x in re.findall(r"§0\.(\d+)", sec)]
+                covered += list(range(nums[0], nums[-1] + 1))
             out[mid] = dict(slug=stem, dir=sub, topics=topics, title=title,
-                            sections=", ".join(sections))
+                            sections=", ".join(sections), basics=covered)
     return out
 
 
-def table_concordance(tops, mods):
-    rows = ["| `stats.md` topic | Title | Module (add `statsPy/`+`.py` or `statsR/`+`.R`) |",
-            "|---|---|---|"]
-    by_topic = {}
+def by_topic(mods):
+    out = {}
     for mid, m in mods.items():
         if m["dir"] in ("foundations", "case_studies"):
             continue
         for t in m["topics"]:
-            by_topic.setdefault(t, []).append(mid)
+            out.setdefault(t, []).append(mid)
+    return out
+
+
+def table_concordance(tops, mods):
+    rows = ["| Topic | Title | Module (add `statsPy/`+`.py` or `statsR/`+`.R`) |",
+            "|---|---|---|"]
+    serving = by_topic(mods)
     for t in sorted(tops):
-        title, _ = tops[t]
-        ids = sorted(by_topic.get(t, []))
-        if not ids:
-            cell = "-"
-        else:
-            cell = "<br>".join(f"`{mods[i]['dir']}/{mods[i]['slug']}`" for i in ids)
-        rows.append(f"| {t} | {title} | {cell} |")
+        title, fn = tops[t]
+        ids = sorted(serving.get(t, []))
+        cell = "<br>".join(f"`{mods[i]['dir']}/{mods[i]['slug']}`" for i in ids) or "-"
+        rows.append(f"| {t} | [{title}](../topics/{fn}) | {cell} |")
     return "\n".join(rows)
 
 
@@ -143,40 +173,120 @@ def splice(path, name, body):
     return False
 
 
-def rewrite_topic_module_lines(tops, mods):
-    """Make every topic's **Module:** line name the real file(s), with the
-    directory, so a reader can open it without consulting a table."""
-    by_topic = {}
-    for mid, m in mods.items():
-        if m["dir"] in ("foundations", "case_studies"):
-            continue
-        for t in m["topics"]:
-            by_topic.setdefault(t, []).append(mid)
-    p = os.path.join(ROOT, "stats.md")
-    src = open(p).read()
-    cur = {"t": None}
+def page_modules(tops, mods):
+    """topic page file name -> module ids that run it, in reading order."""
+    order = {k: i for i, k in enumerate(reading_sequence(mods))}
+    serving = by_topic(mods)
+    out = {}
+    for t, (_, fn) in tops.items():
+        out[fn] = sorted(serving.get(t, []), key=lambda k: order.get(k, 999))
+    for n, fn in basics_pages().items():
+        out[fn] = [k for k, m in mods.items() if n in m["basics"]]
+    return out
 
-    def line_sub(m):
-        t = cur["t"]
-        ids = sorted(by_topic.get(t, []))
-        if not ids:
-            return m.group(0)
-        return "**Module:** " + ", ".join(
-            f"`{mods[i]['dir']}/{mods[i]['slug']}`" for i in ids)
 
-    out = []
-    for line in src.split("\n"):
-        mt = re.match(r"^## Topic (\d+):", line)
-        if mt:
-            cur["t"] = int(mt.group(1))
-        if line.startswith("**Module:**") and cur["t"] is not None:
-            line = line_sub(re.match(r"(.*)", line))
-        out.append(line)
-    new = "\n".join(out)
-    if new != src:
-        open(p, "w").write(new)
-        return True
-    return False
+def page_order(tops, mods):
+    """Topic pages in reading order: Part 0, then topics by their first module, then appendices."""
+    pages = [basics_pages()[n] for n in sorted(basics_pages())]
+    seen = set(pages)
+    serving = page_modules(tops, mods)
+    first = {}
+    for fn, ids in serving.items():
+        for k in ids:
+            if k != "00":
+                first.setdefault(fn, reading_sequence(mods).index(k))
+    for fn in sorted(first, key=first.get):
+        if fn not in seen:
+            pages.append(fn); seen.add(fn)
+    rest = [fn for fn in topic_pages() if fn not in seen]
+    return pages + sorted(rest, key=lambda f: (not f.startswith("topic-"), f))
+
+
+def notebook_line(ids, mods):
+    order = reading_sequence(mods)
+    parts = []
+    for k in ids:
+        m = mods[k]
+        py = f"../../statsPy/notebooks/{m['dir']}/{m['slug']}.ipynb"
+        r = f"../../statsR/notebooks/{m['dir']}/{m['slug']}.Rmd"
+        step = f", step {order.index(k) + 1} of {len(order)}" if k in order else ""
+        parts.append(f"`{k}` [Python]({py}) | [R]({r}){step}")
+    return ("**Notebook:** " + "; ".join(parts) +
+            " in the [reading order](../guide/reading-order.md).")
+
+
+def rewrite_topic_pages(tops, mods):
+    """The Notebook line under each page title and the previous/next links at the end."""
+    serving = page_modules(tops, mods)
+    order = page_order(tops, mods)
+    titles = topic_pages()
+    touched = []
+    for i, fn in enumerate(order):
+        path = os.path.join(TOPICS, fn)
+        src = open(path, encoding="utf-8").read()
+        lines = src.split("\n")
+        lines = [l for l in lines if not l.startswith(("**Notebook:**", "**Module:**"))]
+        while len(lines) > 1 and lines[1] == "" and len(lines) > 2 and lines[2] == "":
+            del lines[1]
+        if serving.get(fn):
+            lines[1:1] = ["", notebook_line(serving[fn], mods)]
+        text = "\n".join(lines)
+        nav = []
+        if i > 0:
+            nav.append(f"Previous: [{titles[order[i - 1]]}]({order[i - 1]})")
+        if i + 1 < len(order):
+            nav.append(f"Next: [{titles[order[i + 1]]}]({order[i + 1]})")
+        nav.append("[All topics](../../README.md#topics)")
+        body = "<!-- BEGIN crossref:nav -->\n---\n\n" + " | ".join(nav) + "\n<!-- END crossref:nav -->"
+        if "<!-- BEGIN crossref:nav -->" in text:
+            text = re.sub(r"<!-- BEGIN crossref:nav -->.*?<!-- END crossref:nav -->", body, text, flags=re.S)
+        else:
+            text = text.rstrip() + "\n\n" + body + "\n"
+        if text != src:
+            open(path, "w", encoding="utf-8").write(text)
+            touched.append(fn)
+    return touched
+
+
+def readme_topics(tops, mods):
+    """The topic pages, grouped by reading stage, as a list of titles."""
+    serving = page_modules(tops, mods)
+    titles = topic_pages()
+    placed, out = set(), []
+    for n, (stage, keys, extra) in enumerate(READING_ORDER, start=1):
+        pages = []
+        if n == 1:
+            pages = [basics_pages()[k] for k in sorted(basics_pages())]
+        for k in keys:
+            if k == "00":
+                continue
+            for fn, ids in serving.items():
+                if k in ids and fn not in placed and fn not in pages and fn.startswith("topic-"):
+                    pages.append(fn)
+        placed.update(pages)
+        out.append(f"**{n}. {stage}**\n")
+        out += [f"- [{titles[fn]}](docs/topics/{fn})" for fn in pages]
+        out.append("")
+    rest = [fn for fn in titles if fn not in placed]
+    out.append("**Reference**\n")
+    out += ["- [Notation](docs/guide/notation.md)", "- [Module map](docs/guide/module-map.md)"]
+    out += [f"- [{titles[fn]}](docs/topics/{fn})" for fn in sorted(rest)]
+    out.append("- [References](docs/guide/references.md)")
+    return "\n".join(out)
+
+
+def readme_terms():
+    """Every term page, A to Z, one collapsible block per letter."""
+    terms = sorted(((page_title(os.path.join(TERMS, fn)), fn) for fn in os.listdir(TERMS) if fn.endswith(".md")),
+                   key=lambda t: t[0].lower())
+    out, letters = [], {}
+    for title, fn in terms:
+        letters.setdefault(title[0].upper() if title[0].isalpha() else "#", []).append((title, fn))
+    for letter in sorted(letters):
+        out.append(f"<details><summary><b>{letter}</b></summary>\n")
+        out += [f"- [{t}](docs/terms/{fn})" for t, fn in letters[letter]]
+        out.append("\n</details>")
+    return "\n".join(out)
 
 
 def reading_sequence(mods):
@@ -231,8 +341,9 @@ def facts(tops, mods):
     tracks = {}
     for m in mods.values():
         tracks[m["dir"]] = tracks.get(m["dir"], 0) + 1
-    stats_md = open(os.path.join(ROOT, "stats.md"), encoding="utf-8").read()
-    glossary = open(os.path.join(ROOT, "glossary.md"), encoding="utf-8").read()
+    tags = sum(len(re.findall(r"\\tag\{", open(os.path.join(TOPICS, fn), encoding="utf-8").read()))
+               for fn in topic_pages())
+    terms = [f for f in os.listdir(TERMS) if f.endswith(".md")]
     library = [f for f in os.listdir(os.path.join(ROOT, "statsPy", "biostat")) if f.endswith(".py") and f != "__init__.py"]
     rows = ["| What | Count |", "|---|---|",
             f"| foundation notebooks | {tracks.get('foundations', 0)} |",
@@ -240,15 +351,15 @@ def facts(tops, mods):
             f"| applied (bioinformatics) modules | {tracks.get('bioinformatics', 0)} |",
             f"| case studies | {tracks.get('case_studies', 0)} |",
             f"| notebooks in each language | {len(mods)} |",
-            f"| topics in stats.md | {len(tops)} |",
-            f"| numbered equations in stats.md | {len(re.findall(r'\\tag\{', stats_md))} |",
-            f"| glossary entries | {len(re.findall(r'^### ', glossary, re.M))} |",
+            f"| topic pages (Part 0, Topics 1-{max(tops)}, appendices) | {len(topic_pages())} |",
+            f"| numbered equations | {tags} |",
+            f"| term pages | {len(terms)} |",
             f"| course library files per language | {len(library)} |"]
     return "\n".join(rows)
 
 
 def main():
-    tops, mods = topics_from_stats_md(), modules()
+    tops, mods = topics_from_pages(), modules()
     blocks = {
         "concordance": table_concordance(tops, mods),
         "reading-order": table_reading_order(mods),
@@ -257,14 +368,18 @@ def main():
         "case-studies": table_track(mods, "case_studies",
                                     "| # | Case study | Topics combined |"),
         "facts": facts(tops, mods),
+        "readme-topics": readme_topics(tops, mods),
+        "readme-terms": readme_terms(),
     }
     touched = []
-    if rewrite_topic_module_lines(tops, mods):
-        touched.append("stats.md:**Module:** lines")
+    pages = rewrite_topic_pages(tops, mods)
+    if pages:
+        touched.append(f"notebook and nav lines in {len(pages)} topic pages")
     reading = write_reading_lines(mods)
     if reading:
         touched.append(f"reading-order lines in {len(reading)} module files")
-    for path in ("stats.md", "docs/GUIDE.md"):
+    for path in ("README.md", "docs/guide/module-map.md", "docs/guide/reading-order.md",
+                 "docs/guide/whats-in-the-course.md"):
         for name, body in blocks.items():
             if splice(path, name, body):
                 touched.append(f"{path}:{name}")

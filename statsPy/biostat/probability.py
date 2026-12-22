@@ -32,6 +32,6 @@ def screening_test(n_people, prevalence, sensitivity, specificity, rng):
     return pd.DataFrame({"diseased": diseased, "positive": positive})
 
 def positive_predictive_value(prevalence, sensitivity, specificity):
-    """P(diseased | positive) from Bayes' theorem (stats.md eq. (0.9))."""
+    """P(diseased | positive) from Bayes' theorem (eq. (0.9))."""
     p_positive = sensitivity * prevalence + (1 - specificity) * (1 - prevalence)
     return sensitivity * prevalence / p_positive

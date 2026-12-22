@@ -1,13 +1,13 @@
 #' ---
-#' title: "Applied 42 - Deconvolution, [batch integration](../../../glossary.md#batch-integration), and zero-inflation"
+#' title: "Applied 42 - Deconvolution, [batch integration](../../../docs/terms/batch-integration.md), and zero-inflation"
 #' output: html_notebook
 #' ---
 #'
 
 #' # Applied 42: Deconvolution, batch integration, and zero-inflation
 #'
-#' **Curriculum link:** `stats.md` -> Topic 42, equations (42.1)-(42.6)
-#' ([Topic 42](../../../stats.md#topic-42-deconvolution-integration-and-zero-inflation))
+#' **Curriculum link:** Topic 42, equations (42.1)-(42.6)
+#' ([Topic 42](../../../docs/topics/topic-42-deconvolution-integration-and-zero-inflation.md))
 #' **Core modules used:** 11 (collinearity), 13 (count models), 19 (batch), 26 (compositions)
 #'
 #' **Reading order:** step 64 of 70, about 45 minutes.
@@ -18,8 +18,8 @@
 #'
 #' | | |
 #' |---|---|
-#' | **Real analogue** | bulk RNA-seq of blood with a single-cell reference; two [scRNA-seq](../../../glossary.md#single-cell-data) batches; [UMI](../../../glossary.md#umi) counts |
-#' | **Here** | simulated signatures of 4 immune cell types (two of them similar); a 2-D toy for batch integration; [NB](../../../glossary.md#negative-binomial-distribution) counts with and without extra zeros |
+#' | **Real analogue** | bulk RNA-seq of blood with a single-cell reference; two [scRNA-seq](../../../docs/terms/single-cell-data.md) batches; [UMI](../../../docs/terms/umi.md) counts |
+#' | **Here** | simulated signatures of 4 immune cell types (two of them similar); a 2-D toy for batch integration; [NB](../../../docs/terms/negative-binomial-distribution.md) counts with and without extra zeros |
 #'
 #' **Three claims to test.** Deconvolution recovers cell proportions;
 #' integration removes batch without removing biology; single-cell data are
@@ -30,11 +30,11 @@
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [deconvolution](../../../glossary.md#deconvolution) as constrained [least squares](../../../glossary.md#least-squares), eq. (42.1)-(42.2) | projected gradient onto the simplex |
-#' | collinear signatures and unstable estimates | [correlation](../../../glossary.md#correlation) of signatures |
+#' | [deconvolution](../../../docs/terms/deconvolution.md) as constrained [least squares](../../../docs/terms/least-squares.md), eq. (42.1)-(42.2) | projected gradient onto the simplex |
+#' | collinear signatures and unstable estimates | [correlation](../../../docs/terms/correlation.md) of signatures |
 #' | mutual nearest neighbours integration, eq. (42.3) | nearest-neighbour search |
-#' | checking [zero-inflation](../../../glossary.md#zero-inflation) against the NB prediction, eq. (42.4)-(42.5) | moment estimates per gene |
-#' | ligand-receptor scores with a [permutation](../../../glossary.md#permutation-test) null, eq. (42.6) | shuffling labels |
+#' | checking [zero-inflation](../../../docs/terms/zero-inflation.md) against the NB prediction, eq. (42.4)-(42.5) | moment estimates per gene |
+#' | ligand-receptor scores with a [permutation](../../../docs/terms/permutation-test.md) null, eq. (42.6) | shuffling labels |
 #'
 #' **Where this fits.** Three tools that sit on top of Applied 20-21: splitting
 #' bulk samples into cell types, integrating batches (Module 19) and checking
@@ -52,7 +52,7 @@
 
 #+ setup
 root <- getwd()
-while (!file.exists(file.path(root, "stats.md")) && dirname(root) != root) root <- dirname(root)
+while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
 source(file.path(root, "statsR", "course.R"), local = TRUE)
 
 course_setup("42_deconvolution_and_integration")
@@ -105,7 +105,7 @@ show_plot("deconvolution", function() {
 #' **What you see.** B cells and monocytes, with distinct signatures, are
 #' recovered well. T and NK scatter much more: with nearly collinear columns in
 #' $S$, the data cannot tell a little more T from a little more NK, exactly like
-#' collinear predictors in Module 11. The estimates are also [compositional](../../../glossary.md#compositional-data): an
+#' collinear predictors in Module 11. The estimates are also [compositional](../../../docs/terms/compositional-data.md): an
 #' error in one type forces errors in others because they must sum to 1.
 #'
 #' **What this cell does.** Quantifies the link: correlation between each pair
@@ -150,7 +150,7 @@ cat(sprintf("w = %s;  sum = %.2f\n", paste(round(w2, 3), collapse = ", "), sum(w
 #' **What this cell does.** A 2-D toy: three populations; batch 2 is shifted
 #' and **lacks population C**. Compares no correction, centring each batch on
 #' its mean, and a simple MNN correction ($k = 15$, shift averaged over MNN
-#' pairs with a [Gaussian](../../../glossary.md#normal-distribution) kernel). **Output:** a three-panel figure.
+#' pairs with a [Gaussian](../../../docs/terms/normal-distribution.md) kernel). **Output:** a three-panel figure.
 
 #+ mnn
 cent <- rbind(c(0, 0), c(4, 0), c(2, 3.5))
@@ -187,7 +187,7 @@ show_plot("integration", function() {
 #' ### Example 2: One MNN shift vector
 #'
 #' **Goal.** A batch-2 cell has three mutual neighbours in batch 1 at
-#' [offsets](../../../glossary.md#offset) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
+#' [offsets](../../../docs/terms/offset.md) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
 #' $\delta_i$ (eq. (42.3)).
 
 #+ example_2
@@ -208,7 +208,7 @@ cat("delta =", round(apply(offsets, 2, mean), 2), "\n")
 #'
 #' $$\Pr(Y=0) = \left(\frac{1/\phi}{1/\phi + \mu}\right)^{1/\phi}$$
 #'
-#' where $\mu$ is the gene's mean and $\phi$ its [dispersion](../../../glossary.md#dispersion).
+#' where $\mu$ is the gene's mean and $\phi$ its [dispersion](../../../docs/terms/dispersion.md).
 #'
 #' **What this cell does.** Simulates 1,000 cells x 400 genes of NB counts with
 #' a wide range of means (no inflation), plus 40 genes with 30% extra zeros.
@@ -234,10 +234,10 @@ show_plot("zero_inflation", function() {
 }, width = 6.5, height = 4.2)
 
 #' **What you see.** Ordinary NB genes have many zeros, far more than a
-#' [Poisson](../../../glossary.md#poisson-distribution) would predict, yet they sit on the NB prediction: "mostly zeros" is
+#' [Poisson](../../../docs/terms/poisson-distribution.md) would predict, yet they sit on the NB prediction: "mostly zeros" is
 #' not evidence of zero-inflation. The truly inflated genes (red) stand above the
 #' curve (their moment estimates of $\phi$ are also inflated, which partly hides
-#' them; a proper ZINB [likelihood](../../../glossary.md#likelihood-and-maximum-likelihood) comparison is sharper).
+#' them; a proper ZINB [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) comparison is sharper).
 #'
 
 #' ### Example 3: Zeros predicted by the NB

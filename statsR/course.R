@@ -3,7 +3,7 @@
 # A notebook finds the course folder and loads this file in its first chunk:
 #
 #   course_root <- getwd()
-#   while (!file.exists(file.path(course_root, "stats.md")) &&
+#   while (!file.exists(file.path(course_root, "LICENSE")) &&
 #          dirname(course_root) != course_root) {
 #     course_root <- dirname(course_root)
 #   }
