@@ -17,501 +17,674 @@
 # **Curriculum link:** Topic 31, equations (31.1)-(31.12a)
 # ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
 # **Assumes:** `11`, `13`.
-# **Reading order:** step 35 of 72, about 90 minutes.
+# **Reading order:** step 35 of 72, about 120 minutes.
 #
 # **Next:** [Module 52 Trees, forests, embeddings and NMF](52_trees_embeddings_and_nmf.ipynb).
+
+# %% [markdown]
+# ## Where we are
 #
+# **Looking back.** Until now we asked questions like "is this gene different between
+# patients and controls?" and answered with an estimate and an interval. Module 17
+# ended with a warning: choose 20 genes with the help of the labels, and pure noise
+# seems to separate the groups.
+#
+# Now the question changes: **given the genes of the next person, is this person
+# ill?** This is prediction. A small [p-value](../../../docs/terms/p-value.md) is no answer to it. The only fair test
+# is a person whom the model has never seen. That sounds easy, but there are several
+# ways to break this rule without noticing. Most of this module is about them.
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | prediction risk and [overfitting](../../../docs/terms/overfitting.md), eq. (31.1)-(31.2) | polynomial fits, train vs test error |
-# | K-fold [cross-validation](../../../docs/terms/cross-validation.md), eq. (31.3) | writing a fold loop by hand |
-# | three kinds of [data leakage](../../../docs/terms/data-leakage.md) and nested CV, eq. (31.4) | keeping every fitted step inside the fold |
-# | ridge, [lasso](../../../docs/terms/lasso-and-ridge-regression.md) and elastic net, eq. (31.5)-(31.7) | closed-form ridge; coordinate descent with soft-thresholding |
-# | [AUC](../../../docs/terms/auc.md), Brier score, [calibration](../../../docs/terms/calibration.md) and net benefit, eq. (31.8)-(31.12) | ranks, [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on logit(p) |
-# | events per variable, eq. (31.12a) | |
-#
-# The story: a biomarker model is judged only by how it performs on samples it
-# has never seen. Every section below is a different way to fool yourself about
-# that number, followed by the honest version.
-#
+# | error on old and on new data, eqs. (31.1)-(31.2) | `np.polyfit` |
+# | [cross-validation](../../../docs/terms/cross-validation.md), eq. (31.3), and the [AUC](../../../docs/terms/auc.md), eq. (31.8) | a loop over folds |
+# | three leaks, and nested cross-validation, eq. (31.4) | keep every step inside the fold |
+# | ridge, [lasso](../../../docs/terms/lasso-and-ridge-regression.md) and elastic net, eqs. (31.5)-(31.7) | coordinate descent by hand |
+# | right order, wrong probabilities: [calibration](../../../docs/terms/calibration.md), eqs. (31.9)-(31.11) | [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on logit(p) |
+# | is the model useful? net benefit, eq. (31.12) | |
+# | how many patients? eq. (31.12a) | |
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+import sys
+import pathlib
 
-OUT = setup("31_prediction_and_validation")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: ranks
+import statsmodels.api as sm             # statsmodels: logistic regression
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import plots                # course library
+
+course.setup("31_prediction_and_validation")
 rng = np.random.default_rng(31)
 
 # %% [markdown]
-# ## 1. Risk, and why training error lies
+# ## 1. Old data flatter the model
 #
-# The quantity we care about is the **risk** (eq. (31.1)):
+# Thirty points lie around a curve. We fit polynomials: a straight line (degree 1), a
+# parabola (degree 2) and so on. A higher degree can bend more. What we want to know
+# is the **risk**, the average error on *new* points (eq. (31.1)):
 #
-# $$R(\hat f) = \mathbb{E}_{(X,Y)\sim P}\big[L\big(Y,\hat f(X)\big)\big]$$
+# $$R(\hat f) = \mathbb E\big[(Y - \hat f(X))^2\big]$$
 #
-# where $\hat f$ is the fitted model, $(X, Y)$ a *new* sample from the same
-# population $P$, and $L$ a loss (here squared error). Its [expected value](../../../docs/terms/expected-value.md) at a
-# point splits into [bias](../../../docs/terms/bias.md)$^2$ + [variance](../../../docs/terms/variance.md) + irreducible noise (eq. (31.2)):
-# flexible models have low bias but high variance.
-#
-# **What this cell does.** Fits polynomials of degree 1 to 12 to 30 noisy points
-# from a sine curve, and computes the [mean squared error](../../../docs/terms/mean-squared-error.md) on the same 30 points
-# (training error) and on 2,000 fresh points (an estimate of the risk).
-# **Inputs:** degree. **Output:** a figure with both error curves.
+# where $\hat f$ is the fitted curve and $(X, Y)$ a new point. We can measure it here,
+# because we can simulate 5,000 new points. In real life we cannot.
 
 # %%
-f_true = lambda x: np.sin(2 * x)
-x_tr = rng.uniform(0, 3, 30); y_tr = f_true(x_tr) + rng.normal(0, 0.4, 30)
-x_te = rng.uniform(0, 3, 2000); y_te = f_true(x_te) + rng.normal(0, 0.4, 2000)
-degrees = np.arange(1, 13); err_tr, err_te = [], []
-for d in degrees:
-    coef = np.polyfit(x_tr, y_tr, d)                 # least squares polynomial
-    err_tr.append(np.mean((y_tr - np.polyval(coef, x_tr)) ** 2))
-    err_te.append(np.mean((y_te - np.polyval(coef, x_te)) ** 2))
-fig, ax = plt.subplots(figsize=(6.5, 3.8))
-ax.plot(degrees, err_tr, "o-", color=COLORS["blue"], label="training error (same 30 points)")
-ax.plot(degrees, err_te, "o-", color=COLORS["red"], label="test error (new points) ~ risk (31.1)")
-ax.axhline(0.4 ** 2, ls="--", color=COLORS["grey"], label="irreducible noise 0.16")
-ax.set_yscale("log"); ax.set_xlabel("polynomial degree (flexibility)"); ax.set_ylabel("mean squared error")
-ax.set_title("Training error always falls; test error does not"); ax.legend(fontsize=8)
-show(fig, "train_vs_test")
+def true_curve(x):
+    return np.sin(2 * x)
+
+x_old = rng.uniform(0, 3, 30)
+y_old = true_curve(x_old) + rng.normal(0, 0.4, 30)
+x_new = rng.uniform(x_old.min(), x_old.max(), 5000)
+y_new = true_curve(x_new) + rng.normal(0, 0.4, 5000)
+
+degrees = np.arange(1, 13)
+curves = {degree: np.polynomial.Polynomial.fit(x_old, y_old, degree) for degree in degrees}
+error_old = [np.mean((y_old - curves[degree](x_old)) ** 2) for degree in degrees]
+error_new = [np.mean((y_new - curves[degree](x_new)) ** 2) for degree in degrees]
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 3.8))
+grid = np.linspace(x_old.min(), x_old.max(), 300)
+for ax, degree, title in zip(axes, [1, 4, 12], ["degree 1: too stiff", "degree 4", "degree 12: follows the noise"]):
+    ax.plot(x_old, y_old, "o", color=plots.PALETTE["blue"], ms=5)
+    ax.plot(grid, true_curve(grid), color="black", ls="--", label="truth")
+    ax.plot(grid, curves[degree](grid), color=plots.PALETTE["red"], label="fitted")
+    ax.set_ylim(-2, 2.2)
+    ax.set_title(title)
+    ax.legend(fontsize=8)
+axes[3].plot(degrees, error_old, "o-", color=plots.PALETTE["blue"], label="the 30 old points")
+axes[3].plot(degrees, error_new, "o-", color=plots.PALETTE["red"], label="5,000 new points")
+axes[3].axhline(0.4**2, color="black", ls="--", label="noise, cannot be predicted")
+axes[3].set_yscale("log")
+axes[3].set_xlabel("degree")
+axes[3].set_ylabel("average squared error")
+axes[3].legend(fontsize=8)
+course.show(fig, "old_and_new")
 
 # %% [markdown]
-# **What you see.** The blue curve keeps dropping as the model bends to fit the
-# noise; the red curve (the risk we care about) is lowest at a moderate degree
-# and rises again. Reporting training error is the first and simplest way to
-# overstate performance.
+# **What you see.** On the old points the error (blue) falls with every degree. On new
+# points (red) it falls first and then rises again. The curve of degree 12 runs
+# after single points. That is **[overfitting](../../../docs/terms/overfitting.md)**: it has learned the noise, and the
+# noise of new points is different.
 #
+# The error on new points has three parts (eq. (31.2)): noise that nobody can predict,
+# **[bias](../../../docs/terms/bias.md)** (the model is too stiff), and **[variance](../../../docs/terms/variance.md)** (the model would look different with 30 other points).
+# A flexible model has little bias and much variance.
 
 # %% [markdown]
-# ## 2. Cross-validation, and leak number 1: selecting features on all the data
+# ## 2. Making "new" patients out of old ones: cross-validation
 #
-# K-fold cross-validation (eq. (31.3)) estimates the risk without new data:
+# We rarely have new patients. **Cross-validation** hides a part of the old ones. Cut
+# the patients into $K$ groups, called folds. Fit the model without fold 1 and
+# predict fold 1. Then do the same for fold 2, and so on. At the end every patient was predicted by a
+# model that had not seen them (eq. (31.3)):
 #
-# $$\widehat{\mathrm{CV}} = \frac{1}{K}\sum_{k=1}^{K}\frac{1}{|F_k|}\sum_{i\in F_k} L\big(y_i, \hat f^{-k}(x_i)\big)$$
+# $$\widehat{\mathrm{CV}} = \frac 1K\sum_{k=1}^K\frac{1}{|F_k|}\sum_{i \in F_k} L\big(y_i, \hat f^{-k}(\mathbf x_i)\big)$$
 #
-# where $F_k$ is fold $k$, $|F_k|$ its size and $\hat f^{-k}$ the model fitted
-# **without** fold $k$. The rule: *every* step that looks at the outcome
-# (feature selection, tuning, scaling fitted to data) must be inside
-# $\hat f^{-k}$.
+# where $F_k$ is fold $k$, $|F_k|$ its number of patients, $\hat f^{-k}$ the model fitted
+# without fold $k$, $\mathbf x_i$ the genes of patient $i$, $y_i$ the true status, and $L$ the loss.
 #
-# Our model is deliberately simple so the code stays readable: rank features by
-# Welch $t$, keep the top $k$, and score a sample by its projection on the
-# difference of the two class centroids (a "nearest-centroid" classifier). We
-# measure performance by the AUC (eq. (31.8)): the probability that a random
-# case scores higher than a random control; 0.5 is a coin flip.
+# To judge a score for "ill or not" we use the **AUC** (eq. (31.8)):
 #
-# **What this cell does.** Defines `auc`, `fit_centroid`, `predict_k`, stratified
-# folds and `cv_auc`. **Inputs:** a samples x features matrix `X`, labels `y`
-# (0/1), a list of $k$ values, a fold label per sample, and optionally a
-# **fixed** feature order `sel` (used to simulate the leak). **Output:**
-# functions only.
+# $$\mathrm{AUC} = \Pr\big(s(\text{a random case}) > s(\text{a random control})\big)$$
+#
+# where $s$ is the score. 0.5 is a coin flip and 1 is perfect. It is the
+# "probability of superiority" of Module 07 under another name.
+#
+# Our model is simple on purpose. Rank the genes by a t-statistic and keep the best $k$. A
+# person gets a high score if these genes look more like the average case than the
+# average control.
 
 # %%
-def auc(s, y):
-    """AUC (31.8) via ranks: (sum of case ranks - n1(n1+1)/2) / (n1 n0)."""
-    r = st.rankdata(s); n1 = (y == 1).sum(); n0 = len(y) - n1
-    return (r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+# Saved in the course library as biostat/prediction.py
+def auc(score, y):
+    """Chance that a random case (y = 1) scores higher than a random control (y = 0). A tie counts one half."""
+    score, y = np.asarray(score), np.asarray(y)
+    n_cases = np.sum(y == 1)
+    n_controls = np.sum(y == 0)
+    ranks = stats.rankdata(score)
+    return (ranks[y == 1].sum() - n_cases * (n_cases + 1) / 2) / (n_cases * n_controls)
 
-def fit_centroid(X, y, sel=None):
-    """Class means, and features ordered by |Welch t| (or by a fixed order sel)."""
-    a, b = X[y == 1], X[y == 0]
-    m1, m0 = a.mean(0), b.mean(0)
-    t = (m1 - m0) / np.sqrt(a.var(0, ddof=1) / len(a) + b.var(0, ddof=1) / len(b))
-    order = np.argsort(-np.abs(t)) if sel is None else np.asarray(sel)
-    return order, m1, m0
 
-def predict_k(model, X, k):
-    """Score = (x - midpoint) . (m1 - m0) over the top k features."""
-    order, m1, m0 = model; j = order[:k]
-    return (X[:, j] - (m1[j] + m0[j]) / 2) @ (m1[j] - m0[j])
+def stratified_folds(y, n_folds, rng):
+    """A fold number for every sample, with cases and controls spread evenly."""
+    fold = np.empty(len(y), dtype=int)
+    for group in np.unique(y):
+        members = np.flatnonzero(y == group)
+        fold[members] = rng.permutation(np.arange(len(members)) % n_folds)
+    return fold
 
-def strat_folds(y, K, rng):
-    """Fold label 0..K-1 per sample, balanced within each class."""
-    f = np.empty(len(y), int)
-    for c in np.unique(y):
-        i = np.flatnonzero(y == c); f[i] = rng.permutation(np.arange(len(i)) % K)
-    return f
 
-def cv_auc(X, y, ks, fold, sel=None):
-    """Cross-validated AUC for each k in ks (scores pooled over the folds)."""
-    S = np.empty((len(ks), len(y)))
-    for f in np.unique(fold):
-        te = fold == f
-        m = fit_centroid(X[~te], y[~te], sel)            # fitted WITHOUT fold f
-        for i, k in enumerate(ks):
-            S[i, te] = predict_k(m, X[te], k)
-    return np.array([auc(s, y) for s in S])
+def rank_genes(X, y):
+    """Genes ordered by the size of Welch's t between cases and controls."""
+    cases, controls = X[y == 1], X[y == 0]
+    se = np.sqrt(cases.var(axis=0, ddof=1) / len(cases) + controls.var(axis=0, ddof=1) / len(controls))
+    return np.argsort(-np.abs((cases.mean(axis=0) - controls.mean(axis=0)) / se))
+
+
+def centroid_score(X_train, y_train, X_test, genes):
+    """High if a test sample is closer to the average case than to the average control in these genes."""
+    case, control = X_train[y_train == 1][:, genes].mean(axis=0), X_train[y_train == 0][:, genes].mean(axis=0)
+    return (X_test[:, genes] - (case + control) / 2) @ (case - control)
+
+
+def cross_validated_auc(X, y, fold, n_genes, genes_chosen_before=None):
+    """AUC of the centroid model. The genes are chosen inside each fold, unless they are given (a leak!)."""
+    score = np.empty(len(y))
+    for k in np.unique(fold):
+        test = fold == k
+        genes = rank_genes(X[~test], y[~test]) if genes_chosen_before is None else genes_chosen_before
+        score[test] = centroid_score(X[~test], y[~test], X[test], genes[:n_genes])
+    return auc(score, y)
+
 
 # %% [markdown]
-# **What this cell does.** Twenty times: generates **pure noise** (60 samples x
-# 2,000 features, labels unrelated to the data), then runs 5-fold CV of a
-# 20-feature model in two ways: (a) the 20 features chosen once on all 60
-# samples, before splitting (the leak); (b) the 20 features re-chosen inside
-# each training fold. **Output:** a figure with 20 AUCs per method.
+# ### Example 1: The AUC by counting pairs
+#
+# **Goal.** Four cases and five controls have a score. Compare every case with every
+# control. In how many pairs does the case score higher?
 
 # %%
-n, p = 60, 2000
-y = np.repeat([0, 1], n // 2)
-leak, honest = [], []
-for rep in range(20):
-    X = rng.normal(size=(n, p))                        # no signal at all
-    fold = strat_folds(y, 5, rng)
-    sel_all = fit_centroid(X, y)[0]                    # selection sees every label
-    leak.append(cv_auc(X, y, [20], fold, sel_all)[0])
-    honest.append(cv_auc(X, y, [20], fold)[0])
-def strip(ax, groups, labels, cols):
-    for i, (g, c) in enumerate(zip(groups, cols)):
-        ax.scatter(i + rng.uniform(-0.12, 0.12, len(g)), g, color=COLORS[c], alpha=0.7)
-        ax.hlines(np.mean(g), i - 0.25, i + 0.25, color="black")
-    ax.set_xticks(range(len(groups)), labels); ax.axhline(0.5, ls="--", color=COLORS["grey"])
-    ax.set_ylabel("cross-validated AUC"); ax.set_ylim(0.2, 1.05)
-fig, ax = plt.subplots(figsize=(6, 3.8))
-strip(ax, [leak, honest], ["select on all data,\nthen CV (leak)", "select inside\neach fold"], ["red", "blue"])
-ax.set_title("Pure noise: the leak manufactures an AUC near 1")
-show(fig, "leak_selection")
-print(f"mean AUC with leak {np.mean(leak):.2f}, honest {np.mean(honest):.2f}")
+from biostat import prediction
+
+case_scores = np.array([0.9, 0.8, 0.6, 0.4])
+control_scores = np.array([0.7, 0.5, 0.3, 0.2, 0.1])
+wins = case_scores[:, None] > control_scores[None, :]        # a 4 x 5 table of True and False
+print(pd.DataFrame(wins.astype(int), index=case_scores, columns=control_scores))
+print(f"{wins.sum()} of {wins.size} pairs: AUC = {wins.mean():.2f}")
+course.check(prediction.auc(np.r_[case_scores, control_scores], np.repeat([1, 0], [4, 5])), wins.mean(), what="our function")
 
 # %% [markdown]
-# **What you see.** With no signal at all, choosing features on all samples
-# gives cross-validated AUCs near 1; doing the selection inside each fold gives
-# AUCs scattered around 0.5, the truth. Among 2,000 noise features, some
-# separate these particular 60 labels by chance; the leak lets the test fold's
-# labels choose them.
+# **What you see.** In 17 of 20 pairs the case is higher, so the AUC is 0.85. The case with
+# 0.6 loses against one control, the case with 0.4 against two.
 #
+# **Why.** The function counts the same pairs with ranks, which is faster.
 
 # %% [markdown]
-# ## 3. Leak number 2: the same donor in training and test
+# ## 3. Leak number 1: choosing genes before splitting
 #
-# In single-cell or repeated-measure data the unit of prediction is the
-# **donor** (see [unit of replication](../../../docs/terms/unit-of-replication.md)).
-# If cells from one donor are in both training and test folds, the model can
-# recognise the donor instead of the disease.
+# Sixty people, 2,000 genes, and **no gene has anything to do with the disease**. An
+# honest method must report an AUC of about 0.5. We compare two ways to do the
+# same cross-validation:
 #
-# **What this cell does.** Simulates 12 donors (6 per class) x 40 cells x 200
-# features, where each donor has its own random [offset](../../../docs/terms/offset.md) on every feature and the
-# class has **no effect**. Compares 3-fold CV with cells split at random against
-# folds that keep each donor's cells together. Repeats 10 times. **Output:** a
-# figure.
+# - choose the best 20 genes with all 60 people, *then* cross-validate;
+# - choose the best 20 genes again inside every fold, without the hidden people.
 
 # %%
-nd, cells, p3 = 6, 40, 200
-donor = np.repeat(np.arange(2 * nd), cells); y3 = (donor >= nd).astype(int)
-cell_auc, donor_auc = [], []
-for rep in range(10):
-    U = rng.normal(0, 0.5, (2 * nd, p3))               # donor offsets; class does nothing
-    X3 = U[donor] + rng.normal(size=(len(donor), p3))
-    cell_auc.append(cv_auc(X3, y3, [p3], strat_folds(y3, 3, rng))[0])
-    dfold = strat_folds(np.repeat([0, 1], nd), 3, rng)  # a fold per donor, both classes per fold
-    donor_auc.append(cv_auc(X3, y3, [p3], dfold[donor])[0])
-fig, ax = plt.subplots(figsize=(6, 3.8))
-strip(ax, [cell_auc, donor_auc], ["cells split at random", "donors kept together"], ["red", "blue"])
-ax.set_title("No disease effect: splitting donors across folds leaks")
-show(fig, "leak_donor")
+def strip_plot(ax, groups, colours, truth=0.5):
+    """One dot per simulated study, and a line at the average."""
+    for position, (values, colour) in enumerate(zip(groups.values(), colours)):
+        ax.scatter(position + rng.uniform(-0.12, 0.12, len(values)), values, color=plots.PALETTE[colour], alpha=0.6)
+        ax.hlines(np.mean(values), position - 0.25, position + 0.25, color="black", lw=2)
+    ax.axhline(truth, color="black", ls="--", lw=1)
+    ax.set_xticks(range(len(groups)), groups.keys())
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("cross-validated AUC")
+
+n_people = 60
+n_genes = 2000
+ill = np.repeat([0, 1], n_people // 2)
+result = {"genes chosen\nwith everybody": [], "genes chosen\nin each fold": []}
+for study in range(50):
+    X = rng.normal(size=(n_people, n_genes))                 # pure noise
+    fold = prediction.stratified_folds(ill, 5, rng)
+    result["genes chosen\nwith everybody"].append(prediction.cross_validated_auc(X, ill, fold, 20, genes_chosen_before=prediction.rank_genes(X, ill)))
+    result["genes chosen\nin each fold"].append(prediction.cross_validated_auc(X, ill, fold, 20))
+print("average AUC on pure noise:", [f"{np.mean(values):.2f}" for values in result.values()])
+
+fig, ax = plt.subplots(figsize=(6, 4))
+strip_plot(ax, result, ["red", "blue"])
+ax.set_title("50 studies of pure noise")
+course.show(fig, "leak_selection")
 
 # %% [markdown]
-# **What you see.** Random cell splits report a high AUC because each test cell
-# sits near its own donor's training cells; grouped folds return the truth
-# (about 0.5, with only 12 donors so it varies a lot). Split by the unit you will
-# predict for: donor, patient, batch or study.
+# **What you see.** With the leak, noise gives an almost perfect AUC. Without the leak, the
+# average is close to 0.5.
 #
+# **Why.** Among 2,000 noise genes some separate *these* 60 people by luck. The hidden people
+# helped to choose them, so they are not new any more. Ambroise and McLachlan (2002) showed this error in
+# published gene-expression studies.
+#
+# Look also at the blue dots. A single honest study of 60 people can land far from 0.5. One AUC
+# from a small study is not much evidence.
 
 # %% [markdown]
-# ## 4. Leak number 3: tuning and reporting on the same folds
+# ## 4. Leak number 2: the same person on both sides
 #
-# Choosing a setting (here $k$, the number of features) by CV and reporting the
-# best CV score is optimistic: the maximum of several noisy estimates is biased
-# upwards. **Nested CV** (eq. (31.4)) tunes inside each outer training set:
-#
-# $$\widehat{\mathrm{CV}}_{\text{nested}} = \frac{1}{K}\sum_{k=1}^{K} L\Big(y_{F_k},\ \hat f^{-k}_{\hat\lambda^{-k}}(x_{F_k})\Big)$$
-#
-# where $\hat\lambda^{-k}$ is the tuning value chosen by an **inner** CV that
-# uses only the data outside outer fold $F_k$.
-#
-# **What this cell does.** On 20 pure-noise data sets, compares "best of six $k$
-# values on the same folds" with nested CV (5 outer x 5 inner folds).
-# **Output:** a figure.
+# We measure 40 cells from each of 12 donors, 6 of them ill. Every donor has their own
+# pattern, as people do. The disease changes nothing. If we split the *cells* at random, the
+# model sees cells of every donor in the training part.
 
 # %%
-ks = [2, 5, 10, 20, 50, 100]
-naive, nested = [], []
-for rep in range(20):
-    X = rng.normal(size=(n, p)); fold = strat_folds(y, 5, rng)
-    naive.append(cv_auc(X, y, ks, fold).max())          # tune and report on the same folds
-    s = np.empty(n)
-    for f in range(5):
-        te = fold == f; Xtr, ytr = X[~te], y[~te]
-        inner = cv_auc(Xtr, ytr, ks, strat_folds(ytr, 5, rng))   # inner CV sees training data only
-        s[te] = predict_k(fit_centroid(Xtr, ytr), X[te], ks[int(inner.argmax())])
-    nested.append(auc(s, y))
-fig, ax = plt.subplots(figsize=(6, 3.8))
-strip(ax, [naive, nested], ["best k, same folds", "nested CV"], ["orange", "blue"])
-ax.set_title("Reporting the best tuned score is optimistic")
-show(fig, "nested_cv")
+n_donors = 12
+donor = np.repeat(np.arange(n_donors), 40)
+donor_ill = np.repeat([0, 1], n_donors // 2)
+cell_ill = donor_ill[donor]
+result = {"cells split\nat random": [], "whole donors\nin one fold": []}
+for study in range(50):
+    own_pattern = rng.normal(0, 0.5, (n_donors, 200))
+    X = own_pattern[donor] + rng.normal(size=(len(donor), 200))
+    result["cells split\nat random"].append(prediction.cross_validated_auc(X, cell_ill, prediction.stratified_folds(cell_ill, 3, rng), 200))
+    result["whole donors\nin one fold"].append(prediction.cross_validated_auc(X, cell_ill, prediction.stratified_folds(donor_ill, 3, rng)[donor], 200))
+print("average AUC without any disease effect:", [f"{np.mean(values):.2f}" for values in result.values()])
+
+fig, ax = plt.subplots(figsize=(6, 4))
+strip_plot(ax, result, ["red", "blue"])
+ax.set_title("50 studies, 12 donors each")
+course.show(fig, "leak_donor")
 
 # %% [markdown]
-# **What you see.** The best-of-six score sits above 0.5 on pure noise; nested
-# CV centres on 0.5. The bias grows with the number of settings you try.
+# **What you see.** The random split reports a high AUC. The model recognises the *donor*, and
+# a donor's status is known from the other cells. With whole donors in one fold the
+# average is near 0.5. The dots are spread widely, because there are only
+# 12 donors, however many cells we count (Module 01).
 #
+# Saeb et al. (2017) compared the two ways of splitting for data from wearable sensors and reviewed published
+# studies. Splitting by record made the error look much too small. The rule: split by the unit for
+# which you want to predict. For a new patient, split by patient. For a new hospital, split by
+# hospital.
 
 # %% [markdown]
-# ## 5. Ridge, lasso and elastic net
+# ## 5. Leak number 3: tuning and reporting with the same folds
 #
-# With many correlated features, [least squares](../../../docs/terms/least-squares.md) is unstable. Penalised regression
-# adds a cost for large coefficients. Ridge (eq. (31.5)) has a closed form:
+# How many genes should the model use: 2, 5, 10, 20, 50 or 100? It is natural to try all six and
+# keep the best. That is fine for *choosing*. But the best of six noisy numbers is
+# too good on average, so it must not be the number we *report*.
 #
-# $$\hat{\boldsymbol\beta}_{\text{ridge}} = (\mathbf X^\top\mathbf X+\lambda\mathbf I)^{-1}\mathbf X^\top\mathbf y$$
-#
-# where $\mathbf X$ is the standardised $n\times p$ feature matrix, $\mathbf y$
-# the centred outcome, $\mathbf I$ the identity and $\lambda \ge 0$ the penalty.
-# The lasso (eq. (31.6)) minimises
-# $\|\mathbf y-\mathbf X\boldsymbol\beta\|^2 + \lambda\|\boldsymbol\beta\|_1$,
-# where $\|\boldsymbol\beta\|_1 = \sum_j|\beta_j|$; it sets some coefficients
-# exactly to zero. The elastic net (eq. (31.7)) mixes the two with weight
-# $\alpha$: $\lambda\big(\alpha\|\boldsymbol\beta\|_1 + \tfrac{1-\alpha}{2}\|\boldsymbol\beta\|_2^2\big)$.
-#
-# **What this cell does.** Builds 10 standardised features where $x_1$ carries
-# the signal and $x_2$ is a near copy of it ($r = 0.95$); draws the ridge
-# coefficient path over $\lambda$. **Output:** a figure.
+# **Nested cross-validation** (eq. (31.4)) uses two loops. The outer loop hides a fold. The
+# inner loop runs a full cross-validation on the rest to choose the number of
+# genes. Only then is the hidden fold predicted.
 
 # %%
-n5 = 50
-x1 = rng.normal(size=n5); x2 = 0.95 * x1 + np.sqrt(1 - 0.95 ** 2) * rng.normal(size=n5)
-X5 = np.column_stack([x1, x2, rng.normal(size=(n5, 8))])
-y5 = 1.0 * x1 + rng.normal(0, 1.5, n5)
-standardise = lambda M: (M - M.mean(0)) / M.std(0)
-Xs, yc = standardise(X5), y5 - y5.mean()
-lams = np.logspace(-2, 3.5, 60)
-B = np.array([np.linalg.solve(Xs.T @ Xs + lam * np.eye(10), Xs.T @ yc) for lam in lams])   # (31.5)
-fig, ax = plt.subplots(figsize=(6.5, 3.8))
-for j in range(2, 10):
-    ax.plot(lams, B[:, j], color=COLORS["grey"], lw=0.8)
-ax.plot(lams, B[:, 0], color=COLORS["red"], lw=2, label="x1 (true signal)")
-ax.plot(lams, B[:, 1], color=COLORS["orange"], lw=2, label="x2 (copy of x1, r = 0.95)")
-ax.set_xscale("log"); ax.axhline(0, color="black", lw=0.5)
-ax.set_xlabel("ridge penalty lambda"); ax.set_ylabel("coefficient")
-ax.set_title("Ridge shrinks all coefficients smoothly towards 0"); ax.legend(fontsize=8)
-show(fig, "ridge_path")
+def nested_auc(X, y, fold, choices, rng):
+    """Outer folds for reporting; inside each, a second cross-validation to choose the number of genes."""
+    score = np.empty(len(y))
+    for k in np.unique(fold):
+        test = fold == k
+        X_train, y_train = X[~test], y[~test]
+        inner_fold = prediction.stratified_folds(y_train, 5, rng)
+        inner_auc = [prediction.cross_validated_auc(X_train, y_train, inner_fold, n) for n in choices]
+        best = choices[int(np.argmax(inner_auc))]
+        score[test] = prediction.centroid_score(X_train, y_train, X[test], prediction.rank_genes(X_train, y_train)[:best])
+    return prediction.auc(score, y)
+
+choices = [2, 5, 10, 20, 50, 100]
+result = {"best of six,\nsame folds": [], "nested": []}
+for study in range(50):
+    X = rng.normal(size=(n_people, 500))                     # pure noise again
+    fold = prediction.stratified_folds(ill, 5, rng)
+    result["best of six,\nsame folds"].append(max(prediction.cross_validated_auc(X, ill, fold, n) for n in choices))
+    result["nested"].append(nested_auc(X, ill, fold, choices, rng))
+print("average AUC on pure noise:", [f"{np.mean(values):.2f}" for values in result.values()])
+
+fig, ax = plt.subplots(figsize=(6, 4))
+strip_plot(ax, result, ["orange", "blue"])
+ax.set_title("50 studies of pure noise")
+course.show(fig, "leak_tuning")
 
 # %% [markdown]
-# **What you see.** As $\lambda$ grows every coefficient moves smoothly to 0;
-# none becomes exactly 0. Ridge keeps both $x_1$ and its copy.
+# **What you see.** The best of six is above 0.5 on average, although there is nothing to find. The nested
+# version is not. This leak is smaller than the first two, but it is easy to
+# overlook. Varma and Simon (2006) described it for gene-expression data and
+# recommend the nested loop. Vabalas et al. (2019) simulated both leaks and found the same order: choosing
+# features with all the data does much more harm than tuning.
 #
-# The lasso has no closed form. **Coordinate descent** updates one coefficient
-# at a time with the **soft-threshold** operator
-# $S(z, \gamma) = \operatorname{sign}(z)\max(|z|-\gamma, 0)$:
-# $\beta_j \leftarrow S\big(\tfrac1n\mathbf x_j^\top\mathbf r_j,\ \lambda\alpha\big)/\big(1+\lambda(1-\alpha)\big)$,
-# where $\mathbf r_j$ is the [residual](../../../docs/terms/residual.md) computed without feature $j$ (and features
-# have variance 1). This is what `glmnet` and scikit-learn do, with the loss
-# scaled by $1/(2n)$.
+# Leaks are common. Kapoor and Narayanan (2023) found them in 17 fields of science,
+# affecting 294 papers.
+
+# %% [markdown]
+# ## 6. Many genes at once: ridge, lasso and elastic net
 #
-# **What this cell does.** Implements that update, then refits the lasso
-# ($\alpha = 1$) and an elastic net ($\alpha = 0.3$) on 200 [bootstrap](../../../docs/terms/bootstrap.md) resamples
-# and records how often each feature is selected (coefficient not 0).
-# **Output:** a bar chart of selection frequencies.
+# With more genes than patients, [least squares](../../../docs/terms/least-squares.md) has no unique answer (Module 16). The way out
+# is to charge a price for large coefficients. For an outcome $\mathbf y$ (centred) and genes $\mathbf X$
+# (each with mean 0 and SD 1), minimise (eqs. (31.5)-(31.7))
+#
+# $$\frac{1}{2n}\|\mathbf y - \mathbf X\boldsymbol\beta\|^2 + \lambda\Big(\alpha\sum_j|\beta_j| + \frac{1-\alpha}{2}\sum_j\beta_j^2\Big)$$
+#
+# where $n$ is the number of patients, $\boldsymbol\beta$ holds the coefficients, and $\lambda \ge 0$ is the
+# price. $\alpha = 0$ is **ridge**, $\alpha = 1$ is the **lasso**, and
+# anything between is the **elastic net**.
+#
+# The minimum is found one coefficient at a time (**coordinate descent**). Hold all others
+# fixed, look at what is left to explain, and update $\beta_j$:
+#
+# $$\beta_j \leftarrow \frac{\mathcal S\big(\tfrac 1n\mathbf x_j^\top\mathbf r_j,\ \lambda\alpha\big)}{1 + \lambda(1 - \alpha)}, \qquad \mathcal S(z, g) = \operatorname{sign}(z)\max(|z| - g, 0)$$
+#
+# where $\mathbf r_j$ is the [residual](../../../docs/terms/residual.md) without gene $j$. The function $\mathcal S$ pulls $z$ towards 0 by
+# $g$ and stops at exactly 0. That is why the lasso drops genes. Friedman et al. (2010)
+# describe this algorithm for the package `glmnet`.
 
 # %%
-def soft(z, g):
-    return np.sign(z) * np.maximum(np.abs(z) - g, 0)
-def enet_cd(X, y, lam, alpha=1.0, sweeps=100):
-    """Minimise (1/2n)||y - Xb||^2 + lam(alpha|b|_1 + (1-alpha)/2 |b|_2^2); X standardised."""
-    n, p = X.shape; b = np.zeros(p); r = y.copy()
-    for _ in range(sweeps):
+# Saved in the course library as biostat/prediction.py
+def standardise(X):
+    """Every column with mean 0 and SD 1."""
+    return (X - X.mean(axis=0)) / X.std(axis=0)
+
+
+def elastic_net(X, y, lam, alpha=1.0, n_rounds=100):
+    """Penalised regression by coordinate descent. X standardised, y centred. alpha = 1: lasso, alpha = 0: ridge."""
+    n, p = X.shape
+    beta = np.zeros(p)
+    residual = y.copy()
+    for _ in range(n_rounds):
         for j in range(p):
-            r += X[:, j] * b[j]                          # residual without feature j
-            b[j] = soft(X[:, j] @ r / n, lam * alpha) / (1 + lam * (1 - alpha))
-            r -= X[:, j] * b[j]
-    return b
-freq = np.zeros((2, 10))
-for bt in range(200):
-    i = rng.integers(0, n5, n5)                          # bootstrap resample
-    Xb, yb = standardise(X5[i]), y5[i] - y5[i].mean()
-    freq[0] += enet_cd(Xb, yb, 0.3, 1.0) != 0
-    freq[1] += enet_cd(Xb, yb, 0.3, 0.3) != 0
-freq /= 200
-fig, ax = plt.subplots(figsize=(6.5, 3.8))
-xpos = np.arange(10)
-ax.bar(xpos - 0.2, freq[0], 0.4, color=COLORS["blue"], label="lasso (alpha = 1)")
-ax.bar(xpos + 0.2, freq[1], 0.4, color=COLORS["green"], label="elastic net (alpha = 0.3)")
-ax.set_xticks(xpos, [f"x{j + 1}" for j in range(10)]); ax.set_ylim(0, 1.15)
-ax.set_ylabel("fraction of bootstraps selected"); ax.legend(fontsize=8, ncol=2, loc="upper right")
-ax.set_title("Which of two near-identical features is kept is unstable")
-show(fig, "selection_stability")
-show_table(pd.DataFrame(freq[:, :2], index=["lasso", "elastic net"], columns=["x1", "x2"]))
+            residual += X[:, j] * beta[j]                                 # take gene j out of the model
+            z = X[:, j] @ residual / n
+            beta[j] = np.sign(z) * max(abs(z) - lam * alpha, 0) / (1 + lam * (1 - alpha))
+            residual -= X[:, j] * beta[j]                                 # and put it back
+    return beta
+
 
 # %% [markdown]
-# **What you see.** The lasso keeps $x_1$ in most resamples but often drops it
-# for (or keeps it alongside) its copy $x_2$, and occasionally picks noise
-# features; a "signature" of selected genes is therefore not a stable biological
-# finding. The elastic net keeps the correlated pair together more often. Report
-# selection frequencies, not a single selected list.
-#
-
-# %% [markdown]
-# ## 6. Discrimination is not calibration, and neither is usefulness
-#
-# Three different questions about a risk model $\hat p$:
-#
-# - **Discrimination**: does it rank cases above controls? AUC (eq. (31.8)),
-#   $\mathrm{AUC} = \Pr\big(\hat s(X_{\text{case}}) > \hat s(X_{\text{control}})\big)$.
-# - **Accuracy of the probabilities**: the Brier score (eq. (31.9)),
-#   $\frac1n\sum_i(\hat p_i - y_i)^2$, where $y_i \in \{0,1\}$; it decomposes
-#   into reliability - resolution + uncertainty (eq. (31.10)), the last being
-#   $\bar p(1-\bar p)$ with $\bar p$ the prevalence.
-# - **Calibration**: regress the outcome on the model's logit (eq. (31.11)),
-#   $\operatorname{logit}\Pr(Y=1) = a + b\cdot\operatorname{logit}(\hat p)$;
-#   a calibrated model has intercept $a = 0$ and slope $b = 1$; $b < 1$ means
-#   predictions are too extreme (overfitted).
-# - **Clinical usefulness**: net benefit at a treatment threshold $p_t$
-#   (eq. (31.12)), $\mathrm{NB}(p_t) = \frac{\mathrm{TP}}{n} - \frac{\mathrm{FP}}{n}\cdot\frac{p_t}{1-p_t}$,
-#   where TP and FP count true and false positives among the $n$ samples when
-#   everyone with $\hat p \ge p_t$ is treated.
-#
-# **What this cell does.** Simulates 3,000 patients with a true risk; model A
-# reports the true risk, model B reports an over-confident, shifted version of
-# the *same* ranking. Computes AUC, Brier, calibration $a$ and $b$ for both.
-# **Output:** a table.
+# We take 60 patients and 10 genes. Gene 1 has a real effect. Gene 2 is nearly a copy of gene 1
+# ([correlation](../../../docs/terms/correlation.md) 0.95) and has no effect of its own. The other eight are noise. We raise the
+# price $\lambda$ and watch the coefficients.
 
 # %%
-import statsmodels.api as sm
-n6 = 3000
-x6 = rng.normal(size=n6); lp = -1.5 + 1.2 * x6
-p_true = 1 / (1 + np.exp(-lp)); y6 = rng.binomial(1, p_true)
-models = {"A (calibrated)": p_true, "B (over-confident)": 1 / (1 + np.exp(-(2.5 * lp + 1.0)))}
-logit = lambda q: np.log(q / (1 - q))
-rows = []
-for name, ph in models.items():
-    a, b = sm.GLM(y6, sm.add_constant(logit(ph)), family=sm.families.Binomial()).fit().params   # (31.11)
-    rows.append([name, auc(ph, y6), np.mean((ph - y6) ** 2), a, b])
-show_table(pd.DataFrame(rows, columns=["model", "AUC (31.8)", "Brier (31.9)", "calib. intercept a", "calib. slope b"]))
-print(f"uncertainty term pbar(1 - pbar) = {y6.mean() * (1 - y6.mean()):.3f}")
+from biostat import prediction
+
+n_patients = 60
+
+def one_study():
+    """60 patients: standardised genes and the centred outcome."""
+    gene_1 = rng.normal(size=n_patients)
+    gene_2 = 0.95 * gene_1 + np.sqrt(1 - 0.95**2) * rng.normal(size=n_patients)
+    outcome = 0.7 * gene_1 + rng.normal(0, 1, n_patients)
+    return prediction.standardise(np.column_stack([gene_1, gene_2, rng.normal(size=(n_patients, 8))])), outcome - outcome.mean()
+
+X, y = one_study()
+prices = np.logspace(-2, 1, 40)
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+for ax, alpha, title in zip(axes, [0, 1], ["ridge: everything shrinks, nothing leaves", "lasso: coefficients become exactly 0"]):
+    path = np.array([prediction.elastic_net(X, y, lam, alpha) for lam in prices])
+    ax.plot(prices, path[:, 2:], color="grey", lw=0.8)
+    ax.plot(prices, path[:, 0], color=plots.PALETTE["red"], lw=2.5, label="gene 1 (real)")
+    ax.plot(prices, path[:, 1], color=plots.PALETTE["orange"], lw=2.5, label="gene 2 (copy)")
+    ax.plot([], [], color="grey", label="noise genes")
+    ax.set_xscale("log")
+    ax.set_xlabel("price lambda")
+    ax.set_title(title)
+axes[0].set_ylabel("coefficient")
+axes[0].legend()
+course.show(fig, "penalty_paths")
+
+ridge_formula = np.linalg.solve(X.T @ X / n_patients + 0.5 * np.eye(10), X.T @ y / n_patients)      # ridge also has a formula, eq. (31.5)
+course.check(np.abs(prediction.elastic_net(X, y, 0.5, alpha=0) - ridge_formula).max(), 0, tol=1e-6, what="largest difference between descent and formula")
 
 # %% [markdown]
-# **What you see.** Both models have *identical* AUC (B is a monotone
-# transformation of A, so the ranking is the same), yet B has a worse Brier
-# score and a calibration slope near $1/2.5 = 0.4$: its probabilities are far
-# too extreme.
+# **What you see.** Ridge makes all coefficients smaller, and gene 1 and its copy become
+# more and more alike. The lasso removes genes one after the other.
 #
-# **What this cell does.** Draws the calibration plot (observed event rate
-# against mean predicted risk, in 10 bins of predicted risk) and the decision
-# curve (net benefit against threshold) for both models, with "treat all"
-# ($\mathrm{NB} = \bar p - (1-\bar p)\frac{p_t}{1-p_t}$) and "treat none" (0).
-# **Output:** a two-panel figure.
+# A short list of genes is attractive. But is it *the* list? We repeat the whole study 200 times, each
+# time with 60 new patients, and count how often each gene is chosen.
 
 # %%
-def net_benefit(ph, y, pt):
-    treat = ph >= pt
-    return np.mean(treat & (y == 1)) - np.mean(treat & (y == 0)) * pt / (1 - pt)   # (31.12)
-pts = np.linspace(0.02, 0.6, 59); cols = {"A (calibrated)": "blue", "B (over-confident)": "red"}
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
-for name, ph in models.items():
-    bins = np.quantile(ph, np.linspace(0, 1, 11)); g = np.clip(np.digitize(ph, bins[1:-1]), 0, 9)
-    ax1.plot([ph[g == k].mean() for k in range(10)], [y6[g == k].mean() for k in range(10)], "o-", color=COLORS[cols[name]], label=name)
-    ax2.plot(pts, [net_benefit(ph, y6, t) for t in pts], color=COLORS[cols[name]], label=name)
-ax1.plot([0, 1], [0, 1], "--", color=COLORS["grey"]); ax1.set_xlabel("mean predicted risk (bin)")
-ax1.set_ylabel("observed event rate"); ax1.set_title("Calibration plot"); ax1.legend(fontsize=8)
-pbar = y6.mean()
-ax2.plot(pts, pbar - (1 - pbar) * pts / (1 - pts), color=COLORS["grey"], ls="--", label="treat all")
-ax2.axhline(0, color="black", lw=0.8, label="treat none"); ax2.set_ylim(-0.05, pbar + 0.02)
-ax2.set_xlabel("threshold probability p_t"); ax2.set_ylabel("net benefit (31.12)"); ax2.set_title("Decision curve")
-ax2.legend(fontsize=8)
-show(fig, "calibration_decision")
+n_repeats = 200
+picks = {"lasso": [], "elastic net": []}
+for _ in range(n_repeats):
+    X, y = one_study()
+    picks["lasso"].append(prediction.elastic_net(X, y, 0.2, alpha=1) != 0)
+    picks["elastic net"].append(prediction.elastic_net(X, y, 0.2, alpha=0.3) != 0)
+rows = {}
+for name in picks:
+    picks[name] = np.array(picks[name])                      # studies x genes, True if chosen
+    real, copy = picks[name][:, 0], picks[name][:, 1]
+    rows[name] = {"only the real gene": np.mean(real & ~copy), "only the copy": np.mean(~real & copy), "both": np.mean(real & copy),
+                  "noise genes per study": picks[name][:, 2:].sum(axis=1).mean()}
+course.show_table(pd.DataFrame(rows).T, digits=2)
+
+fig, ax = plt.subplots(figsize=(8, 3.8))
+position = np.arange(10)
+ax.bar(position - 0.2, picks["lasso"].mean(axis=0), 0.4, color=plots.PALETTE["blue"], label="lasso")
+ax.bar(position + 0.2, picks["elastic net"].mean(axis=0), 0.4, color=plots.PALETTE["orange"], label="elastic net")
+ax.set_xticks(position, ["1 (real)", "2 (copy)"] + [str(j) for j in range(3, 11)])
+ax.set_xlabel("gene")
+ax.set_ylabel("share of studies that choose it")
+ax.legend()
+course.show(fig, "unstable_choice")
 
 # %% [markdown]
-# **What you see.** Left: A follows the diagonal; B's points form an S around
-# it (too low at low risk, too high at high risk). Right: at most thresholds A
-# has the higher net benefit even though the AUCs are equal. Report all three:
-# discrimination, calibration and net benefit.
+# **What you see.** Many lasso studies choose the copy, which has no effect of its own, and some choose *only* the
+# copy. Noise genes get in too. The elastic net keeps the pair together in most studies, but
+# it also lets in more noise genes at the same price.
 #
+# In a real project you have one study. Then draw [bootstrap](../../../docs/terms/bootstrap.md) samples from it (Module 05), repeat the
+# choice, and report how often each gene is chosen.
+#
+# So a list of chosen genes is not a list of causes, and another study will give another list. This has happened. Ein-Dor
+# et al. (2005) found that a well-known breast cancer data set gives many different gene
+# lists that predict equally well, depending on which patients are used. Michiels et al. (2005) reanalysed the
+# seven largest microarray studies of cancer outcome. The lists were highly unstable, and in five of the
+# seven the prediction was no better than chance.
 
 # %% [markdown]
-# ### Example 1: AUC by counting pairs
+# ## 7. Right order, wrong probabilities: calibration
 #
-# **Goal.** Eq. (31.8) says the AUC is the fraction of (case, control)
-# pairs in which the case scores higher. Compute it by comparing every case
-# score with every control score, and check it against the rank formula in
-# `auc`.
+# A doctor does not need a rank. They need to know: is the risk of this patient 5% or 40%? If a model says
+# 40% to 100 patients, about 40 of them should get the disease. This is **calibration**.
+#
+# We simulate 3,000 patients whose true risk we know. Model A reports the true risk. Model B
+# puts the patients in *exactly the same order*, but exaggerates. We measure
+#
+# - the AUC, which only sees the order;
+# - the **Brier score** (eq. (31.9)), $\frac 1n\sum_i(\hat p_i - y_i)^2$, the average squared distance
+#   between the predicted risk $\hat p_i$ and what happened ($y_i$ = 0 or 1);
+# - the **calibration slope** $b$ (eq. (31.11)) from a logistic regression of the outcome on the predicted log-odds,
+#   $\operatorname{logit}\Pr(Y = 1) = a + b\,\operatorname{logit}(\hat p)$. A perfect model has $a = 0$ and
+#   $b = 1$. A slope below 1 means: too extreme.
 
 # %%
-s_case = np.array([0.9, 0.8, 0.6, 0.4]); s_ctrl = np.array([0.7, 0.5, 0.3, 0.2, 0.1])
-wins = s_case[:, None] > s_ctrl[None, :]
-print(f"{wins.sum()} of {wins.size} pairs;  AUC = {wins.mean():.2f}")
-check(auc(np.r_[s_case, s_ctrl], np.r_[np.ones(4), np.zeros(5)]), wins.mean(), what="rank-formula AUC")
+def logit(p):
+    return np.log(p / (1 - p))
+
+def expit(x):
+    return 1 / (1 + np.exp(-x))
+
+n = 3000
+log_odds = -1.5 + 1.2 * rng.normal(size=n)
+true_risk = expit(log_odds)
+disease = rng.binomial(1, true_risk)
+models = {"A: true risk": true_risk, "B: exaggerates": expit(2.5 * log_odds + 1.0)}
+
+rows = {}
+for name, risk in models.items():
+    a, b = sm.GLM(disease, sm.add_constant(logit(risk)), family=sm.families.Binomial()).fit().params
+    rows[name] = {"AUC": prediction.auc(risk, disease), "Brier score": np.mean((risk - disease) ** 2), "intercept a": a, "slope b": b}
+course.show_table(pd.DataFrame(rows).T, digits=3)
+
+fig, ax = plt.subplots(figsize=(5, 4.6))
+for (name, risk), colour in zip(models.items(), ["blue", "red"]):
+    tenth = np.argsort(np.argsort(risk)) * 10 // n                        # ten groups from low to high risk
+    ax.plot([risk[tenth == k].mean() for k in range(10)], [disease[tenth == k].mean() for k in range(10)], "o-", color=plots.PALETTE[colour], label=name)
+ax.plot([0, 1], [0, 1], color="black", ls="--", label="perfect")
+ax.set_xlabel("predicted risk (average of a tenth of the patients)")
+ax.set_ylabel("share that got the disease")
+ax.legend()
+course.show(fig, "calibration")
 
 # %% [markdown]
-# **What you see.** 17 of 20 pairs, AUC = 0.85 both ways.
+# **What you see.** Both models have the same AUC. But when model B says "very
+# likely", far fewer patients get the disease. Its slope is close to $1/2.5 = 0.4$ and its Brier score is
+# worse.
 #
-# **Why.** The rank formula is the same count done efficiently (it is
-# the [Mann-Whitney](../../../docs/terms/mann-whitney-test.md) $U$ divided by $n_1 n_0$). Ties would count one half.
-#
+# Van Calster et al. (2019) call calibration the Achilles heel of prediction, because it is checked far less
+# often than the AUC. They give a real example. Two models predict heart disease in British men, with nearly the same AUC (0.771 and
+# 0.776). One of them overestimates the risk. With the same limit of 20% it selects 206 of 1,000 men for treatment, the
+# other one 110. They also explain that an overfitted model gives risks that are too extreme, so its slope is below 1.
 
 # %% [markdown]
-# ### Example 2: Net benefit at one threshold
+# ## 8. Is the model useful?
 #
-# **Goal.** Of $n = 1000$ patients, a model flags those with
-# $\hat p \ge 0.2$; among them 150 are true positives and 250 false positives.
-# The prevalence is 0.2. Compute the model's net benefit (eq. (31.12)) and that
-# of "treat all".
+# Two more things decide this: how common the disease is, and what an error costs.
+#
+# **How common.** The AUC does not change with the number of healthy people, but the share of false
+# alarms does. Suppose the same test is used in a clinic, where 30% are ill, and in a screening
+# programme, where 1% are ill. The **positive predictive value** is the share of alarms that
+# are real (Module F2).
 
 # %%
-n_pat, TP, FP, pt, prev = 1000, 150, 250, 0.2, 0.2
-odds = pt / (1 - pt)
-nb_model = TP / n_pat - FP / n_pat * odds
-nb_all = prev - (1 - prev) * odds
-print(f"net benefit: model {nb_model:.4f}, treat all {nb_all:.3f}")
+rows = {}
+for place, share_ill in [("clinic, 30% ill", 0.30), ("screening, 1% ill", 0.01)]:
+    ill_here = rng.random(200_000) < share_ill
+    score = rng.normal(np.where(ill_here, 1.8, 0.0))         # the same test in both places
+    alarm = score > 1.3
+    rows[place] = {"AUC": prediction.auc(score, ill_here.astype(int)), "ill people found": alarm[ill_here].mean(), "alarms that are real": ill_here[alarm].mean()}
+course.show_table(pd.DataFrame(rows).T, digits=2)
 
 # %% [markdown]
-# **What you see.** Model 0.0875; treat all 0.000.
+# **What you see.** The AUC is the same, 0.90, and the test finds the same share of the ill. But in screening
+# more than nine of ten alarms are false. For rare outcomes look at the
+# alarms themselves. Saito and Rehmsmeier (2015) recommend the precision-recall plot, which shows this share, over the ROC
+# plot when one class is much rarer.
 #
-# **Why.** The factor $p_t/(1-p_t)$ is the exchange rate: choosing
-# $p_t = 0.2$ says one true positive is worth four false positives. The model
-# gives the benefit of 87.5 true positives per 1,000 with no false positives.
+# **What an error costs.** Suppose patients are treated if their risk is at least $p_t$. Choosing
+# $p_t = 0.2$ says: I accept four needless treatments for one that was needed, because $0.8/0.2 = 4$. The
+# **net benefit** uses this exchange rate (eq. (31.12), Vickers and Elkin 2006):
 #
-
-# %% [markdown]
-# ### Example 3: Events per variable
+# $$\mathrm{NB}(p_t) = \frac{\mathrm{TP}}{n} - \frac{\mathrm{FP}}{n}\cdot\frac{p_t}{1-p_t}$$
 #
-# **Goal.** A study has 40 cases, 60 controls and 8 candidate predictors.
-# Compute EPV (eq. (31.12a)); then do the same for a transcriptome study with 30
-# cases, 30 controls and 20,000 genes.
+# where TP and FP are the numbers of treated patients with and without the disease, and $n$ is the number
+# of all patients. We compare the models with two simple rules: treat everybody, treat nobody.
 
 # %%
-def epv(cases, controls, predictors):
-    return min(cases, controls) / predictors
-print(f"clinical model EPV = {epv(40, 60, 8):.1f};  transcriptome EPV = {epv(30, 30, 20000):.4f}")
+# Saved in the course library as biostat/prediction.py
+def net_benefit(risk, y, threshold):
+    """Benefit of treating everybody with risk >= threshold, in true positives per patient."""
+    treated = np.asarray(risk) >= threshold
+    y = np.asarray(y)
+    return np.mean(treated & (y == 1)) - np.mean(treated & (y == 0)) * threshold / (1 - threshold)
+
+
+# %%
+from biostat import prediction
+
+thresholds = np.linspace(0.02, 0.6, 59)
+fig, ax = plt.subplots(figsize=(7, 4.2))
+for (name, risk), colour in zip(models.items(), ["blue", "red"]):
+    ax.plot(thresholds, [prediction.net_benefit(risk, disease, t) for t in thresholds], color=plots.PALETTE[colour], label=name)
+ax.plot(thresholds, [prediction.net_benefit(np.ones(n), disease, t) for t in thresholds], color="grey", ls="--", label="treat everybody")
+ax.axhline(0, color="black", label="treat nobody")
+ax.set_ylim(-0.05, disease.mean() + 0.02)
+ax.set_xlabel("treat from this risk on (threshold)")
+ax.set_ylabel("net benefit")
+ax.legend()
+course.show(fig, "decision_curve")
 
 # %% [markdown]
-# **What you see.** 5.0 and 0.0015.
+# **What you see.** The calibrated model A is at least as good as the simple rules at every threshold. Model B
+# has the same AUC and is worth less at most thresholds, because its "20%" is not 20%. At very low thresholds the
+# simple rule "treat everybody" is as good as any model.
+
+# %% [markdown]
+# ### Example 2: Net benefit by hand
 #
-# **Why.** Even the clinical model is below the crude EPV $\ge 10$
-# heuristic; the transcriptome study is four orders of magnitude short, which
-# is why sections 2 to 4 found so much apparent signal in noise.
+# **Goal.** Of 1,000 patients, 200 have the disease. A model flags 400 at $p_t = 0.2$: 150 of
+# them are ill and 250 are not. Is it better than treating everybody?
+
+# %%
+exchange_rate = 0.2 / (1 - 0.2)
+model = 150 / 1000 - 250 / 1000 * exchange_rate
+everybody = 200 / 1000 - 800 / 1000 * exchange_rate
+print(f"exchange rate {exchange_rate:.2f};  net benefit: model {model:.4f}, treat everybody {everybody:.4f}")
+
+# %% [markdown]
+# **What you see.** The model gives 0.0875, treating everybody gives 0.
 #
+# **Why.** 250 false alarms cost as much as $250 \times 0.25 = 62.5$ true ones. So the model is worth
+# $150 - 62.5 = 87.5$ correct treatments per 1,000 patients, without any needless one.
+
+# %% [markdown]
+# ### Example 3: How many patients does it take?
+#
+# **Goal.** Twenty of 1,000 genes really differ, by half a [standard deviation](../../../docs/terms/standard-deviation.md). Train the 20-gene model of section 2 on
+# 40, 100, 300 and 1,000 people. Compare the AUC on the same people with the AUC on 2,000 new ones.
+
+# %%
+def simulate_people(n_people):
+    status = np.repeat([0, 1], n_people // 2)
+    X = rng.normal(size=(n_people, 1000))
+    X[status == 1, :20] += 0.5
+    return X, status
+
+X_new, status_new = simulate_people(2000)
+rows = {}
+for n_people in [40, 100, 300, 1000]:
+    results = []
+    for _ in range(20):
+        X, status = simulate_people(n_people)
+        best = prediction.rank_genes(X, status)[:20]
+        results.append([prediction.auc(prediction.centroid_score(X, status, X, best), status),
+                        prediction.auc(prediction.centroid_score(X, status, X_new, best), status_new), np.sum(best < 20)])
+    rows[f"{n_people} people"] = dict(zip(["AUC, same people", "AUC, new people", "real genes among the 20"], np.mean(results, axis=0)))
+course.show_table(pd.DataFrame(rows).T, digits=2)
+
+# %% [markdown]
+# **What you see.** With 40 people the model looks almost perfect on its own data and is poor on new people. Few of its genes are real. With more
+# people the two numbers approach each other from both sides.
+#
+# **Why.** Small studies choose genes by luck. The number of events per candidate variable (eq. (31.12a)) is here
+# 20 cases for 1,000 genes, so 0.02. An old rule asks for 10 or more. The rule is rough (Module 28a), but 0.02 is far from any
+# rule. Notice that the smallest study shows the *best* AUC on its own data. Vabalas et al. (2019) saw the same in published studies: the
+# smaller the sample, the higher the reported accuracy.
+
+# %% [markdown]
+# ## 9. The last step: other people's patients
+#
+# Cross-validation answers: how well does this *way of building a model* work for patients like these? It does not answer how the model
+# will do in another hospital, with another machine and other patients. For this it must be tested
+# there, unchanged. This is **external validation**.
+#
+# Siontis et al. (2015) followed 127 new risk models. Only 1 in 4 was ever validated externally. When it was, the
+# AUC fell by 0.05 in the median. Expect such a drop when you read a paper that has no external validation.
+#
+# | Situation | Do this |
+# |---|---|
+# | you choose genes, fill in missing values, correct batches or scale | inside each fold, never before |
+# | several cells, visits or samples per person | keep a person in one fold |
+# | you tune anything | nested cross-validation, or a test set that is opened once |
+# | you want a short list of genes | report how often each gene is chosen in bootstrap samples |
+# | the model gives a risk | calibration plot and slope, not only the AUC |
+# | the outcome is rare | share of alarms that are real |
+# | the model should guide treatment | net benefit against "everybody" and "nobody" |
+# | the model should work elsewhere | test it there, unchanged |
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Training error is not performance; estimate risk on unseen samples.
-# 2. Every step that uses the data (selection, scaling, tuning) goes inside the
-#    CV loop; tune with nested CV.
-# 3. Split by the unit you will predict for (donor, patient, study).
-# 4. Lasso-selected feature lists are unstable; report selection frequencies.
-# 5. Report discrimination, calibration and net benefit, not AUC alone.
+# 1. The error on old data says nothing about new patients.
+# 2. Everything that looks at the data belongs inside the fold.
+# 3. Split by the unit for which you predict.
+# 4. The best of several scores is for choosing, not for reporting.
+# 5. A list of selected genes is one of many possible lists.
+# 6. The AUC sees only the order. Check the probabilities and the usefulness too.
+# 7. A model is proven in a place where it was not made.
 #
-# **Next:** [Module 52](52_trees_embeddings_and_nmf.ipynb).
+# ## Sources
+#
+# - Ambroise C, McLachlan GJ (2002). Selection bias in gene extraction on the basis of microarray gene-expression data. *PNAS* 99(10):6562-6566. [doi](https://doi.org/10.1073/pnas.102102699)
+# - Ein-Dor L, et al. (2005). Outcome signature genes in breast cancer: is there a unique set? *Bioinformatics* 21(2):171-178. [doi](https://doi.org/10.1093/bioinformatics/bth469)
+# - Friedman J, Hastie T, Tibshirani R (2010). Regularization paths for generalized linear models via coordinate descent. *Journal of Statistical Software* 33(1):1-22. [PubMed](https://pubmed.ncbi.nlm.nih.gov/20808728/)
+# - Kapoor S, Narayanan A (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns* 4(9):100804. [doi](https://doi.org/10.1016/j.patter.2023.100804)
+# - Michiels S, Koscielny S, Hill C (2005). Prediction of cancer outcome with microarrays: a multiple random validation strategy. *Lancet* 365:488-492. [doi](https://doi.org/10.1016/S0140-6736(05)17866-0)
+# - Saeb S, Lonini L, Jayaraman A, Mohr DC, Kording KP (2017). The need to approximate the use-case in clinical machine learning. *GigaScience* 6(5):1-9. [doi](https://doi.org/10.1093/gigascience/gix019)
+# - Saito T, Rehmsmeier M (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. *PLoS One* 10(3):e0118432. [doi](https://doi.org/10.1371/journal.pone.0118432)
+# - Siontis GCM, et al. (2015). External validation of new risk prediction models is infrequent and reveals worse prognostic discrimination. *Journal of Clinical Epidemiology* 68(1):25-34. [doi](https://doi.org/10.1016/j.jclinepi.2014.09.007)
+# - Vabalas A, et al. (2019). Machine learning algorithm validation with a limited sample size. *PLoS One* 14(11):e0224365. [doi](https://doi.org/10.1371/journal.pone.0224365)
+# - Van Calster B, et al. (2019). Calibration: the Achilles heel of predictive analytics. *BMC Medicine* 17:230. [doi](https://doi.org/10.1186/s12916-019-1466-7)
+# - Varma S, Simon R (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics* 7:91. [doi](https://doi.org/10.1186/1471-2105-7-91)
+# - Vickers AJ, Elkin EB (2006). Decision curve analysis: a novel method for evaluating prediction models. *Medical Decision Making* 26(6):565-574. [doi](https://doi.org/10.1177/0272989X06295361)
+#
+# **Next:** [Module 52 Trees, forests, embeddings and NMF](52_trees_embeddings_and_nmf.ipynb).

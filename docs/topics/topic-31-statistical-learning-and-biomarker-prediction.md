@@ -46,7 +46,7 @@ partitions and report the spread - a single 5-fold CV estimate has substantial
 [Monte Carlo](../terms/monte-carlo-simulation.md) noise.
 
 **Nested CV.** If you tune hyperparameters using CV and then report that same CV
-score, the score is optimistically biased (you selected on it). The outer loop
+score, the score is optimistically biased (you selected on it).[^varma] The outer loop
 estimates performance; the inner loop tunes:
 
 $$\widehat{\mathrm{CV}}_{\text{nested}} = \frac{1}{K_{\text{out}}}\sum_{k}
@@ -54,7 +54,8 @@ L\Big(y_{F_k},\ \hat{f}^{-k}_{\hat\lambda^{-k}}(x_{F_k})\Big), \tag{31.4}$$
 
 where $\hat\lambda^{-k}$ is tuned *within* the training part of fold $k$ only.
 
-**[Leakage](../terms/data-leakage.md): the dominant cause of irreproducible biomarkers.** Every learned
+**[Leakage](../terms/data-leakage.md)** means that the test data helped to build the model. Kapoor and
+Narayanan (2023) found it in 17 fields of science.[^kapoor] Every learned
 transformation must be fitted inside the training fold:
 
 | Step | Leaks if fitted on all data |
@@ -68,10 +69,12 @@ transformation must be fitted inside the training fold:
 
 The last row deserves emphasis: **group-aware splitting by donor is mandatory**.
 Random splitting of a donor's cells puts near-duplicates in both train and test,
-and the model memorises the donor. A classic demonstration of the
+and the model memorises the donor. Saeb et al. (2017) found this error in almost half
+of the studies they reviewed that used wearable sensors or phones.[^saeb] A classic demonstration of the
 feature-selection leak: select the 100 features most correlated with a *random*
 outcome using all $n$ samples, then cross-validate - apparent accuracy is far
-above 50% on pure noise.
+above 50% on pure noise.[^ambroise] In simulations this leak does more harm than
+tuning on the test folds.[^vabalas]
 
 **[Penalised regression](../terms/lasso-and-ridge-regression.md).**
 
@@ -95,8 +98,9 @@ always has a solution. Lasso's $\ell_1$ geometry has corners on the axes, which 
 why it sets coefficients exactly to zero. **But with correlated features (always,
 in omics) lasso selects one member of a correlated group arbitrarily**, so its
 selected feature set is unstable across resamples. Elastic net's grouping effect
-mitigates this. Never interpret lasso-selected features as "the important genes"
-without a stability-selection analysis.
+mitigates this. Never interpret lasso-selected features as "the important genes".
+Report how often each gene is chosen in resamples. Published cancer signatures
+changed strongly with the patients used to find them.[^eindor][^michiels]
 
 **Discrimination.** ROC-AUC has the same probabilistic reading as (7.7):
 
@@ -109,9 +113,9 @@ case gets the higher score.
 [AUC](../terms/auc.md) is **prevalence-independent**, which is a virtue for comparing models and a
 trap for judging usefulness. With 1% prevalence, an AUC of 0.90 can still give a
 positive predictive value below 10%. Report **precision-recall** curves, whose
-baseline is the prevalence itself, for imbalanced problems.
+baseline is the prevalence itself, for imbalanced problems.[^saito]
 
-**[Calibration](../terms/calibration.md)** is separate from discrimination and is usually ignored.
+**[Calibration](../terms/calibration.md)** is separate from discrimination and is checked far less often.[^calster]
 
 $$\text{Brier} = \frac{1}{n}\sum_i (\hat{p}_i - y_i)^2, \tag{31.9}$$
 
@@ -145,7 +149,7 @@ $b = 1$ is perfect; $b < 1$ (the usual finding) means predictions are too extrem
 
 $$\mathrm{NB}(p_t) = \frac{\mathrm{TP}}{n} - \frac{\mathrm{FP}}{n}\cdot\frac{p_t}{1-p_t}. \tag{31.12}$$
 
-A decision curve plots (31.12) against $p_t$ versus "treat all" and "treat none".
+A decision curve[^vickers] plots (31.12) against $p_t$ versus "treat all" and "treat none".
 A model can have excellent AUC and still be useless by (31.12).
 
 **Sample size.** Events-per-variable is
@@ -168,7 +172,9 @@ predictor, no matter which algorithm is used.
 4. Report discrimination **and** calibration **and** (for clinical models)
    net benefit.
 5. Distinguish apparent, internally validated, and externally validated
-   performance in the text. Only the third predicts the next cohort.
+   performance in the text. Only the third tells you about another hospital. In a
+   review of 127 new models only 1 in 4 was validated externally, and the median
+   AUC then fell by 0.05.[^siontis]
 
 ## Why this topic matters
 
@@ -203,6 +209,20 @@ Learn prediction as a separate objective from association testing. A model can c
 - Place every learned preprocessing step inside resampling.
 - Choose metrics based on intended use, prevalence, and decision costs.
 - Distinguish apparent, internally validated, and externally validated performance.
+
+## Sources
+
+[^varma]: Varma S, Simon R (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics* 7:91. [doi](https://doi.org/10.1186/1471-2105-7-91)
+[^kapoor]: Kapoor S, Narayanan A (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns* 4(9):100804. [doi](https://doi.org/10.1016/j.patter.2023.100804)
+[^saeb]: Saeb S, Lonini L, Jayaraman A, Mohr DC, Kording KP (2017). The need to approximate the use-case in clinical machine learning. *GigaScience* 6(5):1-9. [doi](https://doi.org/10.1093/gigascience/gix019)
+[^ambroise]: Ambroise C, McLachlan GJ (2002). Selection bias in gene extraction on the basis of microarray gene-expression data. *PNAS* 99(10):6562-6566. [doi](https://doi.org/10.1073/pnas.102102699)
+[^vabalas]: Vabalas A, et al. (2019). Machine learning algorithm validation with a limited sample size. *PLoS One* 14(11):e0224365. [doi](https://doi.org/10.1371/journal.pone.0224365)
+[^eindor]: Ein-Dor L, et al. (2005). Outcome signature genes in breast cancer: is there a unique set? *Bioinformatics* 21(2):171-178. [doi](https://doi.org/10.1093/bioinformatics/bth469)
+[^michiels]: Michiels S, Koscielny S, Hill C (2005). Prediction of cancer outcome with microarrays: a multiple random validation strategy. *Lancet* 365:488-492. [doi](https://doi.org/10.1016/S0140-6736(05)17866-0)
+[^saito]: Saito T, Rehmsmeier M (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. *PLoS One* 10(3):e0118432. [doi](https://doi.org/10.1371/journal.pone.0118432)
+[^calster]: Van Calster B, et al. (2019). Calibration: the Achilles heel of predictive analytics. *BMC Medicine* 17:230. [doi](https://doi.org/10.1186/s12916-019-1466-7)
+[^vickers]: Vickers AJ, Elkin EB (2006). Decision curve analysis: a novel method for evaluating prediction models. *Medical Decision Making* 26(6):565-574. [doi](https://doi.org/10.1177/0272989X06295361)
+[^siontis]: Siontis GCM, et al. (2015). External validation of new risk prediction models is infrequent and reveals worse prognostic discrimination. *Journal of Clinical Epidemiology* 68(1):25-34. [doi](https://doi.org/10.1016/j.jclinepi.2014.09.007)
 
 <!-- BEGIN crossref:nav -->
 ---
