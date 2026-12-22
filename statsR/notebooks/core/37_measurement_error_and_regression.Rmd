@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 37, equations (37.1)-(37.6)
 ([Topic 37](../../../docs/topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md))
 **Assumes:** `10`, `11`.
-**Reading order:** step 43 of 70, about 45 minutes.
+**Reading order:** step 43 of 72, about 45 minutes.
 
 **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).
 

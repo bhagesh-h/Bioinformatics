@@ -18,7 +18,7 @@
 # ([Topic 43](../../../docs/topics/topic-43-fine-mapping-colocalisation-and-heritability.md))
 # **Core modules used:** 24 ([GWAS](../../../docs/terms/gwas.md)), 33 ([Bayes factors](../../../docs/terms/bayes-factor.md)), 32 (instruments), 08 (selection)
 #
-# **Reading order:** step 65 of 70, about 45 minutes.
+# **Reading order:** step 67 of 72, about 45 minutes.
 # **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.ipynb).
 #
 

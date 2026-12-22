@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 32, equations (32.1)-(32.8)
 #' ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 #' **Assumes:** `01`, `11`, `13`.
-#' **Reading order:** step 37 of 70, about 60 minutes.
+#' **Reading order:** step 37 of 72, about 60 minutes.
 #'
 #' **Next:** [Module 33 Bayesian reasoning and shrinkage](33_bayesian_and_shrinkage.nb.html).
 #'

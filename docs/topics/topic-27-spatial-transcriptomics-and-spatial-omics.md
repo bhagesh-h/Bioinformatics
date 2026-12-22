@@ -1,6 +1,6 @@
 # Topic 27: Spatial transcriptomics and spatial omics
 
-**Notebook:** `27` [Python](../../statsPy/notebooks/bioinformatics/27_spatial_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/27_spatial_omics.Rmd), step 58 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `27` [Python](../../statsPy/notebooks/bioinformatics/27_spatial_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/27_spatial_omics.Rmd), step 60 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

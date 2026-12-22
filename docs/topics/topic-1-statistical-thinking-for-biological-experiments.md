@@ -1,6 +1,6 @@
 # Topic 1: Statistical thinking for biological experiments
 
-**Notebook:** `01` [Python](../../statsPy/notebooks/core/01_study_design_and_estimands.ipynb) | [R](../../statsR/notebooks/core/01_study_design_and_estimands.Rmd), step 9 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `01` [Python](../../statsPy/notebooks/core/01_study_design_and_estimands.ipynb) | [R](../../statsR/notebooks/core/01_study_design_and_estimands.Rmd), step 9 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -141,7 +141,7 @@ Learn to translate a biological question into a population, sampling process, [e
 - Explanatory, predictive, descriptive, exploratory, and confirmatory analysis.
 - Estimands: average treatment effect, conditional association, mean difference, [fold change](../terms/fold-change-and-log-fold-change.md), [odds ratio](../terms/logistic-regression-and-odds-ratio.md), rate ratio, and variance explained.
 - Pre-specified versus data-driven hypotheses.
-- Negative controls, positive controls, spike-ins, reference samples, and technical standards.
+- Negative controls, positive controls, [spike-ins](../terms/spike-in-normalisation.md), reference samples, and technical standards.
 
 ### Data to practise on
 

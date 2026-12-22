@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 49, equations (49.1)-(49.6)
 #' ([Topic 49](../../../docs/topics/topic-49-curves-qpcr-and-derived-quantities.md))
 #' **Assumes:** `05`, `11`, `13`, `14`.
-#' **Reading order:** step 25 of 70, about 90 minutes.
+#' **Reading order:** step 25 of 72, about 90 minutes.
 #'
 #' **Next:** [Module 14 Mixed models](14_mixed_models.nb.html).
 #'

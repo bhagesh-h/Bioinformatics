@@ -1,6 +1,6 @@
 # 0.9 How statistics connects variables
 
-**Notebook:** `F6` [Python](../../statsPy/notebooks/foundations/F6_connecting_variables.ipynb) | [R](../../statsR/notebooks/foundations/F6_connecting_variables.Rmd), step 6 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F6` [Python](../../statsPy/notebooks/foundations/F6_connecting_variables.ipynb) | [R](../../statsR/notebooks/foundations/F6_connecting_variables.Rmd), step 6 of 72 in the [reading order](../guide/reading-order.md).
 
 Most real questions are not "what is the average?" but "does this relate to
 that?": does the drug change the marker, does expression predict survival. The

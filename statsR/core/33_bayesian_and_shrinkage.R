@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 33, equations (33.1)-(33.7a)
 #' ([Topic 33](../../../docs/topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md))
 #' **Assumes:** `05`, `14`.
-#' **Reading order:** step 38 of 70, about 60 minutes.
+#' **Reading order:** step 38 of 72, about 60 minutes.
 #'
 #' **Next:** [Module 34 Diagnostics and reproducibility](34_diagnostics_and_reproducibility.nb.html).
 #'

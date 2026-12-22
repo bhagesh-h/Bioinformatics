@@ -1,6 +1,6 @@
 # 0.8 p-values: what they are, the kinds, and how thresholds get chosen
 
-**Notebook:** `F5` [Python](../../statsPy/notebooks/foundations/F5_confidence_intervals_and_pvalues.ipynb) | [R](../../statsR/notebooks/foundations/F5_confidence_intervals_and_pvalues.Rmd), step 5 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F5` [Python](../../statsPy/notebooks/foundations/F5_confidence_intervals_and_pvalues.ipynb) | [R](../../statsR/notebooks/foundations/F5_confidence_intervals_and_pvalues.Rmd), step 5 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The logic
 

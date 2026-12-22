@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 57, equations (57.1)-(57.4)
 ([Topic 57](../../../docs/topics/topic-57-reading-the-output-of-real-tools.md))
 **Assumes:** `13`, `20`, `24`, `33`.
-**Reading order:** step 55 of 70, about 45 minutes.
+**Reading order:** step 57 of 72, about 45 minutes.
 
 **Next:** [Applied 25 Proteomics](25_proteomics_missing_values.nb.html).
 

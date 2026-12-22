@@ -1,6 +1,6 @@
 # Topic 3: Exploratory data analysis
 
-**Notebook:** `03` [Python](../../statsPy/notebooks/core/03_exploratory_data_analysis.ipynb) | [R](../../statsR/notebooks/core/03_exploratory_data_analysis.Rmd), step 11 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `03` [Python](../../statsPy/notebooks/core/03_exploratory_data_analysis.ipynb) | [R](../../statsR/notebooks/core/03_exploratory_data_analysis.Rmd), step 11 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

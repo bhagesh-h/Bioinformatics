@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 52, equations (52.1)-(52.5)
 #' ([Topic 52](../../../docs/topics/topic-52-trees-forests-embeddings-and-nmf.md))
 #' **Assumes:** `17`, `18`, `31`.
-#' **Reading order:** step 36 of 70, about 75 minutes.
+#' **Reading order:** step 36 of 72, about 75 minutes.
 #'
 #' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).
 #'

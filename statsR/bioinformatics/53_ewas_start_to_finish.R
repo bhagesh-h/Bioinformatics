@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 53, equations (53.1)-(53.10)
 #' ([Topic 53](../../../docs/topics/topic-53-an-epigenome-wide-association-study-start-to-finish.md))
 #' **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
-#' **Reading order:** step 53 of 70, about 105 minutes.
+#' **Reading order:** step 54 of 72, about 105 minutes.
 #'
 #' **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).
 #'

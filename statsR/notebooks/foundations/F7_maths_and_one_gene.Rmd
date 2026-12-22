@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Part 0, §0.12, equations (0.44)-(0.47)
 ([§0.12](../../../docs/topics/basics-12-a-little-more-maths-logs-slopes-and-matrices.md))
 **Assumes:** `F1`-`F6`.
-**Reading order:** step 7 of 70, about 30 minutes.
+**Reading order:** step 7 of 72, about 30 minutes.
 
 **Next:** [Module 00 setup](../core/00_setup_and_environment.nb.html), then Topic 1.
 

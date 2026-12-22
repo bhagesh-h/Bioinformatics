@@ -1,6 +1,6 @@
 # 0.4 Probability from scratch
 
-**Notebook:** `F2` [Python](../../statsPy/notebooks/foundations/F2_probability_basics.ipynb) | [R](../../statsR/notebooks/foundations/F2_probability_basics.Rmd), step 2 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F2` [Python](../../statsPy/notebooks/foundations/F2_probability_basics.ipynb) | [R](../../statsR/notebooks/foundations/F2_probability_basics.Rmd), step 2 of 72 in the [reading order](../guide/reading-order.md).
 
 Probability is the mathematics of *things that could have come out otherwise*.
 You need it because your [sample](../terms/sample.md) could have come out otherwise.

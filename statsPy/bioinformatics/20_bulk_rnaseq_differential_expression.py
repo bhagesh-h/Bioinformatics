@@ -18,7 +18,7 @@
 # ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 # **Core modules used:** 04 ([negative binomial](../../../docs/terms/negative-binomial-distribution.md)), 08 ([FDR](../../../docs/terms/false-discovery-rate.md)), 13 ([GLM](../../../docs/terms/generalised-linear-model.md)), 19 (batch), 33 ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md))
 #
-# **Reading order:** step 48 of 70, about 75 minutes.
+# **Reading order:** step 48 of 72, about 75 minutes.
 # **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.ipynb).
 #
 

@@ -18,9 +18,9 @@
 # **Curriculum link:** Topic 54, equations (54.1)-(54.8)
 # ([Topic 54](../../../docs/topics/topic-54-aging-clocks-and-mortality-scores.md))
 # **Assumes:** `10`, `28a`, `28b`, `31`, `37`, `53`.
-# **Reading order:** step 54 of 70, about 75 minutes.
+# **Reading order:** step 55 of 72, about 75 minutes.
 #
-# **Next:** [Module 57 Reading real tool output](57_reading_tool_output.ipynb).
+# **Next:** [Module 59 Where clock signal comes from](59_clock_signal_and_change.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -467,4 +467,4 @@ print(f"log CRP: hazard ratio {np.exp(naive.params_['log_crp']):.2f};  naive SE 
 # 5. Use penalised Cox for selection, time-dependent AUC for accuracy at a
 #    horizon, and cluster-robust SEs for related people.
 #
-# **Next:** [Module 57 Reading real tool output](57_reading_tool_output.ipynb).
+# **Next:** [Module 59 Where clock signal comes from](59_clock_signal_and_change.ipynb).

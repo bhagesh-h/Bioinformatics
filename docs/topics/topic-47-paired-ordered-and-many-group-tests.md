@@ -1,6 +1,6 @@
 # Topic 47: Paired, ordered and many-group tests
 
-**Notebook:** `47` [Python](../../statsPy/notebooks/core/47_paired_and_categorical_tests.ipynb) | [R](../../statsR/notebooks/core/47_paired_and_categorical_tests.Rmd), step 16 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `47` [Python](../../statsPy/notebooks/core/47_paired_and_categorical_tests.ipynb) | [R](../../statsR/notebooks/core/47_paired_and_categorical_tests.Rmd), step 16 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

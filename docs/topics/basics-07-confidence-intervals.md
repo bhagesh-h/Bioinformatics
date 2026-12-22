@@ -1,6 +1,6 @@
 # 0.7 Confidence intervals
 
-**Notebook:** `F5` [Python](../../statsPy/notebooks/foundations/F5_confidence_intervals_and_pvalues.ipynb) | [R](../../statsR/notebooks/foundations/F5_confidence_intervals_and_pvalues.Rmd), step 5 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F5` [Python](../../statsPy/notebooks/foundations/F5_confidence_intervals_and_pvalues.ipynb) | [R](../../statsR/notebooks/foundations/F5_confidence_intervals_and_pvalues.Rmd), step 5 of 72 in the [reading order](../guide/reading-order.md).
 
 A single number is a poor answer. "The difference was 2.3 [units](../terms/unit.md)" hides whether
 the data could equally well support 0.1 or 5.0.

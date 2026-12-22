@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 48, equations (48.1)-(48.5)
 #' ([Topic 48](../../../docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md))
 #' **Assumes:** `11`, `13`.
-#' **Reading order:** step 24 of 70, about 75 minutes.
+#' **Reading order:** step 24 of 72, about 75 minutes.
 #'
 #' **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.nb.html).
 #'

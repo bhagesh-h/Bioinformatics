@@ -1,6 +1,6 @@
 # Topic 17: Principal component analysis
 
-**Notebook:** `17` [Python](../../statsPy/notebooks/core/17_pca.ipynb) | [R](../../statsR/notebooks/core/17_pca.Rmd), step 30 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `17` [Python](../../statsPy/notebooks/core/17_pca.ipynb) | [R](../../statsR/notebooks/core/17_pca.Rmd), step 30 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -1,6 +1,6 @@
 # Topic 30: Networks and multivariate integration
 
-**Notebook:** `30` [Python](../../statsPy/notebooks/bioinformatics/30_networks_and_multiomics.ipynb) | [R](../../statsR/notebooks/bioinformatics/30_networks_and_multiomics.Rmd), step 61 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `30` [Python](../../statsPy/notebooks/bioinformatics/30_networks_and_multiomics.ipynb) | [R](../../statsR/notebooks/bioinformatics/30_networks_and_multiomics.Rmd), step 63 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

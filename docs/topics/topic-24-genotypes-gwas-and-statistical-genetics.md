@@ -1,6 +1,6 @@
 # Topic 24: Genotypes, GWAS, and statistical genetics
 
-**Notebook:** `24` [Python](../../statsPy/notebooks/bioinformatics/24_gwas_association.ipynb) | [R](../../statsR/notebooks/bioinformatics/24_gwas_association.Rmd), step 52 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `24` [Python](../../statsPy/notebooks/bioinformatics/24_gwas_association.ipynb) | [R](../../statsR/notebooks/bioinformatics/24_gwas_association.Rmd), step 53 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -202,5 +202,5 @@ on the genotype matrix and watch them recover continental ancestry.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 23: DNA methylation and epigenomics](topic-23-dna-methylation-and-epigenomics.md) | Next: [Topic 53: An epigenome-wide association study, start to finish](topic-53-an-epigenome-wide-association-study-start-to-finish.md) | [All topics](../../README.md#topics)
+Previous: [Topic 58: Peaks: CUT&RUN, CUT&Tag and ChIP-seq](topic-58-peaks-cut-and-run-cut-and-tag-and-chip-seq.md) | Next: [Topic 53: An epigenome-wide association study, start to finish](topic-53-an-epigenome-wide-association-study-start-to-finish.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

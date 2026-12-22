@@ -1,6 +1,6 @@
 # Topic 8: Multiple testing and selective inference
 
-**Notebook:** `08` [Python](../../statsPy/notebooks/core/08_multiple_testing.ipynb) | [R](../../statsR/notebooks/core/08_multiple_testing.Rmd), step 17 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `08` [Python](../../statsPy/notebooks/core/08_multiple_testing.ipynb) | [R](../../statsR/notebooks/core/08_multiple_testing.Rmd), step 17 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

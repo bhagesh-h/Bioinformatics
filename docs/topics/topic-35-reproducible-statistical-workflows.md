@@ -1,6 +1,6 @@
 # Topic 35: Reproducible statistical workflows
 
-**Notebook:** `00` [Python](../../statsPy/notebooks/core/00_setup_and_environment.ipynb) | [R](../../statsR/notebooks/core/00_setup_and_environment.Rmd), step 8 of 70; `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `00` [Python](../../statsPy/notebooks/core/00_setup_and_environment.ipynb) | [R](../../statsR/notebooks/core/00_setup_and_environment.Rmd), step 8 of 72; `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

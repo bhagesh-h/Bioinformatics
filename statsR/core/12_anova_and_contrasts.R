@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 12, equations (12.1)-(12.8)
 #' ([Topic 12](../../../docs/topics/topic-12-anova-factorial-designs-and-contrasts.md))
 #' **Assumes:** `07`, `11`.
-#' **Reading order:** step 22 of 70, about 105 minutes.
+#' **Reading order:** step 22 of 72, about 120 minutes.
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 #'
@@ -432,6 +432,48 @@ cat(sprintf("drug after genotype:      SS(drug | genotype) = %.2f\n",
 #' effect, because the two are tangled; after genotype it keeps only its own
 #' part. Report the order used, or use tests that adjust every term for all
 #' the others ("type II" or "type III" sums of squares).
+#'
+#' ### Example 4: A genetic interaction is an interaction on a chosen scale
+#'
+#' **Goal.** [Genetic interaction screens](../../../docs/terms/genetic-interaction-score.md) (for example the DNA-damage maps of
+#' Guenole et al. 2013) measure the growth $W$ of single and double mutants
+#' relative to wild type. Mutant $a$ grows at $W_a = 0.8$, mutant $b$ at
+#' $W_b = 0.7$, the double mutant at $W_{ab} = 0.35$. Is that more than the two
+#' defects combined?
+#'
+#' The answer depends on what "combined" means. Screens use the
+#' **multiplicative** [expectation](../../../docs/terms/expected-value.md), so the interaction score is
+#'
+#' $$\varepsilon_{ab} = W_{ab} - W_a W_b$$
+#'
+#' where $\varepsilon_{ab} < 0$ (a sicker double mutant than expected) is a
+#' negative or aggravating interaction. On the log scale the multiplicative
+#' model is additive, $\log W_{ab} = \log W_a + \log W_b$ under no
+#' interaction, so $\log W_{ab} - \log W_a - \log W_b$ is the interaction
+#' coefficient of a linear model of $\log W$ (eq. (12.4)). A differential
+#' screen repeats the measurement with a drug and compares the two scores
+#' with $z = (\varepsilon_{\text{drug}} - \varepsilon_{\text{untreated}}) / \sqrt{\text{SE}_{\text{drug}}^2 + \text{SE}_{\text{untreated}}^2}$
+#' (eq. (12.8)).
+
+#+ example_4
+W_a <- 0.8; W_b <- 0.7; W_ab <- 0.35
+cat(sprintf("multiplicative expectation %.2f, epsilon = %.2f\n", W_a * W_b, W_ab - W_a * W_b))
+cat(sprintf("additive expectation %.2f, difference = %.2f\n", W_a + W_b - 1, W_ab - (W_a + W_b - 1)))
+cat(sprintf("log-scale interaction coefficient = %.2f\n", log(W_ab) - log(W_a) - log(W_b)))
+eps_untreated <- -0.02; se_untreated <- 0.03; eps_drug <- -0.21; se_drug <- 0.04
+z <- (eps_drug - eps_untreated) / sqrt(se_drug^2 + se_untreated^2)
+cat(sprintf("differential interaction %.2f, z = %.1f, p = %.5f\n", eps_drug - eps_untreated, z,
+            2 * stats::pnorm(abs(z), lower.tail = FALSE)))
+
+#' **What you see.** The double mutant grows at 0.35 where 0.56 was
+#' expected, $\varepsilon = -0.21$: an aggravating interaction. Under an
+#' additive expectation ($W_a + W_b - 1 = 0.5$) the same data give $-0.15$,
+#' and on the log scale the coefficient is $-0.47$. The differential score,
+#' $-0.19$ with $z \approx -3.8$, says the interaction appears under the drug.
+#'
+#' **Why.** "Interaction" means "not what the reference model predicts", so
+#' its size, and even its sign, depend on the scale of the reference model.
+#' Say which scale the score is on before comparing scores across screens.
 #'
 
 #' ## 5. All pairs at once: Tukey's intervals and an estimation plot

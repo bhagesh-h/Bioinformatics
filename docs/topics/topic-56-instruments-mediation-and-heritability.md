@@ -1,6 +1,6 @@
 # Topic 56: Instruments, mediation and heritability
 
-**Notebook:** `56` [Python](../../statsPy/notebooks/bioinformatics/56_instruments_mediation_heritability.ipynb) | [R](../../statsR/notebooks/bioinformatics/56_instruments_mediation_heritability.Rmd), step 66 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `56` [Python](../../statsPy/notebooks/bioinformatics/56_instruments_mediation_heritability.ipynb) | [R](../../statsR/notebooks/bioinformatics/56_instruments_mediation_heritability.Rmd), step 68 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

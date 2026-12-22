@@ -1,6 +1,6 @@
 # Topic 11: Linear regression as the core framework
 
-**Notebook:** `11` [Python](../../statsPy/notebooks/core/11_linear_models.ipynb) | [R](../../statsR/notebooks/core/11_linear_models.Rmd), step 21 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `11` [Python](../../statsPy/notebooks/core/11_linear_models.ipynb) | [R](../../statsR/notebooks/core/11_linear_models.Rmd), step 21 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

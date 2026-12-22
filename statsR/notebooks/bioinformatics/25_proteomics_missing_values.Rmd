@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 25](../../../docs/topics/topic-25-proteomics-and-metabolomics.md))
 **Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../docs/terms/censoring.md)), 19 (batch), 33 (moderation)
 
-**Reading order:** step 56 of 70, about 60 minutes.
+**Reading order:** step 58 of 72, about 60 minutes.
 **Next:** [Applied 26 Microbiome](26_microbiome_compositional.nb.html).
 
 ## Dataset card

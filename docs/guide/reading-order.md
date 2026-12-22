@@ -15,7 +15,7 @@ bottom. Every topic page links to the previous and next topic in this order.
 | High-dimensional | `16` `17` `18` `51` `19` | - |
 | Inference and validation | `28a` `31` `52` `32` `33` `34` | `C3` prediction audit, `C4` causal question |
 | Modern core methods | `36` `37` `55` `38` `39` `40` | - |
-| Applied assays | `20` `21` `22` `23` `24` `53` `54` `57` `25` `26` `27` `28b` `29` `30` | `C2` RNA-seq end to end |
+| Applied assays | `20` `21` `22` `23` `58` `24` `53` `54` `59` `57` `25` `26` `27` `28b` `29` `30` | `C2` RNA-seq end to end |
 | Advanced applied | `41` `42` `43` `56` `44` `45` `46` | `C5` real data, real problems |
 <!-- END crossref:reading-order -->
 

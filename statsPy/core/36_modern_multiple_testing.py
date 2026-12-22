@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 36, equations (36.1)-(36.6)
 # ([Topic 36](../../../docs/topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md))
 # **Assumes:** `08`.
-# **Reading order:** step 42 of 70, about 60 minutes.
+# **Reading order:** step 42 of 72, about 60 minutes.
 #
 # **Next:** [Module 37 Measurement error](37_measurement_error_and_regression.ipynb).
 #

@@ -1,6 +1,6 @@
 # Topic 13: Generalised linear models
 
-**Notebook:** `13` [Python](../../statsPy/notebooks/core/13_generalized_linear_models.ipynb) | [R](../../statsR/notebooks/core/13_generalized_linear_models.Rmd), step 23 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `13` [Python](../../statsPy/notebooks/core/13_generalized_linear_models.ipynb) | [R](../../statsR/notebooks/core/13_generalized_linear_models.Rmd), step 23 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

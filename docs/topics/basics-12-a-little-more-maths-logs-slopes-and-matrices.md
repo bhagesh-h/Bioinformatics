@@ -1,6 +1,6 @@
 # 0.12 A little more maths: logs, slopes and matrices
 
-**Notebook:** `F7` [Python](../../statsPy/notebooks/foundations/F7_maths_and_one_gene.ipynb) | [R](../../statsR/notebooks/foundations/F7_maths_and_one_gene.Rmd), step 7 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F7` [Python](../../statsPy/notebooks/foundations/F7_maths_and_one_gene.ipynb) | [R](../../statsR/notebooks/foundations/F7_maths_and_one_gene.Rmd), step 7 of 72 in the [reading order](../guide/reading-order.md).
 
 Three more pieces of maths appear throughout Topics 4 to 46.
 

@@ -1,6 +1,6 @@
 # Topic 54: Aging clocks and mortality scores
 
-**Notebook:** `54` [Python](../../statsPy/notebooks/bioinformatics/54_aging_clocks.ipynb) | [R](../../statsR/notebooks/bioinformatics/54_aging_clocks.Rmd), step 54 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `54` [Python](../../statsPy/notebooks/bioinformatics/54_aging_clocks.ipynb) | [R](../../statsR/notebooks/bioinformatics/54_aging_clocks.Rmd), step 55 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -96,5 +96,5 @@ where $i$ is a case by time $t$ and $j$ a control still at risk at $t$; with
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 53: An epigenome-wide association study, start to finish](topic-53-an-epigenome-wide-association-study-start-to-finish.md) | Next: [Topic 57: Reading the output of real tools](topic-57-reading-the-output-of-real-tools.md) | [All topics](../../README.md#topics)
+Previous: [Topic 53: An epigenome-wide association study, start to finish](topic-53-an-epigenome-wide-association-study-start-to-finish.md) | Next: [Topic 59: Where clock signal comes from, and clocks measured over time](topic-59-where-clock-signal-comes-from-and-clocks-measured-over-time.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

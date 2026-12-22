@@ -1,6 +1,6 @@
 # Topic 32: Causal inference for observational bioinformatics
 
-**Notebook:** `32` [Python](../../statsPy/notebooks/core/32_causal_inference.ipynb) | [R](../../statsR/notebooks/core/32_causal_inference.Rmd), step 37 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `32` [Python](../../statsPy/notebooks/core/32_causal_inference.ipynb) | [R](../../statsR/notebooks/core/32_causal_inference.Rmd), step 37 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -1,6 +1,6 @@
 # Topic 43: Fine-mapping, colocalisation, and heritability
 
-**Notebook:** `43` [Python](../../statsPy/notebooks/bioinformatics/43_advanced_statistical_genetics.ipynb) | [R](../../statsR/notebooks/bioinformatics/43_advanced_statistical_genetics.Rmd), step 65 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `43` [Python](../../statsPy/notebooks/bioinformatics/43_advanced_statistical_genetics.ipynb) | [R](../../statsR/notebooks/bioinformatics/43_advanced_statistical_genetics.Rmd), step 67 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -19,7 +19,7 @@
 # ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 # **Core modules used:** 11, 32, 34, 28b
 #
-# **Reading order:** step 41 of 70, about 30 minutes.
+# **Reading order:** step 41 of 72, about 30 minutes.
 # **Next:** [Case study 5: Real data, real problems](C5_messy_real_data.ipynb).
 #
 # **Where this fits.** C4 answers a causal question from observational data

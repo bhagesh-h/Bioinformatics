@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 55, equations (55.1)-(55.5)
 #' ([Topic 55](../../../docs/topics/topic-55-statistics-for-intervention-studies.md))
 #' **Assumes:** `07`, `08`, `11`, `37`, `38`.
-#' **Reading order:** step 44 of 70, about 45 minutes.
+#' **Reading order:** step 44 of 72, about 45 minutes.
 #'
 #' **Next:** [Module 38 Meta-analysis](38_meta_analysis.nb.html).
 #'

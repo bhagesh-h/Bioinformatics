@@ -18,7 +18,7 @@
 # ([Topic 34](../../../docs/topics/topic-34-model-diagnostics-and-sensitivity-analysis.md),
 # [Topic 35](../../../docs/topics/topic-35-reproducible-statistical-workflows.md))
 # **Assumes:** `11`, `13`.
-# **Reading order:** step 39 of 70, about 60 minutes.
+# **Reading order:** step 39 of 72, about 60 minutes.
 #
 # **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.ipynb).
 #

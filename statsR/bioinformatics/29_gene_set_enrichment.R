@@ -6,11 +6,11 @@
 
 #' # Applied 29: Functional enrichment and pathway statistics
 #'
-#' **Curriculum link:** Topic 29, equations (29.1)-(29.5)
+#' **Curriculum link:** Topic 29, equations (29.1)-(29.7)
 #' ([Topic 29](../../../docs/topics/topic-29-functional-enrichment-and-pathway-statistics.md))
 #' **Core modules used:** 01 ([design effect](../../../docs/terms/design-effect.md)), 07 ([permutation](../../../docs/terms/permutation-test.md)), 08 (multiplicity), 20 (differential expression)
 #'
-#' **Reading order:** step 60 of 70, about 45 minutes.
+#' **Reading order:** step 62 of 72, about 60 minutes.
 #' **Next:** [Applied 30 Networks and multi-omics](30_networks_and_multiomics.nb.html).
 #'
 
@@ -34,6 +34,7 @@
 #' | self-contained versus competitive nulls, eq. (29.2)-(29.3) | permuting samples versus genes |
 #' | the inter-gene [correlation](../../../docs/terms/correlation.md) [VIF](../../../docs/terms/variance-inflation-factor.md), eq. (29.5) | simulation of a test's error rate |
 #' | the GSEA running-sum enrichment score, eq. (29.4) | cumulative sums |
+#' | the normalised score, the GSEA [FDR](../../../docs/terms/false-discovery-rate.md) and the leading edge, eqs. (29.6)-(29.7) | one set of permutations for all sets |
 #' | detectability [bias](../../../docs/terms/bias.md) | [power](../../../docs/terms/power.md) by gene length |
 #'
 #' **Where this fits.** Differential expression (Applied 20) produces a gene
@@ -259,6 +260,58 @@ show_plot("gsea_running_sum", function() {
 #' permutation keeps gene-gene correlation, so it gives a self-contained test
 #' (29.2) that is valid for co-regulated sets.
 #'
+
+#' ### Example 4: The normalised score, the leading edge, and FDR below 0.25
+#'
+#' **Goal.** GSEA reports three more things per set. Compute them for all 20
+#' sets from the same 100 label permutations.
+#'
+#' - The **[normalised enrichment score](../../../docs/terms/normalised-enrichment-score.md)** divides ES by the mean of the set's
+#'   permutation ES values that have the same sign (eq. (29.6)), so sets with
+#'   different sizes and correlation become comparable.
+#' - The **FDR** compares each NES with the permutation NES of *all* sets
+#'   (eq. (29.7)): the share of permutation NES at least as large, divided by
+#'   the share of observed NES at least as large.
+#' - The **leading edge** is the set's genes ranked before the peak of the
+#'   running sum: the genes that drive the score.
+
+#+ example_4
+B <- 100
+null_es <- t(replicate(B, { t_ <- fast_t(E, sample(grp)); sapply(sets, function(s) es(t_, s)) }))   # permutations x sets
+observed <- sapply(sets, function(s) es(tstat, s))
+pos_scale <- apply(null_es, 2, function(v) mean(v[v > 0]))
+neg_scale <- apply(null_es, 2, function(v) -mean(v[v < 0]))
+normalise <- function(v) ifelse(v >= 0, v / pos_scale, v / neg_scale)          # eq. (29.6)
+nes <- normalise(observed)
+null_nes <- t(apply(null_es, 1, normalise))
+gsea_fdr <- function(x) {
+  same <- if (x >= 0) null_nes[null_nes >= 0] else -null_nes[null_nes < 0]
+  obs <- if (x >= 0) nes[nes >= 0] else -nes[nes < 0]
+  min(1, mean(same >= abs(x)) / mean(obs >= abs(x)))
+}
+table <- data.frame(set = 1:nsets, kind = kind, ES = observed, NES = nes, FDR = sapply(nes, gsea_fdr))
+show_table(head(table[order(-table$NES), ], 6), digits = 3)
+ord <- order(-tstat)
+rs <- running_sum(tstat, sets[[1]])
+members <- which(ord %in% sets[[1]])                                       # ranks of set-1 genes
+leading <- ord[members[members <= which.max(rs)]]
+cat(sprintf("set 1 leading edge: %d of 50 genes, %d of them among the 20 that shifted\n",
+            length(leading), sum(leading %in% sets[[1]][1:20])))
+
+#' **What you see.** The two changed sets have the largest NES and an FDR
+#' near 0. A co-regulated null set has a raw ES almost as large, but its NES
+#' is much smaller: its permutation ES values are wide, because its genes
+#' move together, and eq. (29.6) divides by them. The best null sets reach FDR
+#' values between about 0.15 and 0.5, so one of them can pass the common
+#' "FDR below 0.25" rule. The leading edge of set 1 holds about half of its
+#' 50 genes, including most of the 20 that truly shifted.
+#'
+#' **Why.** Subramanian et al. (2005) suggested FDR below 25% because
+#' sample permutation with few samples has little power; it marks sets worth
+#' a closer look, and accepts that about one in four is a false lead. Report
+#' it as exploratory, not as a 5% claim, and list the leading-edge genes so
+#' readers can see what drives each set.
+
 
 #' ## 5. Detectability bias
 #'

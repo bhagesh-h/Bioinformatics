@@ -1,6 +1,6 @@
 # Topic 22: Flow, mass, and imaging cytometry
 
-**Notebook:** `22` [Python](../../statsPy/notebooks/bioinformatics/22_cytometry_differential_abundance.ipynb) | [R](../../statsR/notebooks/bioinformatics/22_cytometry_differential_abundance.Rmd), step 50 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `22` [Python](../../statsPy/notebooks/bioinformatics/22_cytometry_differential_abundance.ipynb) | [R](../../statsR/notebooks/bioinformatics/22_cytometry_differential_abundance.Rmd), step 50 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

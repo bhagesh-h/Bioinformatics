@@ -1,6 +1,6 @@
 # 0.5 Distributions
 
-**Notebook:** `F3` [Python](../../statsPy/notebooks/foundations/F3_distributions.ipynb) | [R](../../statsR/notebooks/foundations/F3_distributions.Rmd), step 3 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F3` [Python](../../statsPy/notebooks/foundations/F3_distributions.ipynb) | [R](../../statsR/notebooks/foundations/F3_distributions.Rmd), step 3 of 72 in the [reading order](../guide/reading-order.md).
 
 A **[distribution](../terms/distribution.md)** describes which values a
 [variable](../terms/variable.md) takes and how often. It is the full picture, of which the [mean](../terms/mean.md) and

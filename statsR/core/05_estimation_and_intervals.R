@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 5, equations (5.1)-(5.15)
 #' ([Topic 5](../../../docs/topics/topic-5-estimation-effect-sizes-and-confidence-intervals.md))
 #' **Assumes:** `04`, `F4`, `F5`.
-#' **Reading order:** step 13 of 70, about 105 minutes.
+#' **Reading order:** step 13 of 72, about 105 minutes.
 #'
 #' **Next:** [Module 06 Hypothesis tests and p-values](06_hypothesis_tests_and_pvalues.nb.html).
 #'

@@ -18,7 +18,7 @@
 # ([Topic 42](../../../docs/topics/topic-42-deconvolution-integration-and-zero-inflation.md))
 # **Core modules used:** 11 (collinearity), 13 (count models), 19 (batch), 26 (compositions)
 #
-# **Reading order:** step 64 of 70, about 45 minutes.
+# **Reading order:** step 66 of 72, about 45 minutes.
 # **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.ipynb).
 #
 

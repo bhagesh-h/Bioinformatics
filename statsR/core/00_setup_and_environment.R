@@ -8,7 +8,7 @@
 #'
 #' **Curriculum link:** Topic 35 (Reproducible statistical workflows)
 #' **Assumes:** the foundations `F1`-`F6`.
-#' **Reading order:** step 8 of 70, about 60 minutes.
+#' **Reading order:** step 8 of 72, about 60 minutes.
 #'
 #' **Next:** [Module 01 Study design and estimands](01_study_design_and_estimands.nb.html).
 #'

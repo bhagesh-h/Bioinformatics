@@ -31,3 +31,28 @@ fit_gompertz <- function(X, time, event) {
 
 # Probability of death within `years` (eq. (54.5)).
 gompertz_risk <- function(eta, gamma, years) 1 - exp(-exp(eta) * (exp(gamma * years) - 1) / gamma)
+
+
+# ---- built in 59_clock_signal_and_change, section 3. Variance that grows with age ----
+# Koenker's Breusch-Pagan test of whether the residual variance of the
+# regression of y on x changes with x (eq. (59.4)). Returns LM and p.
+breusch_pagan <- function(y, x) {
+  residuals <- stats::lm.fit(cbind(1, x), y)$residuals
+  e2 <- residuals^2
+  r2 <- 1 - sum(stats::lm.fit(cbind(1, x), e2)$residuals^2) / sum((e2 - mean(e2))^2)
+  lm <- length(y) * r2
+  c(LM = lm, p = stats::pchisq(lm, 1, lower.tail = FALSE))
+}
+
+# Shannon entropy per sample (rows) over CpGs (columns), eq. (59.5).
+methylation_entropy <- function(beta) {
+  b <- pmin(pmax(beta, 1e-6), 1 - 1e-6)
+  rowMeans(-b * log2(b) - (1 - b) * log2(1 - b))
+}
+
+
+# ---- built in 59_clock_signal_and_change, section 4. A clock measured more than once ----
+# Reliability of a person's fitted slope (eq. (59.6)).
+pace_reliability <- function(times, var_pace, var_noise) {
+  var_pace / (var_pace + var_noise / sum((times - mean(times))^2))
+}

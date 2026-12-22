@@ -1,6 +1,6 @@
 # Topic 34: Model diagnostics and sensitivity analysis
 
-**Notebook:** `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -74,7 +74,7 @@ saying so is a scientific finding.
 - permuted outcome labels - should produce a flat [p-value](../terms/p-value.md) [histogram](../terms/histogram.md) and
   near-zero discoveries. If not, the pipeline is broken (usually [leakage](../terms/data-leakage.md) or an
   unmodelled dependence);
-- a known-true positive (sex genes with sex, a spike-in, a known treatment
+- a known-true positive (sex genes with sex, a [spike-in](../terms/spike-in-normalisation.md), a known treatment
   effect) - should be recovered.
 
 These two checks catch more real bugs than any amount of code review.

@@ -90,9 +90,11 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Topic 21: Single-cell RNA-seq: replicated inference](docs/topics/topic-21-single-cell-rna-seq-replicated-inference.md)
 - [Topic 22: Flow, mass, and imaging cytometry](docs/topics/topic-22-flow-mass-and-imaging-cytometry.md)
 - [Topic 23: DNA methylation and epigenomics](docs/topics/topic-23-dna-methylation-and-epigenomics.md)
+- [Topic 58: Peaks: CUT&RUN, CUT&Tag and ChIP-seq](docs/topics/topic-58-peaks-cut-and-run-cut-and-tag-and-chip-seq.md)
 - [Topic 24: Genotypes, GWAS, and statistical genetics](docs/topics/topic-24-genotypes-gwas-and-statistical-genetics.md)
 - [Topic 53: An epigenome-wide association study, start to finish](docs/topics/topic-53-an-epigenome-wide-association-study-start-to-finish.md)
 - [Topic 54: Aging clocks and mortality scores](docs/topics/topic-54-aging-clocks-and-mortality-scores.md)
+- [Topic 59: Where clock signal comes from, and clocks measured over time](docs/topics/topic-59-where-clock-signal-comes-from-and-clocks-measured-over-time.md)
 - [Topic 57: Reading the output of real tools](docs/topics/topic-57-reading-the-output-of-real-tools.md)
 - [Topic 25: Proteomics and metabolomics](docs/topics/topic-25-proteomics-and-metabolomics.md)
 - [Topic 26: Microbiome and compositional data](docs/topics/topic-26-microbiome-and-compositional-data.md)
@@ -147,9 +149,11 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Bias](docs/terms/bias.md)
 - [Binary variable](docs/terms/binary-variable.md)
 - [Binomial distribution](docs/terms/binomial-distribution.md)
+- [Blacklist and suspect list](docs/terms/blacklist-and-suspect-list.md)
 - [Bonferroni correction](docs/terms/bonferroni-correction.md)
 - [Bootstrap](docs/terms/bootstrap.md)
 - [Box plot](docs/terms/box-plot.md)
+- [Breusch-Pagan test](docs/terms/breusch-pagan-test.md)
 
 </details>
 <details><summary><b>C</b></summary>
@@ -210,6 +214,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Eigenvalue and singular value](docs/terms/eigenvalue-and-singular-value.md)
 - [Embedding](docs/terms/embedding.md)
 - [Entropy](docs/terms/entropy.md)
+- [Epigenetic drift](docs/terms/epigenetic-drift.md)
 - [eQTM and mQTL](docs/terms/eqtm-and-mqtl.md)
 - [Estimand](docs/terms/estimand.md)
 - [Estimate](docs/terms/estimate.md)
@@ -231,6 +236,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Fold change and log fold change](docs/terms/fold-change-and-log-fold-change.md)
 - [Four-parameter logistic curve](docs/terms/four-parameter-logistic-curve.md)
 - [Friedman test](docs/terms/friedman-test.md)
+- [FRiP and library complexity](docs/terms/frip-and-library-complexity.md)
 - [Frisch-Waugh-Lovell theorem](docs/terms/frisch-waugh-lovell-theorem.md)
 - [Function and argument (code)](docs/terms/function-and-argument-code.md)
 
@@ -241,6 +247,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Gene expression and read counts](docs/terms/gene-expression-and-read-counts.md)
 - [Gene set and enrichment](docs/terms/gene-set-and-enrichment.md)
 - [Generalised linear model](docs/terms/generalised-linear-model.md)
+- [Genetic interaction score](docs/terms/genetic-interaction-score.md)
 - [Genotype](docs/terms/genotype.md)
 - [Gompertz model](docs/terms/gompertz-model.md)
 - [GWAS](docs/terms/gwas.md)
@@ -264,6 +271,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Instrumental variable and Mendelian randomisation](docs/terms/instrumental-variable-and-mendelian-randomisation.md)
 - [Interaction](docs/terms/interaction.md)
 - [Intraclass correlation](docs/terms/intraclass-correlation.md)
+- [Irreproducible discovery rate](docs/terms/irreproducible-discovery-rate.md)
 
 </details>
 <details><summary><b>K</b></summary>
@@ -321,6 +329,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Non-negative matrix factorisation](docs/terms/non-negative-matrix-factorisation.md)
 - [Normal distribution](docs/terms/normal-distribution.md)
 - [Normalisation](docs/terms/normalisation.md)
+- [Normalised enrichment score](docs/terms/normalised-enrichment-score.md)
 - [Notebook and cell](docs/terms/notebook-and-cell.md)
 - [Null and alternative hypothesis](docs/terms/null-and-alternative-hypothesis.md)
 
@@ -342,6 +351,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Package and import (code)](docs/terms/package-and-import-code.md)
 - [Parameter](docs/terms/parameter.md)
 - [Parametric and nonparametric methods](docs/terms/parametric-and-nonparametric-methods.md)
+- [Peak calling](docs/terms/peak-calling.md)
 - [PERMANOVA](docs/terms/permanova.md)
 - [Permutation test](docs/terms/permutation-test.md)
 - [pi0](docs/terms/pi0.md)
@@ -360,6 +370,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Propensity score](docs/terms/propensity-score.md)
 - [Proportional-odds model](docs/terms/proportional-odds-model.md)
 - [Pseudobulk](docs/terms/pseudobulk.md)
+- [Pseudocell](docs/terms/pseudocell.md)
 - [Pseudoreplication](docs/terms/pseudoreplication.md)
 - [Pseudotime](docs/terms/pseudotime.md)
 
@@ -395,12 +406,14 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Shrinkage and empirical Bayes](docs/terms/shrinkage-and-empirical-bayes.md)
 - [Sign test](docs/terms/sign-test.md)
 - [Significance level](docs/terms/significance-level.md)
+- [Simes' method](docs/terms/simes-method.md)
 - [Simple random sample](docs/terms/simple-random-sample.md)
 - [Single-cell data](docs/terms/single-cell-data.md)
 - [Size factor](docs/terms/size-factor.md)
 - [Skewness](docs/terms/skewness.md)
 - [SNP](docs/terms/snp.md)
 - [Sobel test](docs/terms/sobel-test.md)
+- [Spike-in normalisation](docs/terms/spike-in-normalisation.md)
 - [Spline](docs/terms/spline.md)
 - [Standard deviation](docs/terms/standard-deviation.md)
 - [Standard error](docs/terms/standard-error.md)
@@ -431,6 +444,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 
 - [Variable](docs/terms/variable.md)
 - [Variable and assignment (code)](docs/terms/variable-and-assignment-code.md)
+- [Variably methylated position](docs/terms/variably-methylated-position.md)
 - [Variance](docs/terms/variance.md)
 - [Variance inflation factor](docs/terms/variance-inflation-factor.md)
 - [Variant allele fraction](docs/terms/variant-allele-fraction.md)

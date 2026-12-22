@@ -1,6 +1,6 @@
 # Topic 10: Correlation and dependence
 
-**Notebook:** `10` [Python](../../statsPy/notebooks/core/10_correlation_and_dependence.ipynb) | [R](../../statsR/notebooks/core/10_correlation_and_dependence.Rmd), step 20 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `10` [Python](../../statsPy/notebooks/core/10_correlation_and_dependence.ipynb) | [R](../../statsR/notebooks/core/10_correlation_and_dependence.Rmd), step 20 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

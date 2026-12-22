@@ -1,6 +1,6 @@
 # Topic 18: Distances, clustering, and embeddings
 
-**Notebook:** `18` [Python](../../statsPy/notebooks/core/18_distances_and_clustering.ipynb) | [R](../../statsR/notebooks/core/18_distances_and_clustering.Rmd), step 31 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `18` [Python](../../statsPy/notebooks/core/18_distances_and_clustering.ipynb) | [R](../../statsR/notebooks/core/18_distances_and_clustering.Rmd), step 31 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

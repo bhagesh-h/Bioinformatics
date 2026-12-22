@@ -1,6 +1,6 @@
 # Topic 15: Missing data, censoring, and measurement limits
 
-**Notebook:** `15` [Python](../../statsPy/notebooks/core/15_missing_data_and_censoring.ipynb) | [R](../../statsR/notebooks/core/15_missing_data_and_censoring.Rmd), step 28 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `15` [Python](../../statsPy/notebooks/core/15_missing_data_and_censoring.ipynb) | [R](../../statsR/notebooks/core/15_missing_data_and_censoring.Rmd), step 28 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

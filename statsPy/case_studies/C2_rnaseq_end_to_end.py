@@ -19,7 +19,7 @@
 # ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 # **Core modules used:** 08, 13, 20, 29
 #
-# **Reading order:** step 62 of 70, about 30 minutes.
+# **Reading order:** step 64 of 72, about 30 minutes.
 # **Next:** [C3 Prediction audit](C3_prediction_audit.ipynb).
 #
 # **Where this fits.** C2 runs a complete RNA-seq analysis, checking every

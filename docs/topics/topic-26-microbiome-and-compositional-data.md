@@ -1,6 +1,6 @@
 # Topic 26: Microbiome and compositional data
 
-**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 57 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 59 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -104,7 +104,7 @@ operate on log-ratios and estimate a sparse [precision matrix](../terms/precisio
 
 ## Decision rules
 
-1. State whether the claim is about relative or absolute abundance. Only spike-in
+1. State whether the claim is about relative or absolute abundance. Only [spike-in](../terms/spike-in-normalisation.md)
    or qPCR-anchored data support absolute claims.
 2. Transform with log-ratios before distance, ordination, correlation or [PCA](../terms/principal-component-analysis.md).
 3. Handle zeros explicitly; report the choice and a sensitivity analysis.

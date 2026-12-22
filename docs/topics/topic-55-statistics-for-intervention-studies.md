@@ -1,6 +1,6 @@
 # Topic 55: Statistics for intervention studies
 
-**Notebook:** `55` [Python](../../statsPy/notebooks/core/55_intervention_studies.ipynb) | [R](../../statsR/notebooks/core/55_intervention_studies.Rmd), step 44 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `55` [Python](../../statsPy/notebooks/core/55_intervention_studies.ipynb) | [R](../../statsR/notebooks/core/55_intervention_studies.Rmd), step 44 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

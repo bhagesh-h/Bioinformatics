@@ -1,6 +1,6 @@
 # Topic 49: Curves, qPCR and derived quantities
 
-**Notebook:** `49` [Python](../../statsPy/notebooks/core/49_dose_response_and_qpcr.ipynb) | [R](../../statsR/notebooks/core/49_dose_response_and_qpcr.Rmd), step 25 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `49` [Python](../../statsPy/notebooks/core/49_dose_response_and_qpcr.ipynb) | [R](../../statsR/notebooks/core/49_dose_response_and_qpcr.Rmd), step 25 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

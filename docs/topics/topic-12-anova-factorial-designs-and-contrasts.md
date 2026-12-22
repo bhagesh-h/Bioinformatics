@@ -1,6 +1,6 @@
 # Topic 12: ANOVA, factorial designs, and contrasts
 
-**Notebook:** `12` [Python](../../statsPy/notebooks/core/12_anova_and_contrasts.ipynb) | [R](../../statsR/notebooks/core/12_anova_and_contrasts.Rmd), step 22 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `12` [Python](../../statsPy/notebooks/core/12_anova_and_contrasts.ipynb) | [R](../../statsR/notebooks/core/12_anova_and_contrasts.Rmd), step 22 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -90,6 +90,14 @@ interaction is how much the effect of $B$ changes between the levels of $A$.
 **When an interaction is present, a "main effect" is an average over the levels
 of the other factor**, which may correspond to no real condition. Report
 simple (conditional) effects instead.
+
+**An interaction is defined on a scale.** [Genetic interaction screens](../terms/genetic-interaction-score.md)
+compare a double mutant's growth $W_{ab}$ with the product of the single
+mutants' growth, $\varepsilon_{ab} = W_{ab} - W_a W_b$; on the log scale this
+multiplicative reference becomes additive, and the interaction is the
+$(\alpha\beta)$ term of a model for $\log W$. The same data give a different
+score under an additive reference ($W_a + W_b - 1$), so state the scale
+before comparing interaction scores.
 
 The efficiency argument for factorials: in a $2\times2$ design with $N$ units,
 every unit is used for *both* main effects. The main effect of $A$ compares the

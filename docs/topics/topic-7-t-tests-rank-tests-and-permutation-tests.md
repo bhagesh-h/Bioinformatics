@@ -1,6 +1,6 @@
 # Topic 7: t-tests, rank tests, and permutation tests
 
-**Notebook:** `07` [Python](../../statsPy/notebooks/core/07_ttests_ranks_permutation.ipynb) | [R](../../statsR/notebooks/core/07_ttests_ranks_permutation.Rmd), step 15 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `07` [Python](../../statsPy/notebooks/core/07_ttests_ranks_permutation.ipynb) | [R](../../statsR/notebooks/core/07_ttests_ranks_permutation.Rmd), step 15 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -1,6 +1,6 @@
 # Topic 29: Functional enrichment and pathway statistics
 
-**Notebook:** `29` [Python](../../statsPy/notebooks/bioinformatics/29_gene_set_enrichment.ipynb) | [R](../../statsR/notebooks/bioinformatics/29_gene_set_enrichment.Rmd), step 60 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `29` [Python](../../statsPy/notebooks/bioinformatics/29_gene_set_enrichment.ipynb) | [R](../../statsR/notebooks/bioinformatics/29_gene_set_enrichment.Rmd), step 62 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -64,8 +64,25 @@ ES is its largest excursion from 0.
 *Walking down 2,000 ranked genes, the running sum steps up at each member of the set (middle strip) and down otherwise; the peak is the enrichment score.*
 
 With $w = 0$ this is a Kolmogorov-Smirnov statistic; $w = 1$ (the default) weights
-by effect magnitude. The ES is normalised (NES) by the mean of the null
-distribution for sets of that size, because ES scales with set size.
+by effect magnitude.
+
+**Normalised score and [FDR](../terms/false-discovery-rate.md).** ES depends on the set's size and on how its
+genes move together, so GSEA divides it by the set's own permutation values
+of the same sign:
+
+$$\mathrm{NES}_S = \frac{\mathrm{ES}_S}{\operatorname{mean}\{\mathrm{ES}_{S,b} : \operatorname{sign}(\mathrm{ES}_{S,b}) = \operatorname{sign}(\mathrm{ES}_S)\}}, \tag{29.6}$$
+
+where $\mathrm{ES}_{S,b}$ is the score of set $S$ in label permutation
+$b = 1, \dots, B$ (the mean is of absolute values when the sign is negative).
+For a positive score $\nu$, the FDR compares the permutation [NES](../terms/normalised-enrichment-score.md) of all
+sets with the observed NES of all sets:
+
+$$\mathrm{FDR}(\nu) = \frac{\#\{\mathrm{NES}_{S,b} \ge \nu\} \,/\, \#\{\mathrm{NES}_{S,b} \ge 0\}}{\#\{\mathrm{NES}_S \ge \nu\} \,/\, \#\{\mathrm{NES}_S \ge 0\}}, \tag{29.7}$$
+
+and the mirror image for negative scores. The **leading edge** is the
+set's genes ranked before the peak of the running sum. The GSEA authors
+suggest FDR below 0.25 for exploratory work, because permutation with few
+samples has little [power](../terms/power.md); such a list accepts about one false lead in four.
 
 **Inter-gene correlation destroys the naive null.** Genes in a pathway are
 co-regulated, so they are not independent draws. The [variance](../terms/variance.md) of the mean
@@ -106,6 +123,8 @@ unmapped genes silently shrink the universe.
 3. Use a method that accounts for inter-gene correlation (29.5).
 4. Correct for detectability bias (gene length, probe number, expression level).
 5. Report leading-edge genes and set overlap, and record annotation versions.
+6. Compare sets by NES (29.6), not ES, and treat a GSEA FDR below 0.25
+   (29.7) as exploratory.
 
 ## Why this topic matters
 

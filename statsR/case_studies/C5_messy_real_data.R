@@ -8,7 +8,7 @@
 #'
 #' **Curriculum link:** Topics 2, 3, 13, 15, 31, 50 combined
 #' **Assumes:** `02`, `03`, `13`, `15`, `31`, `50`.
-#' **Reading order:** step 70 of 70, about 45 minutes.
+#' **Reading order:** step 72 of 72, about 45 minutes.
 #'
 #' **Next:** this is the last case study. Return to the [course map](https://bhagesh-h.github.io/Bioinformatics/).
 #'

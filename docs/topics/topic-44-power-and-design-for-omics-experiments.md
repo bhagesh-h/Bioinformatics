@@ -1,6 +1,6 @@
 # Topic 44: Power and design for omics experiments
 
-**Notebook:** `44` [Python](../../statsPy/notebooks/bioinformatics/44_power_and_design_for_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/44_power_and_design_for_omics.Rmd), step 67 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `44` [Python](../../statsPy/notebooks/bioinformatics/44_power_and_design_for_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/44_power_and_design_for_omics.Rmd), step 69 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

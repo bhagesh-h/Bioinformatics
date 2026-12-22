@@ -1,6 +1,6 @@
 # Topic 57: Reading the output of real tools
 
-**Notebook:** `57` [Python](../../statsPy/notebooks/bioinformatics/57_reading_tool_output.ipynb) | [R](../../statsR/notebooks/bioinformatics/57_reading_tool_output.Rmd), step 55 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `57` [Python](../../statsPy/notebooks/bioinformatics/57_reading_tool_output.ipynb) | [R](../../statsR/notebooks/bioinformatics/57_reading_tool_output.Rmd), step 57 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -63,5 +63,5 @@ where $G_i$ counts copies of allele A1 and $\mathbf c_i$ are [covariates](../ter
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 54: Aging clocks and mortality scores](topic-54-aging-clocks-and-mortality-scores.md) | Next: [Topic 25: Proteomics and metabolomics](topic-25-proteomics-and-metabolomics.md) | [All topics](../../README.md#topics)
+Previous: [Topic 59: Where clock signal comes from, and clocks measured over time](topic-59-where-clock-signal-comes-from-and-clocks-measured-over-time.md) | Next: [Topic 25: Proteomics and metabolomics](topic-25-proteomics-and-metabolomics.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

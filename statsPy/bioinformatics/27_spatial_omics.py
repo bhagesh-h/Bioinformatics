@@ -18,7 +18,7 @@
 # ([Topic 27](../../../docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md))
 # **Core modules used:** 01 (replication), 07 ([permutation](../../../docs/terms/permutation-test.md)), 13 (offsets), 14 ([mixed models](../../../docs/terms/mixed-model.md))
 #
-# **Reading order:** step 58 of 70, about 45 minutes.
+# **Reading order:** step 60 of 72, about 45 minutes.
 # **Next:** [Applied 28b Survival biomarkers](28b_survival_biomarkers.ipynb).
 #
 

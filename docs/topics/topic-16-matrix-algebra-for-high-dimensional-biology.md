@@ -1,6 +1,6 @@
 # Topic 16: Matrix algebra for high-dimensional biology
 
-**Notebook:** `16` [Python](../../statsPy/notebooks/core/16_matrix_algebra.ipynb) | [R](../../statsR/notebooks/core/16_matrix_algebra.Rmd), step 29 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `16` [Python](../../statsPy/notebooks/core/16_matrix_algebra.ipynb) | [R](../../statsR/notebooks/core/16_matrix_algebra.Rmd), step 29 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

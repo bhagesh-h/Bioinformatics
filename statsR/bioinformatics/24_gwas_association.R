@@ -10,7 +10,7 @@
 #' ([Topic 24](../../../docs/topics/topic-24-genotypes-gwas-and-statistical-genetics.md))
 #' **Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 31 ([leakage](../../../docs/terms/data-leakage.md)), 32 (instruments)
 #'
-#' **Reading order:** step 52 of 70, about 60 minutes.
+#' **Reading order:** step 53 of 72, about 60 minutes.
 #' **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.nb.html).
 #'
 

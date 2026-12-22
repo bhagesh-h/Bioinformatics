@@ -10,7 +10,7 @@
 #' ([Topic 26](../../../docs/topics/topic-26-microbiome-and-compositional-data.md))
 #' **Core modules used:** 02 (closure), 10 (spurious [correlation](../../../docs/terms/correlation.md)), 18 (distances), 07 ([permutation tests](../../../docs/terms/permutation-test.md))
 #'
-#' **Reading order:** step 57 of 70, about 45 minutes.
+#' **Reading order:** step 59 of 72, about 45 minutes.
 #' **Next:** [Applied 27 Spatial omics](27_spatial_omics.nb.html).
 #'
 
@@ -195,7 +195,7 @@ cat(sprintf("g = %.1f;  clr = ", g1), round(log(x1 / g1), 3), "\n")
 #' $\mathbb E[\log Y_{dj}] = \log A_{dj} + \log d_j$, where $d_j$ is sample $j$'s
 #' unknown sampling fraction, shared by all its taxa. If most taxa do not change,
 #' $\log d_j$ can be estimated as the sample's median (over taxa) deviation of
-#' $\log Y_{dj}$ from each taxon's average, and removed. A spike-in or qPCR
+#' $\log Y_{dj}$ from each taxon's average, and removed. A [spike-in](../../../docs/terms/spike-in-normalisation.md) or qPCR
 #' total load instead measures the scaling directly.
 #'
 #' **What this cell does.** Tests every taxon (Welch [t-test](../../../docs/terms/t-test.md), [BH](../../../docs/terms/benjamini-hochberg.md) at 0.05) on four

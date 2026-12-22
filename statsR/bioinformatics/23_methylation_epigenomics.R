@@ -10,8 +10,8 @@
 #' ([Topic 23](../../../docs/topics/topic-23-dna-methylation-and-epigenomics.md))
 #' **Core modules used:** 02 (M-values), 11 ([linear models](../../../docs/terms/linear-regression.md)), 13 ([GLMs](../../../docs/terms/generalised-linear-model.md)), 32 ([confounder](../../../docs/terms/confounder.md) or [mediator](../../../docs/terms/mediator.md)), 33 (beta-binomial)
 #'
-#' **Reading order:** step 51 of 70, about 45 minutes.
-#' **Next:** [Applied 24 GWAS](24_gwas_association.nb.html).
+#' **Reading order:** step 51 of 72, about 60 minutes.
+#' **Next:** [Module 58 Peaks: CUT&RUN, CUT&Tag and ChIP-seq](58_peaks_and_binding.nb.html).
 #'
 
 #' ## Dataset card
@@ -331,4 +331,4 @@ show_plot("regions", function() {
 #' 4. Region-level statistics with permutation thresholds beat single CpGs.
 #' 5. Correct gene-set tests for probes per gene.
 #'
-#' **Next:** [Applied 24](24_gwas_association.nb.html).
+#' **Next:** [Module 58 Peaks: CUT&RUN, CUT&Tag and ChIP-seq](58_peaks_and_binding.nb.html).

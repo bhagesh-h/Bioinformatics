@@ -1,6 +1,6 @@
 # 0.3 Populations and samples
 
-**Notebook:** `F1` [Python](../../statsPy/notebooks/foundations/F1_variables_populations_samples.ipynb) | [R](../../statsR/notebooks/foundations/F1_variables_populations_samples.Rmd), step 1 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F1` [Python](../../statsPy/notebooks/foundations/F1_variables_populations_samples.ipynb) | [R](../../statsR/notebooks/foundations/F1_variables_populations_samples.Rmd), step 1 of 72 in the [reading order](../guide/reading-order.md).
 
 The **[population](../terms/population.md)** is everything you want to draw a
 conclusion about: all laboratory mice of this strain, all patients with this

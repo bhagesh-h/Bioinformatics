@@ -59,3 +59,29 @@ def fit_gompertz(X, time, event):
 def gompertz_risk(eta, gamma, years):
     """Probability of death within `years` (eq. (54.5))."""
     return 1 - np.exp(-np.exp(eta) * (np.exp(gamma * years) - 1) / gamma)
+
+
+# ---- built in 59_clock_signal_and_change, section 3. Variance that grows with age ----
+def breusch_pagan(y, x):
+    """Koenker's Breusch-Pagan test of whether the residual variance of the
+    regression of y on x changes with x (eq. (59.4)). Returns LM and p."""
+    X = np.column_stack([np.ones(len(x)), x])
+    residuals = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+    e2 = residuals ** 2
+    fitted = X @ np.linalg.lstsq(X, e2, rcond=None)[0]
+    r2 = 1 - np.sum((e2 - fitted) ** 2) / np.sum((e2 - e2.mean()) ** 2)
+    lm = len(y) * r2
+    return lm, stats.chi2.sf(lm, X.shape[1] - 1)
+
+
+def methylation_entropy(beta):
+    """Shannon entropy per sample (rows) over CpGs (columns), eq. (59.5)."""
+    b = np.clip(beta, 1e-6, 1 - 1e-6)
+    return np.mean(-b * np.log2(b) - (1 - b) * np.log2(1 - b), axis=1)
+
+
+# ---- built in 59_clock_signal_and_change, section 4. A clock measured more than once ----
+def pace_reliability(times, var_pace, var_noise):
+    """Reliability of a person's fitted slope (eq. (59.6))."""
+    times = np.asarray(times, dtype=float)
+    return var_pace / (var_pace + var_noise / np.sum((times - times.mean()) ** 2))

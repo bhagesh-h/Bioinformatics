@@ -1,6 +1,6 @@
 # Topic 45: Longitudinal and time-varying causal inference
 
-**Notebook:** `45` [Python](../../statsPy/notebooks/bioinformatics/45_longitudinal_causal.ipynb) | [R](../../statsR/notebooks/bioinformatics/45_longitudinal_causal.Rmd), step 68 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `45` [Python](../../statsPy/notebooks/bioinformatics/45_longitudinal_causal.ipynb) | [R](../../statsR/notebooks/bioinformatics/45_longitudinal_causal.Rmd), step 70 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

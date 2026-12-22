@@ -1,6 +1,6 @@
 # Topic 19: Batch effects and unwanted variation
 
-**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 33 of 70 in the [reading order](../guide/reading-order.md).
+**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 33 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -78,7 +78,7 @@ vectors that describe patterns across samples are the surrogate variables.
 
 SVA takes the top singular vectors as surrogate variables, and adds them as covariates in
 (19.4). RUV instead uses **negative control features**: genes assumed unaffected
-by the biology (spike-ins, housekeeping genes):
+by the biology ([spike-ins](../terms/spike-in-normalisation.md), housekeeping genes):
 
 $$\mathbf{Y}_{\text{ctl}} = \mathbf{W}\boldsymbol\alpha_{\text{ctl}} + \mathbf{E}
 \ \Rightarrow\ \hat{\mathbf{W}} \ \text{from SVD of } \mathbf{Y}_{\text{ctl}}, \tag{19.6}$$
