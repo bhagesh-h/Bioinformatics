@@ -491,7 +491,8 @@ course.show(fig, "pseudoreplication")
 # **What you see.** The blue histogram (independent data) is narrow; the red
 # one (clustered data) is about three times wider. The arrow fits blue, not
 # red. This is [pseudoreplication](../../../docs/terms/pseudoreplication.md) in
-# numbers. In case study C1 it turns $p = 0.06$ into $p = 2 \times 10^{-12}$.
+# numbers. In case study C1 it
+# makes a p-value many orders of magnitude too small.
 
 # %% [markdown]
 # ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$

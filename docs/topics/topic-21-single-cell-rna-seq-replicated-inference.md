@@ -27,7 +27,9 @@ $$K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}. \tag{21.1}$$
 
 Then analyse $\{K^{\text{pb}}_{gci}\}_i$ with the bulk machinery of Topic 20 -
 DESeq2/edgeR/limma-voom - where $n$ is the number of samples, exactly as it
-should be.
+should be. Compute the [size factors](../terms/size-factor.md) from the median of ratios (20.2), not
+from the total count: when many genes change, the total count makes unchanged
+genes look changed.[^robinson]
 
 **Sum, not mean of normalised values.** Summing raw counts preserves the
 count nature *and* the information about how many cells contributed, so that
@@ -51,7 +53,12 @@ This is a [Poisson](../terms/poisson-distribution.md)/NB GLMM with a donor rando
 within-donor information (useful with very unbalanced cell numbers or
 cell-level covariates) at much higher computational cost and with convergence
 issues across 20,000 genes. For most two-condition designs, (21.1) and (21.2)
-give similar answers, and (21.1) is easier to defend and audit.
+give similar answers, and (21.1) is easier to defend and audit. Which one is
+better is still argued: Zimmerman et al. (2021) found pseudobulk too cautious,
+while Murphy and Skene (2022) reran the comparison with a balanced score and
+found pseudobulk best.[^zimmerman][^murphy] With few donors, take mixed-model
+p-values from a $t$ distribution with few [degrees of freedom](../terms/degrees-of-freedom.md), not from the
+normal.[^luke]
 
 **Differential expression vs differential state vs differential abundance.**
 
@@ -168,6 +175,10 @@ visible here as implausibly small p-values.
 [^25]: [Benchmarking methods for detecting differential states ... - PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC9487674/) - Single-cell RNA-sequencing (scRNA-seq) enables researchers to quantify transcriptomes of thousands o...
 [^26]: [[PDF] muscat: Multi-sample multi-group scRNA-seq data analysis tools](https://www.bioconductor.org/packages/devel/bioc/manuals/muscat/man/muscat.pdf)
 [^27]: [Single-cell differential expression analysis between conditions within nested settings](https://www.biorxiv.org/content/10.1101/2024.08.01.606200v1.full.pdf)
+[^zimmerman]: Zimmerman KD, Espeland MA, Langefeld CD (2021). A practical solution to pseudoreplication bias in single-cell studies. *Nature Communications* 12:738. [doi](https://doi.org/10.1038/s41467-021-21038-1)
+[^murphy]: Murphy AE, Skene NG (2022). A balanced measure shows superior performance of pseudobulk methods in single-cell RNA-sequencing analysis. *Nature Communications* 13:7851. [doi](https://doi.org/10.1038/s41467-022-35519-4)
+[^luke]: Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
+[^robinson]: Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
 
 <!-- BEGIN crossref:nav -->
 ---

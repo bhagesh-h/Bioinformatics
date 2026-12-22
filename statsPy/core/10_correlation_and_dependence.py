@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 10, equations (10.1)-(10.12)
 # ([Topic 10](../../../docs/topics/topic-10-correlation-and-dependence.md))
 # **Assumes:** `F6`, `05`, `09`.
-# **Reading order:** step 20 of 72, about 120 minutes.
+# **Reading order:** step 19 of 72, about 120 minutes.
 #
 # **Next:** [Module 11 Linear models](11_linear_models.ipynb).
 

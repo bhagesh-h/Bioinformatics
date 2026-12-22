@@ -19,7 +19,7 @@
 # **Assumes:** `05`, `11`, `13`, `14`.
 # **Reading order:** step 25 of 72, about 90 minutes.
 #
-# **Next:** [Module 14 Mixed models](14_mixed_models.ipynb).
+# **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -529,4 +529,4 @@ course.show(fig, "generated_regressor")
 # 6. A predicted variable used as a predictor gives a shrunken slope and a
 #    too-small naive SE; bootstrap both stages.
 #
-# **Next:** [Module 14 Mixed models](14_mixed_models.ipynb).
+# **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.ipynb).

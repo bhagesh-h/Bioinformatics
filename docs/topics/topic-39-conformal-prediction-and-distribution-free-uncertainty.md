@@ -88,5 +88,5 @@ grouping problem as Topic 1, and conformal prediction does not solve it.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 38: Meta-analysis and evidence synthesis](topic-38-meta-analysis-and-evidence-synthesis.md) | Next: [Topic 40: Designing a simulation study](topic-40-designing-a-simulation-study.md) | [All topics](../../README.md#topics)
+Previous: [Topic 55: Statistics for intervention studies](topic-55-statistics-for-intervention-studies.md) | Next: [Topic 40: Designing a simulation study](topic-40-designing-a-simulation-study.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

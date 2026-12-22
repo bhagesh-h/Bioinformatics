@@ -1,6 +1,7 @@
 # Real data
 
-Every module in this course simulates its own data. That is a deliberate
+Almost every module in this course simulates its own data. The exception is
+case study C5, which uses two real datasets. Simulating is a deliberate
 choice, not a shortcut, and it is worth understanding before you swap in a
 real dataset.
 
@@ -19,7 +20,7 @@ data is not: real count matrices have stranger outliers, real batches are
 messier, and real metadata is incomplete in informative ways. Once a module's
 lesson has landed, re-running it on the real analogue is the best next step.
 
-Case study C5 works on two small real public datasets in `data/real/`. Each
+The two datasets of C5 are small, public, and stored in `data/real/`. Each
 applied topic page has a "Real data to try" section naming the public
 dataset its module is modelled on.
 

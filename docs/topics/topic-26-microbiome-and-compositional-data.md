@@ -1,6 +1,6 @@
 # Topic 26: Microbiome and compositional data
 
-**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 59 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 60 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

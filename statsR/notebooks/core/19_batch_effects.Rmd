@@ -8,9 +8,9 @@ output: html_notebook
 **Curriculum link:** Topic 19, equations (19.1)-(19.6)
 ([Topic 19](../../../docs/topics/topic-19-batch-effects-and-unwanted-variation.md))
 **Assumes:** `11`, `17`.
-**Reading order:** step 33 of 72, about 45 minutes.
+**Reading order:** step 32 of 72, about 45 minutes.
 
-**Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.nb.html) (reading order), or the applied modules from 20.
+**Next:** [Case study C1 Audit a confounded, pseudoreplicated experiment](../case_studies/C1_design_audit.nb.html).
 
 ## What you will learn
 
@@ -147,8 +147,12 @@ $\hat\gamma, \hat\delta$ across features.)
 
 **What this cell does.** Implements the correction (a) including condition in
 the model and (b) ignoring it, for an **unbalanced** design where batch 1 is
-mostly treated; compares the recovered condition effect for the 100 true genes.
-**Output:** a table and PCA after correction.
+mostly treated; compares the estimated condition effect with the truth.
+For the 100 changed genes the table gives the mean estimate and the typical
+error of one gene, $\sqrt{\tfrac{1}{100}\sum_g(\hat\beta_g - 1)^2}$. For the
+900 unchanged genes it counts estimates beyond $\pm 1$, which would look like
+real changes. **Output:** a table, the estimates of the unchanged genes, and
+PCA after correction.
 
 ```{r combat}
 cond_u <- c(rep(1, 6), rep(0, 2), rep(0:1, 4), rep(0, 6), rep(1, 2))
@@ -162,9 +166,19 @@ combat <- function(Ymat, cnd, use_design = TRUE) {
   for (b_ in 1:nb) { m <- batch == b_; out[m, ] <- sweep(sweep(R[m, ], 2, apply(R[m, ], 2, sd), "/"), 2, apply(R, 2, sd), "*") }
   t(out + bio)
 }
-eff <- function(M) mean(rowMeans(M[1:100, cond_u == 1]) - rowMeans(M[1:100, cond_u == 0]))
+eff <- function(M) rowMeans(M[, cond_u == 1]) - rowMeans(M[, cond_u == 0])
+effs <- list(eff(Yu), eff(combat(Yu, cond_u)), eff(combat(Yu, cond_u, FALSE)))
 show_table(data.frame(data = c("uncorrected", "corrected with the design", "corrected ignoring the design"),
-                      mean_estimated_effect = c(eff(Yu), eff(combat(Yu, cond_u)), eff(combat(Yu, cond_u, FALSE)))))
+                      mean_estimate_truth_1 = sapply(effs, function(e) mean(e[1:100])),
+                      typical_error_of_one_gene = sapply(effs, function(e) sqrt(mean((e[1:100] - 1)^2))),
+                      unchanged_genes_beyond_1 = sapply(effs, function(e) sum(abs(e[101:G]) > 1))))
+show_plot("unchanged_genes", function() {
+  b <- seq(-4, 4, length.out = 95); e1 <- effs[[1]][101:G]; e2 <- effs[[2]][101:G]
+  hist(e2, b, col = adjustcolor(COL["blue"], 0.6), border = NA, xlim = c(-2.5, 2.5), xlab = "estimated effect of an unchanged gene (truth 0)",
+       ylab = "genes", main = "Batch shifts look like effects, gene by gene")
+  hist(e1, b, col = adjustcolor(COL["red"], 0.6), border = NA, add = TRUE); abline(v = 0, lty = 2)
+  legend("topright", c("uncorrected", "corrected with the design"), fill = adjustcolor(COL[c("red", "blue")], 0.6), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.6)
 show_plot("pca_after", function() {
   par(mfrow = c(1, 2))
   pca_plot(pca2(combat(Y, cond)), "Balanced design, corrected with design")
@@ -172,10 +186,21 @@ show_plot("pca_after", function() {
 }, width = 11, height = 4)
 ```
 
-**What you see.** With the design in the correction the effect is recovered
-(about 1). Ignoring the design in an unbalanced experiment removes part of the
-biology along with the batch, shrinking the effect. And even a good correction
-understates uncertainty: prefer adjusting in the model for testing.
+**What you see.** Do not be misled by the first column. Averaged over 100
+genes, even the uncorrected estimate is close to 1, because batch shifts push
+some genes up and others down. The second column shows a single gene: without
+correction it is typically wrong by about 0.5, with correction by about 0.25.
+The last column shows the damage. Without correction dozens of unchanged genes
+seem to change by more than 1; after correction none or almost none do.
+
+Ignoring the design in an unbalanced experiment removes part of the biology
+along with the batch: the mean estimate falls to about 0.8.
+
+Real ComBat (Johnson et al. 2007) works the same way and also borrows
+strength across genes. Even a good correction has a cost: Nygaard et al.
+(2016) showed that when groups are spread unevenly over batches, testing the
+corrected values gives too much confidence. For testing, put the batch in the
+model (section 4).
 
 ## 4. Adjusting in the model, and surrogate variables
 
@@ -212,7 +237,8 @@ show_plot("surrogate", function() {
 **What you see.** Ignoring batch leaves its variation in the residuals and
 weakens the tests; adding batch (or surrogate variables, when batch is
 unknown) restores [power](../../../docs/terms/power.md). The first surrogate variable separates the three
-batches without being told.
+batches without being told. The idea is from Leek and Storey (2007); their
+method, SVA, also chooses how many surrogate variables to use.
 
 ### Example 2: Correlate the surrogate variable with batch
 
@@ -238,4 +264,10 @@ against any recorded technical metadata before trusting it.
    visualisation and clustering.
 5. Surrogate variables estimate unrecorded batches.
 
-**Next:** [Module 28a](28a_survival_and_longitudinal.nb.html).
+## Sources
+
+- Johnson WE, Li C, Rabinovic A (2007). Adjusting batch effects in microarray expression data using empirical Bayes methods. *Biostatistics* 8(1):118-127. [doi](https://doi.org/10.1093/biostatistics/kxj037)
+- Leek JT, Storey JD (2007). Capturing heterogeneity in gene expression studies by surrogate variable analysis. *PLoS Genetics* 3(9):1724-1735. [doi](https://doi.org/10.1371/journal.pgen.0030161)
+- Nygaard V, Rodland EA, Hovig E (2016). Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. *Biostatistics* 17(1):29-39. [doi](https://doi.org/10.1093/biostatistics/kxv027)
+
+**Next:** [Case study C1 Audit a confounded, pseudoreplicated experiment](../case_studies/C1_design_audit.nb.html).

@@ -9,9 +9,9 @@
 #' **Curriculum link:** Topic 38, equations (38.1)-(38.7)
 #' ([Topic 38](../../../docs/topics/topic-38-meta-analysis-and-evidence-synthesis.md))
 #' **Assumes:** `05`, `14`.
-#' **Reading order:** step 45 of 72, about 45 minutes.
+#' **Reading order:** step 44 of 72, about 45 minutes.
 #'
-#' **Next:** [Module 39 Conformal prediction](39_conformal_prediction.nb.html).
+#' **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).
 #'
 
 #' ## What you will learn
@@ -300,4 +300,4 @@ cat(sprintf("statistic %.2f on %d df;  combined p = %.3f\n", X2, 2 * length(p3),
 #' 4. Check funnel asymmetry before trusting any pooled estimate.
 #' 5. Combining p-values answers only "did anything happen anywhere".
 #'
-#' **Next:** [Module 39](39_conformal_prediction.nb.html).
+#' **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).

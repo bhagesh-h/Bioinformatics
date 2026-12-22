@@ -12,7 +12,7 @@
 #' **Assumes:** `11`, `13`.
 #' **Reading order:** step 39 of 72, about 60 minutes.
 #'
-#' **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.nb.html).
+#' **Next:** [Case study C3 Audit a biomarker classifier](../case_studies/C3_prediction_audit.nb.html).
 #'
 
 #' ## What you will learn
@@ -152,15 +152,18 @@ check(unname(my_dfb), unname(dfb[21]), what = "dfbeta of sample 21")
 #' the estimate and interval from specification $s$, and $c$ runs over the
 #' choices. Plot them sorted: a **specification curve**.
 #'
-#' **What this cell does.** A treatment effect on a [skewed](../../../docs/terms/skewness.md) biomarker (80
-#' patients), with three choices: transform (raw, log), [outlier](../../../docs/terms/outlier.md) rule (none, drop
+#' **What this cell does.** A treatment effect on a [skewed](../../../docs/terms/skewness.md) biomarker (100
+#' patients). Three control patients have values 15 times too high, as a unit or
+#' dilution mistake would give. The analyst does not know this and has three choices: transform (raw, log), [outlier](../../../docs/terms/outlier.md) rule (none, drop
 #' $|z| > 3$, drop $|z| > 2$) and age adjustment (no, yes), so $S = 2\times3\times2 = 12$.
 #' Each effect is divided by the residual SD so that raw and log scales are
-#' comparable. **Output:** a specification curve with the choices marked below.
+#' comparable. **Output:** a specification curve with the choices marked below,
+#' and a table of how often each choice gives an interval above 0.
 
 #+ multiverse
-n3 <- 80; trt <- rep(0:1, each = 40); age3 <- rnorm(n3, 55, 10)
-bio <- exp(1 + 0.4 * trt + 0.02 * (age3 - 55) + rnorm(n3, 0, 0.6))
+n3 <- 100; trt <- rep(0:1, each = 50); age3 <- rnorm(n3, 55, 10)
+bio <- exp(1 + 0.5 * trt + 0.02 * (age3 - 55) + rnorm(n3, 0, 0.5))
+bio[1:3] <- bio[1:3] * 15                                        # three control values with a unit mistake
 grid <- expand.grid(transform = c("raw", "log"), cut = c(Inf, 3, 2), adj = c(FALSE, TRUE), stringsAsFactors = FALSE)
 spec <- do.call(rbind, lapply(seq_len(nrow(grid)), function(s) {
   g <- grid[s, ]; yv <- if (g$transform == "log") log(bio) else bio
@@ -184,12 +187,22 @@ show_plot("specification_curve", function() {
   for (j in seq_along(labels)) { on <- spec[[labels[[j]][1]]] == labels[[j]][2]
     points(which(on), rep(j, sum(on)), pch = 19); points(which(!on), rep(j, sum(!on)), pch = 19, cex = 0.4, col = COL["grey"]) }
 }, width = 8, height = 5.8)
-cat(sprintf("%.0f%% of specifications have a CI above 0\n", 100 * mean(spec$lo > 0)))
+cat(sprintf("%d of %d specifications have a CI above 0\n", sum(spec$lo > 0), nrow(spec)))
+spec$above <- spec$lo > 0
+counts <- aggregate(above ~ transform + outliers, spec, function(a) c(sum(a), length(a)))
+show_table(data.frame(transform = counts$transform, outliers = counts$outliers, CI_above_0 = counts$above[, 1], analyses = counts$above[, 2]))
 
 #' **What you see.** Each column is one complete analysis; the dots below say
-#' which choices it used. If the sign and significance hold across the curve, the
-#' finding is robust; if they depend on one choice (for example the log
-#' transform), that choice is the finding and must be justified in advance.
+#' which choices it used. The same patients give both answers. On the raw scale
+#' with no outlier rule, the interval includes 0: three wrong values hide the
+#' effect. On the log scale with the outliers removed, it lies above 0.
+#'
+#' A reader who sees only one of these analyses cannot know that. Steegen et al.
+#' (2016) advise running all reasonable analyses and showing how the answer
+#' changes; Simonsohn et al. (2020) turned this into the sorted curve above. If
+#' the answer depends on one choice, look at that choice: here, plotting the
+#' data would show the three wrong values. Fix the outlier rule before you see
+#' the result.
 #'
 
 #' ### Example 2: How big is the multiverse?
@@ -334,4 +347,9 @@ for (nm in names(tests)) cat(if (tests[[nm]]) "PASS" else "FAIL", "", nm, "\n")
 #' 5. Verify coverage and error rates by simulation, with Monte Carlo error.
 #' 6. Test your statistical code and fix your seeds and environment.
 #'
-#' **Next:** [Module 36](36_modern_multiple_testing.nb.html).
+#' ## Sources
+#'
+#' - Simonsohn U, Simmons JP, Nelson LD (2020). Specification curve analysis. *Nature Human Behaviour* 4:1208-1214. [doi](https://doi.org/10.1038/s41562-020-0912-z)
+#' - Steegen S, Tuerlinckx F, Gelman A, Vanpaemel W (2016). Increasing transparency through a multiverse analysis. *Perspectives on Psychological Science* 11(5):702-712. [doi](https://doi.org/10.1177/1745691616658637)
+#'
+#' **Next:** [Case study C3 Audit a biomarker classifier](../case_studies/C3_prediction_audit.nb.html).

@@ -1,6 +1,6 @@
 # Topic 55: Statistics for intervention studies
 
-**Notebook:** `55` [Python](../../statsPy/notebooks/core/55_intervention_studies.ipynb) | [R](../../statsR/notebooks/core/55_intervention_studies.Rmd), step 44 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `55` [Python](../../statsPy/notebooks/core/55_intervention_studies.ipynb) | [R](../../statsR/notebooks/core/55_intervention_studies.Rmd), step 45 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -74,5 +74,5 @@ case is an equivalence test (Topic 6).
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 37: Measurement error, attenuation, and regression to the mean](topic-37-measurement-error-attenuation-and-regression-to-the-mean.md) | Next: [Topic 38: Meta-analysis and evidence synthesis](topic-38-meta-analysis-and-evidence-synthesis.md) | [All topics](../../README.md#topics)
+Previous: [Topic 38: Meta-analysis and evidence synthesis](topic-38-meta-analysis-and-evidence-synthesis.md) | Next: [Topic 39: Conformal prediction and distribution-free uncertainty](topic-39-conformal-prediction-and-distribution-free-uncertainty.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

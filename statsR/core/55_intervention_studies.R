@@ -9,9 +9,9 @@
 #' **Curriculum link:** Topic 55, equations (55.1)-(55.5)
 #' ([Topic 55](../../../docs/topics/topic-55-statistics-for-intervention-studies.md))
 #' **Assumes:** `07`, `08`, `11`, `37`, `38`.
-#' **Reading order:** step 44 of 72, about 45 minutes.
+#' **Reading order:** step 45 of 72, about 45 minutes.
 #'
-#' **Next:** [Module 38 Meta-analysis](38_meta_analysis.nb.html).
+#' **Next:** [Module 39 Conformal prediction and distribution-free uncertainty](39_conformal_prediction.nb.html).
 #'
 #' ## Where we are
 #'
@@ -292,4 +292,4 @@ for (k in seq_len(nrow(trials))) {
 #' 6. Judge effects against a minimal clinically important difference, not
 #'    only against zero.
 #'
-#' **Next:** [Module 38 Meta-analysis](38_meta_analysis.nb.html).
+#' **Next:** [Module 39 Conformal prediction and distribution-free uncertainty](39_conformal_prediction.nb.html).

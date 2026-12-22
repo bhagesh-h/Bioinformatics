@@ -19,7 +19,7 @@
 # **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #
 # **Reading order:** step 71 of 72, about 45 minutes.
-# **Next:** the case studies, starting with [C1 Design audit](../case_studies/C1_design_audit.ipynb).
+# **Next:** [Case study C5 Real data, real problems](../case_studies/C5_messy_real_data.ipynb).
 #
 # **The question.** The model predicts well. What is it using, and can the
 # explanation be believed?
@@ -41,8 +41,8 @@
 #
 # **Where this fits.** The prediction story of Module 31 ends with
 # interpretation: what a model is using, why explanations can mislead, and how
-# to judge pretrained models. The case studies (C1-C4) then combine the whole
-# course.
+# to judge pretrained models. Case study C5 then uses the course
+# on real data.
 #
 
 # %% [markdown]
@@ -309,4 +309,4 @@ show(fig, "batch_explanation")
 #    balanced.
 # 5. Pretrained models must beat simple baselines on uncontaminated test data.
 #
-# **Next:** [C1 Design audit](../case_studies/C1_design_audit.ipynb).
+# **Next:** [Case study C5 Real data, real problems](../case_studies/C5_messy_real_data.ipynb).

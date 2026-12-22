@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 15, equations (15.1)-(15.9)
 #' ([Topic 15](../../../docs/topics/topic-15-missing-data-censoring-and-measurement-limits.md))
 #' **Assumes:** `11`, `13`.
-#' **Reading order:** step 28 of 72, about 45 minutes.
+#' **Reading order:** step 27 of 72, about 45 minutes.
 #'
 #' **Next:** [Module 16 Matrix algebra](16_matrix_algebra.nb.html).
 #'
@@ -164,42 +164,77 @@ cat(sprintf("T = %.3e (SE %.4f);  nu = %.0f\n", T2, sqrt(T2), nu))
 #' value contributes its density, an undetected one the probability of being
 #' below $L$.
 #'
-#' **What this cell does.** Log concentrations from $\mathcal N(5, 1)$ with 35%
+#' **What this cell does.** Log concentrations from $\mathcal N(5, 2^2)$ with 35%
 #' below $L$; estimates $\mu$ and $\sigma$ by (a) dropping undetected values,
 #' (b) substituting $L/2$ on the original scale ($L - \log 2$ on the log scale),
 #' (c) the censored likelihood. **Output:** a table and a figure.
 
 #+ lod
-yc <- rnorm(400, 5, 1); L <- quantile(yc, 0.35); det <- yc > L
+yc <- rnorm(400, 5, 2); L <- quantile(yc, 0.35); det <- yc > L
 negll <- function(par) -(sum(dnorm(yc[det], par[1], exp(par[2]), log = TRUE)) + sum(!det) * pnorm(L, par[1], exp(par[2]), log.p = TRUE))
 fit <- optim(c(4, 0), negll); mu_c <- fit$par[1]; sd_c <- exp(fit$par[2])
 sub <- ifelse(det, yc, L - log(2))
 show_table(data.frame(method = c("drop undetected", "substitute L/2", "censored likelihood (15.8)", "truth"),
-                      mu = c(mean(yc[det]), mean(sub), mu_c, 5), sigma = c(sd(yc[det]), sd(sub), sd_c, 1)), digits = 3)
+                      mu = c(mean(yc[det]), mean(sub), mu_c, 5), sigma = c(sd(yc[det]), sd(sub), sd_c, 2)), digits = 3)
 show_plot("censored_likelihood", function() {
-  hist(yc[det], breaks = 30, freq = FALSE, col = adjustcolor(COL["blue"], 0.7), border = NA, xlim = c(2, 8),
+  hist(yc[det], breaks = 30, freq = FALSE, col = adjustcolor(COL["blue"], 0.7), border = NA, xlim = c(-2, 12),
        xlab = "log concentration", main = "The fit uses how many values fell below L, not what they were")
   curve(dnorm(x, mu_c, sd_c), add = TRUE, col = COL["red"], lwd = 2); abline(v = L, lty = 2)
 })
 
-#' **What you see.** Dropping biases $\mu$ upward and $\sigma$ downward;
-#' substitution distorts both; the censored likelihood recovers about 5 and 1.
+#' **What you see.** Dropping the undetected values gives a mean that is too
+#' high and an SD that is too small. Substituting $L/2$ gives a mean that is a
+#' little too high and an SD that is clearly too small. The censored likelihood
+#' comes closest to the true 5 and 2.
+#'
+#' Substitution is not always this bad, and that is the trap: whether it works
+#' depends on the true spread, which you do not know in advance.
+#'
+#' **What this cell does.** Repeats the study 100 times for a true SD of 0.5, 1
+#' and 2, always with 35% of values below $L$. Divides the estimated SD by the
+#' true one. **Output:** a figure and a table.
+
+#+ lod_repeats
+# estimated SD / true SD for L/2 substitution and for the censored likelihood
+sd_ratios <- function(true_sd) {
+  v <- rnorm(400, 5, true_sd); lim <- quantile(v, 0.35); seen <- v > lim
+  half <- ifelse(seen, v, lim - log(2))
+  nll <- function(par) -(sum(dnorm(v[seen], par[1], exp(par[2]), log = TRUE)) + sum(!seen) * pnorm(lim, par[1], exp(par[2]), log.p = TRUE))
+  c(sd(half), exp(optim(c(4, 0), nll)$par[2])) / true_sd
+}
+sd_grid <- c(0.5, 1, 2)
+lod <- data.frame(t(sapply(sd_grid, function(s) rowMeans(replicate(100, sd_ratios(s))))), row.names = paste("true SD", sd_grid))
+names(lod) <- c("substitute_half_L", "censored_likelihood")
+show_plot("substitution_error", function() {
+  matplot(1:3, lod, type = "o", pch = 19, lty = 1, col = COL[c("red", "blue")], xaxt = "n", xlab = "", ylab = "estimated SD / true SD",
+          main = "Substitution is right only by luck")
+  axis(1, at = 1:3, labels = row.names(lod)); abline(h = 1, lty = 2)
+  legend("topright", c("substitute L/2", "censored likelihood"), col = COL[c("red", "blue")], pch = 19, lty = 1, bty = "n", cex = 0.8)
+}, width = 6, height = 3.6)
+show_table(lod)
+
+#' **What you see.** The censored likelihood is right for every spread (ratio
+#' 1). Substituting $L/2$ gives an SD about 24% too large when the true SD is
+#' 0.5, about right when it is 1, and about 18% too small when it is 2. At SD 1
+#' the errors happen to cancel. Lubin et al. (2004) reached the same advice by
+#' simulation: half the detection limit can be biased unless only 5-10% of the
+#' values are below it.
 #'
 
 #' ### Example 2: How much does substitution distort the SD?
 #'
 #' **Goal.** Recompute the substitution estimate with $L$ itself instead of
-#' $L/2$, and compare the SD with the truth (1).
+#' $L/2$, and compare the SD with the truth (2).
 
 #+ example_2
 sub_L <- ifelse(det, yc, L)
-cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 1\n", sd(sub), sd(sub_L)))
+cat(sprintf("SD with L/2: %.3f;  SD with L: %.3f;  truth 2\n", sd(sub), sd(sub_L)))
 
 #' **What you see.** Substituting $L$ shrinks the SD even more (all
 #' undetected values collapse onto one point).
 #'
-#' **Why.** Any single substituted value removes the spread that the
-#' undetected values really have; use the censored likelihood (or a model built
+#' **Why.** Here one substituted value stands in for values that are really
+#' spread out. Use the censored likelihood (or a model built
 #' for it, Topic 25).
 #'
 
@@ -223,7 +258,8 @@ w <- obs / pi_hat
 cat(sprintf("complete-case mean %.3f;  IPW mean %.3f;  truth %.3f\n", mean(y[!m_]), sum(w * y) / sum(w), mean(y)))
 
 #' **What you see.** Weighting the under-represented (older) observed patients up
-#' removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
+#' removes most of the bias. Very small $\hat\pi_i$ make a few weights very
+#' large; Seaman and White (2013) review how to check and limit them.
 #'
 
 #' **What this cell does.** Plots $y$ against age, with observed people drawn
@@ -252,5 +288,10 @@ show_plot("ipw", function() {
 #'    does not.
 #' 4. Values below a detection limit are censored: use the censored likelihood.
 #' 5. IPW re-weights observed units by their chance of being observed.
+#'
+#' ## Sources
+#'
+#' - Lubin JH, et al. (2004). Epidemiologic evaluation of measurement data in the presence of detection limits. *Environmental Health Perspectives* 112(17):1691-1696. [doi](https://doi.org/10.1289/ehp.7199)
+#' - Seaman SR, White IR (2013). Review of inverse probability weighting for dealing with missing data. *Statistical Methods in Medical Research* 22(3):278-295. [doi](https://doi.org/10.1177/0962280210395740)
 #'
 #' **Next:** [Module 16](16_matrix_algebra.nb.html).

@@ -9,8 +9,8 @@ output: html_notebook
 ([Topic 28](../../../docs/topics/topic-28-time-course-longitudinal-and-survival-data.md))
 **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../docs/terms/bias.md)), 08 (multiplicity)
 
-**Reading order:** step 61 of 72, about 45 minutes.
-**Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.nb.html).
+**Reading order:** step 55 of 72, about 45 minutes.
+**Next:** [Applied 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).
 
 ## Dataset card
 
@@ -243,8 +243,8 @@ cidx <- c("training data\n(same patients)" = risk_score(train, train, train),
           "test, genes chosen\non everyone (leak)" = risk_score(rep(TRUE, n), train, !train),
           "test, honest" = risk_score(train, train, !train))
 show_plot("cindex", function() {
-  barplot(cidx, col = COL[c("red", "orange", "blue")], ylim = c(0, 0.9), ylab = "C-index", main = "Only the honest split tells you what to expect",
-          cex.names = 0.8, padj = 0.5)
+  mids <- barplot(cidx, col = COL[c("red", "orange", "blue")], ylim = c(0, 0.9), ylab = "C-index", main = "Only the honest split tells you what to expect", axisnames = FALSE)
+  axis(1, at = mids, labels = names(cidx), tick = FALSE, padj = 0.5, cex.axis = 0.8)
   abline(h = 0.5, lty = 2)
 }, width = 6.5, height = 3.8)
 ```
@@ -296,4 +296,4 @@ Time-dependent covariates are the other correct approach.
 5. Validate risk scores on patients not used to build them.
 6. Avoid immortal time bias with landmarks or time-dependent covariates.
 
-**Next:** [Applied 29](29_gene_set_enrichment.nb.html).
+**Next:** [Applied 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).

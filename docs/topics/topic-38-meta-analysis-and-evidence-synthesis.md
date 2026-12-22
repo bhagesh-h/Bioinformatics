@@ -1,6 +1,6 @@
 # Topic 38: Meta-analysis and evidence synthesis
 
-**Notebook:** `38` [Python](../../statsPy/notebooks/core/38_meta_analysis.ipynb) | [R](../../statsR/notebooks/core/38_meta_analysis.Rmd), step 45 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `38` [Python](../../statsPy/notebooks/core/38_meta_analysis.ipynb) | [R](../../statsR/notebooks/core/38_meta_analysis.Rmd), step 44 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -89,5 +89,5 @@ direction and no interval, and a single strong study can carry it.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 55: Statistics for intervention studies](topic-55-statistics-for-intervention-studies.md) | Next: [Topic 39: Conformal prediction and distribution-free uncertainty](topic-39-conformal-prediction-and-distribution-free-uncertainty.md) | [All topics](../../README.md#topics)
+Previous: [Topic 37: Measurement error, attenuation, and regression to the mean](topic-37-measurement-error-attenuation-and-regression-to-the-mean.md) | Next: [Topic 55: Statistics for intervention studies](topic-55-statistics-for-intervention-studies.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

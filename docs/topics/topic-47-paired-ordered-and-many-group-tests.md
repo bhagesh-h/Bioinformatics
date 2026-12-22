@@ -1,6 +1,6 @@
 # Topic 47: Paired, ordered and many-group tests
 
-**Notebook:** `47` [Python](../../statsPy/notebooks/core/47_paired_and_categorical_tests.ipynb) | [R](../../statsR/notebooks/core/47_paired_and_categorical_tests.Rmd), step 16 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `47` [Python](../../statsPy/notebooks/core/47_paired_and_categorical_tests.ipynb) | [R](../../statsR/notebooks/core/47_paired_and_categorical_tests.Rmd), step 17 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -108,5 +108,5 @@ scores 0, 1, 2 it is the allelic trend test of genetic association.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 7: t-tests, rank tests, and permutation tests](topic-7-t-tests-rank-tests-and-permutation-tests.md) | Next: [Topic 8: Multiple testing and selective inference](topic-8-multiple-testing-and-selective-inference.md) | [All topics](../../README.md#topics)
+Previous: [Topic 8: Multiple testing and selective inference](topic-8-multiple-testing-and-selective-inference.md) | Next: [Topic 9: Power, sample size, and design optimisation](topic-9-power-sample-size-and-design-optimisation.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

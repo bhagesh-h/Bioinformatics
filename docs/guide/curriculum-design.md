@@ -4,7 +4,7 @@ The course teaches **statistical decisions**, not function calls. The
 question throughout is: what decision is being made, under which
 assumptions, for which biological unit and data type?
 
-This curriculum is designed for learning **statistical decision-making through R-based bioinformatics analyses**, without prescribing scripts. The goal is to learn how to move from a biological question and experimental design to an appropriate data representation, statistical model, diagnostic strategy, uncertainty statement, and reproducible conclusion.
+Every module exists as a Python and an R notebook, with the same steps in both. The goal is to learn how to move from a biological question and experimental design to an appropriate data representation, statistical model, diagnostic strategy, uncertainty statement, and reproducible conclusion.
 
 The curriculum is current to September 2026. The current Bioconductor release is 3.23, designed for R 4.6, and includes 2,418 software packages, 437 experiment-data packages, 928 annotation packages, 28 workflows, and eight books. Core Bioconductor data structures remain central: `SummarizedExperiment` coordinates matrix-like assays with feature and sample metadata, while `MultiAssayExperiment` coordinates multiple assays measured on overlapping sets of biological units.[^1][^2][^3]
 

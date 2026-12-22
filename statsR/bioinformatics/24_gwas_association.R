@@ -323,8 +323,8 @@ pgs_r2 <- function(train, test) {
 r2s <- c("discovery half\n(same people)" = pgs_r2(half, half), "target half,\nGWAS on everyone" = pgs_r2(rep(TRUE, n), !half),
          "target half\n(independent)" = pgs_r2(half, !half))
 show_plot("pgs_leakage", function() {
-  barplot(r2s, col = COL[c("red", "orange", "blue")], ylab = "R^2 of the polygenic score", main = "Only the independent evaluation is honest",
-          cex.names = 0.8, padj = 0.5)
+  mids <- barplot(r2s, col = COL[c("red", "orange", "blue")], ylab = "R^2 of the polygenic score", main = "Only the independent evaluation is honest", axisnames = FALSE)
+  axis(1, at = mids, labels = names(r2s), tick = FALSE, padj = 0.5, cex.axis = 0.8)
 }, width = 6.5, height = 3.8)
 
 #' **What you see.** Evaluated on the people used to pick SNPs and estimate

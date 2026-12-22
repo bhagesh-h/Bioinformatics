@@ -1,6 +1,6 @@
 # Topic 28: Time-course, longitudinal, and survival data
 
-**Notebook:** `28a` [Python](../../statsPy/notebooks/core/28a_survival_and_longitudinal.ipynb) | [R](../../statsR/notebooks/core/28a_survival_and_longitudinal.Rmd), step 34 of 72; `28b` [Python](../../statsPy/notebooks/bioinformatics/28b_survival_biomarkers.ipynb) | [R](../../statsR/notebooks/bioinformatics/28b_survival_biomarkers.Rmd), step 61 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `28a` [Python](../../statsPy/notebooks/core/28a_survival_and_longitudinal.ipynb) | [R](../../statsR/notebooks/core/28a_survival_and_longitudinal.Rmd), step 34 of 72; `28b` [Python](../../statsPy/notebooks/bioinformatics/28b_survival_biomarkers.ipynb) | [R](../../statsR/notebooks/bioinformatics/28b_survival_biomarkers.Rmd), step 55 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -123,7 +123,8 @@ it happened to subject $i$ rather than anyone else at risk.
 $e^{\beta_k}$ is a **hazard ratio**: a ratio of instantaneous event rates among
 those still at risk, *not* a risk ratio and not a ratio of survival times.
 Effective sample size for a Cox model is the **number of events**, not the
-number of subjects - the usual guidance is $\ge 10$ events per covariate.
+number of subjects: with two equal groups and $d$ events, the [standard error](../terms/standard-error.md) of
+the log hazard ratio is about $2/\sqrt{d}$.[^schoenfeld] The usual guidance is $\ge 10$ events per covariate.
 
 **Checking proportional hazards.** Scaled Schoenfeld [residuals](../terms/residual.md) should have zero
 slope against (transformed) time:
@@ -242,6 +243,7 @@ is the point.
 [^surv1]: Therneau TM, Grambsch PM (2000). *Modeling Survival Data: Extending the Cox Model.* Springer.
 [^42]: [[PDF] limma: Linear Models for Microarray and RNA-Seq Data User's Guide](https://bioconductor.statistik.tu-dortmund.de/packages/3.12/bioc/vignettes/limma/inst/doc/usersguide.pdf)
 [^43]: [moanin: An R Package for Time Course RNASeq Data Analysis](https://bioconductor.uib.no/packages/3.19/bioc/manuals/moanin/man/moanin.pdf)
+[^schoenfeld]: Schoenfeld DA (1983). Sample-size formula for the proportional-hazards regression model. *Biometrics* 39(2):499-503. [PubMed](https://pubmed.ncbi.nlm.nih.gov/6354290/)
 
 <!-- BEGIN crossref:nav -->
 ---

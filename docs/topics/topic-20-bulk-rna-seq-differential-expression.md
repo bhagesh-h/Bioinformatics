@@ -40,7 +40,9 @@ allows. **TMM (edgeR)** achieves the same goal by trimming M-values
 $M_{gj} = \log_2(K_{gj}/N_j) - \log_2(K_{gr}/N_r)$ and A-values, then taking a
 precision-weighted mean of the middle. Both correct *composition* [bias](../terms/bias.md): if one
 gene takes 40% of the library in treated samples, every other gene appears
-down-regulated unless corrected.
+down-regulated unless corrected.[^robinson] Both also assume that most genes do not
+change. When that fails, the size factors are wrong and unchanged genes look
+changed.[^evans]
 
 **[Dispersion](../terms/dispersion.md) estimation with [empirical Bayes](../terms/shrinkage-and-empirical-bayes.md).** With $n = 3$ per group, the
 gene-wise $\hat\phi_g$ is hopeless on its own. The fix is to fit a mean-dispersion
@@ -146,7 +148,8 @@ and [Cook's distance](../terms/leverage-and-cooks-distance.md) for count outlier
 1. Raw integer counts into the count model; never rounded TPMs.
 2. Put every known nuisance factor in the design (19.4) rather than correcting
    the count matrix.
-3. Filter low counts by an outcome-independent rule, before FDR.
+3. Filter low counts by a rule that does not use the group labels, before
+   FDR.[^bourgon]
 4. Report shrunken LFC + adjusted p-value + base mean, and verify your contrast
    encodes the comparison you meant.
 
@@ -216,6 +219,9 @@ paired-design lesson from Topic 12 on real data.
 [^20]: [RNA-seq workflow: gene-level exploratory analysis and ...](https://bioconductor.org/help/course-materials/2022/CSAMA/lab/2-tuesday/lab-03-rnaseq/rnaseqGene_CSAMA2022.html)
 [^21]: [Analyzing RNA-seq data with DESeq2](https://bioconductor.org/packages/devel/bioc/vignettes/DESeq2/inst/doc/DESeq2.html)
 [^22]: [edgeR: differential analysis of sequence read count data User's Guide](https://bioconductor.org/packages//release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
+[^robinson]: Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
+[^evans]: Evans C, Hardin J, Stoebel DM (2018). Selecting between-sample RNA-Seq normalization methods from the perspective of their assumptions. *Briefings in Bioinformatics* 19(5):776-792. [doi](https://doi.org/10.1093/bib/bbx008)
+[^bourgon]: Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
 
 <!-- BEGIN crossref:nav -->
 ---

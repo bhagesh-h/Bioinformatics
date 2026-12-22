@@ -18,8 +18,8 @@
 # ([Topic 28](../../../docs/topics/topic-28-time-course-longitudinal-and-survival-data.md))
 # **Core modules used:** 28a (survival), 31 (validation), 32 ([bias](../../../docs/terms/bias.md)), 08 (multiplicity)
 #
-# **Reading order:** step 61 of 72, about 45 minutes.
-# **Next:** [Applied 29 Gene set enrichment](29_gene_set_enrichment.ipynb).
+# **Reading order:** step 55 of 72, about 45 minutes.
+# **Next:** [Applied 54 Aging clocks and mortality scores](54_aging_clocks.ipynb).
 #
 
 # %% [markdown]
@@ -343,4 +343,4 @@ show(fig, "immortal_time")
 # 5. Validate risk scores on patients not used to build them.
 # 6. Avoid immortal time bias with landmarks or time-dependent covariates.
 #
-# **Next:** [Applied 29](29_gene_set_enrichment.ipynb).
+# **Next:** [Applied 54 Aging clocks and mortality scores](54_aging_clocks.ipynb).

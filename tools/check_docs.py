@@ -89,8 +89,10 @@ def check_crossref():
     paths += glob.glob(os.path.join(ROOT, "statsPy", "*", "*.py")) + glob.glob(os.path.join(ROOT, "statsR", "*", "*.R"))
     paths = [p for p in paths if "notebooks" not in p and "biostat" not in p]
     before = {p: open(p, encoding="utf-8").read() for p in paths}
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_crossref.py")],
-                   check=True, capture_output=True)
+    run = subprocess.run([sys.executable, os.path.join(ROOT, "tools/build_crossref.py")],
+                         capture_output=True, text=True)
+    if run.returncode:
+        return [(run.stdout + run.stderr).strip()]
     stale = [os.path.relpath(p, ROOT) for p in paths
              if open(p, encoding="utf-8").read() != before[p]]
     if stale:

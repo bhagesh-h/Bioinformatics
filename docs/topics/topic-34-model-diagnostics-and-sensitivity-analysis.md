@@ -68,7 +68,9 @@ $\times$ 3 filters $\times$ 2 covariate sets $\times$ 2 transforms $\times$
 Then ask: is the sign stable across the curve? What fraction of specifications
 give $p<0.05$? Which single choice moves the result most? A conclusion that
 holds in 5 of 48 specifications is a specification-dependent conclusion, and
-saying so is a scientific finding.
+saying so is a scientific finding. The idea of running every reasonable analysis
+is from Steegen et al. (2016);[^steegen] the sorted plot is the specification
+curve of Simonsohn et al. (2020).[^simonsohn]
 
 **Negative and positive controls.** Run the exact pipeline on:
 - permuted outcome labels - should produce a flat [p-value](../terms/p-value.md) [histogram](../terms/histogram.md) and
@@ -123,6 +125,11 @@ Learn to challenge every important conclusion with diagnostics and alternative r
 - Identify which conclusions are stable and which are specification-dependent.
 - Distinguish a diagnostic warning from a cosmetic imperfection.
 - Report sensitivity findings as part of the scientific result.
+
+## Sources
+
+[^steegen]: Steegen S, Tuerlinckx F, Gelman A, Vanpaemel W (2016). Increasing transparency through a multiverse analysis. *Perspectives on Psychological Science* 11(5):702-712. [doi](https://doi.org/10.1177/1745691616658637)
+[^simonsohn]: Simonsohn U, Simmons JP, Nelson LD (2020). Specification curve analysis. *Nature Human Behaviour* 4:1208-1214. [doi](https://doi.org/10.1038/s41562-020-0912-z)
 
 <!-- BEGIN crossref:nav -->
 ---

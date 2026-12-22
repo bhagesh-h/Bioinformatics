@@ -1,6 +1,6 @@
 # Topic 14: Mixed, multilevel, and repeated-measures models
 
-**Notebook:** `14` [Python](../../statsPy/notebooks/core/14_mixed_models.ipynb) | [R](../../statsR/notebooks/core/14_mixed_models.Rmd), step 26 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `14` [Python](../../statsPy/notebooks/core/14_mixed_models.ipynb) | [R](../../statsR/notebooks/core/14_mixed_models.Rmd), step 24 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -101,7 +101,10 @@ not exactly $t$ with any integer df. Two corrections matter:
   unbalanced designs.
 
 Without a correction, [p-values](../terms/p-value.md) from GLMM/LMM software using a $z$
-approximation are **anticonservative with few clusters**. Rule of thumb: with
+approximation are **anticonservative with few clusters**: they fall below 0.05
+too often. Luke (2017) showed this by simulation for the $z$ approximation and
+the likelihood ratio test, and found that REML with Kenward-Roger or
+Satterthwaite degrees of freedom stays close to 5%.[^luke][^kenward] Rule of thumb: with
 fewer than ~8 clusters per arm, a random-effect variance is poorly estimated;
 consider a fixed-effect blocking factor instead.
 
@@ -137,7 +140,8 @@ The outer $\mathbf{A}^{-1}$ terms are the "bread" (the model-based variance);
 the middle sum, the "meat", replaces the assumed covariance by the observed
 residual products $\mathbf{e}_j\mathbf{e}_j^\top$.
 
-This robustness requires **many clusters** ($J \ge 40$ is the usual guidance);
+This robustness requires **many clusters** ($J \ge 40$ is the usual guidance; with 10 to 40 subjects Mancl and DeRouen
+(2001) saw the robust test reject up to 2 to 3 times too often[^mancl]);
 with 6 donors the sandwich is badly biased and a mixed model is safer.
 
 **Singular fits.** When $\hat\sigma_b^2 \to 0$ the fit is on the boundary. This
@@ -208,9 +212,12 @@ Model dependence created by donors, batches, centres, families, plates, repeated
 [^sc3]: Bioconductor. *Differential state analysis with muscat.* https://bioconductor.org/packages/muscat
 [^12]: [CRAN Task View: Mixed, Multilevel, and Hierarchical Models ...](https://cran.r-project.org/web/views/MixedModels.html)
 [^13]: [CRAN Task View: Mixed, Multilevel, and Hierarchical Models in R](https://cran.r-project.org/view=MixedModels) - Mixed (or mixed-effect) models are a broad class of statistical models used to analyze data where ob...
+[^luke]: Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
+[^kenward]: Kenward MG, Roger JH (1997). Small sample inference for fixed effects from restricted maximum likelihood. *Biometrics* 53(3):983-997. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9333350/)
+[^mancl]: Mancl LA, DeRouen TA (2001). A covariance estimator for GEE with improved small-sample properties. *Biometrics* 57(1):126-134. [doi](https://doi.org/10.1111/j.0006-341x.2001.00126.x)
 
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 49: Curves, qPCR and derived quantities](topic-49-curves-qpcr-and-derived-quantities.md) | Next: [Topic 50: Time, rhythms and hidden states](topic-50-time-rhythms-and-hidden-states.md) | [All topics](../../README.md#topics)
+Previous: [Topic 48: Choosing a model, and ordered outcomes](topic-48-choosing-a-model-and-ordered-outcomes.md) | Next: [Topic 49: Curves, qPCR and derived quantities](topic-49-curves-qpcr-and-derived-quantities.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

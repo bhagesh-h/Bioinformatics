@@ -79,5 +79,5 @@ $\rho$ is small, which is exactly when the assay is noisy.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 36: Multiple testing beyond Benjamini-Hochberg](topic-36-multiple-testing-beyond-benjamini-hochberg.md) | Next: [Topic 55: Statistics for intervention studies](topic-55-statistics-for-intervention-studies.md) | [All topics](../../README.md#topics)
+Previous: [Topic 36: Multiple testing beyond Benjamini-Hochberg](topic-36-multiple-testing-beyond-benjamini-hochberg.md) | Next: [Topic 38: Meta-analysis and evidence synthesis](topic-38-meta-analysis-and-evidence-synthesis.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

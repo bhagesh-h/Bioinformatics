@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 15, equations (15.1)-(15.9)
 # ([Topic 15](../../../docs/topics/topic-15-missing-data-censoring-and-measurement-limits.md))
 # **Assumes:** `11`, `13`.
-# **Reading order:** step 28 of 72, about 45 minutes.
+# **Reading order:** step 27 of 72, about 45 minutes.
 #
 # **Next:** [Module 16 Matrix algebra](16_matrix_algebra.ipynb).
 #
@@ -192,48 +192,83 @@ print(f"T = {T2:.3e} (SE {np.sqrt(T2):.4f});  nu = {nu:.0f}")
 # value contributes its density, an undetected one the probability of being
 # below $L$.
 #
-# **What this cell does.** Log concentrations from $\mathcal N(5, 1)$ with 35%
+# **What this cell does.** Log concentrations from $\mathcal N(5, 2^2)$ with 35%
 # below $L$; estimates $\mu$ and $\sigma$ by (a) dropping undetected values,
 # (b) substituting $L/2$ on the original scale ($L - \log 2$ on the log scale),
 # (c) the censored likelihood. **Output:** a table and a figure.
 
 # %%
-yc = rng.normal(5, 1, 400); L = np.quantile(yc, 0.35); det = yc > L
+yc = rng.normal(5, 2, 400); L = np.quantile(yc, 0.35); det = yc > L
 def negll(par):
     mu, logsd = par; s = np.exp(logsd)
     return -(st.norm.logpdf(yc[det], mu, s).sum() + (~det).sum() * st.norm.logcdf(L, mu, s))
 fit = minimize(negll, [4, 0]); mu_c, sd_c = fit.x[0], np.exp(fit.x[1])
 sub = np.where(det, yc, L - np.log(2))
 show_table(pd.DataFrame({"method": ["drop undetected", "substitute L/2", "censored likelihood (15.8)", "truth"],
-                         "mu": [yc[det].mean(), sub.mean(), mu_c, 5.0], "sigma": [yc[det].std(ddof=1), sub.std(ddof=1), sd_c, 1.0]}), digits=3)
+                         "mu": [yc[det].mean(), sub.mean(), mu_c, 5.0], "sigma": [yc[det].std(ddof=1), sub.std(ddof=1), sd_c, 2.0]}), digits=3)
 fig, ax = plt.subplots()
 ax.hist(yc[det], bins=30, color=COLORS["blue"], alpha=0.7, density=True, label="detected values")
-g = np.linspace(2, 8, 200); ax.plot(g, st.norm.pdf(g, mu_c, sd_c), color=COLORS["red"], lw=2, label="censored-likelihood fit")
+g = np.linspace(-2, 12, 200); ax.plot(g, st.norm.pdf(g, mu_c, sd_c), color=COLORS["red"], lw=2, label="censored-likelihood fit")
 ax.axvline(L, color="black", ls="--", label="limit of detection"); ax.legend(); ax.set_xlabel("log concentration")
 ax.set_title("The fit uses how many values fell below L, not what they were")
 show(fig, "censored_likelihood")
 
 # %% [markdown]
-# **What you see.** Dropping biases $\mu$ upward and $\sigma$ downward;
-# substitution distorts both; the censored likelihood recovers about 5 and 1.
+# **What you see.** Dropping the undetected values gives a mean that is too
+# high and an SD that is too small. Substituting $L/2$ gives a mean that is a
+# little too high and an SD that is clearly too small. The censored likelihood
+# comes closest to the true 5 and 2.
+#
+# Substitution is not always this bad, and that is the trap: whether it works
+# depends on the true spread, which you do not know in advance.
+#
+# **What this cell does.** Repeats the study 100 times for a true SD of 0.5, 1
+# and 2, always with 35% of values below $L$. Divides the estimated SD by the
+# true one. **Output:** a figure and a table.
+
+# %%
+def sd_ratios(true_sd):
+    """Estimated SD / true SD for L/2 substitution and for the censored likelihood."""
+    v = rng.normal(5, true_sd, 400); lim = np.quantile(v, 0.35); seen = v > lim
+    half = np.where(seen, v, lim - np.log(2))
+    nll = lambda par: -(st.norm.logpdf(v[seen], par[0], np.exp(par[1])).sum() + (~seen).sum() * st.norm.logcdf(lim, par[0], np.exp(par[1])))
+    return half.std(ddof=1) / true_sd, np.exp(minimize(nll, [4, 0]).x[1]) / true_sd
+sd_grid = [0.5, 1, 2]
+lod = pd.DataFrame([np.mean([sd_ratios(s) for _ in range(100)], axis=0) for s in sd_grid],
+                   columns=["substitute L/2", "censored likelihood"], index=[f"true SD {s}" for s in sd_grid])
+fig, ax = plt.subplots(figsize=(6, 3.4))
+for name, col in [("substitute L/2", "red"), ("censored likelihood", "blue")]:
+    ax.plot(range(3), lod[name], "o-", color=COLORS[col], label=name)
+ax.axhline(1, ls="--", color="black"); ax.set_xticks(range(3), lod.index); ax.set_ylabel("estimated SD / true SD"); ax.legend(fontsize=8)
+ax.set_title("Substitution is right only by luck")
+show(fig, "substitution_error")
+show_table(lod)
+
+# %% [markdown]
+# **What you see.** The censored likelihood is right for every spread (ratio
+# 1). Substituting $L/2$ gives an SD about 24% too large when the true SD is
+# 0.5, about right when it is 1, and about 18% too small when it is 2. At SD 1
+# the errors happen to cancel. Lubin et al. (2004) reached the same advice by
+# simulation: half the detection limit can be biased unless only 5-10% of the
+# values are below it.
 #
 
 # %% [markdown]
 # ### Example 2: How much does substitution distort the SD?
 #
 # **Goal.** Recompute the substitution estimate with $L$ itself instead of
-# $L/2$, and compare the SD with the truth (1).
+# $L/2$, and compare the SD with the truth (2).
 
 # %%
 sub_L = np.where(det, yc, L)
-print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};  truth 1")
+print(f"SD with L/2: {sub.std(ddof=1):.3f};  SD with L: {sub_L.std(ddof=1):.3f};  truth 2")
 
 # %% [markdown]
 # **What you see.** Substituting $L$ shrinks the SD even more (all
 # undetected values collapse onto one point).
 #
-# **Why.** Any single substituted value removes the spread that the
-# undetected values really have; use the censored likelihood (or a model built
+# **Why.** Here one substituted value stands in for values that are really
+# spread out. Use the censored likelihood (or a model built
 # for it, Topic 25).
 #
 
@@ -259,7 +294,8 @@ print(f"complete-case mean {y[~m_].mean():.3f};  IPW mean {np.sum(w * y) / np.su
 
 # %% [markdown]
 # **What you see.** Weighting the under-represented (older) observed patients up
-# removes the bias. Very small $\hat\pi_i$ make weights unstable; check them.
+# removes most of the bias. Very small $\hat\pi_i$ make a few weights very
+# large; Seaman and White (2013) review how to check and limit them.
 #
 
 # %% [markdown]
@@ -290,5 +326,10 @@ show(fig, "ipw")
 #    does not.
 # 4. Values below a detection limit are censored: use the censored likelihood.
 # 5. IPW re-weights observed units by their chance of being observed.
+#
+# ## Sources
+#
+# - Lubin JH, et al. (2004). Epidemiologic evaluation of measurement data in the presence of detection limits. *Environmental Health Perspectives* 112(17):1691-1696. [doi](https://doi.org/10.1289/ehp.7199)
+# - Seaman SR, White IR (2013). Review of inverse probability weighting for dealing with missing data. *Statistical Methods in Medical Research* 22(3):278-295. [doi](https://doi.org/10.1177/0962280210395740)
 #
 # **Next:** [Module 16](16_matrix_algebra.ipynb).

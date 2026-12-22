@@ -80,8 +80,10 @@ show_plot("trajectories", function() {
 })
 ```
 
-**What you see.** The interaction is about +0.4 per visit (the difference in
-slopes); the treatment main effect is the baseline difference, about 0.
+**What you see.** The interaction is the difference in slopes. The true value is
+0.4 per visit, and the estimate lies within one or two SEs of it. The treatment
+main effect is the difference at baseline. Its true value is 0, and the
+estimate is small next to its SE.
 
 ## 2. Between- versus within-person effects
 
@@ -231,8 +233,9 @@ show_plot("two_groups", function() {
 })
 ```
 
-**What you see.** The curves separate, the log-rank p is small, and the Cox
-hazard ratio is near 0.5. A hazard ratio compares instantaneous event rates
+**What you see.** The curves separate and the log-rank p is small. The Cox
+hazard ratio is not exactly 0.5, but its 95% interval contains 0.5: about 80
+events cannot pin it down better (Example 2 shows how much it moves). A hazard ratio compares instantaneous event rates
 among those still at risk; it is not a ratio of survival times.
 
 ### Example 1: Restricted mean survival time
@@ -252,7 +255,8 @@ lam_ <- log(2) / 5
 cat(sprintf("KM RMST(5) = %.3f;  exact %.3f\n", rmst, (1 - exp(-5 * lam_)) / lam_))
 ```
 
-**What you see.** Both about 3.6 years.
+**What you see.** The estimate is close to the exact value of 3.61 years. With
+200 patients it cannot match exactly.
 
 **Why.** RMST is the average event-free time within the first 5 years:
 interpretable in years and valid without proportional hazards.
@@ -261,15 +265,42 @@ interpretable in years and valid without proportional hazards.
 
 **Goal.** For exponential data the hazard is constant: events / total
 follow-up time. Estimate it in each group of section 5 and take the ratio.
+Then repeat the study 1,000 times, with 100 and with 500 patients per group,
+to see how far one study can be from the true 0.5.
 
 ```{r example_2}
 rate <- sapply(0:1, function(g) sum(e2[grp == g]) / sum(t2[grp == g]))
 cat(sprintf("rates %.3f %.3f;  ratio %.2f\n", rate[1], rate[2], rate[2] / rate[1]))
+
+# rate ratio and number of events of one simulated study
+one_study <- function(n_group) {
+  g <- rep(0:1, each = n_group)
+  event_t <- rexp(2 * n_group, log(2) / 5 * ifelse(g == 1, 0.5, 1)); cens_t <- runif(2 * n_group, 0, 12)
+  follow <- pmin(event_t, cens_t); ev <- event_t <= cens_t
+  c(ratio = sum(ev[g == 1]) / sum(follow[g == 1]) / (sum(ev[g == 0]) / sum(follow[g == 0])), events = sum(ev))
+}
+studies <- lapply(c(100, 500), function(n_group) t(replicate(1000, one_study(n_group))))
+for (k in 1:2) { r <- studies[[k]][, "ratio"]; ev <- mean(studies[[k]][, "events"])
+  cat(sprintf("%d per group: about %.0f events; middle 95%% of the ratios %.2f to %.2f;  SD of log ratio %.3f, 2/sqrt(events) %.3f\n",
+              c(100, 500)[k], ev, quantile(r, 0.025), quantile(r, 0.975), sd(log(r)), 2 / sqrt(ev))) }
+show_plot("hazard_ratio_spread", function() {
+  b <- seq(0.1, 1.5, length.out = 100); cut_r <- function(k) pmin(studies[[k]][, "ratio"], 1.49)
+  hist(cut_r(2), b, col = adjustcolor(COL["blue"], 0.6), border = NA, xlim = c(0.2, 1), xlab = "estimated hazard ratio (truth 0.5)", ylab = "studies",
+       main = "Few events, wide spread")
+  hist(cut_r(1), b, col = adjustcolor(COL["orange"], 0.6), border = NA, add = TRUE); abline(v = 0.5, lty = 2)
+  legend("topright", c("100 per group", "500 per group"), fill = adjustcolor(COL[c("orange", "blue")], 0.6), bty = "n", cex = 0.8)
+}, width = 6.5, height = 3.6)
 ```
 
-**What you see.** A ratio near 0.5, close to the Cox estimate.
+**What you see.** The ratio of rates is close to the Cox estimate of
+section 5. Across 1,000 studies with 100 patients per group (about 83 events), the
+ratio runs from about 0.3 to 0.75. With 500 per group (about 420 events) it
+runs from about 0.4 to 0.6.
 
-**Why.** Censored patients contribute their follow-up time to the
+**Why.** The precision depends on the number of **events**, not of patients.
+With two equal groups the SE of the log hazard ratio is about
+$2/\sqrt{d}$, where $d$ is the total number of events; this is the idea behind
+the sample-size formula of Schoenfeld (1983). Censored patients contribute their follow-up time to the
 denominator, which is exactly what naive "proportion with an event" ignores.
 
 ## What to take away
@@ -279,5 +310,9 @@ denominator, which is exactly what naive "proportion with an event" ignores.
 3. Censoring must be modelled: use Kaplan-Meier, never drop or ignore it.
 4. Log-rank compares curves; Cox gives hazard ratios.
 5. RMST is an interpretable alternative when hazards are not proportional.
+
+## Sources
+
+- Schoenfeld DA (1983). Sample-size formula for the proportional-hazards regression model. *Biometrics* 39(2):499-503. [PubMed](https://pubmed.ncbi.nlm.nih.gov/6354290/)
 
 **Next:** [Module 31](31_prediction_and_validation.nb.html).

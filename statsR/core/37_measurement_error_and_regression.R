@@ -11,7 +11,7 @@
 #' **Assumes:** `10`, `11`.
 #' **Reading order:** step 43 of 72, about 45 minutes.
 #'
-#' **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).
+#' **Next:** [Module 38 Meta-analysis and evidence synthesis](38_meta_analysis.nb.html).
 #'
 
 #' ## What you will learn
@@ -308,4 +308,4 @@ show_plot("ancova_vs_change", function() {
 #' 5. In randomised trials adjust for baseline (ANCOVA) rather than analysing
 #'    change scores.
 #'
-#' **Next:** [Module 55](55_intervention_studies.nb.html).
+#' **Next:** [Module 38 Meta-analysis and evidence synthesis](38_meta_analysis.nb.html).

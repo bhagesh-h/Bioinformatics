@@ -198,5 +198,5 @@ Use simple group comparisons to learn the connection between design, estimand, a
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 6: Hypothesis tests and p-values](topic-6-hypothesis-tests-and-p-values.md) | Next: [Topic 47: Paired, ordered and many-group tests](topic-47-paired-ordered-and-many-group-tests.md) | [All topics](../../README.md#topics)
+Previous: [Topic 6: Hypothesis tests and p-values](topic-6-hypothesis-tests-and-p-values.md) | Next: [Topic 8: Multiple testing and selective inference](topic-8-multiple-testing-and-selective-inference.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

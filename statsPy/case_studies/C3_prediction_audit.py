@@ -17,13 +17,14 @@
 #
 # **Curriculum link:** Topics 18, 21, 31
 # ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
-# **Core modules used:** 18, 21, 31, 28b
+# **Core modules used:** 14, 18, 31
 #
 # **Reading order:** step 40 of 72, about 30 minutes.
 # **Next:** [C4 A causal question](C4_causal_question.ipynb).
 #
 # **Where this fits.** C3 audits a published-style prediction claim, using
-# Module 31 and the donor and site logic of Applied 21.
+# Module 31. Patients from one hospital are alike, as cells from one donor are
+# in Module 14, and the split into folds must respect that.
 #
 # ## The brief
 #
@@ -91,10 +92,13 @@ auc_reported = cv_auc(random_fold, select_inside=False)
 print(f"reported pipeline: CV AUC = {auc_reported:.3f}")
 
 # %% [markdown]
-# **What you see.** An impressive AUC (around 0.9 or more).
+# **What you see.** An impressive AUC, above 0.8.
 #
 # **Why.** The 40 genes were chosen because they separated responders
 # from non-responders in these very patients, including every test fold.
+# Ambroise and McLachlan (2002) showed this for published cancer signatures:
+# with the selection inside the cross-validation, error rates that had looked
+# like zero were not.
 #
 # ## Step 2: Fix the leaks one at a time
 #
@@ -121,19 +125,22 @@ vals = list(steps.values())
 print(f"selection leak: {vals[0] - vals[1]:.3f};  site leak: {vals[1] - vals[2]:.3f}")
 
 # %% [markdown]
-# **What you see.** Most of the optimism disappears when selection
-# moves inside the folds; leave-site-out removes a little more.
+# **What you see.** Each fix lowers the AUC, and after both it is near 0.5.
+# How the loss splits between the two leaks depends on the simulated patients:
+# the Python and R versions of this page draw different patients and split it
+# differently. So fix both leaks; do not guess which one matters.
 #
-# **Why.** Selection outside the loop is almost always the dominant
-# leak. Site [leakage](../../../docs/terms/data-leakage.md) matters when hospitals differ in both the features and the
+# **Why.** Every step that looks at the outcome must be repeated inside
+# each fold (Varma and Simon 2006). Leaks like this are common: Kapoor and
+# Narayanan (2023) found them in 17 fields, affecting 294 papers. Site [leakage](../../../docs/terms/data-leakage.md) matters when hospitals differ in both the features and the
 # outcome: a model can then partly recognise the hospital.
 #
 # ## Step 3: The clinical baseline
 #
-# **What this cell does.** Nothing yet: you fit a [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on
-# stage and age, with leave-site-out folds.
-#
-# **Goal.** Complete the [design matrix](../../../docs/terms/design-matrix.md) with the two clinical variables.
+# **What this cell does.** Fits a [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md) on stage and age, with
+# leave-site-out folds, and compares its AUC with the honest gene AUC. The
+# [design matrix](../../../docs/terms/design-matrix.md) has an intercept and the two clinical variables. **Output:** two
+# AUCs.
 
 # %%
 Z = np.column_stack([np.ones(n), stage, age])
@@ -145,12 +152,12 @@ auc_clin = auc(s_clin, y)
 print(f"clinical baseline AUC = {auc_clin:.3f};  honest gene AUC = {steps['select inside +' + chr(10) + 'leave-site-out']:.3f}")
 
 # %% [markdown]
-# **What you see.** A clinical AUC comparable to, or better than, the
-# honest gene AUC.
+# **What you see.** The honest gene AUC is just below 0.5: in a new hospital
+# the signature is no better than a coin toss. Stage and age do slightly
+# better, but they are not far from 0.5 either.
 #
 # **Why.** A signature is useful only if it adds to what is already
-# known. Here the honest gene AUC is modest and the clinical variables alone do
-# about as well or better.
+# known. This one adds nothing to two variables that are in every patient file.
 #
 # ## Step 4: How many samples are there per predictor?
 #
@@ -163,19 +170,27 @@ epv = min(y.sum(), n - y.sum()) / P
 print(f"EPV = {epv:.3f}")
 
 # %% [markdown]
-# **What you see.** Well below 1: a regime where discovering a reliable
-# 40-gene signature is not possible.
+# **What you see.** Well below 1: there are far more candidate genes than
+# patients in the smaller class. With so many candidates, some genes separate
+# the groups by luck alone, and step 1 shows what choosing them does.
 #
 # **Why.** EPV counts candidates, not the survivors of selection;
 # selecting 40 from 2,000 uses up the [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) of all 2,000.
 #
 # ## The audit, in four sentences
 #
-# 1. The reported AUC comes mostly from selecting genes on the test patients.
-# 2. With selection inside the folds and hospitals held out, performance is
-#    modest.
-# 3. The signature does not clearly beat stage and age.
+# 1. The reported AUC comes from two leaks: genes selected on the test patients,
+#    and test patients from hospitals the model had already seen.
+# 2. With selection inside the folds and hospitals held out, the signature is
+#    no better than chance.
+# 3. It does not beat stage and age.
 # 4. An external cohort, a pre-specified pipeline and a clinical baseline are
 #    the minimum before any claim.
+#
+# ## Sources
+#
+# - Ambroise C, McLachlan GJ (2002). Selection bias in gene extraction on the basis of microarray gene-expression data. *PNAS* 99(10):6562-6566. [doi](https://doi.org/10.1073/pnas.102102699)
+# - Kapoor S, Narayanan A (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns* 4(9):100804. [doi](https://doi.org/10.1016/j.patter.2023.100804)
+# - Varma S, Simon R (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics* 7:91. [doi](https://doi.org/10.1186/1471-2105-7-91)
 #
 # **Next:** [C4](C4_causal_question.ipynb).

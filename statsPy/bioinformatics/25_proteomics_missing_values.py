@@ -18,7 +18,7 @@
 # ([Topic 25](../../../docs/topics/topic-25-proteomics-and-metabolomics.md))
 # **Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../docs/terms/censoring.md)), 19 (batch), 33 (moderation)
 #
-# **Reading order:** step 58 of 72, about 60 minutes.
+# **Reading order:** step 59 of 72, about 75 minutes.
 # **Next:** [Applied 26 Microbiome](26_microbiome_compositional.ipynb).
 #
 
@@ -73,6 +73,11 @@ sys.path.insert(0, str(ROOT / "statsPy")); from course import *
 from scipy.optimize import minimize
 warnings.filterwarnings("ignore", category=RuntimeWarning)       # all-NaN medians are expected here
 
+import warnings
+warnings.filterwarnings("ignore", message="Mean of empty slice")          # a protein can be missing in every sample
+warnings.filterwarnings("ignore", message="All-NaN slice encountered")
+warnings.filterwarnings("ignore", message="Degrees of freedom <= 0 for slice")
+
 OUT = setup("25_proteomics_missing_values")
 rng = np.random.default_rng(25)
 
@@ -111,7 +116,7 @@ show(fig, "raw_intensities")
 
 # %% [markdown]
 # **What you see.** Sample medians wander (loading) and drift down with run
-# order. About one value in five is missing.
+# order. About one value in four is missing.
 #
 
 # %% [markdown]
@@ -231,18 +236,23 @@ show(fig, "summarisation")
 # with $\beta_{1g}$ the condition effect and $\gamma_{g,\text{plex}(j)}$ the
 # plex shift; [variances](../../../docs/terms/variance.md) are moderated as in eq. (20.6).
 #
-# Four ways to handle protein-level missing values:
+# Five ways to handle protein-level missing values:
 # - **observed only**: test the available values (proteins with fewer than 2
 #   values per condition are dropped);
 # - **down-shift for all**: draw every missing value from a normal centred 1.8
 #   SD below the sample's mean, with 0.3 of its SD (the Perseus default: assumes
 #   MNAR everywhere);
 # - **protein mean for all**: assumes MAR everywhere;
-# - **mixed**: down-shift for proteins missing mostly in one condition (MNAR),
-#   protein-mean within condition for sporadic gaps (MAR).
+# - **mixed, protein mean**: down-shift for proteins missing mostly in one
+#   condition (MNAR); other gaps get the protein's mean over all samples (MAR);
+# - **mixed, condition mean**: the same, but other gaps get the protein's mean
+#   in **their own condition**.
 #
-# **What this cell does.** Runs all four and counts true and false
-# discoveries. **Output:** a figure.
+# The last two follow the usual advice to match the method to the reason the
+# value is missing (Lazar et al. 2016). They differ in one detail.
+#
+# **What this cell does.** Runs all five and counts true and false
+# discoveries. **Output:** a figure and a table.
 
 # %%
 Xd = np.column_stack([np.ones(18), cond, plex == 1, plex == 2]).astype(float)
@@ -252,7 +262,7 @@ def moderated_test(P):
     for i in np.flatnonzero(ok):
         o_ = ~np.isnan(P[i]); X_ = Xd[o_]; X_ = X_[:, np.abs(X_).sum(0) > 0]; y_ = P[i, o_]   # drop a plex with no values
         coef = np.linalg.lstsq(X_, y_, rcond=None)[0]; df[i] = len(y_) - X_.shape[1]
-        if df[i] < 1: ok[i] = False; continue
+        if df[i] < 1 or np.linalg.matrix_rank(X_) < X_.shape[1]: ok[i] = False; continue
         b[i] = coef[1]; s2[i] = np.sum((y_ - X_ @ coef) ** 2) / df[i]; v11[i] = np.linalg.inv(X_.T @ X_)[1, 1]
     d0, s02 = 4, np.nanmedian(s2)
     t_ = b / np.sqrt((d0 * s02 + df * s2) / (d0 + df) * v11)             # (20.6)
@@ -266,15 +276,16 @@ def impute(P, how):
     down = rng.normal(col_m - 1.8 * col_s, 0.3 * col_s, P.shape)
     if how == "down-shift for all": Q[na] = down[na]
     if how == "protein mean for all": Q = np.where(na, np.nanmean(P, 1, keepdims=True), Q)
-    if how == "mixed":
+    if how.startswith("mixed"):
         f0, f1 = np.isnan(P[:, cond == 0]).mean(1), np.isnan(P[:, cond == 1]).mean(1)
-        mnar = np.abs(f0 - f1) >= 0.5
+        mnar = np.abs(f0 - f1) >= 0.5                                     # missing mostly in one condition
+        Q = np.where(na & mnar[:, None], down, Q)
         for k in (0, 1):
-            cm = np.nanmean(P[:, cond == k], 1, keepdims=True); blk = Q[:, cond == k]
-            blk = np.where(np.isnan(blk) & mnar[:, None], down[:, cond == k], blk)
-            blk = np.where(np.isnan(blk), cm, blk); Q[:, cond == k] = blk
+            use = cond == k if how == "mixed, condition mean" else np.ones(18, bool)
+            fill = np.nanmean(P[:, use], 1, keepdims=True)
+            Q[:, cond == k] = np.where(np.isnan(Q[:, cond == k]), fill, Q[:, cond == k])
     return Q
-methods = ["observed only", "down-shift for all", "protein mean for all", "mixed"]
+methods = ["observed only", "down-shift for all", "protein mean for all", "mixed, protein mean", "mixed, condition mean"]
 res = {}
 for mth in methods:
     q = moderated_test(Pmp if mth == "observed only" else impute(Pmp, mth)); sig = q < 0.05
@@ -290,10 +301,54 @@ show_table(res)
 
 # %% [markdown]
 # **What you see.** The methods disagree on how many proteins change and how
-# many of those calls are false. Imputed values are guesses, and a test that
-# treats them as measurements is over-confident; the more is imputed, the
-# more the result depends on the imputation model. Report the number of
-# imputed values behind every significant protein.
+# many of those calls are false. One dataset cannot say which method is best:
+# these counts move a lot from run to run. So we repeat.
+#
+# **What this cell does.** Simulates 20 new experiments, directly at the
+# protein level and with 10% of values missing at random so that gaps are
+# common. Runs the five methods on each and averages. **Output:** a figure and
+# a table.
+
+# %%
+def one_experiment():
+    """One simulated experiment: (true, false, FDP) for each method."""
+    change = np.where(de, rng.choice([-1.0, 1.0], nP), 0.0)
+    P = (rng.normal(22, 2, nP)[:, None] + rng.normal(0, 0.3, (nP, 3))[:, plex] + np.outer(change, cond) + rng.normal(0, 0.25, (nP, 18)))
+    gone = (rng.uniform(size=P.shape) < 1 / (1 + np.exp((P - 19.5) / 0.5))) | (rng.uniform(size=P.shape) < 0.10)
+    P[gone] = np.nan
+    out = []
+    for mth in methods:
+        found = moderated_test(P if mth == "observed only" else impute(P, mth)) < 0.05
+        out.append([np.sum(found & de), np.sum(found & ~de), np.sum(found & ~de) / max(1, np.sum(found))])
+    return out
+avg = pd.DataFrame(np.mean([one_experiment() for _ in range(20)], axis=0), index=methods, columns=["true", "false", "FDP"])
+fig, ax = plt.subplots(figsize=(7, 3.4))
+ax.barh(avg.index, avg["FDP"], color=[COLORS["blue"]] * 4 + [COLORS["red"]]); ax.axvline(0.05, color="black", ls="--")
+ax.invert_yaxis(); ax.set_xlabel("average false discovery proportion (promised at most 0.05)")
+ax.set_title("Filling gaps with the condition's own mean creates false discoveries")
+show(fig, "imputation_repeats")
+show_table(avg)
+
+# %% [markdown]
+# **What you see.** Four of the five methods keep the false discovery
+# proportion below the promised 0.05. Down-shifting everything does so at a
+# high price: it misses most of the changed proteins, because it also puts very
+# low values into gaps that were only bad luck. Filling gaps with the mean of
+# their own condition goes badly wrong: about 3 in 10 of its discoveries are
+# false.
+#
+# **Why.** The condition mean uses the group label, the very thing we test.
+# Every filled value repeats its group's average, so the groups keep their
+# chance difference while the scatter around it shrinks. The test sees many
+# tidy values and becomes over-confident. This result is from our own
+# simulation. Published comparisons support the wider point: no imputation
+# method is best everywhere (Webb-Robertson et al. 2015), and a method should
+# be judged on its variance estimates and its [false discovery rate](../../../docs/terms/false-discovery-rate.md), not only on
+# how close the filled values are (Hediyeh-zadeh et al. 2023). Testing without
+# filling at all is also possible; MSqRob models the missing values with counts
+# instead (Goeminne et al. 2020).
+#
+# Report the number of imputed values behind every significant protein.
 #
 
 # %% [markdown]
@@ -377,9 +432,16 @@ show(fig, "censoring")
 # 1. Log-transform, normalise, then summarise with a robust method, checking
 #    each step.
 # 2. Diagnose missingness against abundance; faint means MNAR.
-# 3. Imputation is a model; match it to the mechanism and report how much was
-#    imputed.
+# 3. Imputation is a model; match it to the mechanism, never use the group
+#    label to fill a gap, and report how much was imputed.
 # 4. Put the plex (batch) in the design; balance conditions within plexes.
 # 5. Where possible, model the detection limit as censoring.
+#
+# ## Sources
+#
+# - Goeminne LJE, et al. (2020). MSqRob takes the missing hurdle: uniting intensity- and count-based proteomics. *Analytical Chemistry* 92(9):6278-6287. [doi](https://doi.org/10.1021/acs.analchem.9b04375)
+# - Hediyeh-zadeh S, Webb AI, Davis MJ (2023). MsImpute: estimation of missing peptide intensity data in label-free quantitative mass spectrometry. *Molecular & Cellular Proteomics* 22(8):100558. [doi](https://doi.org/10.1016/j.mcpro.2023.100558)
+# - Lazar C, et al. (2016). Accounting for the multiple natures of missing values in label-free quantitative proteomics data sets to compare imputation strategies. *Journal of Proteome Research* 15(4):1116-1125. [doi](https://doi.org/10.1021/acs.jproteome.5b00981)
+# - Webb-Robertson BJM, et al. (2015). Review, evaluation, and discussion of the challenges of missing value imputation for mass spectrometry-based label-free global proteomics. *Journal of Proteome Research* 14(5):1993-2001. [doi](https://doi.org/10.1021/pr501138h)
 #
 # **Next:** [Applied 26](26_microbiome_compositional.ipynb).

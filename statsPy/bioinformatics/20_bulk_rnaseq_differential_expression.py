@@ -171,10 +171,15 @@ ax.set_xlabel("average log2 CPM"); ax.set_ylabel("genes"); ax.legend(fontsize=8)
 show(fig, "filtering")
 Kf, de_f, lfc_f, base_f = K[keep], de[keep], lfc2[keep], base[keep]
 print(f"kept {keep.sum()} genes, {de_f.sum()} of them truly changed (of {de.sum()})")
+print(f"median count per sample: changed genes removed {np.median(K[de & ~keep]):.0f}, changed genes kept {np.median(K[de & keep]):.0f}")
 
 # %% [markdown]
 # **What you see.** The removed genes are those with average expression
-# around a few CPM or less; few truly changed genes are lost.
+# around a few CPM or less. The filter has a price: almost one in five truly
+# changed genes is removed too. Those genes have only a handful of reads per
+# sample, too few to show a change. In return there are fewer tests to correct
+# for. Bourgon et al. (2010) showed that this trade can find more genes in
+# total, and that it is valid only if the filter does not use the group labels.
 #
 
 # %% [markdown]
@@ -459,5 +464,9 @@ show_table(cmp)
 # 4. Put the donor (pairing) in the design.
 # 5. Shrink fold changes for ranking; test against a threshold when the claim
 #    is about size.
+#
+# ## Sources
+#
+# - Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
 #
 # **Next:** [Applied 21](21_single_cell_pseudobulk.ipynb).

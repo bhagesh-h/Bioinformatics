@@ -7,13 +7,14 @@ output: html_notebook
 
 **Curriculum link:** Topics 11, 15, 32, 34
 ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
-**Core modules used:** 11, 32, 34, 28b
+**Core modules used:** 11, 32
 
 **Reading order:** step 41 of 72, about 30 minutes.
-**Next:** [Case study 5: Real data, real problems](C5_messy_real_data.nb.html).
+**Next:** [Module 36 Multiple testing beyond Benjamini-Hochberg](../core/36_modern_multiple_testing.nb.html).
 
 **Where this fits.** C4 answers a causal question from observational data
-with the tools of Module 32, and ends the course.
+with the tools of Module 32, and ends by
+asking how strong a hidden confounder would have to be.
 
 ## The brief
 
@@ -77,7 +78,7 @@ answer is precise: precision is not accuracy.
 
 **What this cell does.** Fits the outcome regression with the baseline
 confounders, and an IPTW estimate from a propensity model (Module 32).
-**Output:** a table.
+**Output:** a table and the largest weight.
 
 ```{r q2data}
 reg <- coef(lm(biomarker_1 ~ severity + age + biomarker_0 + treated, d))["treated"]
@@ -85,6 +86,7 @@ e_hat <- fitted(glm(treated ~ severity + age + biomarker_0, binomial, d))
 w <- treated / e_hat + (1 - treated) / (1 - e_hat)
 iptw <- mean(w * (2 * treated - 1) * biomarker_1)
 show_table(data.frame(estimate = c(reg, iptw), row.names = c("regression on baseline confounders", "IPTW (32.4)")))
+cat(sprintf("largest weight %.0f; half of the patients have a weight below %.1f\n", max(w), median(w)))
 ```
 
 **Goal.** Check balance: the standardised mean difference of severity
@@ -99,10 +101,44 @@ smd <- function(z, wt) {
 cat(sprintf("SMD of severity: before %.2f, after weighting %.2f\n", smd(severity, rep(1, n)), smd(severity, w)))
 ```
 
-**What you see.** Large before (well above 0.1), near 0 after.
+**What you see.** Large before (well above 0.1), much smaller after. Austin
+and Stuart (2015) advise making this check every time; in the last year of
+their review most studies did not report it.
 
-**Why.** Both [estimators](../../../docs/terms/estimator.md) are close to +1.0 because both rest on the
-same assumption: all confounders are measured and correctly modelled.
+The regression is close to +1.0. The IPTW estimate can be further off,
+because a few very sick patients stayed untreated by chance (or healthy ones
+were treated) and their weights are huge.
+
+**What this cell does.** Repeats the whole study 100 times and draws both
+estimates. **Output:** a figure.
+
+```{r q2repeats}
+# regression and IPTW estimates from one new simulated registry
+one_registry <- function() {
+  sev <- rnorm(n); ag <- rnorm(n, 60, 10); b0 <- 5 - 0.8 * sev + rnorm(n)
+  trt <- rbinom(n, 1, plogis(-0.3 + 1.5 * sev + 0.02 * (ag - 60)))
+  b1 <- b0 + 1.0 * trt - 1.5 * sev - 0.02 * (ag - 60) - rnorm(n) + rnorm(n)
+  e <- fitted(glm(trt ~ sev + ag + b0, binomial))
+  c(regression = unname(coef(lm(b1 ~ sev + ag + b0 + trt))["trt"]), IPTW = mean((trt / e - (1 - trt) / (1 - e)) * b1))
+}
+rr <- t(replicate(100, one_registry()))
+cat(sprintf("mean and SD over 100 repeats: regression %.2f (%.2f), IPTW %.2f (%.2f)\n", mean(rr[, 1]), sd(rr[, 1]), mean(rr[, 2]), sd(rr[, 2])))
+show_plot("regression_vs_iptw", function() {
+  par(mar = c(4.5, 6, 3, 1))
+  stripchart(list(IPTW = rr[, 2], regression = rr[, 1]), method = "jitter", pch = 19, cex = 0.6, las = 1, col = adjustcolor(COL[c("orange", "blue")], 0.6),
+             xlab = "estimated effect (truth 1.0), one dot per study", main = "Same target, different precision")
+  abline(v = 1, lty = 2)
+}, width = 6.5, height = 3.2)
+```
+
+**What you see.** Both [estimators](../../../docs/terms/estimator.md) centre on +1.0, because both rest on the
+same assumption: all confounders are measured and correctly modelled. But
+IPTW spreads several times wider. One IPTW estimate that misses 1.0 is
+therefore no surprise.
+
+**Why.** A patient with weight 50 counts as 50 patients. Cole and Hernan
+(2008) describe the trade: cutting off extreme weights makes the estimate
+steadier but lets some confounding back in.
 
 ## Step 3: What adjusting for toxicity does
 
@@ -129,7 +165,7 @@ cat(sprintf("bias with toxicity: %+.2f;  bias without: %+.2f\n", est[["confounde
 ```
 
 **What you see.** The toxicity model is off by several tenths; the
-baseline model by a few hundredths.
+baseline model by less than one tenth.
 
 **Why.** Toxicity is caused by the drug and by frailty, which also
 lowers the outcome. Conditioning on toxicity makes treatment and frailty
@@ -142,7 +178,8 @@ affects.
 
 The [E-value](../../../docs/terms/e-value-sensitivity-analysis.md) (eq. (32.8)) is for risk ratios; for a continuous outcome a
 common approximation converts the standardised effect $d$ (effect divided by
-the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$.
+the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$ (VanderWeele and
+Ding 2017).
 
 **Goal.** Compute $d$ for the baseline estimate, the approximate RR, and
 the E-value $\mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR}-1)}$.
@@ -153,8 +190,8 @@ RR <- exp(0.91 * d_std)
 cat(sprintf("d = %.2f;  RR = %.2f;  E-value = %.2f\n", d_std, RR, RR + sqrt(RR * (RR - 1))))
 ```
 
-**What you see.** $d$ roughly 0.4-0.5, RR about 1.5, E-value about
-2.3: an unmeasured confounder would need risk ratios above about 2 with both
+**What you see.** $d$ is about 0.4, RR about 1.4 and the E-value about 2.2.
+An unmeasured confounder would need a risk ratio of about 2.2 with both
 treatment and outcome to explain the effect away.
 
 **Why.** Frailty here is unmeasured but does not confound the
@@ -164,10 +201,17 @@ cannot know that, which is why the E-value is reported.
 ## Debrief
 
 1. The naive comparison had the wrong sign (confounding by indication).
-2. Adjusting for baseline confounders, by regression or IPTW, recovered the
-   true +1.0, with balance checked by SMD.
+2. Adjusting for baseline confounders recovered the true +1.0. Regression and
+   IPTW are both right on average; IPTW is less precise when some weights are
+   very large. Balance was checked by SMD.
 3. Adding a post-treatment variable (toxicity) [biased](../../../docs/terms/bias.md) the estimate.
 4. The conclusion depends on "no unmeasured confounding"; the E-value says
    how strong a violation would need to be.
 
-**Next:** [Case study 5](C5_messy_real_data.nb.html).
+## Sources
+
+- Austin PC, Stuart EA (2015). Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. *Statistics in Medicine* 34(28):3661-3679. [doi](https://doi.org/10.1002/sim.6607)
+- Cole SR, Hernan MA (2008). Constructing inverse probability weights for marginal structural models. *American Journal of Epidemiology* 168(6):656-664. [doi](https://doi.org/10.1093/aje/kwn164)
+- VanderWeele TJ, Ding P (2017). Sensitivity analysis in observational research: introducing the E-value. *Annals of Internal Medicine* 167(4):268-274. [doi](https://doi.org/10.7326/M16-2607)
+
+**Next:** [Module 36 Multiple testing beyond Benjamini-Hochberg](../core/36_modern_multiple_testing.nb.html).

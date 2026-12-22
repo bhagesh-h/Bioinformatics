@@ -9,8 +9,8 @@ output: html_notebook
 ([Topic 1](../../../docs/topics/topic-1-statistical-thinking-for-biological-experiments.md))
 **Core modules used:** 01, 07, 09, 14, 19
 
-**Reading order:** step 19 of 72, about 30 minutes.
-**Next:** [C2 RNA-seq end to end](C2_rnaseq_end_to_end.nb.html).
+**Reading order:** step 33 of 72, about 30 minutes.
+**Next:** [Module 28a Longitudinal data and survival analysis](../core/28a_survival_and_longitudinal.nb.html).
 
 **Where this fits.** The four case studies apply the whole course to realistic
 briefs. C1 audits a design, using Modules 01, 07, 09, 14 and 19.
@@ -28,8 +28,8 @@ On asking, you learn:
 - the 60 treated cells came from **3 treated mice**, 20 cells each;
 - all control mice were imaged on **Monday**, all treated mice on **Tuesday**.
 
-Work through Q1-Q4. Each has a figure or table first, then a cell to fill
-in, the expected result, and a commented solution.
+The audit has four steps. Each shows a figure or a table, then one short
+calculation, then what the result means.
 
 ## Setup and the data
 
@@ -79,7 +79,7 @@ estimates $\rho$ from a random-intercept model fitted within arms.
 t_naive <- t.test(y[arm == 1], y[arm == 0], var.equal = TRUE)
 fit0 <- lmer(y ~ factor(arm) + (1 | mouse), df, REML = TRUE)
 vc <- as.data.frame(VarCorr(fit0)); var_mouse <- vc$vcov[1]; var_cell <- vc$vcov[2]
-show_table(data.frame(naive_t = t_naive$statistic, naive_p = t_naive$p.value, mouse_variance = var_mouse, cell_variance = var_cell, row.names = NULL))
+show_table(data.frame(naive_t = t_naive$statistic, naive_p = sprintf("%.1e", t_naive$p.value), mouse_variance = var_mouse, cell_variance = var_cell, row.names = NULL))
 ```
 
 **Goal.** Compute $\rho = \sigma^2_{\text{mouse}}/(\sigma^2_{\text{mouse}} + \sigma^2_{\text{cell}})$,
@@ -91,9 +91,12 @@ deff <- 1 + (cells - 1) * rho
 cat(sprintf("rho = %.2f;  design effect = %.1f;  effective N = %.0f\n", rho, deff, 120 / deff))
 ```
 
-**What you see.** $\rho$ of roughly 0.1-0.3, a design effect of about
-3-5, and an effective $N$ of a few dozen at most, far from 120 (and the unit
-that was [randomised](../../../docs/terms/randomisation.md) is the mouse: 6).
+**What you see.** The estimated $\rho$ is between 0.1 and 0.2, the design
+effect about 3-5, and the effective $N$ a few dozen, far from 120. These are
+rough numbers, because the mouse variance comes from only six mice. The
+simulation used $\rho = 0.6^2/(0.6^2 + 1) = 0.26$, which gives a design effect
+of 6.0 and an effective $N$ of 20. Nesting of this kind is common: Aarts et al.
+(2014) found it in 53% of 314 neuroscience papers.
 
 **Why.** The t statistic is inflated by about $\sqrt{\mathrm{DE}}$.
 The naive [p-value](../../../docs/terms/p-value.md) treats 20 measurements of one mouse as 20 independent facts
@@ -125,7 +128,7 @@ but a p-value many orders of magnitude larger, on 4 [degrees of freedom](../../.
 
 **Why.** With a balanced design and a [random intercept](../../../docs/terms/fixed-and-random-effects.md), the mixed
 model gives the same estimate; with only 6 clusters its [Wald test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) is
-anti-conservative, while the t-test on means correctly uses 4 degrees of
+anti-conservative (Luke 2017), while the t-test on means correctly uses 4 degrees of
 freedom (Module 14).
 
 ## Step 3: Can the treatment effect be separated from the imaging day?
@@ -150,20 +153,20 @@ difference between arms is (treatment effect + day effect), and nothing in
 these data can split it.
 
 **Why.** Here the true treatment effect is 0.3 and the day shift
-0.8: most of the observed difference is the day. [Confounding](../../../docs/terms/confounder.md) by design has
+0.8, so the day matters more than the drug. [Confounding](../../../docs/terms/confounder.md) by design has
 no analytical remedy (Module 19); the experiment has to be repeated with
 both arms imaged on each day.
 
 ## Step 4: What would a proper experiment need?
 
-A mouse mean has variance $\sigma^2_m + \sigma^2_c/m$ (eq. (44.1) with one
-mouse). For a two-sample comparison of mouse means, the number of mice per
+A mouse mean has variance $\sigma^2_m + \sigma^2_c/m$ (the spread between mice
+plus the cell noise averaged over $m$ cells). For a two-sample comparison of mouse means, the number of mice per
 arm for [power](../../../docs/terms/power.md) $1-\beta$ at level $\alpha$ is about
 $n = 2(z_{1-\alpha/2} + z_{1-\beta})^2\sigma^2/\delta^2$ (eq. (9.2)), with
 $\sigma^2$ that variance and $\delta$ the effect to detect.
 
 **What this cell does.** Plots the required mice per arm against cells per
-mouse for $\delta = 0.5$, using the variance components from Q1.
+mouse for $\delta = 0.5$, using the variance components estimated in step 1.
 **Output:** a figure.
 
 ```{r q4plot}
@@ -185,19 +188,27 @@ n_mice <- 2 * (qnorm(0.975) + qnorm(0.8))^2 * sigma2 / 0.5^2
 cat(sprintf("mice per arm: %.0f\n", ceiling(n_mice)))
 ```
 
-**What you see.** Roughly 10-25 mice per arm (depending on the
-estimated mouse variance), far more than 3.
+**What you see.** Somewhere between about 10 and 25 mice per arm, far more
+than 3. The answer is rough for the same reason as before: the mouse variance
+comes from six mice. With the true variance, $0.6^2 + 1/20 = 0.41$, the formula
+gives 26. A pilot this small gives only a rough guide to the sample size.
 
 **Why.** Beyond 20 cells per mouse almost nothing is gained: the
 floor is set by mouse-to-mouse variation.
 
 ## The audit, in four sentences
 
-1. The unit of randomisation is the mouse, so $n = 3$ per arm, not 60.
-2. At the mouse level the evidence is weak.
+1. The unit of [randomisation](../../../docs/terms/randomisation.md) is the mouse, so $n = 3$ per arm, not 60.
+2. At the mouse level the evidence is far weaker than the reported
+   $p < 0.0001$.
 3. Treatment is completely confounded with imaging day; no analysis can
    separate them.
 4. A valid repeat needs both arms on every imaging day and many more mice,
    not more cells.
 
-**Next:** [C2](C2_rnaseq_end_to_end.nb.html).
+## Sources
+
+- Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+- Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
+
+**Next:** [Module 28a Longitudinal data and survival analysis](../core/28a_survival_and_longitudinal.nb.html).

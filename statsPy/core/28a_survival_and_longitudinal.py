@@ -100,8 +100,10 @@ ax.set_xlabel("visit"); ax.set_ylabel("y"); ax.legend(); ax.set_title("The group
 show(fig, "trajectories")
 
 # %% [markdown]
-# **What you see.** The interaction is about +0.4 per visit (the difference in
-# slopes); the treatment main effect is the baseline difference, about 0.
+# **What you see.** The interaction is the difference in slopes. The true value is
+# 0.4 per visit, and the estimate lies within one or two SEs of it. The treatment
+# main effect is the difference at baseline. Its true value is 0, and the
+# estimate is small next to its SE.
 #
 
 # %% [markdown]
@@ -268,8 +270,9 @@ ax.set_xlabel("years"); ax.set_ylabel("S(t)"); ax.set_title("Hazard ratio 0.5: t
 show(fig, "two_groups")
 
 # %% [markdown]
-# **What you see.** The curves separate, the log-rank p is small, and the Cox
-# hazard ratio is near 0.5. A hazard ratio compares instantaneous event rates
+# **What you see.** The curves separate and the log-rank p is small. The Cox
+# hazard ratio is not exactly 0.5, but its 95% interval contains 0.5: about 80
+# events cannot pin it down better (Example 2 shows how much it moves). A hazard ratio compares instantaneous event rates
 # among those still at risk; it is not a ratio of survival times.
 #
 
@@ -290,7 +293,8 @@ lam_ = np.log(2) / 5
 print(f"KM RMST(5) = {rmst:.3f};  exact {(1 - np.exp(-5 * lam_)) / lam_:.3f}")
 
 # %% [markdown]
-# **What you see.** Both about 3.6 years.
+# **What you see.** The estimate is close to the exact value of 3.61 years. With
+# 200 patients it cannot match exactly.
 #
 # **Why.** RMST is the average event-free time within the first 5 years:
 # interpretable in years and valid without proportional hazards.
@@ -301,15 +305,40 @@ print(f"KM RMST(5) = {rmst:.3f};  exact {(1 - np.exp(-5 * lam_)) / lam_:.3f}")
 #
 # **Goal.** For exponential data the hazard is constant: events / total
 # follow-up time. Estimate it in each group of section 5 and take the ratio.
+# Then repeat the study 1,000 times, with 100 and with 500 patients per group,
+# to see how far one study can be from the true 0.5.
 
 # %%
 rate = [e2[grp == g].sum() / t2[grp == g].sum() for g in (0, 1)]
 print(f"rates {np.round(rate, 3)};  ratio {rate[1] / rate[0]:.2f}")
 
+def one_study(n_group):
+    """Rate ratio and number of events of one simulated study."""
+    g = np.repeat([0, 1], n_group)
+    event_t = rng.exponential(5 / np.log(2) / np.where(g == 1, 0.5, 1.0)); cens_t = rng.uniform(0, 12, 2 * n_group)
+    follow = np.minimum(event_t, cens_t); ev = event_t <= cens_t
+    return ev[g == 1].sum() / follow[g == 1].sum() / (ev[g == 0].sum() / follow[g == 0].sum()), ev.sum()
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+for n_group, col in [(100, "orange"), (500, "blue")]:
+    ratios, events = np.array([one_study(n_group) for _ in range(1000)]).T
+    lo_r, hi_r = np.quantile(ratios, [0.025, 0.975])
+    print(f"{n_group} per group: about {events.mean():.0f} events; middle 95% of the ratios {lo_r:.2f} to {hi_r:.2f};"
+          f"  SD of log ratio {np.log(ratios).std():.3f}, 2/sqrt(events) {2 / np.sqrt(events.mean()):.3f}")
+    ax.hist(ratios, bins=np.linspace(0.2, 1, 60), alpha=0.6, color=COLORS[col], label=f"{n_group} per group")
+ax.axvline(0.5, color="black", ls="--"); ax.set_xlabel("estimated hazard ratio (truth 0.5)"); ax.set_ylabel("studies"); ax.legend(fontsize=8)
+ax.set_title("Few events, wide spread")
+show(fig, "hazard_ratio_spread")
+
 # %% [markdown]
-# **What you see.** A ratio near 0.5, close to the Cox estimate.
+# **What you see.** The ratio of rates is close to the Cox estimate of
+# section 5. Across 1,000 studies with 100 patients per group (about 83 events), the
+# ratio runs from about 0.3 to 0.75. With 500 per group (about 420 events) it
+# runs from about 0.4 to 0.6.
 #
-# **Why.** Censored patients contribute their follow-up time to the
+# **Why.** The precision depends on the number of **events**, not of patients.
+# With two equal groups the SE of the log hazard ratio is about
+# $2/\sqrt{d}$, where $d$ is the total number of events; this is the idea behind
+# the sample-size formula of Schoenfeld (1983). Censored patients contribute their follow-up time to the
 # denominator, which is exactly what naive "proportion with an event" ignores.
 #
 
@@ -321,5 +350,9 @@ print(f"rates {np.round(rate, 3)};  ratio {rate[1] / rate[0]:.2f}")
 # 3. Censoring must be modelled: use Kaplan-Meier, never drop or ignore it.
 # 4. Log-rank compares curves; Cox gives hazard ratios.
 # 5. RMST is an interpretable alternative when hazards are not proportional.
+#
+# ## Sources
+#
+# - Schoenfeld DA (1983). Sample-size formula for the proportional-hazards regression model. *Biometrics* 39(2):499-503. [PubMed](https://pubmed.ncbi.nlm.nih.gov/6354290/)
 #
 # **Next:** [Module 31](31_prediction_and_validation.ipynb).

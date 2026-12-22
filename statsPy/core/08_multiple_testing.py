@@ -17,9 +17,9 @@
 # **Curriculum link:** Topic 8, equations (8.1)-(8.11a)
 # ([Topic 8](../../../docs/topics/topic-8-multiple-testing-and-selective-inference.md))
 # **Assumes:** `06`, `07`.
-# **Reading order:** step 17 of 72, about 90 minutes.
+# **Reading order:** step 16 of 72, about 90 minutes.
 #
-# **Next:** [Module 09 Power and sample size](09_power_and_sample_size.ipynb).
+# **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -518,4 +518,4 @@ print(f"hypotheses {family_size:,};  Bonferroni threshold {0.05 / family_size:.2
 #    suggests.
 # 6. Filter only on statistics independent of the null p-values.
 #
-# **Next:** [Module 09](09_power_and_sample_size.ipynb).
+# **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.ipynb).

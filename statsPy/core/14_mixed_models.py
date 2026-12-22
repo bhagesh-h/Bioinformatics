@@ -17,9 +17,9 @@
 # **Curriculum link:** Topic 14, equations (14.1)-(14.8)
 # ([Topic 14](../../../docs/topics/topic-14-mixed-multilevel-and-repeated-measures-models.md))
 # **Assumes:** `01`, `11`, `13`.
-# **Reading order:** step 26 of 72, about 45 minutes.
+# **Reading order:** step 24 of 72, about 45 minutes.
 #
-# **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.ipynb).
+# **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.ipynb).
 #
 
 # %% [markdown]
@@ -91,7 +91,7 @@ mixed = smf.mixedlm("y ~ cond", d, groups=d["donor"]).fit()
 show_table(pd.DataFrame({"analysis": ["cells as independent (wrong)", "donor means (t-test)", "random intercept"],
                          "estimate": [naive.params["cond"], crude.params["cond"], mixed.params["cond"]],
                          "SE": [naive.bse["cond"], crude.bse["cond"], mixed.bse["cond"]],
-                         "p": [naive.pvalues["cond"], crude.pvalues["cond"], mixed.pvalues["cond"]]}), digits=4)
+                         "p": [naive.pvalues["cond"], crude.pvalues["cond"], 2 * st.t.sf(abs(mixed.tvalues["cond"]), n_d - 2)]}), digits=4)
 sb2 = mixed.cov_re.iloc[0, 0]; se2 = mixed.scale
 print(f"variance components: donor {sb2:.3f}, residual {se2:.3f}, ICC {sb2 / (sb2 + se2):.3f}")
 fig, ax = plt.subplots()
@@ -104,46 +104,84 @@ ax.set_title("12 donors, 360 cells: the donors carry the information")
 show(fig, "clustered_data")
 
 # %% [markdown]
-# **What you see.** All three estimate about 0.5, but the naive SE is far too
-# small (360 "independent" cells). The donor-means [t-test](../../../docs/terms/t-test.md) and the mixed model
-# agree on a realistic SE. (The R [p-value](../../../docs/terms/p-value.md) uses 10 [degrees of freedom](../../../docs/terms/degrees-of-freedom.md), the number
-# of donors minus 2; `lmerTest` or Kenward-Roger would give the same.)
+# **What you see.** All three methods give the same estimate, because every
+# donor has the same number of cells. It is not close to the true 0.5: twelve
+# donors cannot pin the effect down. What differs is the SE. The cell-level SE
+# is far too small, because it treats 360 cells as independent. The donor-means
+# [t-test](../../../docs/terms/t-test.md) and the mixed model agree on a larger, realistic SE.
+#
+# The mixed model's [p-value](../../../docs/terms/p-value.md) uses a $t$ distribution with 10
+# [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) (12 donors minus 2 group means). A [normal distribution](../../../docs/terms/normal-distribution.md)
+# would reject too often with so few donors (Luke 2017).
+#
+
+# %% [markdown]
+# ### One experiment is one draw
+#
+# How far can an estimate from 12 donors land from the truth? The SD of the
+# estimate is $\sqrt{\tfrac{2}{6}\left(\sigma_b^2 + \sigma_e^2/m\right)}$, with 6 donors
+# per group, donor variance $\sigma_b^2 = 0.6^2$, cell variance
+# $\sigma_e^2 = 1$ and $m = 30$ cells per donor. That is 0.36, almost as large
+# as the effect of 0.5.
+#
+# **What this cell does.** Repeats the experiment 2,000 times with the true
+# effect 0.5 and draws the estimates. Then repeats it with no effect at all
+# and counts how often each analysis gives p < 0.05. **Output:** a figure and
+# two false positive rates.
+
+# %%
+def repeat_experiment(effect, repeats=2000):
+    est, p_cells, p_donors = [], [], []
+    for _ in range(repeats):
+        y = rng.normal(0, 0.6, n_d)[:, None] + rng.normal(0, 1, (n_d, m))    # one row per donor
+        y[6:] += effect
+        est.append(y[6:].mean() - y[:6].mean())
+        p_cells.append(st.ttest_ind(y[6:].ravel(), y[:6].ravel()).pvalue)
+        p_donors.append(st.ttest_ind(y[6:].mean(axis=1), y[:6].mean(axis=1)).pvalue)
+    return np.array(est), np.mean(np.array(p_cells) < 0.05), np.mean(np.array(p_donors) < 0.05)
+est, _, _ = repeat_experiment(0.5)
+_, fpr_cells, fpr_donors = repeat_experiment(0.0)
+print(f"SD of the estimate: {est.std():.2f};  middle 95% of the estimates: {np.quantile(est, 0.025):.2f} to {np.quantile(est, 0.975):.2f}")
+print(f"no true effect, p < 0.05: cells as independent {fpr_cells:.0%}, donor means {fpr_donors:.0%}")
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+ax.hist(est, bins=50, color=COLORS["blue"]); ax.axvline(0.5, color="black", ls="--", label="true effect 0.5")
+ax.axvline(crude.params["cond"], color=COLORS["red"], lw=2, label="the experiment above")
+ax.set_xlabel("estimated effect"); ax.set_ylabel("experiments"); ax.legend(fontsize=8); ax.set_title("2,000 repeats of the same 12-donor experiment")
+show(fig, "repeated_experiments")
+
+# %% [markdown]
+# **What you see.** The estimates centre on 0.5, but single experiments run
+# from below 0 to above 1. A small study can easily report an effect that is
+# far too large, or in the wrong direction (Gelman and Carlin 2014).
+#
+# With no true effect, the cell-level test is "significant" in about half of
+# the experiments; the donor-level test in about 5%. Nested data like these are
+# common: Aarts et al. (2014) found them in 53% of 314 neuroscience papers, and
+# showed that ignoring the nesting can push the false positive rate up to 80%.
 #
 
 # %% [markdown]
 # ### Example 1: The ICC from variance components
 #
 # **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../docs/terms/design-effect.md)
-# $1 + (m - 1)\rho$ with $m = 30$ cells per donor.
+# $1 + (m - 1)\rho$ with $m = 30$ cells per donor. Compare with the true
+# values, $\rho = 0.36/(0.36 + 1)$.
 
 # %%
 icc = sb2 / (sb2 + se2)
 de = 1 + (m - 1) * icc
+icc_true = 0.36 / 1.36
+print(f"true ICC {icc_true:.3f}; true design effect {1 + (m - 1) * icc_true:.1f}")
 print(f"ICC {icc:.3f}; design effect {de:.1f}; naive SE too small by {np.sqrt(de):.2f}; observed ratio {mixed.bse['cond'] / naive.bse['cond']:.2f}")
 
 # %% [markdown]
-# **What you see.** An ICC around 0.25 and a design effect around 8: the
-# naive SE was too small by about $\sqrt 8 \approx 2.9$.
+# **What you see.** The true ICC is 0.265 and the true design effect 8.7. The
+# estimates from this one experiment differ, because the donor variance is
+# estimated from only 12 donors. The last two numbers agree closely: the naive
+# SE is too small by about the square root of the design effect.
 #
 # **Why.** The mixed model's SE and the design effect tell the same story
 # as Module 01.
-#
-
-# %% [markdown]
-# ### Example 2: Shrinkage factor by hand
-#
-# **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
-# shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
-
-# %%
-for nj_ in [2, 10, 80]:
-    print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / nj_):.2f}")
-
-# %% [markdown]
-# **What you see.** About 0.18, 0.53 and 0.90.
-#
-# **Why.** The factor is the reliability of a donor's mean: little data,
-# little trust.
 #
 
 # %% [markdown]
@@ -177,9 +215,26 @@ show(fig, "partial_pooling")
 
 # %% [markdown]
 # **What you see.** Donors with 2 or 3 cells are shrunk strongly (their means are
-# mostly noise); donors with 60-80 cells keep their raw value. This is empirical
-# Bayes (Module 33) and the mechanism by which limma borrows strength across
+# mostly noise); donors with 60-80 cells almost keep their raw value. This is
+# empirical Bayes (Laird and Ware 1982; Module 33) and the mechanism by which limma borrows strength across
 # genes.
+#
+
+# %% [markdown]
+# ### Example 2: Shrinkage factor by hand
+#
+# **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
+# shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
+
+# %%
+for nj_ in [2, 10, 80]:
+    print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / nj_):.2f}")
+
+# %% [markdown]
+# **What you see.** About 0.18, 0.53 and 0.90.
+#
+# **Why.** The factor is the reliability of a donor's mean: little data,
+# little trust.
 #
 
 # %% [markdown]
@@ -242,7 +297,9 @@ show_table(pd.DataFrame({"clusters": [6, 40], "GEE false positive rate": [gee_fp
 
 # %% [markdown]
 # **What you see.** With 6 clusters the sandwich-based test rejects far more than
-# 5%; with 40 it is close. With few donors prefer a mixed model (or donor means).
+# 5%; with 40 it is close. Mancl and DeRouen (2001) saw the same: with 10 to 40
+# subjects the robust test rejected up to 2 to 3 times too often. With few
+# donors prefer a mixed model with $t$ p-values, or donor means.
 #
 
 # %% [markdown]
@@ -266,10 +323,19 @@ show(fig, "gee_clusters")
 # %% [markdown]
 # ## What to take away
 #
-# 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do not.
+# 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do
+#    not. Twelve donors still give a rough estimate, whatever the model.
 # 2. Donor means ([pseudobulk](../../../docs/terms/pseudobulk.md)) are a simple, valid alternative for balanced designs.
 # 3. Random effects are shrunk toward the mean in proportion to their noise.
 # 4. Add random slopes for effects that vary across subjects.
 # 5. GEE/sandwich needs many clusters.
 #
-# **Next:** [Module 50](50_time_series_and_hidden_states.ipynb).
+# ## Sources
+#
+# - Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+# - Gelman A, Carlin J (2014). Beyond power calculations: assessing Type S (sign) and Type M (magnitude) errors. *Perspectives on Psychological Science* 9(6):641-651. [doi](https://doi.org/10.1177/1745691614551642)
+# - Laird NM, Ware JH (1982). Random-effects models for longitudinal data. *Biometrics* 38(4):963-974. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7168798/)
+# - Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
+# - Mancl LA, DeRouen TA (2001). A covariance estimator for GEE with improved small-sample properties. *Biometrics* 57(1):126-134. [doi](https://doi.org/10.1111/j.0006-341x.2001.00126.x)
+#
+# **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.ipynb).

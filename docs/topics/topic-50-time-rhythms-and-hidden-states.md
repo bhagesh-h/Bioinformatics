@@ -1,6 +1,6 @@
 # Topic 50: Time, rhythms and hidden states
 
-**Notebook:** `50` [Python](../../statsPy/notebooks/core/50_time_series_and_hidden_states.ipynb) | [R](../../statsR/notebooks/core/50_time_series_and_hidden_states.Rmd), step 27 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `50` [Python](../../statsPy/notebooks/core/50_time_series_and_hidden_states.ipynb) | [R](../../statsR/notebooks/core/50_time_series_and_hidden_states.Rmd), step 26 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -71,5 +71,5 @@ the [EM algorithm](../terms/mixture-model-and-em.md) (Baum-Welch, Topic 51).
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 14: Mixed, multilevel, and repeated-measures models](topic-14-mixed-multilevel-and-repeated-measures-models.md) | Next: [Topic 15: Missing data, censoring, and measurement limits](topic-15-missing-data-censoring-and-measurement-limits.md) | [All topics](../../README.md#topics)
+Previous: [Topic 49: Curves, qPCR and derived quantities](topic-49-curves-qpcr-and-derived-quantities.md) | Next: [Topic 15: Missing data, censoring, and measurement limits](topic-15-missing-data-censoring-and-measurement-limits.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

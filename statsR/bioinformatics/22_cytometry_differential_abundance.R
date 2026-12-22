@@ -180,7 +180,7 @@ print(round(asinh(x2 / 5), 3))
 #' **Output:** a figure and the agreement with the true populations.
 
 #+ cluster
-km <- kmeans(Z[, 1:5], centers = 5, nstart = 5, iter.max = 50)
+km <- kmeans(Z[, 1:5], centers = 5, nstart = 5, iter.max = 200, algorithm = "MacQueen")
 name_of <- apply(km$centers, 1, function(c) which.min(rowSums(sweep(centre, 2, c)^2)))   # cluster -> population
 cl <- name_of[km$cluster]
 cat(sprintf("events assigned to their true population: %.1f%%\n", 100 * mean(cl == ev_pop)))

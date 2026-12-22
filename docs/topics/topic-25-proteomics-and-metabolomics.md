@@ -1,6 +1,6 @@
 # Topic 25: Proteomics and metabolomics
 
-**Notebook:** `25` [Python](../../statsPy/notebooks/bioinformatics/25_proteomics_missing_values.ipynb) | [R](../../statsR/notebooks/bioinformatics/25_proteomics_missing_values.Rmd), step 58 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `25` [Python](../../statsPy/notebooks/bioinformatics/25_proteomics_missing_values.ipynb) | [R](../../statsR/notebooks/bioinformatics/25_proteomics_missing_values.Rmd), step 59 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -58,7 +58,15 @@ left-censoring (Topic 15). The right treatment is a mixture:
 
 Applying one imputer to both classes is the standard mistake, and it creates
 either false positives (down-shifting MAR values) or false negatives
-(mean-imputing MNAR values).
+(mean-imputing MNAR values).[^lazar]
+
+**Never fill a gap with the mean of the same condition.** That uses the group
+label, which is the thing being tested. Every filled value repeats its group
+average, so the scatter shrinks and the test becomes over-confident. In the
+simulation of Module 25 about 3 in 10 discoveries were then false. No imputation
+method is best for every dataset,[^webb] and a method should be judged on its
+variance estimates and its [false discovery rate](../terms/false-discovery-rate.md) too, not only on how close the
+filled values are.[^msimpute]
 
 **Testing with moderated linear models.** With few replicates, borrow strength
 across proteins exactly as in (20.6). Include plex/batch/run in the design:
@@ -130,6 +138,9 @@ imputing as though it were MCAR.
 [^prot2]: Choi M, et al. (2014). MSstats: an R package for statistical analysis of quantitative mass spectrometry-based proteomic experiments. *Bioinformatics* 30(17):2524-2526.
 [^36]: [DEP: Differential Enrichment analysis of Proteomics data](https://bioconductor.org/packages/release/bioc/manuals/DEP/man/DEP.pdf)
 [^37]: [MSstats](https://www.bioconductor.org/packages//release/bioc/manuals/MSstats/man/MSstats.pdf)
+[^lazar]: Lazar C, et al. (2016). Accounting for the multiple natures of missing values in label-free quantitative proteomics data sets to compare imputation strategies. *Journal of Proteome Research* 15(4):1116-1125. [doi](https://doi.org/10.1021/acs.jproteome.5b00981)
+[^webb]: Webb-Robertson BJM, et al. (2015). Review, evaluation, and discussion of the challenges of missing value imputation for mass spectrometry-based label-free global proteomics. *Journal of Proteome Research* 14(5):1993-2001. [doi](https://doi.org/10.1021/pr501138h)
+[^msimpute]: Hediyeh-zadeh S, Webb AI, Davis MJ (2023). MsImpute: estimation of missing peptide intensity data in label-free quantitative mass spectrometry. *Molecular & Cellular Proteomics* 22(8):100558. [doi](https://doi.org/10.1016/j.mcpro.2023.100558)
 
 <!-- BEGIN crossref:nav -->
 ---

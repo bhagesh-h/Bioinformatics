@@ -11,7 +11,7 @@
 #' **Core modules used:** 19 (batch), 31 (validation), 39 (uncertainty), 21 (units)
 #'
 #' **Reading order:** step 71 of 72, about 45 minutes.
-#' **Next:** the case studies, starting with [C1 Design audit](../case_studies/C1_design_audit.nb.html).
+#' **Next:** [Case study C5 Real data, real problems](../case_studies/C5_messy_real_data.nb.html).
 #'
 #' **The question.** The model predicts well. What is it using, and can the
 #' explanation be believed?
@@ -32,8 +32,8 @@
 #'
 #' **Where this fits.** The prediction story of Module 31 ends with
 #' interpretation: what a model is using, why explanations can mislead, and how
-#' to judge pretrained models. The case studies (C1-C4) then combine the whole
-#' course.
+#' to judge pretrained models. Case study C5 then uses the course
+#' on real data.
 #'
 
 #' ## 0. Setup
@@ -250,7 +250,8 @@ show_plot("batch_explanation", function() {
   par(mfrow = c(1, 2))
   barplot(imp, names.arg = paste0("g", 1:10), col = COL[c(rep("green", 3), rep("grey", 6), "red")], ylab = "importance (log-loss increase)",
           main = "Top feature: the batch gene (red)")
-  barplot(aucs, col = COL[c("orange", "blue")], ylim = c(0, 1), ylab = "AUC", main = "Performance collapses when batch is balanced", padj = 0.5)
+  mids <- barplot(aucs, col = COL[c("orange", "blue")], ylim = c(0, 1), ylab = "AUC", main = "Performance collapses when batch is balanced", axisnames = FALSE)
+  axis(1, at = mids, labels = names(aucs), tick = FALSE, padj = 0.5)
   abline(h = 0.5, lty = 2)
 }, width = 10, height = 3.8)
 
@@ -273,4 +274,4 @@ show_plot("batch_explanation", function() {
 #'    balanced.
 #' 5. Pretrained models must beat simple baselines on uncontaminated test data.
 #'
-#' **Next:** [C1 Design audit](../case_studies/C1_design_audit.nb.html).
+#' **Next:** [Case study C5 Real data, real problems](../case_studies/C5_messy_real_data.nb.html).

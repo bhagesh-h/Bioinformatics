@@ -9,7 +9,9 @@ tool exists to keep honest, is:
     one module serving more than one topic (34);
   * the READING ORDER, which is no longer the same as the numeric order -
     the applied modules are numbered 20-30 but are read after the core ones;
-  * the foundations and case-study tracks, which are not numbered by topic.
+  * the foundations and case-study tracks, which are not numbered by topic;
+  * the Next link of every module, which follows the reading order, and the
+    rule that no module assumes one that comes later.
 
 Every table it writes is delimited by markers, so the surrounding prose is
 edited by hand and the tables are never edited by hand:
@@ -31,14 +33,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Reading order is a teaching decision, not a numeric fact.  Stated once, here.
 READING_ORDER = [
     ("Absolute basics", ["F1", "F2", "F3", "F4", "F5", "F6", "F7"], "-"),
-    ("Foundations", ["00", "01", "02", "03", "04", "05", "06", "07", "47", "08", "09"],
-     "`C1` design audit"),
-    ("Models", ["10", "11", "12", "13", "48", "49", "14", "50", "15"], "-"),
-    ("High-dimensional", ["16", "17", "18", "51", "19"], "-"),
+    ("Foundations", ["00", "01", "02", "03", "04", "05", "06", "07", "08", "47", "09"], "-"),
+    ("Models", ["10", "11", "12", "13", "48", "14", "49", "50", "15"], "-"),
+    ("High-dimensional", ["16", "17", "18", "51", "19"], "`C1` design audit"),
     ("Inference and validation", ["28a", "31", "52", "32", "33", "34"],
      "`C3` prediction audit, `C4` causal question"),
-    ("Modern core methods", ["36", "37", "55", "38", "39", "40"], "-"),
-    ("Applied assays", ["20", "21", "22", "23", "58", "24", "53", "54", "59", "57", "25", "26", "27", "28b",
+    ("Modern core methods", ["36", "37", "38", "55", "39", "40"], "-"),
+    ("Applied assays", ["20", "21", "22", "23", "58", "24", "53", "28b", "54", "59", "57", "25", "26", "27",
                         "29", "30"], "`C2` RNA-seq end to end"),
     ("Advanced applied", ["41", "42", "43", "56", "44", "45", "46"],
      "`C5` real data, real problems"),
@@ -312,7 +313,7 @@ def minutes(path):
 
 def write_reading_lines(mods):
     """Put 'Reading order: step k of N, about T minutes' in every module header
-    (Python and R), right after the Assumes line."""
+    (Python and R), right after the Assumes paragraph."""
     order = reading_sequence(mods)
     touched = []
     for k, mid in enumerate(order, start=1):
@@ -328,12 +329,62 @@ def write_reading_lines(mods):
             at = next((i for i, l in enumerate(lines) if l.startswith(marker + "**Assumes:**")), None)
             if at is None:
                 at = next(i for i, l in enumerate(lines) if l.startswith(marker + "**Next:**")) - 1
+            else:                       # the Assumes text can run over several lines
+                while lines[at + 1].strip() != marker.strip() and not lines[at + 1].startswith(marker + "**"):
+                    at += 1
             lines.insert(at + 1, line)
             new = "\n".join(lines)
             if new != open(path, encoding="utf-8").read():
                 open(path, "w", encoding="utf-8").write(new)
                 touched.append(os.path.relpath(path, ROOT))
     return touched
+
+
+LABEL = {"foundations": "", "core": "Module ", "bioinformatics": "Applied ", "case_studies": "Case study "}
+
+
+def write_next_lines(mods):
+    """Point every '**Next:**' link at the module that follows in READING_ORDER.
+    A link that is already right keeps its hand-written label."""
+    order = reading_sequence(mods)
+    touched = []
+    for mid, after in zip(order, order[1:]):
+        m, t = mods[mid], mods[after]
+        up = "" if m["dir"] == t["dir"] else f"../{t['dir']}/"
+        for lang, ext, view in (("statsPy", ".py", ".ipynb"), ("statsR", ".R", ".nb.html")):
+            path = os.path.join(ROOT, lang, m["dir"], m["slug"] + ext)
+            if not os.path.exists(path):
+                continue
+            src = open(path, encoding="utf-8").read()
+            target = f"{up}{t['slug']}{view}"
+
+            def fix(match):
+                if f"]({target})" in match.group(0):
+                    return match.group(0)
+                return f"{match.group(1)}**Next:** [{LABEL[t['dir']]}{after} {t['title']}]({target})."
+            new = re.sub(r"^(#'? )\*\*Next:\*\* .*$", fix, src, flags=re.M)
+            if new != src:
+                open(path, "w", encoding="utf-8").write(new)
+                touched.append(os.path.relpath(path, ROOT))
+    return touched
+
+
+def too_early(mods):
+    """Modules that say they need a module that comes later in READING_ORDER."""
+    order = reading_sequence(mods)
+    bad = []
+    for k, mid in enumerate(order):
+        m = mods[mid]
+        txt = open(os.path.join(ROOT, "statsPy", m["dir"], m["slug"] + ".py"), encoding="utf-8").read()
+        # the paragraph may run over several lines; it ends at an empty "#" line
+        para = re.search(r"\*\*Assumes:\*\*(.*?)\n#\s*\n", txt, re.S)
+        used = re.search(r"\*\*Core modules used:\*\*(.*)", txt)       # case studies
+        needs = re.findall(r"`(\w+)`", para.group(1)) if para else []
+        needs += re.findall(r"\b(\d\d[ab]?)\b", used.group(1)) if used else []
+        for need in needs:
+            if need in order and order.index(need) > k:
+                bad.append(f"{mid} assumes {need}, which comes later")
+    return bad
 
 
 def facts(tops, mods):
@@ -378,12 +429,19 @@ def main():
     reading = write_reading_lines(mods)
     if reading:
         touched.append(f"reading-order lines in {len(reading)} module files")
+    links = write_next_lines(mods)
+    if links:
+        touched.append(f"Next links in {len(links)} module files")
     for path in ("README.md", "docs/guide/module-map.md", "docs/guide/reading-order.md",
                  "docs/guide/whats-in-the-course.md"):
         for name, body in blocks.items():
             if splice(path, name, body):
                 touched.append(f"{path}:{name}")
     print(f"crossref: {len(tops)} topics, {len(mods)} modules")
+    early = too_early(mods)
+    if early:
+        print("  WRONG ORDER: " + "; ".join(early))
+        return 1
     print("  updated: " + (", ".join(touched) if touched else "nothing (in sync)"))
     return 0
 

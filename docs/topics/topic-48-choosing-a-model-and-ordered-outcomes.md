@@ -1,6 +1,6 @@
 # Topic 48: Choosing a model, and ordered outcomes
 
-**Notebook:** `48` [Python](../../statsPy/notebooks/core/48_model_selection_and_ordinal.ipynb) | [R](../../statsR/notebooks/core/48_model_selection_and_ordinal.Rmd), step 24 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `48` [Python](../../statsPy/notebooks/core/48_model_selection_and_ordinal.ipynb) | [R](../../statsR/notebooks/core/48_model_selection_and_ordinal.Rmd), step 23 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -84,5 +84,5 @@ trend in them beyond their uncertainty means the assumption fails.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 13: Generalised linear models](topic-13-generalised-linear-models.md) | Next: [Topic 49: Curves, qPCR and derived quantities](topic-49-curves-qpcr-and-derived-quantities.md) | [All topics](../../README.md#topics)
+Previous: [Topic 13: Generalised linear models](topic-13-generalised-linear-models.md) | Next: [Topic 14: Mixed, multilevel, and repeated-measures models](topic-14-mixed-multilevel-and-repeated-measures-models.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

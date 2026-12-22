@@ -19,8 +19,8 @@
 # ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 # **Core modules used:** 08, 13, 20, 29
 #
-# **Reading order:** step 64 of 72, about 30 minutes.
-# **Next:** [C3 Prediction audit](C3_prediction_audit.ipynb).
+# **Reading order:** step 64 of 72, about 45 minutes.
+# **Next:** [Applied 41 Trajectory inference and pseudotime](../bioinformatics/41_trajectory_and_pseudotime.ipynb).
 #
 # **Where this fits.** C2 runs a complete RNA-seq analysis, checking every
 # step, using Applied 20 and Modules 08, 13 and 29.
@@ -116,13 +116,13 @@ share = Kf[top5].sum(0) / Kf.sum(axis=0)
 print("share of library in top 5 genes:", np.round(share, 3))
 
 # %% [markdown]
-# **What you see.** A few percent in controls and a much larger share
-# in treated samples: composition has changed, so total counts are the wrong
+# **What you see.** About one read in eight in controls and about half of all
+# reads in treated samples: composition has changed, so total counts are the wrong
 # scaling.
 #
 # **Why.** Median-of-ratios is robust to a few genes that change
 # enormously; total counts are not, and would make every other gene look
-# down-regulated in treated samples.
+# down-regulated in treated samples (Robinson and Oshlack 2010).
 #
 # ## Step 2: Dispersion
 #
@@ -168,18 +168,28 @@ show(fig, "pvalues")
 
 # %% [markdown]
 # **Goal.** Count the discoveries at FDR 0.05, the true ones among them,
-# and the [false discovery proportion](../../../docs/terms/false-discovery-proportion.md).
+# and the [false discovery proportion](../../../docs/terms/false-discovery-proportion.md) (FDP). Then repeat with p-values from a
+# $t$ distribution instead of the normal.
 
 # %%
 sig = padj < 0.05
 print(f"{sig.sum()} discoveries, {np.sum(sig & truth_f)} true, FDP = {np.sum(sig & ~truth_f) / max(1, sig.sum()):.3f}")
+p_t = 2 * st.t.sf(st.norm.isf(p / 2), d + d0); sig_t = bh(p_t) < 0.05            # same statistic, t distribution
+print(f"with a t distribution: {sig_t.sum()} discoveries, {np.sum(sig_t & truth_f)} true, FDP = {np.sum(sig_t & ~truth_f) / max(1, sig_t.sum()):.3f}")
 
 # %% [markdown]
-# **What you see.** Around two hundred discoveries with an FDP near or
-# below 0.05.
+# **What you see.** More than two hundred discoveries, with an FDP of about
+# 0.08: more than the promised 0.05. With the $t$ distribution there are fewer
+# discoveries and the FDP is below 0.05.
 #
-# **Why.** BH controls the expected FDP; the realised FDP of one
-# experiment scatters around it (Module 36).
+# **Why.** BH controls the *average* FDP over many experiments, and single
+# experiments scatter around it (Goeman and Solari 2014). But that needs
+# correct p-values. The [normal distribution](../../../docs/terms/normal-distribution.md) acts as if each gene's dispersion
+# were known, while it is estimated from 12 samples. A $t$ distribution with
+# $d + d_0 = 20$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) allows for that. When we repeated this
+# simulation 40 times, the average FDP was 0.07 with the normal and 0.02 with
+# the $t$. The quasi-likelihood F-test in edgeR is built on the same idea (Lund
+# et al. 2012).
 #
 # ## Step 4: Enrichment against the right universe
 #
@@ -234,8 +244,15 @@ for rep in range(5):
 #
 # 1. Check normalisation against composition changes.
 # 2. Shrink dispersions; few replicates cannot estimate them alone.
-# 3. Report discoveries with the FDR used; the realised FDP varies.
+# 3. Report discoveries with the FDR used; the realised FDP varies, and it is
+#    too high on average when the p-values ignore the uncertain dispersion.
 # 4. The ORA universe is the tested genes.
 # 5. Always run a shuffled-label negative control.
 #
-# **Next:** [C3](C3_prediction_audit.ipynb).
+# ## Sources
+#
+# - Goeman JJ, Solari A (2014). Multiple hypothesis testing in genomics. *Statistics in Medicine* 33(11):1946-1978. [doi](https://doi.org/10.1002/sim.6082)
+# - Lund SP, Nettleton D, McCarthy DJ, Smyth GK (2012). Detecting differential expression in RNA-sequence data using quasi-likelihood with shrunken dispersion estimates. *Statistical Applications in Genetics and Molecular Biology* 11(5). [doi](https://doi.org/10.1515/1544-6115.1826)
+# - Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
+#
+# **Next:** [Applied 41 Trajectory inference and pseudotime](../bioinformatics/41_trajectory_and_pseudotime.ipynb).

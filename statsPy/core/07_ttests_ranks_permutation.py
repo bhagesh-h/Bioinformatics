@@ -19,7 +19,7 @@
 # **Assumes:** `06`.
 # **Reading order:** step 15 of 72, about 75 minutes.
 #
-# **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.ipynb).
+# **Next:** [Module 08 Multiple testing and selective inference](08_multiple_testing.ipynb).
 
 # %% [markdown]
 # ## Where we are

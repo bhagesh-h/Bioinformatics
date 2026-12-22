@@ -18,8 +18,8 @@
 # ([0.2 Variables](../../../docs/topics/basics-02-variables-the-things-you-measure.md),
 # [0.3 Populations and samples](../../../docs/topics/basics-03-populations-and-samples.md))
 # **Assumes:** nothing. This is the first module; it also teaches the first
-# **Reading order:** step 1 of 72, about 135 minutes.
 # pieces of Python.
+# **Reading order:** step 1 of 72, about 135 minutes.
 #
 # **Next:** [F2 Probability basics](F2_probability_basics.ipynb).
 
@@ -777,7 +777,7 @@ ax.legend()
 course.show(fig, "biased_frame")
 
 # %% [markdown]
-# **Goal.** Complete the loop so that, for each $n$, it computes the mean
+# **Goal.** For each sample size $n$, compute the mean
 # of a *random* sample of the whole population and of a sample taken only
 # from the heaviest 60%.
 

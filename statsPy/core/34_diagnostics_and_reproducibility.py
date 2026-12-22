@@ -20,7 +20,7 @@
 # **Assumes:** `11`, `13`.
 # **Reading order:** step 39 of 72, about 60 minutes.
 #
-# **Next:** [Module 36 Multiple testing beyond BH](36_modern_multiple_testing.ipynb).
+# **Next:** [Case study C3 Audit a biomarker classifier](../case_studies/C3_prediction_audit.ipynb).
 #
 
 # %% [markdown]
@@ -173,15 +173,18 @@ check(my_dfb, dfb[20], what="dfbeta of sample 21")
 # the estimate and interval from specification $s$, and $c$ runs over the
 # choices. Plot them sorted: a **specification curve**.
 #
-# **What this cell does.** A treatment effect on a [skewed](../../../docs/terms/skewness.md) biomarker (80
-# patients), with three choices: transform (raw, log), [outlier](../../../docs/terms/outlier.md) rule (none, drop
+# **What this cell does.** A treatment effect on a [skewed](../../../docs/terms/skewness.md) biomarker (100
+# patients). Three control patients have values 15 times too high, as a unit or
+# dilution mistake would give. The analyst does not know this and has three choices: transform (raw, log), [outlier](../../../docs/terms/outlier.md) rule (none, drop
 # $|z| > 3$, drop $|z| > 2$) and age adjustment (no, yes), so $S = 2\times3\times2 = 12$.
 # Each effect is divided by the residual SD so that raw and log scales are
-# comparable. **Output:** a specification curve with the choices marked below.
+# comparable. **Output:** a specification curve with the choices marked below,
+# and a table of how often each choice gives an interval above 0.
 
 # %%
-n3 = 80; trt = np.repeat([0, 1], 40); age3 = rng.normal(55, 10, n3)
-bio = np.exp(1 + 0.4 * trt + 0.02 * (age3 - 55) + rng.normal(0, 0.6, n3))
+n3 = 100; trt = np.repeat([0, 1], 50); age3 = rng.normal(55, 10, n3)
+bio = np.exp(1 + 0.5 * trt + 0.02 * (age3 - 55) + rng.normal(0, 0.5, n3))
+bio[:3] *= 15                                                    # three control values with a unit mistake
 rows = []
 for tf, cut, adj in itertools.product(["raw", "log"], [None, 3, 2], [False, True]):
     yv = np.log(bio) if tf == "log" else bio
@@ -200,13 +203,22 @@ for j, (col, val) in enumerate(labels):
     ax2.scatter(spec.index[on], [j] * on.sum(), color="black", s=20); ax2.scatter(spec.index[~on], [j] * (~on).sum(), color=COLORS["grey"], s=6)
 ax2.set_yticks(range(len(labels)), [f"{c}: {v}" for c, v in labels]); ax2.invert_yaxis(); ax2.set_xlabel("specification (sorted by effect)")
 show(fig, "specification_curve")
-print(f"{(spec.lo > 0).mean():.0%} of specifications have a CI above 0")
+print(f"{(spec.lo > 0).sum()} of {len(spec)} specifications have a CI above 0")
+spec["CI above 0"] = spec.lo > 0
+show_table(spec.groupby(["transform", "outliers"])["CI above 0"].agg(["sum", "count"]).rename(columns={"sum": "CI above 0", "count": "analyses"}))
 
 # %% [markdown]
 # **What you see.** Each column is one complete analysis; the dots below say
-# which choices it used. If the sign and significance hold across the curve, the
-# finding is robust; if they depend on one choice (for example the log
-# transform), that choice is the finding and must be justified in advance.
+# which choices it used. The same patients give both answers. On the raw scale
+# with no outlier rule, the interval includes 0: three wrong values hide the
+# effect. On the log scale with the outliers removed, it lies above 0.
+#
+# A reader who sees only one of these analyses cannot know that. Steegen et al.
+# (2016) advise running all reasonable analyses and showing how the answer
+# changes; Simonsohn et al. (2020) turned this into the sorted curve above. If
+# the answer depends on one choice, look at that choice: here, plotting the
+# data would show the three wrong values. Fix the outlier rule before you see
+# the result.
 #
 
 # %% [markdown]
@@ -361,4 +373,9 @@ for name, ok in tests.items():
 # 5. Verify coverage and error rates by simulation, with Monte Carlo error.
 # 6. Test your statistical code and fix your seeds and environment.
 #
-# **Next:** [Module 36](36_modern_multiple_testing.ipynb).
+# ## Sources
+#
+# - Simonsohn U, Simmons JP, Nelson LD (2020). Specification curve analysis. *Nature Human Behaviour* 4:1208-1214. [doi](https://doi.org/10.1038/s41562-020-0912-z)
+# - Steegen S, Tuerlinckx F, Gelman A, Vanpaemel W (2016). Increasing transparency through a multiverse analysis. *Perspectives on Psychological Science* 11(5):702-712. [doi](https://doi.org/10.1177/1745691616658637)
+#
+# **Next:** [Case study C3 Audit a biomarker classifier](../case_studies/C3_prediction_audit.ipynb).

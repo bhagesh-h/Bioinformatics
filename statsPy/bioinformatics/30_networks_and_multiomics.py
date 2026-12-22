@@ -19,7 +19,7 @@
 # **Core modules used:** 10 (partial [correlation](../../../docs/terms/correlation.md)), 16-17 ([SVD](../../../docs/terms/eigenvalue-and-singular-value.md), [PCA](../../../docs/terms/principal-component-analysis.md)), 18 ([clustering](../../../docs/terms/clustering.md)), 19 (batch)
 #
 # **Reading order:** step 63 of 72, about 45 minutes.
-# **Next:** [Applied 41 Trajectories and pseudotime](41_trajectory_and_pseudotime.ipynb).
+# **Next:** [Case study C2 A differential expression analysis, end to end](../case_studies/C2_rnaseq_end_to_end.ipynb).
 #
 
 # %% [markdown]
@@ -320,4 +320,4 @@ show(fig, "stability")
 #    what a factor means.
 # 4. Networks need enough samples; check stability and preservation.
 #
-# **Next:** [Applied 41](41_trajectory_and_pseudotime.ipynb).
+# **Next:** [Case study C2 A differential expression analysis, end to end](../case_studies/C2_rnaseq_end_to_end.ipynb).

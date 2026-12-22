@@ -1,6 +1,6 @@
 # Topic 57: Reading the output of real tools
 
-**Notebook:** `57` [Python](../../statsPy/notebooks/bioinformatics/57_reading_tool_output.ipynb) | [R](../../statsR/notebooks/bioinformatics/57_reading_tool_output.Rmd), step 57 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `57` [Python](../../statsPy/notebooks/bioinformatics/57_reading_tool_output.ipynb) | [R](../../statsR/notebooks/bioinformatics/57_reading_tool_output.Rmd), step 58 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

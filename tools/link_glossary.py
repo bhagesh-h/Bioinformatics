@@ -250,7 +250,8 @@ PROTECT = [re.compile(p, re.S) for p in (r"```.*?```", r"\$\$.*?\$\$", r"<!--.*?
     re.compile(p, re.M) for p in (
         r"(?<![\\$])\$[^$\n]+?\$", r"`[^`\n]+`", r"!?\[[^\]\n]*\]\([^)\n]*\)",
         r"\[\^[^\]\n]+\]", r"<[^>\n]+>", r"https?://\S+", r"^#{1,6} .*$",
-        r"^\*\*(?:Module|Notebook):\*\*.*$", r"^\[\^.*$", r"^\*\*(?:Assumes|Next):?\*\*.*$")]
+        r"^\*\*(?:Module|Notebook):\*\*.*$", r"^\[\^.*$", r"^\*\*(?:Assumes|Next):?\*\*.*$",
+        r"^- .*\[(?:doi|PubMed)\]\(.*$")]          # a paper in a Sources list
 
 
 # phrases where a glossary word is used in a different sense; never linked

@@ -11,7 +11,7 @@
 #' **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
 #' **Reading order:** step 54 of 72, about 105 minutes.
 #'
-#' **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).
+#' **Next:** [Applied 28b Survival analysis with molecular biomarkers](28b_survival_biomarkers.nb.html).
 #'
 #' ## Where we are
 #'
@@ -573,4 +573,4 @@ course$show_plot("signatures_and_eqtm", function() {
 #' 7. A correlation between two EWAS signatures can come from a shared
 #'    confounder; residual-on-residual regression gives the full-model slope.
 #'
-#' **Next:** [Module 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).
+#' **Next:** [Applied 28b Survival analysis with molecular biomarkers](28b_survival_biomarkers.nb.html).

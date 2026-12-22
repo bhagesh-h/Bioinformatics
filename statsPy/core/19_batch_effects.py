@@ -17,9 +17,9 @@
 # **Curriculum link:** Topic 19, equations (19.1)-(19.6)
 # ([Topic 19](../../../docs/topics/topic-19-batch-effects-and-unwanted-variation.md))
 # **Assumes:** `11`, `17`.
-# **Reading order:** step 33 of 72, about 45 minutes.
+# **Reading order:** step 32 of 72, about 45 minutes.
 #
-# **Next:** [Module 28a Survival and longitudinal](28a_survival_and_longitudinal.ipynb) (reading order), or the applied modules from 20.
+# **Next:** [Case study C1 Audit a confounded, pseudoreplicated experiment](../case_studies/C1_design_audit.ipynb).
 #
 
 # %% [markdown]
@@ -176,8 +176,12 @@ print(f"VIF = {vif:.1f};  SE inflated {np.sqrt(vif):.2f}x")
 #
 # **What this cell does.** Implements the correction (a) including condition in
 # the model and (b) ignoring it, for an **unbalanced** design where batch 1 is
-# mostly treated; compares the recovered condition effect for the 100 true genes.
-# **Output:** a table and PCA after correction.
+# mostly treated; compares the estimated condition effect with the truth.
+# For the 100 changed genes the table gives the mean estimate and the typical
+# error of one gene, $\sqrt{\tfrac{1}{100}\sum_g(\hat\beta_g - 1)^2}$. For the
+# 900 unchanged genes it counts estimates beyond $\pm 1$, which would look like
+# real changes. **Output:** a table, the estimates of the unchanged genes, and
+# PCA after correction.
 
 # %%
 cond_u = np.r_[np.ones(6), np.zeros(2), np.tile([0, 1], 4), np.zeros(6), np.ones(2)].astype(int)
@@ -193,21 +197,40 @@ def combat(Ymat, cnd, use_design=True):
         m = batch == b_
         out[m] = R[m] / R[m].std(0, ddof=1) * R.std(0, ddof=1)
     return (out + bio).T
-rows = []
+rows, unchanged = [], {}
 for name, M in [("uncorrected", Yu), ("corrected with the design", combat(Yu, cond_u)), ("corrected ignoring the design", combat(Yu, cond_u, False))]:
-    eff = M[:100, cond_u == 1].mean(1) - M[:100, cond_u == 0].mean(1)
-    rows.append({"data": name, "mean estimated effect (truth 1)": eff.mean()})
+    eff = M[:, cond_u == 1].mean(1) - M[:, cond_u == 0].mean(1)
+    unchanged[name] = eff[100:]
+    rows.append({"data": name, "mean estimate (truth 1)": eff[:100].mean(), "typical error of one gene": np.sqrt(np.mean((eff[:100] - 1) ** 2)),
+                 "unchanged genes beyond 1": int(np.sum(np.abs(eff[100:]) > 1))})
 show_table(pd.DataFrame(rows))
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+for name, col in [("uncorrected", "red"), ("corrected with the design", "blue")]:
+    ax.hist(unchanged[name], bins=np.linspace(-2.5, 2.5, 60), alpha=0.6, color=COLORS[col], label=name)
+ax.axvline(0, color="black", ls="--"); ax.set_xlabel("estimated effect of an unchanged gene (truth 0)"); ax.set_ylabel("genes"); ax.legend(fontsize=8)
+ax.set_title("Batch shifts look like effects, gene by gene")
+show(fig, "unchanged_genes")
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
 pca_plot(ax[0], pca2(combat(Y, cond)), "Balanced design, corrected with design")
 pca_plot(ax[1], pca2(combat(Yu, cond_u, False)), "Unbalanced, corrected WITHOUT design", cond_u)
 show(fig, "pca_after")
 
 # %% [markdown]
-# **What you see.** With the design in the correction the effect is recovered
-# (about 1). Ignoring the design in an unbalanced experiment removes part of the
-# biology along with the batch, shrinking the effect. And even a good correction
-# understates uncertainty: prefer adjusting in the model for testing.
+# **What you see.** Do not be misled by the first column. Averaged over 100
+# genes, even the uncorrected estimate is close to 1, because batch shifts push
+# some genes up and others down. The second column shows a single gene: without
+# correction it is typically wrong by about 0.5, with correction by about 0.25.
+# The last column shows the damage. Without correction dozens of unchanged genes
+# seem to change by more than 1; after correction none or almost none do.
+#
+# Ignoring the design in an unbalanced experiment removes part of the biology
+# along with the batch: the mean estimate falls to about 0.8.
+#
+# Real ComBat (Johnson et al. 2007) works the same way and also borrows
+# strength across genes. Even a good correction has a cost: Nygaard et al.
+# (2016) showed that when groups are spread unevenly over batches, testing the
+# corrected values gives too much confidence. For testing, put the batch in the
+# model (section 4).
 #
 
 # %% [markdown]
@@ -248,7 +271,8 @@ show(fig, "surrogate")
 # **What you see.** Ignoring batch leaves its variation in the residuals and
 # weakens the tests; adding batch (or surrogate variables, when batch is
 # unknown) restores [power](../../../docs/terms/power.md). The first surrogate variable separates the three
-# batches without being told.
+# batches without being told. The idea is from Leek and Storey (2007); their
+# method, SVA, also chooses how many surrogate variables to use.
 #
 
 # %% [markdown]
@@ -279,4 +303,10 @@ print(f"R^2 of SV1 on batch: {np.var(means_b) / np.var(sv1):.3f}")
 #    visualisation and clustering.
 # 5. Surrogate variables estimate unrecorded batches.
 #
-# **Next:** [Module 28a](28a_survival_and_longitudinal.ipynb).
+# ## Sources
+#
+# - Johnson WE, Li C, Rabinovic A (2007). Adjusting batch effects in microarray expression data using empirical Bayes methods. *Biostatistics* 8(1):118-127. [doi](https://doi.org/10.1093/biostatistics/kxj037)
+# - Leek JT, Storey JD (2007). Capturing heterogeneity in gene expression studies by surrogate variable analysis. *PLoS Genetics* 3(9):1724-1735. [doi](https://doi.org/10.1371/journal.pgen.0030161)
+# - Nygaard V, Rodland EA, Hovig E (2016). Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. *Biostatistics* 17(1):29-39. [doi](https://doi.org/10.1093/biostatistics/kxv027)
+#
+# **Next:** [Case study C1 Audit a confounded, pseudoreplicated experiment](../case_studies/C1_design_audit.ipynb).

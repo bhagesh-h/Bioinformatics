@@ -54,6 +54,7 @@
 # %%
 import sys
 import pathlib
+import warnings
 
 course_root = pathlib.Path.cwd()
 while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
@@ -67,6 +68,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor   # sciki
 from sklearn.ensemble import RandomForestClassifier                       # scikit-learn: reference forest
 from sklearn.manifold import TSNE                                         # scikit-learn: t-SNE
 from sklearn.model_selection import cross_val_score                       # scikit-learn: cross-validation
+warnings.filterwarnings("ignore", message="IProgress not found")   # a progress-bar notice, not about our data
 import umap                              # umap-learn: UMAP embeddings
 import course                            # course helpers: course.show(), course.check()
 from biostat import plots                # course library
@@ -281,7 +283,8 @@ for ax, perplexity in zip(axes[0], (5, 30, 100)):
     ax.scatter(*embedding.T, s=3, color=colours[group])
     ax.set_title(f"t-SNE, perplexity {perplexity}")
 for ax, neighbours in zip(axes[1], (5, 15, 100)):
-    embedding = umap.UMAP(n_neighbors=neighbours, random_state=0, n_jobs=1).fit_transform(cells)
+    embedding = umap.UMAP(n_neighbors=neighbours, random_state=0, n_jobs=1,
+                          compatibility_layout=True).fit_transform(cells)   # the 0.5.x layout
     ax.scatter(*embedding.T, s=3, color=colours[group])
     ax.set_title(f"UMAP, {neighbours} neighbours")
 for ax in axes.ravel():

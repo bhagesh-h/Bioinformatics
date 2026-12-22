@@ -18,8 +18,8 @@
 # ([Topic 27](../../../docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md))
 # **Core modules used:** 01 (replication), 07 ([permutation](../../../docs/terms/permutation-test.md)), 13 (offsets), 14 ([mixed models](../../../docs/terms/mixed-model.md))
 #
-# **Reading order:** step 60 of 72, about 45 minutes.
-# **Next:** [Applied 28b Survival biomarkers](28b_survival_biomarkers.ipynb).
+# **Reading order:** step 61 of 72, about 45 minutes.
+# **Next:** [Applied 29 Functional enrichment and pathway statistics](29_gene_set_enrichment.ipynb).
 #
 
 # %% [markdown]
@@ -356,4 +356,4 @@ show(fig, "neighbourhood")
 # 4. The neighbourhood graph and [deconvolution](../../../docs/terms/deconvolution.md) are choices with uncertainty:
 #    report sensitivity.
 #
-# **Next:** [Applied 28b](28b_survival_biomarkers.ipynb).
+# **Next:** [Applied 29 Functional enrichment and pathway statistics](29_gene_set_enrichment.ipynb).

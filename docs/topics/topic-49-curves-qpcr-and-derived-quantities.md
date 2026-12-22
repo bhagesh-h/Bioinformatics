@@ -83,5 +83,5 @@ first stage; a [bootstrap](../terms/bootstrap.md) that refits both stages does n
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 48: Choosing a model, and ordered outcomes](topic-48-choosing-a-model-and-ordered-outcomes.md) | Next: [Topic 14: Mixed, multilevel, and repeated-measures models](topic-14-mixed-multilevel-and-repeated-measures-models.md) | [All topics](../../README.md#topics)
+Previous: [Topic 14: Mixed, multilevel, and repeated-measures models](topic-14-mixed-multilevel-and-repeated-measures-models.md) | Next: [Topic 50: Time, rhythms and hidden states](topic-50-time-rhythms-and-hidden-states.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 25](../../../docs/topics/topic-25-proteomics-and-metabolomics.md))
 **Core modules used:** 02 (log scale), 15 (missingness and [censoring](../../../docs/terms/censoring.md)), 19 (batch), 33 (moderation)
 
-**Reading order:** step 58 of 72, about 60 minutes.
+**Reading order:** step 59 of 72, about 75 minutes.
 **Next:** [Applied 26 Microbiome](26_microbiome_compositional.nb.html).
 
 ## Dataset card
@@ -90,7 +90,7 @@ show_plot("raw_intensities", function() {
 ```
 
 **What you see.** Sample medians wander (loading) and drift down with run
-order. About one value in five is missing.
+order. About one value in four is missing.
 
 ## 2. Diagnose the missingness mechanism
 
@@ -172,7 +172,7 @@ estimated [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change
 **Output:** a two-panel figure.
 
 ```{r summarise}
-Pmp <- t(sapply(1:nP, function(i) { mp <- medpolish(Yn[i, , ], na.rm = TRUE, trace.iter = FALSE); mp$overall + mp$col }))   # 400 x 18
+Pmp <- t(sapply(1:nP, function(i) { mp <- suppressWarnings(medpolish(Yn[i, , ], na.rm = TRUE, trace.iter = FALSE)); mp$overall + mp$col }))   # 400 x 18
 Psum <- t(sapply(1:nP, function(i) { s <- colSums(2^Yn[i, , ], na.rm = TRUE); ifelse(s > 0, log2(s), NA) }))
 est_lfc <- function(P) rowMeans(P[, cond == 1], na.rm = TRUE) - rowMeans(P[, cond == 0], na.rm = TRUE)
 show_plot("summarisation", function() {
@@ -196,18 +196,23 @@ $y_{gj} = \beta_{0g} + \beta_{1g}\,\text{condition}_j + \gamma_{g,\text{plex}(j)
 with $\beta_{1g}$ the condition effect and $\gamma_{g,\text{plex}(j)}$ the
 plex shift; [variances](../../../docs/terms/variance.md) are moderated as in eq. (20.6).
 
-Four ways to handle protein-level missing values:
+Five ways to handle protein-level missing values:
 - **observed only**: test the available values (proteins with fewer than 2
   values per condition are dropped);
 - **down-shift for all**: draw every missing value from a normal centred 1.8
   SD below the sample's mean, with 0.3 of its SD (the Perseus default: assumes
   MNAR everywhere);
 - **protein mean for all**: assumes MAR everywhere;
-- **mixed**: down-shift for proteins missing mostly in one condition (MNAR),
-  protein-mean within condition for sporadic gaps (MAR).
+- **mixed, protein mean**: down-shift for proteins missing mostly in one
+  condition (MNAR); other gaps get the protein's mean over all samples (MAR);
+- **mixed, condition mean**: the same, but other gaps get the protein's mean
+  in **their own condition**.
 
-**What this cell does.** Runs all four and counts true and false
-discoveries. **Output:** a figure.
+The last two follow the usual advice to match the method to the reason the
+value is missing (Lazar et al. 2016). They differ in one detail.
+
+**What this cell does.** Runs all five and counts true and false
+discoveries. **Output:** a figure and a table.
 
 ```{r impute}
 plex_f <- factor(plex)
@@ -229,22 +234,26 @@ impute <- function(P, how) {
   down <- matrix(rnorm(length(P), rep(col_m - 1.8 * col_s, each = nP), rep(0.3 * col_s, each = nP)), nP)
   if (how == "down-shift for all") Q[na] <- down[na]
   if (how == "protein mean for all") Q[na] <- matrix(rowMeans(P, na.rm = TRUE), nP, 18)[na]
-  if (how == "mixed") {
-    f0 <- rowMeans(is.na(P[, cond == 0])); f1 <- rowMeans(is.na(P[, cond == 1])); mnar <- abs(f0 - f1) >= 0.5
-    for (k in 0:1) { cols <- which(cond == k); cm <- rowMeans(P[, cols], na.rm = TRUE)
-      blk <- Q[, cols]; sel <- is.na(blk) & mnar; blk[sel] <- down[, cols][sel]
-      blk[is.na(blk)] <- matrix(cm, nP, length(cols))[is.na(blk)]; Q[, cols] <- blk }
+  if (startsWith(how, "mixed")) {
+    f0 <- rowMeans(is.na(P[, cond == 0])); f1 <- rowMeans(is.na(P[, cond == 1]))
+    mnar <- abs(f0 - f1) >= 0.5                                          # missing mostly in one condition
+    Q[na & mnar] <- down[na & mnar]
+    for (k in 0:1) {
+      cols <- which(cond == k); use <- if (how == "mixed, condition mean") cols else 1:18
+      fill <- matrix(rowMeans(P[, use], na.rm = TRUE), nP, length(cols)); blk <- Q[, cols]
+      blk[is.na(blk)] <- fill[is.na(blk)]; Q[, cols] <- blk
+    }
   }
   Q
 }
-methods <- c("observed only", "down-shift for all", "protein mean for all", "mixed")
+methods <- c("observed only", "down-shift for all", "protein mean for all", "mixed, protein mean", "mixed, condition mean")
 res <- t(sapply(methods, function(mth) {
   q <- moderated_test(if (mth == "observed only") Pmp else impute(Pmp, mth)); sig <- !is.na(q) & q < 0.05
   c(true = sum(sig & de), false = sum(sig & !de), FDP = sum(sig & !de) / max(1, sum(sig)))
 }))
 show_plot("imputation", function() {
   par(mar = c(4.5, 11, 3, 1))
-  barplot(t(res[4:1, 1:2]), horiz = TRUE, las = 1, col = COL[c("green", "red")], xlab = "proteins at FDR 0.05 (40 truly changed)",
+  barplot(t(res[5:1, 1:2]), horiz = TRUE, las = 1, col = COL[c("green", "red")], xlab = "proteins at FDR 0.05 (40 truly changed)",
           main = "Imputation choices change the result")
   legend("bottomright", c("true discoveries", "false discoveries"), fill = COL[c("green", "red")], bty = "n", cex = 0.8)
 }, width = 7, height = 3.6)
@@ -252,10 +261,54 @@ show_table(res)
 ```
 
 **What you see.** The methods disagree on how many proteins change and how
-many of those calls are false. Imputed values are guesses, and a test that
-treats them as measurements is over-confident; the more is imputed, the
-more the result depends on the imputation model. Report the number of
-imputed values behind every significant protein.
+many of those calls are false. One dataset cannot say which method is best:
+these counts move a lot from run to run. So we repeat.
+
+**What this cell does.** Simulates 20 new experiments, directly at the
+protein level and with 10% of values missing at random so that gaps are
+common. Runs the five methods on each and averages. **Output:** a figure and
+a table.
+
+```{r impute_repeats}
+# one simulated experiment: true, false and FDP for each method
+one_experiment <- function() {
+  change <- ifelse(de, sample(c(-1, 1), nP, replace = TRUE), 0)
+  P <- rnorm(nP, 22, 2) + matrix(rnorm(nP * 3, 0, 0.3), nP)[, plex] + outer(change, cond) + matrix(rnorm(nP * 18, 0, 0.25), nP)
+  P[runif(length(P)) < plogis((19.5 - P) / 0.5) | runif(length(P)) < 0.10] <- NA
+  sapply(methods, function(mth) {
+    q <- moderated_test(if (mth == "observed only") P else impute(P, mth)); found <- !is.na(q) & q < 0.05
+    c(true = sum(found & de), false = sum(found & !de), FDP = sum(found & !de) / max(1, sum(found)))
+  })
+}
+avg <- t(Reduce(`+`, replicate(20, one_experiment(), simplify = FALSE)) / 20)
+show_plot("imputation_repeats", function() {
+  par(mar = c(4.5, 11, 3, 1))
+  barplot(rev(avg[, "FDP"]), horiz = TRUE, las = 1, col = COL[c("red", "blue", "blue", "blue", "blue")], xlab = "average false discovery proportion (promised at most 0.05)",
+          main = "Filling gaps with the condition's own mean\ncreates false discoveries", cex.main = 1)
+  abline(v = 0.05, lty = 2)
+}, width = 7, height = 3.6)
+show_table(avg)
+```
+
+**What you see.** Four of the five methods keep the false discovery
+proportion below the promised 0.05. Down-shifting everything does so at a
+high price: it misses most of the changed proteins, because it also puts very
+low values into gaps that were only bad luck. Filling gaps with the mean of
+their own condition goes badly wrong: about 3 in 10 of its discoveries are
+false.
+
+**Why.** The condition mean uses the group label, the very thing we test.
+Every filled value repeats its group's average, so the groups keep their
+chance difference while the scatter around it shrinks. The test sees many
+tidy values and becomes over-confident. This result is from our own
+simulation. Published comparisons support the wider point: no imputation
+method is best everywhere (Webb-Robertson et al. 2015), and a method should
+be judged on its variance estimates and its [false discovery rate](../../../docs/terms/false-discovery-rate.md), not only on
+how close the filled values are (Hediyeh-zadeh et al. 2023). Testing without
+filling at all is also possible; MSqRob models the missing values with counts
+instead (Goeminne et al. 2020).
+
+Report the number of imputed values behind every significant protein.
 
 ### Example 2: The down-shift assumption
 
@@ -329,9 +382,16 @@ known).
 1. Log-transform, normalise, then summarise with a robust method, checking
    each step.
 2. Diagnose missingness against abundance; faint means MNAR.
-3. Imputation is a model; match it to the mechanism and report how much was
-   imputed.
+3. Imputation is a model; match it to the mechanism, never use the group
+   label to fill a gap, and report how much was imputed.
 4. Put the plex (batch) in the design; balance conditions within plexes.
 5. Where possible, model the detection limit as censoring.
+
+## Sources
+
+- Goeminne LJE, et al. (2020). MSqRob takes the missing hurdle: uniting intensity- and count-based proteomics. *Analytical Chemistry* 92(9):6278-6287. [doi](https://doi.org/10.1021/acs.analchem.9b04375)
+- Hediyeh-zadeh S, Webb AI, Davis MJ (2023). MsImpute: estimation of missing peptide intensity data in label-free quantitative mass spectrometry. *Molecular & Cellular Proteomics* 22(8):100558. [doi](https://doi.org/10.1016/j.mcpro.2023.100558)
+- Lazar C, et al. (2016). Accounting for the multiple natures of missing values in label-free quantitative proteomics data sets to compare imputation strategies. *Journal of Proteome Research* 15(4):1116-1125. [doi](https://doi.org/10.1021/acs.jproteome.5b00981)
+- Webb-Robertson BJM, et al. (2015). Review, evaluation, and discussion of the challenges of missing value imputation for mass spectrometry-based label-free global proteomics. *Journal of Proteome Research* 14(5):1993-2001. [doi](https://doi.org/10.1021/pr501138h)
 
 **Next:** [Applied 26](26_microbiome_compositional.nb.html).

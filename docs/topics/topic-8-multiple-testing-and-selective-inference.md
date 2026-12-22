@@ -1,6 +1,6 @@
 # Topic 8: Multiple testing and selective inference
 
-**Notebook:** `08` [Python](../../statsPy/notebooks/core/08_multiple_testing.ipynb) | [R](../../statsR/notebooks/core/08_multiple_testing.Rmd), step 17 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `08` [Python](../../statsPy/notebooks/core/08_multiple_testing.ipynb) | [R](../../statsR/notebooks/core/08_multiple_testing.Rmd), step 16 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -199,5 +199,5 @@ Learn to define the hypothesis family before choosing an adjustment. R provides 
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 47: Paired, ordered and many-group tests](topic-47-paired-ordered-and-many-group-tests.md) | Next: [Topic 9: Power, sample size, and design optimisation](topic-9-power-sample-size-and-design-optimisation.md) | [All topics](../../README.md#topics)
+Previous: [Topic 7: t-tests, rank tests, and permutation tests](topic-7-t-tests-rank-tests-and-permutation-tests.md) | Next: [Topic 47: Paired, ordered and many-group tests](topic-47-paired-ordered-and-many-group-tests.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

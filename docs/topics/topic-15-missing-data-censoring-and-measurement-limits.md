@@ -1,6 +1,6 @@
 # Topic 15: Missing data, censoring, and measurement limits
 
-**Notebook:** `15` [Python](../../statsPy/notebooks/core/15_missing_data_and_censoring.ipynb) | [R](../../statsR/notebooks/core/15_missing_data_and_censoring.Rmd), step 28 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `15` [Python](../../statsPy/notebooks/core/15_missing_data_and_censoring.ipynb) | [R](../../statsR/notebooks/core/15_missing_data_and_censoring.Rmd), step 27 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -83,12 +83,14 @@ contributes the height of the normal curve at $y_i$; each undetected value
 contributes the area of the curve below $L$, the probability of falling below
 the limit.
 
-Substituting $L/2$ or $L/\sqrt{2}$ is a crude approximation to (15.8) that
-biases variance estimates downward. The common proteomics practice of imputing
+Substituting $L/2$ or $L/\sqrt{2}$ is a crude approximation to (15.8). The SD it
+gives can be too small or too large, depending on the true spread, which you do
+not know (Module 15 shows both). Lubin et al. (2004) found that it can be biased
+unless only 5-10% of the values are below the limit.[^lubin] The common proteomics practice of imputing
 all missing values from a shifted low-abundance distribution (e.g.
 `MinProb`/`QRILC`) assumes *all* missingness is censoring - which is false when
-identification also fails stochastically. Modern practice separates the two:
-MNAR-style imputation for features missing systematically in one condition, MAR
+identification also fails stochastically. Lazar et al. (2016) advise matching the
+method to the reason the value is missing:[^lazar] MNAR-style imputation for features missing systematically in one condition, MAR
 imputation for sporadic gaps.
 
 **Diagnostic for the mechanism.** Plot the per-feature missingness rate against
@@ -108,7 +110,8 @@ unit $i$ is observed given covariates $\mathbf{Z}_i$, and $h(Y_i)$ the quantity
 being averaged ($h(Y) = Y$ for a mean). A unit with $\hat\pi_i = 0.25$ stands in
 for itself and three similar units that went missing.
 
-Weights become unstable when $\hat\pi_i$ is near zero; truncate or stabilise them.
+Weights become unstable when $\hat\pi_i$ is near zero; Seaman and White
+(2013) review how to truncate or stabilise them.[^seaman]
 
 **Missingness in prediction pipelines.** Imputation is a *learned transformation*.
 Fitting it on the full dataset before [cross-validation](../terms/cross-validation.md) leaks test information
@@ -163,6 +166,9 @@ Learn that deleting incomplete cases or automatically imputing a matrix can chan
 [^md1]: CRAN Task View: Missing Data. https://cran.r-project.org/view=MissingData
 [^14]: [CRAN Task View: Missing Data - R Project](https://cran.r-project.org/view=MissingData) - Missing data are very frequently found in datasets. Base R provides a few options to handle them usi...
 [^15]: [CRAN Task View: Missing Data - R Project](https://cran.r-project.org/web/views/MissingData.html)
+[^lubin]: Lubin JH, et al. (2004). Epidemiologic evaluation of measurement data in the presence of detection limits. *Environmental Health Perspectives* 112(17):1691-1696. [doi](https://doi.org/10.1289/ehp.7199)
+[^lazar]: Lazar C, et al. (2016). Accounting for the multiple natures of missing values in label-free quantitative proteomics data sets to compare imputation strategies. *Journal of Proteome Research* 15(4):1116-1125. [doi](https://doi.org/10.1021/acs.jproteome.5b00981)
+[^seaman]: Seaman SR, White IR (2013). Review of inverse probability weighting for dealing with missing data. *Statistical Methods in Medical Research* 22(3):278-295. [doi](https://doi.org/10.1177/0962280210395740)
 
 <!-- BEGIN crossref:nav -->
 ---

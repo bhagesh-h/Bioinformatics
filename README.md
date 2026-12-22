@@ -9,7 +9,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Getting started](docs/guide/getting-started.md)
 - [How to study](docs/guide/how-to-study.md)
 - [Reading order](docs/guide/reading-order.md)
-- [A 12-week plan](docs/guide/twelve-week-plan.md)
+- [An 18-week plan](docs/guide/weekly-plan.md)
 - [The eight ideas that keep coming back](docs/guide/eight-ideas.md)
 - [Choosing a method](docs/guide/choosing-a-method.md)
 - [How the pages work](docs/guide/how-the-pages-work.md)
@@ -41,8 +41,8 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Topic 5: Estimation, effect sizes, and confidence intervals](docs/topics/topic-5-estimation-effect-sizes-and-confidence-intervals.md)
 - [Topic 6: Hypothesis tests and p-values](docs/topics/topic-6-hypothesis-tests-and-p-values.md)
 - [Topic 7: t-tests, rank tests, and permutation tests](docs/topics/topic-7-t-tests-rank-tests-and-permutation-tests.md)
-- [Topic 47: Paired, ordered and many-group tests](docs/topics/topic-47-paired-ordered-and-many-group-tests.md)
 - [Topic 8: Multiple testing and selective inference](docs/topics/topic-8-multiple-testing-and-selective-inference.md)
+- [Topic 47: Paired, ordered and many-group tests](docs/topics/topic-47-paired-ordered-and-many-group-tests.md)
 - [Topic 9: Power, sample size, and design optimisation](docs/topics/topic-9-power-sample-size-and-design-optimisation.md)
 
 **3. Models**
@@ -52,8 +52,8 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Topic 12: ANOVA, factorial designs, and contrasts](docs/topics/topic-12-anova-factorial-designs-and-contrasts.md)
 - [Topic 13: Generalised linear models](docs/topics/topic-13-generalised-linear-models.md)
 - [Topic 48: Choosing a model, and ordered outcomes](docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md)
-- [Topic 49: Curves, qPCR and derived quantities](docs/topics/topic-49-curves-qpcr-and-derived-quantities.md)
 - [Topic 14: Mixed, multilevel, and repeated-measures models](docs/topics/topic-14-mixed-multilevel-and-repeated-measures-models.md)
+- [Topic 49: Curves, qPCR and derived quantities](docs/topics/topic-49-curves-qpcr-and-derived-quantities.md)
 - [Topic 50: Time, rhythms and hidden states](docs/topics/topic-50-time-rhythms-and-hidden-states.md)
 - [Topic 15: Missing data, censoring, and measurement limits](docs/topics/topic-15-missing-data-censoring-and-measurement-limits.md)
 
@@ -79,8 +79,8 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 
 - [Topic 36: Multiple testing beyond Benjamini-Hochberg](docs/topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md)
 - [Topic 37: Measurement error, attenuation, and regression to the mean](docs/topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md)
-- [Topic 55: Statistics for intervention studies](docs/topics/topic-55-statistics-for-intervention-studies.md)
 - [Topic 38: Meta-analysis and evidence synthesis](docs/topics/topic-38-meta-analysis-and-evidence-synthesis.md)
+- [Topic 55: Statistics for intervention studies](docs/topics/topic-55-statistics-for-intervention-studies.md)
 - [Topic 39: Conformal prediction and distribution-free uncertainty](docs/topics/topic-39-conformal-prediction-and-distribution-free-uncertainty.md)
 - [Topic 40: Designing a simulation study](docs/topics/topic-40-designing-a-simulation-study.md)
 

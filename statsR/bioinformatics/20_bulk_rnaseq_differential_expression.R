@@ -153,9 +153,14 @@ show_plot("filtering", function() {
 }, width = 6.5, height = 3.6)
 Kf <- K[keep, ]; de_f <- de[keep]; lfc_f <- lfc2[keep]; base_f <- base[keep]
 cat(sprintf("kept %d genes, %d of them truly changed (of %d)\n", sum(keep), sum(de_f), sum(de)))
+cat(sprintf("median count per sample: changed genes removed %.0f, changed genes kept %.0f\n", median(K[de & !keep, ]), median(K[de & keep, ])))
 
 #' **What you see.** The removed genes are those with average expression
-#' around a few CPM or less; few truly changed genes are lost.
+#' around a few CPM or less. The filter has a price: almost one in five truly
+#' changed genes is removed too. Those genes have only a handful of reads per
+#' sample, too few to show a change. In return there are fewer tests to correct
+#' for. Bourgon et al. (2010) showed that this trade can find more genes in
+#' total, and that it is valid only if the filter does not use the group labels.
 #'
 
 #' ## 3. Normalisation: median-of-ratios size factors
@@ -418,5 +423,9 @@ cat("size factors:", round(apply(ratios, 2, median), 3), "\n")
 #' 4. Put the donor (pairing) in the design.
 #' 5. Shrink fold changes for ranking; test against a threshold when the claim
 #'    is about size.
+#'
+#' ## Sources
+#'
+#' - Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
 #'
 #' **Next:** [Applied 21](21_single_cell_pseudobulk.nb.html).

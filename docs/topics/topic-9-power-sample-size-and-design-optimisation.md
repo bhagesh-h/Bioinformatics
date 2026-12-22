@@ -167,5 +167,5 @@ Learn power as a property of a proposed design, model, [effect size](../terms/ef
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 8: Multiple testing and selective inference](topic-8-multiple-testing-and-selective-inference.md) | Next: [Topic 10: Correlation and dependence](topic-10-correlation-and-dependence.md) | [All topics](../../README.md#topics)
+Previous: [Topic 47: Paired, ordered and many-group tests](topic-47-paired-ordered-and-many-group-tests.md) | Next: [Topic 10: Correlation and dependence](topic-10-correlation-and-dependence.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

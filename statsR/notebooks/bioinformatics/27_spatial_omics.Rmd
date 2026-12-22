@@ -9,8 +9,8 @@ output: html_notebook
 ([Topic 27](../../../docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md))
 **Core modules used:** 01 (replication), 07 ([permutation](../../../docs/terms/permutation-test.md)), 13 (offsets), 14 ([mixed models](../../../docs/terms/mixed-model.md))
 
-**Reading order:** step 60 of 72, about 45 minutes.
-**Next:** [Applied 28b Survival biomarkers](28b_survival_biomarkers.nb.html).
+**Reading order:** step 61 of 72, about 45 minutes.
+**Next:** [Applied 29 Functional enrichment and pathway statistics](29_gene_set_enrichment.nb.html).
 
 ## Dataset card
 
@@ -211,8 +211,9 @@ one_study <- function() {
 pp <- t(replicate(200, one_study()))
 fpr <- c("spots as replicates\n(5,400 spots)" = mean(pp[, 1] < 0.05), "patients as replicates\n(6 section means)" = mean(pp[, 2] < 0.05))
 show_plot("spot_vs_patient", function() {
-  barplot(fpr, col = COL[c("red", "blue")], ylim = c(0, 1), ylab = "false positive rate (no condition effect)",
-          main = "A section is one observation of one patient", padj = 0.5)
+  mids <- barplot(fpr, col = COL[c("red", "blue")], ylim = c(0, 1), ylab = "false positive rate (no condition effect)",
+          main = "A section is one observation of one patient", axisnames = FALSE)
+  axis(1, at = mids, labels = names(fpr), tick = FALSE, padj = 0.5)
   abline(h = 0.05, lty = 2)
 }, width = 6.5, height = 3.8)
 ```
@@ -311,4 +312,4 @@ the graph before looking at results and report its sensitivity.
 4. The neighbourhood graph and [deconvolution](../../../docs/terms/deconvolution.md) are choices with uncertainty:
    report sensitivity.
 
-**Next:** [Applied 28b](28b_survival_biomarkers.nb.html).
+**Next:** [Applied 29 Functional enrichment and pathway statistics](29_gene_set_enrichment.nb.html).

@@ -1,6 +1,6 @@
 # Topic 19: Batch effects and unwanted variation
 
-**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 33 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 32 of 72 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -31,6 +31,9 @@ $$Y^{*}_{ijg} = \frac{\hat\sigma_g}{\hat\delta_{ig}}\Big(Y_{ijg} - \hat\alpha_g 
 the design model removes batch *and* any biology correlated with batch. And
 even done correctly, the corrected values have **understated uncertainty** -
 the correction was estimated, but downstream tests treat $Y^*$ as observed.
+Nygaard et al. (2016) showed that this gives too many small [p-values](../terms/p-value.md) when the
+groups are spread unevenly over the batches.[^nygaard] Equation (19.2) is the
+ComBat model of Johnson et al. (2007).[^johnson]
 
 **Identifiability.** Write the design with batch $\mathbf{B}$ and condition
 $\mathbf{A}$:
@@ -158,6 +161,8 @@ Learn to prevent, diagnose, model, and-in carefully justified settings-correct t
 
 [^batch1]: Zhou X, et al. (2024). Assessing and mitigating batch effects in large-scale omics studies. *Genome Biology* 25:254.
 [^18]: [Assessing and mitigating batch effects in large-scale omics studies - Genome Biology](https://genomebiology.biomedcentral.com/articles/10.1186/s13059-024-03401-9) - Batch effects in omics data are notoriously common technical variations unrelated to study objective...
+[^nygaard]: Nygaard V, Rodland EA, Hovig E (2016). Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. *Biostatistics* 17(1):29-39. [doi](https://doi.org/10.1093/biostatistics/kxv027)
+[^johnson]: Johnson WE, Li C, Rabinovic A (2007). Adjusting batch effects in microarray expression data using empirical Bayes methods. *Biostatistics* 8(1):118-127. [doi](https://doi.org/10.1093/biostatistics/kxj037)
 
 <!-- BEGIN crossref:nav -->
 ---
