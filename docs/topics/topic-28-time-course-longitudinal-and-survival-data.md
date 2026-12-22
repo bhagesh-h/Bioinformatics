@@ -44,7 +44,7 @@ where $t_{ij}$ is the time-varying covariate (for example age) of person $i$
 at visit $j$, $\bar t_i$ that person's average, $\beta_B$ the between-person
 effect (do people with higher average $t$ have higher $y$?) and $\beta_W$ the
 within-person effect (does $y$ change when the same person's $t$ changes?) -
-usually the biological question.
+usually the biological question. Curran and Bauer (2011) review the problem.[^curran]
 
 ## Part B: survival
 
@@ -66,7 +66,8 @@ variable for the integral.
 $\tilde{T}_i = \min(T_i, C_i)$ and $\delta_i = \mathbb{1}\{T_i \le C_i\}$.
 Validity requires **non-informative censoring**: $T \perp C$ given covariates.
 Dropping censored subjects, or treating the censoring time as an event, both
-bias the estimate badly.
+bias the estimate badly. In most observational studies the reason for censoring is
+unknown, so this is an assumption, not a fact.[^leung]
 
 **[Kaplan-Meier](../terms/kaplan-meier-curve.md).** At distinct event times $t_{(1)}<\dots<t_{(k)}$ with $d_i$
 events among $n_i$ at risk:
@@ -83,7 +84,7 @@ event times up to $t$, with $d_i$ events among $n_i$ at risk at each.
 
 Build CIs on the $\log(-\log S)$ scale so they stay inside $[0,1]$. Always
 display the number-at-risk table: the right tail of a KM curve is estimated from
-very few subjects and looks far more precise than it is.
+very few subjects and looks far more precise than it is.[^pocock]
 
 ![Kaplan-Meier curves](../figures/glossary/kaplan_meier.png)
 
@@ -101,8 +102,9 @@ at that time, $n_i$ the number at risk, $d_{1i}$, $n_{1i}$ and $n_{2i}$ the
 events in group 1 and the numbers at risk in groups 1 and 2, and $Z$ the
 log-rank statistic: observed minus expected events in group 1, in SE units.
 
-The log-rank test is most powerful under **proportional hazards** and can have
-near-zero [power](../terms/power.md) when curves cross.
+The log-rank test is most powerful under **proportional hazards**. It loses
+[power](../terms/power.md) when the effect comes late,[^xu] and can miss a difference
+when the curves cross.
 
 **Cox proportional hazards.**
 
@@ -124,7 +126,9 @@ $e^{\beta_k}$ is a **hazard ratio**: a ratio of instantaneous event rates among
 those still at risk, *not* a risk ratio and not a ratio of survival times.
 Effective sample size for a Cox model is the **number of events**, not the
 number of subjects: with two equal groups and $d$ events, the [standard error](../terms/standard-error.md) of
-the log hazard ratio is about $2/\sqrt{d}$.[^schoenfeld] The usual guidance is $\ge 10$ events per covariate.
+the log hazard ratio is about $2/\sqrt{d}$.[^schoenfeld] A common rule asks for
+at least 10 events per covariate. A large [simulation study](../terms/monte-carlo-simulation.md) found it often too strict,
+so read it as a warning, not a law.[^vittinghoff]
 
 **Checking proportional hazards.** Scaled Schoenfeld [residuals](../terms/residual.md) should have zero
 slope against (transformed) time:
@@ -146,11 +150,21 @@ $\mathrm{RMST}(\tau)$ the area under the survival curve up to $\tau$: the
 average event-free time within the first $\tau$ units.
 
 The RMST difference between groups is interpretable in months of life gained and
-requires no PH assumption. RMST is increasingly preferred when hazards are
-non-proportional.
+requires no PH assumption. Royston and Parmar (2013) and Uno et al. (2014)
+recommend such measures when hazards are not proportional.[^royston][^uno]
+
+**A hazard ratio is an average over the study.** If the effect changes with time,
+a longer study gives another hazard ratio. In the Women's Health Initiative trial
+the ratio for heart disease was 1.24 overall, 1.81 in year 1 and 0.70 after
+year 5. A ratio below 1 late in a study does not prove protection: the
+susceptible patients of the harmed group had their event earlier, so the groups
+that remain are no longer equal.[^hernan] A test of proportional hazards with a
+large p-value may only mean that the study was too small.[^stensrud] So show the
+survival curves, and give a difference that can be read on them.
 
 **[Competing risks](../terms/competing-risks.md).** With a competing event, $1 - \hat{S}_{\mathrm{KM}}$
-**overestimates** the probability of the event of interest. Use the cause-specific
+**overestimates** the probability of the event of interest, also when the two
+events are independent.[^austin] Use the cause-specific
 cumulative incidence function:
 
 $$\mathrm{CIF}_k(t) = \int_0^t S(u^-)\,h_k(u)\,du. \tag{28.13}$$
@@ -183,8 +197,8 @@ validate externally.
 
 1. Repeated measures -> [mixed model](../terms/mixed-model.md) with treatment x time (28.1); report the
    interaction, and separate between- from within-person effects (28.3).
-2. Time-to-event -> Kaplan-Meier + Cox, with a PH check (28.11) and an
-   at-risk table.
+2. Time-to-event -> Kaplan-Meier with an at-risk table + Cox. If the effect may
+   change with time, add RMST or the difference at a chosen time.
 3. Count events, not subjects, when judging power.
 4. Competing risks -> CIF (28.13), never $1-\mathrm{KM}$.
 5. Never dichotomise a biomarker at a data-chosen optimal cut-point.
@@ -244,6 +258,16 @@ is the point.
 [^42]: [[PDF] limma: Linear Models for Microarray and RNA-Seq Data User's Guide](https://bioconductor.statistik.tu-dortmund.de/packages/3.12/bioc/vignettes/limma/inst/doc/usersguide.pdf)
 [^43]: [moanin: An R Package for Time Course RNASeq Data Analysis](https://bioconductor.uib.no/packages/3.19/bioc/manuals/moanin/man/moanin.pdf)
 [^schoenfeld]: Schoenfeld DA (1983). Sample-size formula for the proportional-hazards regression model. *Biometrics* 39(2):499-503. [PubMed](https://pubmed.ncbi.nlm.nih.gov/6354290/)
+[^curran]: Curran PJ, Bauer DJ (2011). The disaggregation of within-person and between-person effects in longitudinal models of change. *Annual Review of Psychology* 62:583-619. [doi](https://doi.org/10.1146/annurev.psych.093008.100356)
+[^leung]: Leung KM, Elashoff RM, Afifi AA (1997). Censoring issues in survival analysis. *Annual Review of Public Health* 18:83-104. [doi](https://doi.org/10.1146/annurev.publhealth.18.1.83)
+[^pocock]: Pocock SJ, Clayton TC, Altman DG (2002). Survival plots of time-to-event outcomes in clinical trials: good practice and pitfalls. *Lancet* 359:1686-1689. [doi](https://doi.org/10.1016/S0140-6736(02)08594-X)
+[^vittinghoff]: Vittinghoff E, McCulloch CE (2007). Relaxing the rule of ten events per variable in logistic and Cox regression. *American Journal of Epidemiology* 165(6):710-718. [doi](https://doi.org/10.1093/aje/kwk052)
+[^xu]: Xu Z, Zhen B, Park Y, Zhu B (2017). Designing therapeutic cancer vaccine trials with delayed treatment effect. *Statistics in Medicine* 36(4):592-605. [doi](https://doi.org/10.1002/sim.7157)
+[^royston]: Royston P, Parmar MKB (2013). Restricted mean survival time: an alternative to the hazard ratio for the design and analysis of randomized trials with a time-to-event outcome. *BMC Medical Research Methodology* 13:152. [doi](https://doi.org/10.1186/1471-2288-13-152)
+[^uno]: Uno H, et al. (2014). Moving beyond the hazard ratio in quantifying the between-group difference in survival analysis. *Journal of Clinical Oncology* 32(22):2380-2385. [doi](https://doi.org/10.1200/JCO.2014.55.2208)
+[^hernan]: Hernan MA (2010). The hazards of hazard ratios. *Epidemiology* 21(1):13-15. [doi](https://doi.org/10.1097/EDE.0b013e3181c1ea43)
+[^stensrud]: Stensrud MJ, Hernan MA (2020). Why test for proportional hazards? *JAMA* 323(14):1401-1402. [doi](https://doi.org/10.1001/jama.2020.1267)
+[^austin]: Austin PC, Lee DS, Fine JP (2016). Introduction to the analysis of survival data in the presence of competing risks. *Circulation* 133(6):601-609. [doi](https://doi.org/10.1161/CIRCULATIONAHA.115.017719)
 
 <!-- BEGIN crossref:nav -->
 ---
