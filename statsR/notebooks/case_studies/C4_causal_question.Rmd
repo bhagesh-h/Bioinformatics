@@ -90,7 +90,7 @@ cat(sprintf("largest weight %.0f; half of the patients have a weight below %.1f\
 ```
 
 **Goal.** Check balance: the standardised mean difference of severity
-(Module 32, section 4) before and after weighting.
+(Module 32, section 6) before and after weighting.
 
 ```{r q2}
 smd <- function(z, wt) {

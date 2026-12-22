@@ -1,5 +1,5 @@
 #' ---
-#' title: "Module 33 - Bayesian reasoning and hierarchical shrinkage"
+#' title: "Module 33 - Bayesian reasoning and hierarchical [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)"
 #' output: html_notebook
 #' ---
 #'
@@ -9,382 +9,570 @@
 #' **Curriculum link:** Topic 33, equations (33.1)-(33.7a)
 #' ([Topic 33](../../../docs/topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md))
 #' **Assumes:** `05`, `14`.
-#' **Reading order:** step 38 of 72, about 60 minutes.
+#' **Reading order:** step 38 of 72, about 105 minutes.
 #'
 #' **Next:** [Module 34 Diagnostics and reproducibility](34_diagnostics_and_reproducibility.nb.html).
+#'
+
+#' ## Where we are
+#'
+#' **Looking back.** In Module 14 a clinic with three patients did not keep its own extreme average. The [mixed model](../../../docs/terms/mixed-model.md) moved
+#' it towards the average of all clinics. Module 05 showed why this can pay: a little [bias](../../../docs/terms/bias.md) may remove a lot
+#' of [variance](../../../docs/terms/variance.md).
+#'
+#' Genes are in the same situation. We have three samples per group, so each gene alone tells us little. But we
+#' have 20,000 genes. **How can one gene learn from all the others?** The language for this is Bayesian: what did we believe
+#' before, what do the data say, and what do we believe now? The first two sections explain that
+#' language with one [CpG](../../../docs/terms/cpg.md). Then the genes come in.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [Bayes' theorem](../../../docs/terms/bayes-theorem.md) for parameters: prior x [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md), eq. (33.1) | evaluating densities on a grid |
-#' | conjugate updates: [beta-binomial](../../../docs/terms/beta-binomial-distribution.md) and normal-normal, eq. (33.2)-(33.3) | `dbeta`, `qbeta` |
-#' | [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md): James-Stein, eq. (33.5); a moderated [t-test](../../../docs/terms/t-test.md), eq. (20.6) | vectorised gene-wise statistics |
-#' | [posterior](../../../docs/terms/prior-and-posterior.md) predictive checks, eq. (33.6) | simulating replicated data |
-#' | [MCMC](../../../docs/terms/markov-chain-monte-carlo-mcmc.md) and $\hat R$, eq. (33.7a) | writing a Metropolis sampler |
-#' | [Bayes factors](../../../docs/terms/bayes-factor.md) and their prior sensitivity, eq. (33.7) | |
-#'
-#' The story: a Bayesian analysis turns a prior belief and the data into a
-#' posterior belief. With thousands of genes, the "prior" can be estimated from
-#' the genes themselves, and pulling noisy estimates towards it (shrinkage) is
-#' provably better.
+#' | prior, [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) and [posterior](../../../docs/terms/prior-and-posterior.md), eqs. (33.1)-(33.2) | multiplying columns of a table, `stats::dbeta` |
+#' | [credible interval](../../../docs/terms/credible-interval.md) and [confidence interval](../../../docs/terms/confidence-interval.md) | simulating a million CpGs |
+#' | shrinkage of a noisy value, eq. (33.3) | |
+#' | learning the prior from all genes, eqs. (33.4)-(33.5) | working on whole vectors |
+#' | shrinking variances: the moderated [t-test](../../../docs/terms/t-test.md), eq. (20.6) | |
+#' | does the model make data like mine? eq. (33.6) | simulating from a fitted model |
+#' | sampling from a posterior, and the check R-hat, eq. (33.7a) | writing a Metropolis sampler |
+#' | why [Bayes factors](../../../docs/terms/bayes-factor.md) depend on the prior, eq. (33.7) | |
 #'
 
 #' ## 0. Setup
 #'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table` and the checker
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
 
-course_setup("33_bayesian_and_shrinkage")
+course$setup("33_bayesian_and_shrinkage")
 set.seed(33)
 
-#' ## 1. Prior x likelihood = posterior
+#' ## 1. Before, data, after
 #'
-#' Bayes' theorem for a parameter $\theta$ and data $y$ (eq. (33.1)):
+#' At one CpG, 17 of 20 reads are methylated. What is the true methylation level $\theta$ (theta)?
+#' Suppose we know this region: most CpGs here are about half methylated.
 #'
-#' $$p(\theta\mid y) = \frac{p(y\mid\theta)\,p(\theta)}{p(y)} \ \propto\ L(\theta;y)\,p(\theta)$$
+#' We write down some possible levels. For each we need two numbers. The **prior**: how believable is this level before we see the
+#' reads? The **likelihood**: how probable are 17 of 20 reads if this level is true? We multiply them and
+#' divide by the sum. The result is the **posterior**: how believable is each level now?
 #'
-#' where $p(\theta)$ is the **prior** (belief before the data), $L(\theta; y)$
-#' the likelihood, $p(\theta\mid y)$ the **posterior** and $p(y)$ a constant.
-#' For a proportion with a beta prior and [binomial](../../../docs/terms/binomial-distribution.md) data (eq. (33.2)):
-#'
-#' $$\theta\sim\mathrm{Beta}(a,b),\ y\sim\mathrm{Bin}(n,\theta) \Rightarrow \theta\mid y \sim \mathrm{Beta}(a+y,\ b+n-y)$$
-#'
-#' where $n$ is the number of trials and $y$ the successes: the prior counts as
-#' $a + b$ pseudo-observations.
-#'
-#' **What this cell does.** A [CpG](../../../docs/terms/cpg.md) has $y = 14$ methylated reads out of $n = 20$.
-#' Compares a flat prior Beta(1, 1) with an informative Beta(20, 20) (40
-#' pseudo-reads centred on 0.5): draws prior, likelihood and posterior, and
-#' prints the 95% **[credible interval](../../../docs/terms/credible-interval.md)** (the central 95% of the posterior).
-#' **Output:** a figure and two intervals.
 
-#+ conjugate
-y <- 14; n <- 20
-theta <- seq(0.001, 0.999, length.out = 500)
-show_plot("prior_posterior", function() {
-  par(mfrow = c(1, 2))
-  for (ab in list(c(1, 1), c(20, 20))) {
-    a <- ab[1]; b <- ab[2]
-    lik <- dbinom(y, n, theta); lik <- lik / sum(lik * diff(theta)[1])   # scaled to area 1 for display
-    post <- dbeta(theta, a + y, b + n - y); ci <- qbeta(c(0.025, 0.975), a + y, b + n - y)
-    plot(theta, post, type = "n", ylim = c(0, 6.5), xlab = "methylation proportion theta", ylab = "density",
-         main = sprintf("95%% credible interval %.2f to %.2f", ci[1], ci[2]))
-    rect(ci[1], 0, ci[2], 6.5, col = adjustcolor(COL["blue"], 0.1), border = NA)
-    lines(theta, dbeta(theta, a, b), lty = 2, col = COL["grey"]); lines(theta, lik, col = COL["orange"])
-    lines(theta, post, lwd = 2, col = COL["blue"])
-    legend("topleft", c(sprintf("prior Beta(%d, %d)", a, b), "likelihood (scaled)", sprintf("posterior Beta(%d, %d)", a + y, b + n - y)),
-           col = COL[c("grey", "orange", "blue")], lty = c(2, 1, 1), bty = "n", cex = 0.75)
+#+ bayes_table
+levels_tried <- seq(0.1, 0.9, by = 0.1)
+prior <- c(1, 2, 4, 8, 10, 8, 4, 2, 1) / 40                                # our belief: around one half
+likelihood <- stats::dbinom(17, 20, levels_tried)
+product <- prior * likelihood
+course$show_table(data.frame(level = levels_tried, prior = prior, likelihood = likelihood, prior_x_likelihood = product, posterior = product / sum(product)), digits = 3)
+
+#' **What you see.** The likelihood alone is largest at 0.8 and 0.9. The prior says that such levels are rare here. The
+#' posterior is a compromise, with its peak at 0.8 and a good share at 0.7.
+#'
+#' This is **[Bayes' theorem](../../../docs/terms/bayes-theorem.md)** for a parameter (eq. (33.1)):
+#'
+#' $$p(\theta \mid y) = \frac{p(y \mid \theta)\,p(\theta)}{p(y)}$$
+#'
+#' where $p(\theta)$ is the prior, $p(y \mid \theta)$ the likelihood of the data $y$, $p(\theta \mid y)$ the posterior, and
+#' $p(y)$ the sum that we divided by.
+#'
+#' A level can be any number between 0 and 1, not only nine. For proportions there is a handy family of priors, the **beta
+#' distribution**. With it the multiplication becomes an addition (eq. (33.2)):
+#'
+#' $$\theta \sim \mathrm{Beta}(a, b) \quad\Rightarrow\quad \theta \mid y \sim \mathrm{Beta}(a + y,\; b + n - y)$$
+#'
+#' where $n$ is the number of reads and $y$ the number of methylated ones. The prior works like $a + b$ reads that we have seen
+#' before, $a$ of them methylated.
+#'
+
+#+ prior_posterior
+y <- 17
+n <- 20
+grid <- seq(0.001, 0.999, length.out = 500)
+
+course$show_plot("prior_posterior", function() {
+  graphics::par(mfrow = c(1, 2))
+  choices <- list("we know nothing: Beta(1, 1)" = c(1, 1), "around one half: Beta(20, 20)" = c(20, 20))
+  for (name in names(choices)) {
+    a <- choices[[name]][1]
+    b <- choices[[name]][2]
+    likelihood <- stats::dbinom(y, n, grid)
+    limits <- stats::qbeta(c(0.025, 0.975), a + y, b + n - y)
+    graphics::plot(NA, xlim = c(0, 1), ylim = c(0, 6.6), xlab = "methylation level", ylab = "density",
+                   main = sprintf("%s\n95%% of the posterior: %.2f to %.2f", name, limits[1], limits[2]))
+    graphics::rect(limits[1], -1, limits[2], 7, col = grDevices::adjustcolor(plots$PALETTE[["blue"]], 0.12), border = NA)
+    graphics::lines(grid, stats::dbeta(grid, a, b), col = "grey50", lty = 2)
+    graphics::lines(grid, likelihood / (sum(likelihood) * (grid[2] - grid[1])), col = plots$PALETTE[["orange"]])
+    graphics::lines(grid, stats::dbeta(grid, a + y, b + n - y), col = plots$PALETTE[["blue"]], lwd = 2.5)
+    graphics::legend("topleft", bty = "n", lty = c(2, 1, 1), lwd = c(1, 1, 2.5), col = c("grey50", plots$PALETTE[c("orange", "blue")]),
+                     legend = c("prior", "likelihood (scaled)", "posterior"))
   }
-}, width = 10, height = 3.8)
+}, width = 12, height = 4.4)
 
-#' **What you see.** With a flat prior the posterior follows the likelihood
-#' (peak near 14/20 = 0.7). The informative prior pulls it towards 0.5 and
-#' narrows it: 40 pseudo-reads outweigh 20 real ones. The credible interval is a
-#' direct probability statement: "given the data and prior, $\theta$ is in this
-#' range with probability 0.95".
+#' **What you see.** Left: without prior knowledge the posterior copies the likelihood. Right: the prior counts like 40 reads, twice
+#' as many as we measured. It pulls the answer from 0.85 down to about 0.6.
 #'
 
-#' ### Example 1: A conjugate update
+#' ### Example 1: More reads
 #'
-#' **Goal.** Prior Beta(2, 2); 7 methylated reads out of 10. Write the
-#' posterior parameters from eq. (33.2) and its mean $a'/(a'+b')$.
+#' **Goal.** Another CpG in the same region has 170 methylated reads of 200. Find the posterior mean of
+#' both CpGs. The mean of Beta$(a, b)$ is $a/(a + b)$.
+#'
 
 #+ example_1
-a0 <- 2; b0 <- 2; y1 <- 7; n1 <- 10
-a_post <- a0 + y1; b_post <- b0 + n1 - y1
-check(a_post / (a_post + b_post), 9 / 14, what = "posterior mean")
+for (data in list(c(17, 20), c(170, 200))) {
+  a <- 20 + data[1]
+  b <- 20 + data[2] - data[1]
+  cat(sprintf("%d of %d: posterior Beta(%d, %d), mean %.3f, observed %.3f\n", data[1], data[2], a, b, a / (a + b), data[1] / data[2]))
+}
 
-#' **What you see.** Beta(9, 5), mean 0.643.
+#' **What you see.** With 200 reads the posterior mean is 0.79, close to the observed 0.85.
 #'
-#' **Why.** The posterior mean 0.643 lies between the prior mean 0.5
-#' and the data 0.7, closer to the data because 10 reads outweigh 4 pseudo-reads.
-#'
-
-#' ## 2. Normal-normal: the shrinkage weight
-#'
-#' With $y\mid\theta\sim\mathcal N(\theta,\sigma^2)$ and prior
-#' $\theta\sim\mathcal N(\mu_0,\tau^2)$ (eq. (33.3)):
-#'
-#' $$\theta\mid y \sim \mathcal{N}\big(\lambda y + (1-\lambda)\mu_0,\ \lambda\sigma^2\big),\qquad \lambda = \frac{\tau^2}{\tau^2+\sigma^2}$$
-#'
-#' where $\sigma^2$ is the noise [variance](../../../docs/terms/variance.md), $\mu_0$ and $\tau^2$ the prior mean and
-#' variance, and $\lambda$ the weight on the data.
-#'
-#' **What this cell does.** For an observation $y = 2$ and prior
-#' $\mathcal N(0, 1)$, plots the posterior mean for noise variances from tiny to
-#' huge. **Output:** a figure.
-
-#+ normalnormal
-sig2 <- 10^seq(-2, 2, length.out = 100); lam <- 1 / (1 + sig2)   # tau^2 = 1
-show_plot("shrinkage_weight", function() {
-  plot(sig2, lam * 2, type = "l", lwd = 2, col = COL["blue"], log = "x", ylim = c(0, 2.1),
-       xlab = "noise variance sigma^2 (prior variance tau^2 = 1)", ylab = "estimate of theta", main = "Noisy data are pulled towards the prior")
-  abline(h = 2, lty = 2, col = COL["orange"]); abline(h = 0, lty = 2, col = COL["grey"])
-  legend("right", c("posterior mean = lambda y + (1 - lambda) mu0", "observation y = 2", "prior mean mu0 = 0"),
-         col = COL[c("blue", "orange", "grey")], lty = c(1, 2, 2), bty = "n", cex = 0.75)
-}, width = 6, height = 3.8)
-
-#' **What you see.** Precise data ($\sigma^2 \ll \tau^2$) keep their value; noisy
-#' data are pulled almost all the way to the prior mean.
+#' **Why.** The prior is still worth 40 reads. Against 200 real reads it has little to say. With enough data, people with
+#' different priors come to the same answer.
 #'
 
-#' ### Example 2: The shrinkage weight
+#' ## 2. What does "95%" mean?
 #'
-#' **Goal.** A gene's [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) is $y = 2$ with noise variance
-#' $\sigma^2 = 0.25$; the prior across genes is $\mathcal N(0, 1)$. Compute
-#' $\lambda$ and the posterior mean (eq. (33.3)).
+#' The shaded range above is a **credible interval**: given the prior and the data, the true level lies inside with probability 95%. Many
+#' people read a *confidence* interval in this way. But a confidence interval promises something else: if we repeat the
+#' study many times, 95% of the intervals contain the truth. For the one interval in your hand it promises nothing
+#' (Morey et al. 2016).
+#'
+#' To see the difference, we simulate a million CpGs in our region. The true levels follow the prior Beta(20, 20), and each CpG has 20 reads.
+#' Then we pick those where exactly 17 reads are methylated.
+#'
+
+#+ two_intervals
+true_level <- stats::rbeta(1e6, 20, 20)
+methylated <- stats::rbinom(1e6, 20, true_level)
+
+confidence_interval <- function(y, n) {                                    # the "exact" interval of Clopper and Pearson
+  list(low = stats::qbeta(0.025, y, n - y + 1), high = stats::qbeta(0.975, y + 1, n - y))
+}
+
+limits <- lapply(confidence_interval(0:20, 20), function(limit) limit[methylated + 1])
+inside <- true_level > limits$low & true_level < limits$high
+ours <- methylated == 17
+credible <- stats::qbeta(c(0.025, 0.975), 20 + 17, 20 + 3)
+confidence <- unlist(confidence_interval(17, 20))
+cat(sprintf("confidence intervals that contain the truth, all CpGs:        %.1f%%\n", 100 * mean(inside)))
+cat(sprintf("confidence intervals that contain the truth, 17 of 20 reads:  %.1f%%   (%.2f to %.2f)\n", 100 * mean(inside[ours]), confidence[1], confidence[2]))
+cat(sprintf("credible intervals that contain the truth, 17 of 20 reads:    %.1f%%   (%.2f to %.2f)\n",
+            100 * mean(true_level[ours] > credible[1] & true_level[ours] < credible[2]), credible[1], credible[2]))
+
+course$show_plot("two_intervals", function() {
+  graphics::hist(true_level[ours], 50, freq = FALSE, col = "lightgrey", border = NA, xlim = c(0.2, 1), ylim = c(0, 9.5), xlab = "true methylation level", ylab = "density", main = "")
+  graphics::lines(grid, stats::dbeta(grid, 37, 23), col = plots$PALETTE[["blue"]], lwd = 2.5)
+  graphics::segments(confidence[1], 0.5, confidence[2], 0.5, col = plots$PALETTE[["red"]], lwd = 5)
+  graphics::segments(credible[1], 1, credible[2], 1, col = plots$PALETTE[["blue"]], lwd = 5)
+  graphics::legend("topright", bty = "n", cex = 0.85, lwd = c(8, 2.5, 5, 5), col = c("lightgrey", plots$PALETTE[c("blue", "red", "blue")]),
+                   legend = c("true levels of the CpGs with 17 of 20", "posterior Beta(37, 23)", "95% confidence interval (lower bar)", "95% credible interval (upper bar)"))
+}, width = 7.5, height = 4.4)
+
+#' **What you see.** Over all CpGs the confidence interval keeps its promise. But among the CpGs that show 17 of 20, only about half of the intervals contain the
+#' truth. The grey bars are the true levels, and the posterior curve fits them.
+#'
+#' **Why.** 17 of 20 is an unusual result here. Most of the CpGs that show it have a level near 0.6 and had a lucky draw. The
+#' confidence interval does not know the region. The credible interval does.
+#'
+#' There is a price. This works because our prior was *right*. With a wrong prior the 95% are wrong too. So where can we
+#' get a good prior? In genomics there is a very good source, as section 4 shows.
+#'
+
+#' ## 3. How far should we move a noisy value?
+#'
+#' From now on we look at [log fold changes](../../../docs/terms/fold-change-and-log-fold-change.md). For gene $g$ we measured $y_g$ with [standard error](../../../docs/terms/standard-error.md) $\sigma_g$. The true value is
+#' $\theta_g$. Suppose the true values of all genes follow a [normal distribution](../../../docs/terms/normal-distribution.md) with mean $\mu_0$ and [standard deviation](../../../docs/terms/standard-deviation.md) $\tau$ (tau). That is the
+#' prior. Then the posterior is also normal (eq. (33.3)):
+#'
+#' $$\theta_g \mid y_g \sim \mathcal N\big(\lambda_g\, y_g + (1 - \lambda_g)\,\mu_0,\;\; \lambda_g\,\sigma_g^2\big), \qquad \lambda_g = \frac{\tau^2}{\tau^2 + \sigma_g^2}$$
+#'
+#' where $\lambda_g$ (lambda) is the share of the measured value that we keep. This pulling is called **shrinkage**. It is the
+#' formula by which Module 14 pulled the clinics, eq. (14.6).
+#'
+
+#+ shrink_function
+# Saved in the course library as biostat/bayes.R
+# Posterior mean and standard deviation of true values with a normal prior, eq. (33.3).
+shrink <- function(y, standard_error, prior_mean, prior_sd) {
+  keep <- prior_sd^2 / (prior_sd^2 + standard_error^2)
+  list(mean = keep * y + (1 - keep) * prior_mean, sd = sqrt(keep) * standard_error)
+}
+
+#' ### Example 2: Same fold change, different noise
+#'
+#' **Goal.** Gene A and gene B both show a log2 fold change of 2. The standard error is 0.5 for A and 2 for B. True
+#' values are usually within 1 of zero: $\mu_0 = 0$, $\tau = 1$.
+#'
 
 #+ example_2
-y2 <- 2; s2_2 <- 0.25; mu0 <- 0; tau2 <- 1
-lam2 <- tau2 / (tau2 + s2_2)
-check(lam2 * y2 + (1 - lam2) * mu0, 1.6, what = "posterior mean")
+bayes <- course$library("bayes")
 
-#' **What you see.** $\lambda = 0.8$, posterior mean 1.6.
-#'
-#' **Why.** The estimate keeps 80% of its distance from the prior mean;
-#' with $\sigma^2 = 4$ it would keep only 20%.
-#'
-
-#' ## 3. James-Stein: shrinkage beats the raw estimates
-#'
-#' For $G \ge 3$ means observed once each with noise $\sigma^2$, the James-Stein
-#' [estimator](../../../docs/terms/estimator.md) (eq. (33.5))
-#'
-#' $$\hat\theta^{\mathrm{JS}} = \left(1 - \frac{(G-2)\sigma^2}{\|\mathbf y\|^2}\right)\mathbf y$$
-#'
-#' where $\mathbf y$ is the vector of observations and
-#' $\|\mathbf y\|^2 = \sum_g y_g^2$, has lower total squared error than
-#' $\mathbf y$ itself, whatever the true means are.
-#'
-#' **What this cell does.** Simulates $G = 50$ true effects and one noisy
-#' observation of each ($\sigma = 1$); shows raw and shrunken estimates against
-#' the truth, then repeats 500 times to compare total squared errors.
-#' **Output:** a two-panel figure.
-
-#+ jamesstein
-G <- 50
-js <- function(y, s2 = 1) (1 - (length(y) - 2) * s2 / sum(y^2)) * y
-th <- rnorm(G); yobs <- th + rnorm(G)
-sse <- t(replicate(500, { t0 <- rnorm(G); yy <- t0 + rnorm(G); c(raw = sum((yy - t0)^2), js = sum((js(yy) - t0)^2)) }))
-show_plot("james_stein", function() {
-  par(mfrow = c(1, 2))
-  plot(th, yobs, pch = 19, col = COL["red"], cex = 0.8, xlab = "true theta", ylab = "estimate", main = "Extreme raw values are pulled in")
-  segments(th, yobs, th, js(yobs), col = COL["grey"]); points(th, js(yobs), pch = 19, col = COL["blue"], cex = 0.8)
-  abline(0, 1, lty = 2); legend("topleft", c("raw y", "James-Stein"), pch = 19, col = COL[c("red", "blue")], bty = "n", cex = 0.8)
-  br <- pretty(range(sse), 30)
-  hist(sse[, "raw"], br, col = adjustcolor(COL["red"], 0.6), border = "white", xlab = "total squared error over 50 means",
-       ylab = "simulations", main = "Shrinkage wins on average")
-  hist(sse[, "js"], br, col = adjustcolor(COL["blue"], 0.6), border = "white", add = TRUE)
-  legend("topright", c(sprintf("raw, mean %.1f", mean(sse[, "raw"])), sprintf("James-Stein, mean %.1f", mean(sse[, "js"]))),
-         fill = adjustcolor(COL[c("red", "blue")], 0.6), bty = "n", cex = 0.8)
-}, width = 10, height = 4)
-
-#' **What you see.** Left: the raw estimates scatter far from the diagonal at the
-#' extremes; shrinking pulls them back. Right: the total error drops from about
-#' 50 to about 25. Individual genes can get worse, but the ensemble improves.
-#'
-
-#' ## 4. Empirical Bayes in practice: moderated variances
-#'
-#' With 3 replicates per group each gene's variance $s_g^2$ has only $d_g = 4$
-#' [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) and is very noisy; genes with tiny $s_g^2$ by chance get
-#' huge $t$. The moderated variance (eq. (20.6)) shrinks it towards a common
-#' value:
-#'
-#' $$\tilde s_g^2 = \frac{d_0 s_0^2 + d_g s_g^2}{d_0 + d_g}$$
-#'
-#' where $s_0^2$ is the prior (typical) variance and $d_0$ the prior's weight in
-#' degrees of freedom; $\tilde t_g$ then uses $\tilde s_g$ and has $d_0 + d_g$
-#' degrees of freedom. limma estimates $(d_0, s_0^2)$ from all genes; to keep the
-#' code short we fix $d_0 = 4$ and take $s_0^2$ as the median $s_g^2$.
-#'
-#' **What this cell does.** Simulates 2,000 genes (10% truly changed) with
-#' gene-specific true variances; computes ordinary and moderated $t$; plots raw
-#' against moderated variances, and how many truly changed genes are among the
-#' top $k$ ranked by each statistic. **Output:** a two-panel figure.
-
-#+ moderated
-Gn <- 2000; r_ <- 3
-sd_true <- sqrt(4 * 0.25 / rchisq(Gn, 4))                      # scaled inverse chi-square variances
-de <- 1:Gn <= 200
-g1 <- matrix(rnorm(Gn * r_, 0, sd_true), Gn); g2 <- matrix(rnorm(Gn * r_, ifelse(de, 1.5, 0), sd_true), Gn)
-dif <- rowMeans(g2) - rowMeans(g1)
-s2 <- (apply(g1, 1, var) + apply(g2, 1, var)) / 2              # pooled variance, d_g = 4
-d0 <- 4; s02 <- median(s2)
-s2_mod <- (d0 * s02 + 4 * s2) / (d0 + 4)                        # (20.6)
-t_ord <- dif / sqrt(s2 * 2 / r_); t_mod <- dif / sqrt(s2_mod * 2 / r_)
-ks_ <- seq(10, 400, 10)
-hits <- function(t) sapply(ks_, function(k) sum(de[order(-abs(t))[1:k]]))
-show_plot("moderated_t", function() {
-  par(mfrow = c(1, 2))
-  plot(s2, s2_mod, log = "xy", pch = 19, cex = 0.3, col = ifelse(de, COL["red"], COL["grey"]),
-       xlab = "raw variance s_g^2", ylab = "moderated variance", main = "Small variances are pulled up")
-  abline(0, 1, lty = 2)
-  plot(ks_, hits(t_ord), type = "l", col = COL["orange"], lwd = 2, ylim = c(0, 200), xlab = "top k genes",
-       ylab = "truly changed genes in top k", main = "Moderation ranks better")
-  lines(ks_, hits(t_mod), col = COL["blue"], lwd = 2); lines(ks_, pmin(ks_, 200), lty = 3, col = COL["grey"])
-  legend("bottomright", c("ordinary t", "moderated t", "perfect ranking"), col = COL[c("orange", "blue", "grey")], lty = c(1, 1, 3), bty = "n", cex = 0.8)
-}, width = 10, height = 4)
-
-#' **What you see.** Left: points above the diagonal at the far left are genes
-#' whose variance was underestimated by chance; moderation lifts them. Right:
-#' more truly changed genes (red) appear among the top-ranked genes with the
-#' moderated $t$, the reason limma and DESeq2 shrink.
-#'
-
-#' ## 5. Posterior predictive check
-#'
-#' Simulate replicated data $\mathbf y^{\text{rep}}$ from the fitted model and
-#' compare a statistic $T$ with its observed value (eq. (33.6)):
-#'
-#' $$p_{\text{post}} = \Pr\big(T(\mathbf y^{\text{rep}}) \ge T(\mathbf y) \mid \mathbf y\big)$$
-#'
-#' Values near 0 or 1 mean the model cannot reproduce that feature of the data.
-#'
-#' **What this cell does.** Generates 100 counts where 40% are structural zeros
-#' (a gene off in some cells) and the rest [Poisson](../../../docs/terms/poisson-distribution.md)(3); fits a Poisson model with
-#' a Gamma(1, 0.1) prior on the rate $\mu$ (posterior Gamma$(1 + \sum y,\ 0.1 + n)$,
-#' shape and rate); simulates 2,000 replicated data sets and compares the
-#' fraction of zeros. **Output:** a figure and $p_{\text{post}}$.
-
-#+ ppc
-yc <- ifelse(runif(100) < 0.4, 0, rpois(100, 3))
-mu_post <- rgamma(2000, shape = 1 + sum(yc), rate = 0.1 + length(yc))
-T_rep <- sapply(mu_post, function(m) mean(rpois(length(yc), m) == 0))
-T_obs <- mean(yc == 0)
-show_plot("ppc_zeros", function() {
-  hist(T_rep, 25, xlim = range(c(T_rep, T_obs)), col = adjustcolor(COL["blue"], 0.7), border = "white",
-       xlab = "fraction of zeros, T(y)", ylab = "replicates",
-       main = sprintf("Posterior predictive p = %.3f: the model fails", mean(T_rep >= T_obs)))
-  abline(v = T_obs, col = COL["red"], lwd = 2)
-  legend("top", c("replicated data (Poisson model)", sprintf("observed %.2f", T_obs)), fill = c(adjustcolor(COL["blue"], 0.7), NA),
-         border = c("black", NA), col = c(NA, COL["red"]), lwd = c(NA, 2), bty = "n", cex = 0.8)
-}, width = 6, height = 3.8)
-
-#' **What you see.** The Poisson model never produces as many zeros as observed
-#' ($p_{\text{post}} \approx 0$): it needs a [zero-inflation](../../../docs/terms/zero-inflation.md) or mixture component
-#' (Topic 42). The check tells you *which* feature of the data the model misses.
-#'
-
-#' ## 6. MCMC: sampling a posterior, and checking it converged
-#'
-#' When there is no formula for the posterior we draw samples from it. The
-#' **Metropolis** algorithm proposes a random step and accepts it with
-#' probability $\min\{1,\ p(\theta'\mid y)/p(\theta\mid y)\}$. Run several chains
-#' from different starts; compare within- and between-chain spread (eq. (33.7a)):
-#'
-#' $$W = \frac1m\sum_{c=1}^m s_c^2,\quad B = \frac{n}{m-1}\sum_{c=1}^m(\bar\theta_c-\bar\theta)^2,\quad \hat R = \sqrt{\frac{\frac{n-1}{n}W + \frac1n B}{W}}$$
-#'
-#' where $m$ is the number of chains, $n$ the draws per chain, $s_c^2$ and
-#' $\bar\theta_c$ the variance and mean of chain $c$, and $\bar\theta$ the overall
-#' mean. $\hat R$ near 1 (below 1.01) means the chains agree.
-#'
-#' **What this cell does.** Samples the section 1 posterior Beta(15, 7) (on the
-#' logit scale, where proposals cannot leave (0, 1)) with 4 chains from spread-out
-#' starts, once with a tiny step (0.02) and once with a sensible step (0.8); plots
-#' the traces with $\hat R$. **Output:** a two-panel figure.
-
-#+ mcmc
-log_post <- function(phi) { th_ <- plogis(phi); 15 * log(th_) + 7 * log(1 - th_) }   # logit(theta), theta ~ Beta(15, 7)
-metropolis <- function(step, start, iters = 1000) {
-  phi <- start; lp <- log_post(start); out <- numeric(iters)
-  for (t in 1:iters) {
-    prop <- phi + rnorm(1, 0, step); lq <- log_post(prop)
-    if (log(runif(1)) < lq - lp) { phi <- prop; lp <- lq }    # accept with probability min(1, ratio)
-    out[t] <- phi
-  }
-  plogis(out)
+for (gene in c("A", "B")) {
+  standard_error <- c(A = 0.5, B = 2)[[gene]]
+  posterior <- bayes$shrink(2, standard_error, prior_mean = 0, prior_sd = 1)
+  cat(sprintf("gene %s: keep %.0f%%, posterior mean %.2f, standard deviation %.2f\n", gene, 100 / (1 + standard_error^2), posterior$mean, posterior$sd))
 }
-rhat <- function(ch) {                   # ch: chains x draws, eq. (33.7a)
-  m <- nrow(ch); n_ <- ncol(ch)
-  W <- mean(apply(ch, 1, var)); B <- n_ * var(rowMeans(ch))
-  sqrt(((n_ - 1) / n_ * W + B / n_) / W)
+
+#' **What you see.** A keeps 80% of its value, B only 20%.
+#'
+#' **Why.** B is so noisy that a 2 is easily produced by a gene that hardly changes. For A this
+#' is unlikely.
+#'
+
+#' ## 4. All genes together tell us the prior
+#'
+#' Where do $\mu_0$ and $\tau$ come from? From the genes. This is called **empirical Bayes**. The model has two levels (eq. (33.4)):
+#' the true values $\theta_g$ vary between genes, and each measurement varies around its true value. So the spread
+#' of the measurements has two parts:
+#'
+#' $$\operatorname{Var}(y) \approx \tau^2 + \text{average of } \sigma_g^2$$
+#'
+#' We know the left side and the standard errors. The rest is $\tau^2$.
+#'
+
+#+ prior_from_genes
+# Saved in the course library as biostat/bayes.R
+# Mean and standard deviation of the true values, estimated from all genes.
+prior_from_genes <- function(y, standard_error) {
+  list(mean = mean(y), sd = sqrt(max(stats::var(y) - mean(standard_error^2), 0)))
 }
-starts <- c(-4, -1, 2, 5)
-runs <- lapply(c(0.02, 0.8), function(step) t(sapply(starts, function(s) metropolis(step, s))))
-show_plot("mcmc_traces", function() {
-  par(mfrow = c(1, 2))
-  for (i in 1:2) {
-    matplot(t(runs[[i]]), type = "l", lty = 1, col = COL[c("blue", "red", "green", "orange")], ylim = c(0, 1),
-            xlab = "iteration", ylab = "theta", main = sprintf("step %.2f: R-hat = %.2f", c(0.02, 0.8)[i], rhat(runs[[i]])))
-    abline(h = 15 / 22, lty = 2)
+
+#+ genes_shrunk
+bayes <- course$library("bayes")
+
+n_genes <- 5000
+truth <- stats::rnorm(n_genes, 0, 0.8)
+standard_error <- stats::runif(n_genes, 0.2, 1.5)
+measured <- truth + stats::rnorm(n_genes, 0, standard_error)
+
+prior <- bayes$prior_from_genes(measured, standard_error)
+posterior <- bayes$shrink(measured, standard_error, prior$mean, prior$sd)
+largest <- order(-abs(measured))[1:50]
+cat(sprintf("prior learned from the genes: mean %.2f, sd %.2f (truth: 0 and 0.8)\n\n", prior$mean, prior$sd))
+estimates <- list(measured = measured, shrunk = posterior$mean)
+course$show_table(data.frame(average_squared_error_all_genes = sapply(estimates, function(values) mean((values - truth)^2)),
+                             average_size_50_largest_measured = sapply(estimates, function(values) mean(abs(values[largest]))),
+                             true_size_of_these_50 = mean(abs(truth[largest]))), digits = 2)
+
+course$show_plot("genes_shrunk", function() {
+  graphics::par(mfrow = c(1, 2))
+  colours <- grDevices::hcl.colors(100, "viridis", rev = TRUE)[ceiling(100 * (standard_error - 0.2) / 1.3)]
+  for (name in names(estimates)) {
+    graphics::plot(truth, estimates[[name]], pch = 19, cex = 0.35, col = colours, ylim = range(measured), xlab = "true log2 fold change", ylab = "estimate", main = name)
+    graphics::abline(0, 1, lty = 2)
+    graphics::legend("topleft", bty = "n", pch = 19, col = grDevices::hcl.colors(100, "viridis", rev = TRUE)[c(1, 50, 100)], legend = c("standard error 0.2", "0.85", "1.5"))
   }
-}, width = 10, height = 4)
+}, width = 11, height = 5)
 
-#' **What you see.** With the tiny step the chains crawl from their starting
-#' points and never meet; $\hat R$ is far above 1. With a sensible step they mix
-#' around the true posterior mean 15/22 = 0.68 within a few iterations and
-#' $\hat R \approx 1$. Always report $\hat R$, effective sample size and trace
-#' plots.
+#' **What you see.** The prior is found almost exactly. Shrinking cuts the error to less than half. The 50 largest measured values are about three
+#' times as large as the truth. After shrinking, their size is about right. In the figure the noisy genes (dark) move
+#' most. The few genes with a really large change are now estimated too small. We come back to them below.
+#'
+#' Is this only true because our genes follow a normal distribution? No. For three or more values, each measured once with the same noise
+#' $\sigma$, the **James-Stein** [estimator](../../../docs/terms/estimator.md) (eq. (33.5))
+#'
+#' $$\hat{\boldsymbol\theta} = \left(1 - \frac{(G - 2)\,\sigma^2}{\sum_g y_g^2}\right)\mathbf y$$
+#'
+#' has a smaller expected total error than the measured values $\mathbf y$, *whatever* the $G$ true values are. The gain is greatest when the
+#' true values are near the point to which we shrink (Srinath and Venkataramanan 2018). We try three sets of 50 true values.
 #'
 
-#' ### Example 3: R-hat by hand
+#+ james_stein
+james_stein <- function(y) (1 - (length(y) - 2) / sum(y^2)) * y            # noise standard deviation 1
+
+rows <- lapply(list("all near 0" = stats::rnorm(50, 0, 0.5), "spread out" = stats::rnorm(50, 0, 3), "all near 10" = stats::rnorm(50, 10, 0.5)), function(values) {
+  errors <- replicate(20000, {
+    draw <- values + stats::rnorm(50)
+    c(sum((draw - values)^2), sum((james_stein(draw) - values)^2))
+  })
+  data.frame(error_of_the_measured_values = mean(errors[1, ]), error_of_james_stein = mean(errors[2, ]))
+})
+course$show_table(do.call(rbind, rows), digits = 1)
+
+#' **What you see.** James-Stein is better each time. Near 0 the gain is large. Near 10 it is
+#' tiny: we shrink towards 0, and that is the wrong place.
 #'
-#' **Goal.** For the well-mixed chains of section 6, compute $W$, $B$ and
-#' $\hat R$ from eq. (33.7a) and compare with `rhat`.
+#' "Better in total" does not mean better for every gene. A gene that is *really* unusual is pulled in like all the others. A gene with a true
+#' change of 5 and a standard error of 1 would keep only about 40% here. With RNA-seq counts, priors with heavier tails
+#' pull such genes less. That is the idea of apeglm (Zhu et al. 2019), which DESeq2 can use.
+#'
+
+#' ### Example 3: Which direction?
+#'
+#' **Goal.** Often we only need to know whether a gene goes up or down. The posterior gives the chance that the sign is wrong. Stephens (2017) calls it the **local false sign rate**.
+#' For a normal posterior it is the part of the curve on the other side of zero. Is it honest? We sort the 5,000 genes by this number and count the wrong
+#' signs.
+#'
 
 #+ example_3
-ch <- runs[[2]]; m <- nrow(ch); nd_ <- ncol(ch)
-W <- mean(apply(ch, 1, var))
-B <- nd_ / (m - 1) * sum((rowMeans(ch) - mean(ch))^2)
-R <- sqrt(((nd_ - 1) / nd_ * W + B / nd_) / W)
-check(R, rhat(ch), what = "R-hat")
+chance_wrong <- stats::pnorm(-abs(posterior$mean) / posterior$sd)
+wrong <- sign(posterior$mean) != sign(truth)
+groups <- cut(chance_wrong, c(0, 0.01, 0.05, 0.10, 0.25, 0.50))
+course$show_table(data.frame(genes = as.vector(table(groups)), claimed_chance = as.vector(tapply(chance_wrong, groups, mean)),
+                             really_wrong = as.vector(tapply(wrong, groups, mean)), row.names = levels(groups)), digits = 3)
 
-#' **What you see.** A value close to 1, identical to the function.
+#' **What you see.** In each row the claimed and the real share of wrong signs are about the same.
 #'
-#' **Why.** When the chains agree, $B/n$ is small compared with $W$ and
-#' $\hat R \to 1$. Modern software reports a rank-normalised split-$\hat R$,
-#' which also catches chains that drift within themselves.
+#' **Why.** The prior was learned from these very genes, so the model describes them well. A [p-value](../../../docs/terms/p-value.md) cannot be read
+#' like this. It is not the chance that a gene is wrong.
 #'
 
-#' ## 7. Bayes factors depend on the prior
+#' ## 5. Shrinking the variances: the moderated t-test
 #'
-#' The Bayes factor (eq. (33.7)) is $\mathrm{BF}_{10} = p(y\mid H_1)/p(y\mid H_0)$,
-#' where each $p(y\mid H)$ averages the likelihood over that hypothesis's prior.
-#' For a mean with $H_0: \mu = 0$ and $H_1: \mu\sim\mathcal N(0,\tau^2)$, the
-#' sample mean $\bar y$ is $\mathcal N(0, \sigma^2/n)$ under $H_0$ and
-#' $\mathcal N(0, \sigma^2/n + \tau^2)$ under $H_1$.
+#' The t-test divides by the standard deviation of the gene. With three samples per group that number is itself very noisy. Some
+#' genes have a tiny standard deviation by luck, and their t-value explodes. limma shrinks the *variance* of each gene towards a common
+#' value (Smyth 2004, eq. (20.6)):
 #'
-#' **What this cell does.** Takes $n = 50$, $\sigma = 1$ and $\bar y$ giving
-#' $z = 2.5$ ([two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) $p = 0.012$) and plots $\mathrm{BF}_{10}$ against the
-#' prior scale $\tau$. **Output:** a figure.
+#' $$\tilde s_g^2 = \frac{d_0\, s_0^2 + d_g\, s_g^2}{d_0 + d_g}$$
+#'
+#' where $s_g^2$ is the variance of gene $g$ with $d_g$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) (here 4), $s_0^2$ the common value, and $d_0$ says how many degrees of freedom the
+#' common value is worth. limma estimates $s_0^2$ and $d_0$ from all genes. We simulate the data, so we know them: $s_0^2 = 0.25$ and
+#' $d_0 = 4$.
+#'
+#' 100 of 2,000 genes are changed by 1. We make a list of the top 100 genes in three ways and count how many
+#' belong there. We repeat the experiment 50 times.
+#'
 
-#+ lindley
-n7 <- 50; sig <- 1; ybar <- 2.5 * sig / sqrt(n7)
-taus <- 10^seq(-2, 3, length.out = 200)
-bf <- dnorm(ybar, 0, sqrt(sig^2 / n7 + taus^2)) / dnorm(ybar, 0, sig / sqrt(n7))
-show_plot("lindley", function() {
-  plot(taus, bf, type = "l", lwd = 2, col = COL["purple"], log = "xy", xlab = "prior scale tau under H1", ylab = "BF10",
-       main = "Same data (p = 0.012): the verdict depends on tau")
-  abline(h = 1, lty = 2, col = COL["grey"])
-  mtext("above 1: favours H1", side = 3, line = -1.5, adj = 0.02, cex = 0.7); mtext("below 1: favours H0", side = 1, line = -1.5, adj = 0.8, cex = 0.7)
-}, width = 6, height = 3.8)
+#+ moderated
+one_experiment <- function() {
+  changed <- seq_len(2000) <= 100
+  sd <- sqrt(4 * 0.25 / stats::rchisq(2000, 4))                            # each gene has its own true sd
+  control <- matrix(stats::rnorm(6000, 0, sd), 2000)
+  treated <- matrix(stats::rnorm(6000, 1 * changed, sd), 2000)
+  row_variance <- function(x) rowSums((x - rowMeans(x))^2) / 2
+  difference <- rowMeans(treated) - rowMeans(control)
+  variance <- (row_variance(control) + row_variance(treated)) / 2
+  moderated <- (4 * 0.25 + 4 * variance) / (4 + 4)
+  scores <- list("difference only" = difference, "ordinary t" = difference / sqrt(variance * 2 / 3), "moderated t" = difference / sqrt(moderated * 2 / 3))
+  list(found = sapply(scores, function(score) sum(changed[order(-abs(score))[1:100]])), variance = variance, moderated = moderated)
+}
 
-#' **What you see.** A prior scale near the observed effect gives the largest
-#' Bayes factor for $H_1$, only about 5.5 even though $p = 0.012$; a very diffuse prior gives a Bayes factor well below 1,
-#' favouring $H_0$, for the same data (Lindley's paradox). Report the
-#' sensitivity of any Bayes factor to the prior scale.
+experiments <- lapply(1:50, function(i) one_experiment())
+found <- t(sapply(experiments, function(experiment) experiment$found))
+course$show_table(data.frame("changed_genes_in_the_top_100_average" = colMeans(found)), digits = 1)
+
+course$show_plot("moderated", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::plot(experiments[[1]]$variance, experiments[[1]]$moderated, log = "xy", pch = 19, cex = 0.35, col = plots$PALETTE[["blue"]], xlab = "variance of the gene", ylab = "moderated variance")
+  graphics::abline(0, 1, lty = 2)
+  graphics::abline(h = 0.25, col = plots$PALETTE[["red"]])
+  graphics::legend("topleft", bty = "n", lty = 1, col = plots$PALETTE[["red"]], legend = "common value 0.25")
+  graphics::boxplot(found, medcol = plots$PALETTE[["red"]], col = "white", ylab = "changed genes in the top 100")
+}, width = 11, height = 4.6)
+
+#' **What you see.** Left: very small variances are pulled up, large ones down. Right: the moderated t
+#' finds the most changed genes. The difference alone ignores the noise. The ordinary t believes each noise estimate
+#' too much. DESeq2 uses the same idea for the [dispersion](../../../docs/terms/dispersion.md) of RNA-seq counts and for the
+#' fold changes (Love et al. 2014).
+#'
+
+#' ## 6. Would my model make data like mine?
+#'
+#' A posterior is only as good as its model. A simple check: let the fitted model produce new data sets, and
+#' compare them with the real one. Choose a feature $T$ that matters to you, and compute (eq. (33.6))
+#'
+#' $$p_{\text{post}} = \Pr\big(T(\mathbf y^{\text{new}}) \ge T(\mathbf y) \mid \mathbf y\big)$$
+#'
+#' where $\mathbf y$ are the real data and $\mathbf y^{\text{new}}$ data from the fitted model. A value near 0 or 1 says that the model does not
+#' know this feature. This is a **posterior predictive check** (see Gabry et al. 2019 for many good plots of this kind).
+#'
+#' Our example is the count of one gene in 100 cells. In 40% of the cells the gene is switched off. We fit a [Poisson](../../../docs/terms/poisson-distribution.md) model, which knows
+#' nothing of this. The feature is the share of zeros.
+#'
+
+#+ predictive_check
+counts <- ifelse(stats::runif(100) < 0.4, 0, stats::rpois(100, 3))
+rates <- stats::rgamma(4000, 1 + sum(counts), 0.1 + 100)                   # posterior of the Poisson rate, prior Gamma(1, 0.1)
+zeros_in_new_data <- sapply(rates, function(rate) mean(stats::rpois(100, rate) == 0))
+zeros <- mean(counts == 0)
+
+course$show_plot("predictive_check", function() {
+  graphics::hist(zeros_in_new_data, seq(-0.005, 0.605, by = 0.01), col = plots$PALETTE[["blue"]], border = NA, ylim = c(0, 560), xlab = "share of zeros", ylab = "data sets",
+                 main = sprintf("posterior predictive p = %.3f", mean(zeros_in_new_data >= zeros)))
+  graphics::segments(zeros, 0, zeros, 430, col = plots$PALETTE[["red"]], lwd = 2.5)
+  graphics::legend("topright", bty = "n", lwd = c(8, 2.5), col = plots$PALETTE[c("blue", "red")], legend = c("4,000 new data sets from the model", "the real data"))
+}, width = 7.5, height = 4.2)
+
+#' **What you see.** The model never makes as many zeros as we observed. It does not only say "bad fit". It shows
+#' *what* is missing: a group of cells in which the gene is off (Module 42).
+#'
+
+#' ## 7. When there is no formula: sampling
+#'
+#' For most models nobody can write down the posterior. But we can *walk* through it. The **Metropolis** algorithm works
+#' like this:
+#'
+#' 1. Stand at some value. Propose a random step.
+#' 2. If the new place is more believable, go there. If it is less believable, go there only sometimes:
+#'    with probability (new posterior)/(old posterior).
+#' 3. Write down where you are. Repeat.
+#'
+#' The written values are draws from the posterior. We only need the ratio, so the difficult sum $p(y)$ is never needed. The method is called
+#' **[MCMC](../../../docs/terms/markov-chain-monte-carlo-mcmc.md)**, Markov chain [Monte Carlo](../../../docs/terms/monte-carlo-simulation.md).
+#'
+#' How do we know that the walk has seen the whole posterior? We start several walks (chains) at different places and see if
+#' they agree. **R-hat** compares the spread between chains with the spread inside them (eq. (33.7a)):
+#'
+#' $$W = \frac 1m \sum_c s_c^2, \qquad B = \frac{n}{m-1}\sum_c(\bar\theta_c - \bar\theta)^2, \qquad \hat R = \sqrt{\frac{\frac{n-1}{n}W + \frac 1n B}{W}}$$
+#'
+#' where $m$ is the number of chains, $n$ the number of draws in each, $\bar\theta_c$ and $s_c^2$ the mean and variance of chain
+#' $c$, and $\bar\theta$ the mean of all draws. If the chains agree, $\hat R$ is close to 1.
+#'
+
+#+ mcmc_functions
+# Saved in the course library as biostat/bayes.R
+# A random walk through a posterior. log_posterior: its logarithm, up to a constant.
+metropolis <- function(log_posterior, start, step, draws) {
+  here <- start
+  height <- log_posterior(start)
+  visited <- numeric(draws)
+  for (i in seq_len(draws)) {
+    proposal <- here + stats::rnorm(1, 0, step)
+    new_height <- log_posterior(proposal)
+    if (log(stats::runif(1)) < new_height - height) {                     # always go up, sometimes go down
+      here <- proposal
+      height <- new_height
+    }
+    visited[i] <- here
+  }
+  visited
+}
+
+# Do the chains agree? One row per chain. Close to 1: yes.
+r_hat <- function(chains) {
+  n <- ncol(chains)
+  within <- mean(apply(chains, 1, stats::var))
+  between <- n * stats::var(rowMeans(chains))
+  sqrt(((n - 1) / n * within + between / n) / within)
+}
+
+#' We test it on the CpG of section 1, where we know the answer: Beta(37, 23). The walk uses the log-odds $\phi$ (phi) of the level, so that it
+#' cannot leave the range from 0 to 1.
+#'
+
+#+ chains
+bayes <- course$library("bayes")
+
+log_posterior <- function(phi) 37 * phi - 60 * log1p(exp(phi))             # Beta(37, 23), written for the log-odds
+
+steps <- c(0.02, 0.5)
+walks <- lapply(steps, function(step) stats::plogis(t(sapply(c(-3, -1, 2, 4), function(start) bayes$metropolis(log_posterior, start, step, 2000)))))
+draws <- as.vector(walks[[2]][, 201:2000])                                 # leave out the way from the start
+course$show_plot("chains", function() {
+  graphics::par(mfrow = c(1, 3))
+  for (i in 1:2) {
+    graphics::matplot(t(walks[[i]]), type = "l", lty = 1, lwd = 0.7, col = plots$PALETTE[c("blue", "orange", "green", "red")], ylim = c(0, 1), xlab = "draw", ylab = "methylation level",
+                      main = sprintf("step %s: R-hat = %.2f", steps[i], bayes$r_hat(walks[[i]])))
+    graphics::abline(h = 37 / 60, lty = 2)
+  }
+  graphics::hist(draws, 40, freq = FALSE, col = "lightgrey", border = NA, xlim = c(0.35, 0.9), ylim = c(0, 9.5), xlab = "methylation level", main = "")
+  graphics::lines(grid, stats::dbeta(grid, 37, 23), col = plots$PALETTE[["blue"]], lwd = 2)
+  graphics::legend("topright", bty = "n", lwd = c(8, 2), col = c("lightgrey", plots$PALETTE[["blue"]]), legend = c("draws, step 0.5", "exact posterior"))
+}, width = 14, height = 4.2)
+cat(sprintf("mean of the draws %.3f, exact %.3f; 95%% interval %.2f to %.2f, exact %.2f to %.2f\n", mean(draws), 37 / 60, stats::quantile(draws, 0.025), stats::quantile(draws, 0.975), credible[1], credible[2]))
+
+#' **What you see.** Left: tiny steps. The chains crawl, need more than 1,000 draws to meet, and R-hat is far from
+#' 1. Middle: good steps. All chains soon walk in the same band. Right: the draws follow the exact posterior.
+#'
+
+#' ### Example 4: R-hat can be fooled
+#'
+#' **Goal.** Three chains explore the posterior well. The fourth is stuck in the middle and hardly moves. Does R-hat
+#' notice?
+#'
+
+#+ example_4
+chains <- matrix(stats::rnorm(8000, 0, c(1, 1, 1, 0.05)), 4)
+cat("standard deviation of each chain:", round(apply(chains, 1, stats::sd), 2), "\n")
+cat(sprintf("R-hat = %.3f\n", bayes$r_hat(chains)))
+
+#' **What you see.** R-hat is 1.00, although one chain is useless.
+#'
+#' **Why.** Eq. (33.7a) compares only the *means* of the chains, and these agree. Vehtari et al. (2021) describe this
+#' flaw and give a better version that uses ranks. They advise to use the draws only if it is below 1.01, to run at least
+#' four chains, and to ask for an effective sample size above 400. The effective sample size says how many independent draws the
+#' walk is worth. Use this version, and look at the chains too.
+#'
+
+#' ## 8. Bayes factors depend on the prior
+#'
+#' A **Bayes factor** compares two hypotheses (eq. (33.7)):
+#'
+#' $$\mathrm{BF}_{10} = \frac{p(y \mid H_1)}{p(y \mid H_0)}$$
+#'
+#' A value of 5 means that the data are five times more probable under $H_1$ than under $H_0$. The catch is in $p(y \mid H_1)$. "There is an effect" does not say how
+#' large. So we must average over a prior for its size, say a normal distribution with mean 0 and standard deviation $\tau$.
+#'
+#' We take one result: 50 patients, noise standard deviation 1, and a mean that is 2.5 standard errors from zero. The [two-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) p-value is 0.012. We
+#' compute the Bayes factor for many choices of $\tau$.
+#'
+
+#+ bayes_factor
+standard_error_mean <- 1 / sqrt(50)
+observed_mean <- 2.5 * standard_error_mean
+tau <- 10^seq(-2, 3, length.out = 200)
+
+bayes_factor <- function(tau) stats::dnorm(observed_mean, 0, sqrt(standard_error_mean^2 + tau^2)) / stats::dnorm(observed_mean, 0, standard_error_mean)
+
+course$show_plot("bayes_factor", function() {
+  graphics::plot(tau, bayes_factor(tau), type = "l", log = "xy", lwd = 2.5, col = plots$PALETTE[["purple"]],
+                 xlab = "prior standard deviation of the effect under H1 (tau)", ylab = "Bayes factor for H1")
+  graphics::abline(h = 1, lty = 2)
+  graphics::text(0.012, 0.6, "below the line: for H0", adj = 0)
+}, width = 7, height = 4.4)
+cat(sprintf("largest Bayes factor %.1f at tau = %.2f; at tau = 100 it is %.3f\n", max(bayes_factor(tau)), tau[which.max(bayes_factor(tau))], bayes_factor(100)))
+
+#' **What you see.** The same data speak for an effect or against it. The prior decides. A very wide prior says "the effect may be 100", and the data do
+#' not look like that at all. So $H_0$ wins. This is the **Jeffreys-Lindley paradox**. Cousins (2017) reviews the long debate about it.
+#'
+#' A posterior *interval* for the effect hardly changes when $\tau$ grows from 10 to 1,000. The Bayes factor changes by a factor of about 100. If you report one, show it for
+#' several priors.
+#'
+
+#' ## 9. What to do when
+#'
+#' | Situation | Do this |
+#' |---|---|
+#' | thousands of genes, few samples | empirical Bayes: limma, DESeq2 |
+#' | you need a ranking by [effect size](../../../docs/terms/effect-size.md) | shrunken fold changes, not the measured ones |
+#' | you care about up or down | the local false sign rate |
+#' | one parameter with real prior knowledge | write the prior down and show the result with another prior too |
+#' | "there is a 95% chance that ..." | only with a credible interval, and name the prior |
+#' | any fitted Bayesian model | simulate from it and compare with your data |
+#' | MCMC | several chains, the rank-based R-hat, and a look at the chains |
+#' | a Bayes factor | show it for several priors |
 #'
 
 #' ## What to take away
 #'
-#' 1. Posterior $\propto$ likelihood x prior; conjugate cases show the prior as
-#'    pseudo-data.
-#' 2. Shrinkage towards a common value lowers total error (James-Stein), which is
-#'    why moderated statistics work so well with few replicates.
-#' 3. Check a Bayesian model by simulating from it (posterior predictive checks).
-#' 4. Report $\hat R$, effective sample size and trace plots for MCMC.
-#' 5. Bayes factors depend on the prior scale; report their sensitivity.
+#' 1. Posterior = prior x likelihood, divided by the sum. The prior works like data seen before.
+#' 2. A credible interval says where the truth is, given the prior. A confidence interval makes a promise about many
+#'    studies.
+#' 3. Noisy values should move more than precise ones.
+#' 4. With thousands of genes the prior can be learned from the data. The total error falls, but a truly unusual gene is
+#'    pulled in too.
+#' 5. The largest measured effects are too large. Shrinkage corrects this.
+#' 6. Check the model by letting it make data, and check the chains before you read the result.
 #'
-#' **Next:** [Module 34](34_diagnostics_and_reproducibility.nb.html).
+#' ## Sources
+#'
+#' - Cousins RD (2017). The Jeffreys-Lindley paradox and discovery criteria in high energy physics. *Synthese* 194:395-432. [doi](https://doi.org/10.1007/s11229-014-0525-z)
+#' - Gabry J, Simpson D, Vehtari A, Betancourt M, Gelman A (2019). Visualization in Bayesian workflow. *Journal of the Royal Statistical Society A* 182(2):389-402. [doi](https://doi.org/10.1111/rssa.12378)
+#' - Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+#' - Morey RD, Hoekstra R, Rouder JN, Lee MD, Wagenmakers EJ (2016). The fallacy of placing confidence in confidence intervals. *Psychonomic Bulletin & Review* 23(1):103-123. [doi](https://doi.org/10.3758/s13423-015-0947-8)
+#' - Smyth GK (2004). Linear models and empirical Bayes methods for assessing differential expression in microarray experiments. *Statistical Applications in Genetics and Molecular Biology* 3:Article3. [doi](https://doi.org/10.2202/1544-6115.1027)
+#' - Srinath KP, Venkataramanan R (2018). Cluster-seeking James-Stein estimators. *IEEE Transactions on Information Theory* 64(2):853-874. [doi](https://doi.org/10.1109/TIT.2017.2783543)
+#' - Stephens M (2017). False discovery rates: a new deal. *Biostatistics* 18(2):275-294. [doi](https://doi.org/10.1093/biostatistics/kxw041)
+#' - Vehtari A, Gelman A, Simpson D, Carpenter B, Buerkner PC (2021). Rank-normalization, folding, and localization: an improved R-hat for assessing convergence of MCMC. *Bayesian Analysis* 16(2):667-718. [doi](https://doi.org/10.1214/20-BA1221)
+#' - Zhu A, Ibrahim JG, Love MI (2019). Heavy-tailed prior distributions for sequence count data: removing the noise and preserving large differences. *Bioinformatics* 35(12):2084-2092. [doi](https://doi.org/10.1093/bioinformatics/bty895)
+#'
+#' **Next:** [Module 34 Diagnostics and reproducibility](34_diagnostics_and_reproducibility.nb.html).
+#'

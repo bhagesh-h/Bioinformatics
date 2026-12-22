@@ -100,7 +100,7 @@ print(f"largest weight {w.max():.0f}; half of the patients have a weight below {
 
 # %% [markdown]
 # **Goal.** Check balance: the standardised mean difference of severity
-# (Module 32, section 4) before and after weighting.
+# (Module 32, section 6) before and after weighting.
 
 # %%
 def smd(z, wt):

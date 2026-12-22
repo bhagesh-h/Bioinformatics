@@ -88,7 +88,7 @@ show_table(data.frame(estimate = c(reg, iptw), row.names = c("regression on base
 cat(sprintf("largest weight %.0f; half of the patients have a weight below %.1f\n", max(w), median(w)))
 
 #' **Goal.** Check balance: the standardised mean difference of severity
-#' (Module 32, section 4) before and after weighting.
+#' (Module 32, section 6) before and after weighting.
 
 #+ q2
 smd <- function(z, wt) {

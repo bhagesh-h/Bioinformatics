@@ -9,359 +9,517 @@
 #' **Curriculum link:** Topic 32, equations (32.1)-(32.8)
 #' ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 #' **Assumes:** `01`, `11`, `13`.
-#' **Reading order:** step 37 of 72, about 60 minutes.
+#' **Reading order:** step 37 of 72, about 90 minutes.
 #'
 #' **Next:** [Module 33 Bayesian reasoning and shrinkage](33_bayesian_and_shrinkage.nb.html).
+#'
+
+#' ## Where we are
+#'
+#' **Looking back.** Module 01 gave every patient two potential outcomes: one with the
+#' treatment and one without. We see only one of them. When a coin decides who is treated,
+#' the groups are alike and their difference is the effect. Module 31 was
+#' about prediction. There it does not matter *why* a gene predicts the disease.
+#'
+#' Now it matters. **If we give this drug, will patients do better?** And nobody
+#' threw a coin: doctors chose who gets the drug. A common reaction is to put every
+#' variable we have into the regression, "to be safe". This module shows that some
+#' variables repair the answer and others destroy it. The data cannot tell
+#' you which is which. You need to think about causes first.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | [confounder](../../../docs/terms/confounder.md), [mediator](../../../docs/terms/mediator.md), [collider](../../../docs/terms/collider.md): when to adjust | simulating from a causal diagram; regression with and without a [covariate](../../../docs/terms/covariate.md) |
-#' | selection on a collider | boolean filtering of a data frame |
-#' | ATE and ATT, eq. (32.1); standardisation, eq. (32.2)-(32.2a) | predicting under a counterfactual treatment |
-#' | [propensity score](../../../docs/terms/propensity-score.md), IPTW and AIPW, eq. (32.3)-(32.5) | [logistic regression](../../../docs/terms/logistic-regression-and-odds-ratio.md); weighted means |
-#' | overlap and balance diagnostics | mirrored [histograms](../../../docs/terms/histogram.md); standardised mean differences |
-#' | mediation, eq. (32.6)-(32.7); [E-value](../../../docs/terms/e-value-sensitivity-analysis.md), eq. (32.8) | products of coefficients |
-#'
-#' The story: in observational data, "treated" and "untreated" samples differ in
-#' more than the treatment. Which variables to adjust for is decided by the causal
-#' structure, not by the data or by [p-values](../../../docs/terms/p-value.md).
+#' | [confounder](../../../docs/terms/confounder.md), [mediator](../../../docs/terms/mediator.md), [collider](../../../docs/terms/collider.md) | the same regression with and without a third variable |
+#' | choosing samples can create a [correlation](../../../docs/terms/correlation.md) | selecting rows with `TRUE` and `FALSE` |
+#' | the average treatment effect by standardisation, eqs. (32.1)-(32.2a) | `stats::weighted.mean` |
+#' | the [propensity score](../../../docs/terms/propensity-score.md) and weighting, eqs. (32.3)-(32.4) | `stats::glm(..., family = binomial())` |
+#' | two chances to be right: AIPW, eq. (32.5) | a simulation |
+#' | overlap and balance | standardised differences |
+#' | direct and indirect effects, eqs. (32.6)-(32.7) | |
+#' | how strong must a hidden cause be? the [E-value](../../../docs/terms/e-value-sensitivity-analysis.md), eq. (32.8) | |
 #'
 
 #' ## 0. Setup
 #'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table` and the checker
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
 
-course_setup("32_causal_inference")
+course$setup("32_causal_inference")
 set.seed(32)
 
-#' ## 1. Three elementary structures
+#' ## 1. One regression, three stories
 #'
-#' A causal diagram (DAG) draws an arrow from cause to effect. With exposure $A$,
-#' outcome $Y$ and a third variable:
+#' A drug $A$ may change the blood pressure $Y$. There is a third variable. Should it go into the
+#' regression? That depends on where it stands. We draw an arrow from each cause to its
+#' effect. Such a drawing is a **causal diagram** (Greenland et al. 1999).
 #'
-#' - **confounder** $Z$: $A \leftarrow Z \rightarrow Y$. Adjust for it.
-#' - **mediator** $M$: $A \rightarrow M \rightarrow Y$. Do not adjust if you want the total effect.
-#' - **collider** $C$: $A \rightarrow C \leftarrow Y$. Never adjust (or select) on it.
-#'
-#' **What this cell does.** Draws the three diagrams. **Output:** a figure.
-
-#+ dags
-dag <- function(title, pos, edges) {
-  plot(NA, xlim = c(-0.3, 1.3), ylim = c(-0.4, 1.3), axes = FALSE, xlab = "", ylab = "", main = title, asp = 1)
-  for (e in edges) {
-    p0 <- pos[[e[1]]]; p1 <- pos[[e[2]]]; u <- (p1 - p0) / sqrt(sum((p1 - p0)^2)) * 0.17
-    arrows(p0[1] + u[1], p0[2] + u[2], p1[1] - u[1], p1[2] - u[2], length = 0.1, lwd = 1.5)
-  }
-  for (k in names(pos)) {
-    symbols(pos[[k]][1], pos[[k]][2], circles = 0.13, inches = FALSE, add = TRUE, bg = "white",
-            fg = if (k %in% c("A", "Y")) COL["blue"] else COL["orange"])
-    text(pos[[k]][1], pos[[k]][2], k, cex = 1.3)
-  }
-}
-show_plot("dags", function() {
-  par(mfrow = c(1, 3))
-  dag("Confounder: adjust", list(A = c(0, 0), Y = c(1, 0), Z = c(0.5, 0.9)), list(c("Z", "A"), c("Z", "Y"), c("A", "Y")))
-  dag("Mediator: do not adjust\n(for the total effect)", list(A = c(0, 0), Y = c(1, 0), M = c(0.5, 0.9)), list(c("A", "M"), c("M", "Y"), c("A", "Y")))
-  dag("Collider: never adjust", list(A = c(0, 0), Y = c(1, 0), C = c(0.5, 0.9)), list(c("A", "C"), c("Y", "C"), c("A", "Y")))
-}, width = 10, height = 3.4)
-
-#' **What this cell does.** Simulates 5,000 samples from each diagram with a
-#' direct effect of $A$ on $Y$ of 1 (the mediator adds an indirect effect of 1,
-#' so its total effect is 2). Fits $Y \sim A$ and $Y \sim A + \text{third}$ and
-#' plots the coefficient of $A$. **Output:** a table and a figure.
-
-#+ adjust
-N <- 5000; e <- function() rnorm(N)
-Z <- e(); A <- Z + e(); Y <- 1 * A + 2 * Z + e()              # confounder
-r_conf <- c(1, coef(lm(Y ~ A))["A"], coef(lm(Y ~ A + Z))["A"])
-A <- e(); M <- A + e(); Y <- 1 * A + 1 * M + e()              # mediator: total effect 2
-r_med <- c(2, coef(lm(Y ~ A))["A"], coef(lm(Y ~ A + M))["A"])
-A <- e(); Y <- 1 * A + e(); C <- A + Y + e()                  # collider
-r_col <- c(1, coef(lm(Y ~ A))["A"], coef(lm(Y ~ A + C))["A"])
-tab <- rbind("confounder Z" = r_conf, "mediator M" = r_med, "collider C" = r_col)
-colnames(tab) <- c("true total effect", "Y ~ A", "Y ~ A + third")
-show_table(tab)
-show_plot("adjust_or_not", function() {
-  par(mar = c(4.5, 8, 3, 1))
-  plot(NA, xlim = range(tab), ylim = c(3.5, 0.5), yaxt = "n", ylab = "", xlab = "estimated effect of A (bar = truth)",
-       main = "Adjusting helps, hurts or changes the question")
-  axis(2, at = 1:3, labels = rownames(tab), las = 1)
-  points(tab[, 1], 1:3, pch = "|", cex = 2.5)
-  points(tab[, 2], 1:3 - 0.12, pch = 19, col = COL["blue"]); points(tab[, 3], 1:3 + 0.12, pch = 15, col = COL["red"])
-  legend("bottomright", c("Y ~ A", "Y ~ A + third"), pch = c(19, 15), col = COL[c("blue", "red")], bty = "n", cex = 0.8)
-}, width = 6.5, height = 3.6)
-
-#' **What you see.** Confounder: unadjusted is [biased](../../../docs/terms/bias.md) (about 2), adjusted is 1.
-#' Mediator: unadjusted gives the total effect 2; adjusting gives the direct
-#' effect 1, a different question. Collider: unadjusted is right (1); adjusting
-#' for $C$ creates bias (here it wipes out the effect: about 0). The same regression
-#' command gives the right or wrong answer depending on the diagram.
+#' - **Confounder** $Z$, for example age. Older patients get the drug more often, and age
+#'   raises blood pressure. $Z$ causes both.
+#' - **Mediator** $M$, for example body weight. The drug lowers weight, and weight acts on blood
+#'   pressure. $M$ is a part of *how* the drug works.
+#' - **Collider** $C$, for example a visit to the clinic. People on the drug come for control visits, and people
+#'   with high blood pressure come because of it. $C$ is an effect of both.
 #'
 
-#' ## 2. Selecting samples on a collider
+#+ three_diagrams
+course$show_plot("three_diagrams", function() {
+  graphics::par(mfrow = c(1, 3))
+  plots$causal_diagram(list(A = c(0, 0), Y = c(2, 0), Z = c(1, 1)), list(c("Z", "A"), c("Z", "Y"), c("A", "Y")), highlight = "Z", main = "confounder: Z causes both")
+  plots$causal_diagram(list(A = c(0, 0), Y = c(2, 0), M = c(1, 1)), list(c("A", "M"), c("M", "Y"), c("A", "Y")), highlight = "M", main = "mediator: M lies on the way")
+  plots$causal_diagram(list(A = c(0, 0), Y = c(2, 0), C = c(1, 1)), list(c("A", "C"), c("Y", "C"), c("A", "Y")), highlight = "C", main = "collider: C is an effect of both")
+}, width = 13, height = 4)
+
+#' We simulate 5,000 patients for each drawing. In all three, $A$ changes $Y$ directly by 1. In the second drawing another 1 goes
+#' through $M$, so there the total effect is 2. We run the regression twice, without and with
+#' the third variable.
 #'
-#' Selection is conditioning. If samples enter a study (or pass QC) because of
-#' two causes, those causes become associated among the selected.
+
+#+ three_regressions
+n <- 5000
+
+effect_of_a <- function(data, formula) stats::coef(stats::lm(formula, data))[["A"]]
+noise <- function() stats::rnorm(n)
+
+confounder <- data.frame(third = noise())
+confounder$A <- confounder$third + noise()
+confounder$Y <- 1 * confounder$A + 2 * confounder$third + noise()
+
+mediator <- data.frame(A = noise())
+mediator$third <- mediator$A + noise()
+mediator$Y <- 1 * mediator$A + 1 * mediator$third + noise()
+
+collider <- data.frame(A = noise())
+collider$Y <- 1 * collider$A + noise()
+collider$third <- collider$A + collider$Y + noise()
+
+data_sets <- list(confounder = confounder, mediator = mediator, collider = collider)
+course$show_table(data.frame(true_total_effect = c(1, 2, 1), without_the_third_variable = sapply(data_sets, effect_of_a, formula = Y ~ A),
+                             with_it = sapply(data_sets, effect_of_a, formula = Y ~ A + third)), digits = 2)
+
+#' **What you see.**
 #'
-#' **What this cell does.** Two independent traits, "disease severity" and "RNA
-#' quality", both raise the chance a biopsy is sequenced (their sum above a
-#' threshold). Plots all samples and the selected ones, with [correlations](../../../docs/terms/correlation.md).
-#' **Output:** a figure.
+#' - **Confounder.** Without it, the effect is doubled. With it, the answer is right.
+#' - **Mediator.** Without it, we get the total effect. With it, we get only the direct part. That is the answer to
+#'   another question. Schisterman et al. (2009) call this *overadjustment*.
+#' - **Collider.** Without it, the answer is right. With it, the effect is gone.
+#'
+#' The computer runs the same command each time. Nothing in the output warns you. Only the drawing says which
+#' column is right.
+#'
+#' One more trap. In the first regression the coefficient of $Z$ is *not* "the effect of age". It is only the part of the
+#' effect of age that does not go through the drug. Westreich and Greenland (2013) call
+#' it the "table 2 fallacy" to read every row of a regression table as an effect.
+#'
+
+#' ## 2. Choosing samples is adjusting too
+#'
+#' You can fall into the collider trap without any regression. A biopsy is sequenced
+#' if the disease is severe (doctors want to know) or if the RNA is good (it works). In all
+#' patients, severity and RNA quality have nothing to do with each other.
+#'
 
 #+ selection
-sev <- rnorm(2000); qual <- rnorm(2000)
-keep <- sev + qual + rnorm(2000, 0, 0.5) > 1.2
-show_plot("collider_selection", function() {
-  plot(sev[!keep], qual[!keep], pch = 19, cex = 0.4, col = adjustcolor(COL["grey"], 0.4), xlim = range(sev), ylim = range(qual),
-       xlab = "disease severity", ylab = "RNA quality", main = "Selection creates a correlation that is not there")
-  points(sev[keep], qual[keep], pch = 19, cex = 0.5, col = COL["red"])
-  legend("bottomleft", c(sprintf("not sequenced (r = %.2f overall)", cor(sev, qual)), sprintf("sequenced (r = %.2f)", cor(sev[keep], qual[keep]))),
-         pch = 19, col = COL[c("grey", "red")], bty = "n", cex = 0.8)
-}, width = 5.5, height = 4.4)
+severity <- stats::rnorm(2000)
+rna_quality <- stats::rnorm(2000)
+sequenced <- severity + rna_quality + stats::rnorm(2000, 0, 0.5) > 1.2
 
-#' **What you see.** Overall the traits are unrelated; among sequenced samples
-#' they are negatively correlated, so "severe cases have worse RNA" would be a
-#' selection artefact.
-#'
+course$show_plot("selection", function() {
+  graphics::plot(severity, rna_quality, pch = 19, cex = ifelse(sequenced, 0.6, 0.5), col = ifelse(sequenced, plots$PALETTE[["red"]], grDevices::adjustcolor("grey50", 0.35)),
+                 xlab = "severity of the disease", ylab = "RNA quality",
+                 main = sprintf("correlation: all %.2f, sequenced only %.2f", stats::cor(severity, rna_quality), stats::cor(severity[sequenced], rna_quality[sequenced])))
+  graphics::legend("bottomleft", bty = "n", pch = 19, col = c("grey50", plots$PALETTE[["red"]]), legend = c("not sequenced", "sequenced"))
+}, width = 6, height = 5)
 
-#' ## 3. Estimating an average treatment effect
+#' **What you see.** In the red points, severe disease goes with bad RNA. In all points there is
+#' no relation.
 #'
-#' With potential outcomes $Y(1)$, $Y(0)$ (eq. (1.1)), the [estimands](../../../docs/terms/estimand.md) are
-#' (eq. (32.1)) $\mathrm{ATE} = \mathbb E[Y(1)-Y(0)]$ over everyone and
-#' $\mathrm{ATT} = \mathbb E[Y(1)-Y(0)\mid A=1]$ over the treated. Given the
-#' confounders $\mathbf Z$, three [estimators](../../../docs/terms/estimator.md):
+#' **Why.** If a sequenced sample has bad RNA, there must be another reason why it was chosen: it is
+#' severe.
 #'
-#' **Standardisation (g-formula, eq. (32.2a)).**
-#' $\mathbb E[Y(a)] = \sum_{\mathbf z}\mathbb E[Y\mid A=a,\mathbf Z=\mathbf z]\Pr(\mathbf Z=\mathbf z)$:
-#' fit an outcome model, predict every sample under $a = 1$ and under $a = 0$,
-#' average the difference.
-#'
-#' **IPTW (eq. (32.3)-(32.4)).** The propensity score is
-#' $e(\mathbf Z) = \Pr(A=1\mid\mathbf Z)$. Weight each sample by
-#' $w_i = A_i/\hat e_i + (1-A_i)/(1-\hat e_i)$ and compute
-#' $\widehat{\mathrm{ATE}} = \frac1n\sum_i w_i(2A_i-1)Y_i$, where $A_i \in \{0,1\}$
-#' and $\hat e_i$ is the fitted propensity.
-#'
-#' **AIPW (eq. (32.5)).** Adds the IPTW-weighted [residuals](../../../docs/terms/residual.md) to the standardisation
-#' estimate, with $\hat m_a(\mathbf Z)$ the outcome model's prediction under
-#' treatment $a$; it is consistent if *either* model is right.
-#'
-#' **What this cell does.** Simulates 2,000 patients where older patients and
-#' smokers are more often treated and also have worse outcomes; the true ATE is
-#' 2. Fits the propensity model (logistic regression) and the outcome model
-#' ([linear regression](../../../docs/terms/linear-regression.md)); computes the naive difference and the three estimators.
-#' **Output:** a table and a figure.
-
-#+ ate
-n <- 2000
-age <- rnorm(n, 50, 10); smoke <- rbinom(n, 1, 0.3)
-A <- rbinom(n, 1, plogis(-0.5 + 0.08 * (age - 50) + 1.0 * smoke))
-Y <- 2 * A + 0.1 * (age - 50) + 1.5 * smoke + rnorm(n)                 # true ATE = 2
-e_hat <- fitted(glm(A ~ age + smoke, family = binomial))                # (32.3)
-out <- lm(Y ~ age + smoke + A)                                          # outcome model
-m1 <- predict(out, data.frame(age, smoke, A = 1)); m0 <- predict(out, data.frame(age, smoke, A = 0))
-w <- A / e_hat + (1 - A) / (1 - e_hat)
-est <- c("naive difference" = mean(Y[A == 1]) - mean(Y[A == 0]),
-         "standardisation (32.2a)" = mean(m1 - m0),
-         "IPTW (32.4)" = mean(w * (2 * A - 1) * Y),
-         "AIPW (32.5)" = mean(m1 - m0 + A * (Y - m1) / e_hat - (1 - A) * (Y - m0) / (1 - e_hat)))
-show_table(data.frame(estimate = est))
-show_plot("ate_estimates", function() {
-  par(mar = c(4.5, 11, 3, 1))
-  barplot(rev(est), horiz = TRUE, las = 1, col = rev(COL[c("red", "blue", "blue", "blue")]),
-          xlab = "estimated ATE (dashed = truth 2)", main = "Adjusting for the confounders recovers the effect")
-  abline(v = 2, lty = 2)
-}, width = 6.5, height = 3.2)
-
-#' **What you see.** The naive difference is inflated because treated patients
-#' are older and smoke more; all three adjusted estimators are close to 2. They
-#' agree here because both models are correctly specified; AIPW's advantage shows
-#' when one of them is wrong.
+#' Griffith et al. (2020) discuss this for COVID-19. Many studies used people who were tested or in hospital. In UK
+#' Biobank the tested people differed from the others in a range of traits. Risk
+#' factors found in such a group can be produced by the selection.
 #'
 
-#' ### Example 1: IPTW by hand
+#' ### Example 1: Does smoking protect small babies?
 #'
-#' **Goal.** Six patients with treatment $A$, fitted propensity $\hat e$ and
-#' outcome $Y$ are below. Compute the weights $w_i$ and the IPTW estimate
-#' (eq. (32.4)).
+#' **Goal.** Among babies with a low birth weight, those of smoking mothers die *less* often than the others. In the US
+#' in 1991 the ratio was 0.79, although smoking raises mortality overall (Hernandez-Diaz et al. 2006). Can this
+#' happen if smoking never helps? We simulate a million births. Smoking and birth defects both cause a low
+#' weight. Both raise the risk of death.
+#'
 
 #+ example_1
-A6 <- c(1, 1, 0, 0, 1, 0); e6 <- c(0.2, 0.5, 0.5, 0.8, 0.8, 0.2); Y6 <- c(5, 4, 2, 3, 6, 1)
-w6 <- A6 / e6 + (1 - A6) / (1 - e6)
-cat("weights:", w6, "\n")
-check(mean(w6 * (2 * A6 - 1) * Y6), 3.375, what = "IPTW ATE")
+n_births <- 1e6
+smokes <- stats::runif(n_births) < 0.2
+defect <- stats::runif(n_births) < 0.02                                    # not caused by smoking
+low_weight <- stats::runif(n_births) < 0.04 + 0.08 * smokes + 0.50 * defect
+dies <- stats::runif(n_births) < 0.004 + 0.002 * smokes + 0.10 * defect    # smoking always adds risk
 
-#' **What you see.** Weights 5, 2, 2, 5, 1.25, 1.25 and ATE = 3.375.
-#'
-#' **Why.** A treated patient with $\hat e = 0.2$ is unusual for its
-#' covariates, so it stands in for five similar patients; a control with
-#' $\hat e = 0.8$ likewise counts five times.
-#'
+rows <- lapply(list("all babies" = rep(TRUE, n_births), "low birth weight only" = low_weight), function(group) {
+  risk <- c(mean(dies[group & !smokes]), mean(dies[group & smokes]))
+  data.frame(deaths_per_1000_no_smoking = 1000 * risk[1], smoking = 1000 * risk[2], risk_ratio = risk[2] / risk[1],
+             with_a_defect_no_smoking = mean(defect[group & !smokes]), with_a_defect_smoking = mean(defect[group & smokes]))
+})
+course$show_table(do.call(rbind, rows), digits = 2)
 
-#' ## 4. Overlap and balance
+#' **What you see.** Over all babies smoking raises the risk. Among small babies it seems to protect. The last two columns show
+#' why: small babies of non-smokers have a defect much more often.
 #'
-#' IPTW needs **positivity**: every kind of patient could have received either
-#' treatment. Check it by plotting the propensity distributions by arm. Check
-#' **balance** with the standardised mean difference of each covariate,
-#' $\mathrm{SMD} = (\bar z_1 - \bar z_0)/\sqrt{(s_1^2 + s_0^2)/2}$, where
-#' $\bar z_a$ and $s_a^2$ are the (weighted) mean and [variance](../../../docs/terms/variance.md) in arm $a$; aim for
-#' $|\mathrm{SMD}| < 0.1$. Do not use p-values for balance; they depend on $n$.
-#'
-#' **What this cell does.** Mirrored histograms of $\hat e$ by arm, and SMDs
-#' before and after weighting (a "Love plot"). **Output:** a two-panel figure.
-
-#+ balance
-smd <- function(z, A, w = rep(1, length(z))) {
-  mu <- c(weighted.mean(z[A == 1], w[A == 1]), weighted.mean(z[A == 0], w[A == 0]))
-  v <- c(weighted.mean((z[A == 1] - mu[1])^2, w[A == 1]), weighted.mean((z[A == 0] - mu[2])^2, w[A == 0]))
-  (mu[1] - mu[2]) / sqrt(sum(v) / 2)
-}
-bal <- data.frame(before = c(smd(age, A), smd(smoke, A)), after_IPTW = c(smd(age, A, w), smd(smoke, A, w)), row.names = c("age", "smoke"))
-show_plot("overlap_balance", function() {
-  par(mfrow = c(1, 2))
-  br <- seq(0, 1, length.out = 31)
-  h1 <- hist(e_hat[A == 1], br, plot = FALSE); h0 <- hist(e_hat[A == 0], br, plot = FALSE)
-  plot(NA, xlim = c(0, 1), ylim = c(-max(h0$counts), max(h1$counts)), xlab = "estimated propensity score", ylab = "count",
-       main = "Overlap: both arms span the same range")
-  rect(br[-31], 0, br[-1], h1$counts, col = COL["red"], border = "white")
-  rect(br[-31], 0, br[-1], -h0$counts, col = COL["blue"], border = "white")
-  legend("topright", c("treated", "control (drawn downwards)"), fill = COL[c("red", "blue")], bty = "n", cex = 0.8)
-  plot(NA, xlim = range(c(unlist(bal), -0.15, 0.15)), ylim = c(0.4, 2.6), yaxt = "n", ylab = "",
-       xlab = "standardised mean difference", main = "Balance (Love plot)")
-  axis(2, at = 1:2, labels = rownames(bal), las = 1)
-  segments(bal$before, 1:2, bal$after_IPTW, 1:2, col = COL["grey"])
-  points(bal$before, 1:2, pch = 19, col = COL["red"]); points(bal$after_IPTW, 1:2, pch = 15, col = COL["blue"])
-  abline(v = c(-0.1, 0.1), lty = 2, col = COL["grey"])
-  legend("topright", c("before", "after IPTW"), pch = c(19, 15), col = COL[c("red", "blue")], bty = "n", cex = 0.8)
-}, width = 10, height = 4)
-show_table(bal)
-
-#' **What you see.** The arms overlap (no propensities piled at 0 or 1), and
-#' weighting shrinks both SMDs from well above 0.1 to about 0. If one arm had
-#' propensities near 0 or 1, weights would explode; restrict to the region of
-#' common support rather than extrapolate.
+#' **Why.** Birth weight is a collider of smoking and defects. A small baby of a non-smoker must be small for
+#' another reason, and that reason is often worse. The authors show with causal diagrams that this alone can
+#' produce the "paradox". Our numbers are invented, so they show the mechanism, not its size.
 #'
 
-#' ### Example 2: Is age balanced?
+#' ## 3. The effect we want, and how to get it by standardisation
 #'
-#' **Goal.** Using the section 3 data, compute the unweighted SMD of age by
-#' hand from the two group means and variances, and compare with `smd(age, A)`.
+#' Suppose the drawing has only confounders. The target is the **average treatment effect** (eq. (32.1)):
+#'
+#' $$\mathrm{ATE} = \mathbb E[Y(1) - Y(0)]$$
+#'
+#' where $Y(1)$ and $Y(0)$ are the outcomes of the same patient with and without the drug. The simplest way to
+#' get it: compare treated and untreated patients *of the same kind*, and then average over
+#' all kinds of patients (eqs. (32.2)-(32.2a)):
+#'
+#' $$\mathbb E[Y(a)] = \sum_z \mathbb E[Y \mid A = a, Z = z]\,\Pr(Z = z)$$
+#'
+#' where $z$ runs over the kinds of patients, for example young and old. This is **standardisation**. Here it is
+#' by hand. 1,000 patients, 600 young and 400 old. The outcome is a symptom score, so lower is better.
+#'
+
+#+ standardisation_by_hand
+patients <- matrix(c(500, 100, 100, 300), 2, byrow = TRUE, dimnames = list(age = c("young", "old"), group = c("no drug", "drug")))
+scores <- matrix(c(4, 3, 8, 7), 2, byrow = TRUE, dimnames = dimnames(patients))
+cat("number of patients\n")
+print(patients)
+cat("mean score\n")
+print(scores)
+
+naive <- colSums(scores * patients) / colSums(patients)                    # each group with its own mix of ages
+share_of_age <- rowSums(patients) / sum(patients)                          # the mix of ages of all patients
+standardised <- colSums(scores * share_of_age)
+cat(sprintf("\nnaive:         drug %.2f, no drug %.2f, difference %+.2f\n", naive[["drug"]], naive[["no drug"]], naive[["drug"]] - naive[["no drug"]]))
+cat(sprintf("standardised:  drug %.2f, no drug %.2f, difference %+.2f\n", standardised[["drug"]], standardised[["no drug"]], standardised[["drug"]] - standardised[["no drug"]]))
+
+#' **What you see.** The drug lowers the score by 1 in the young and by 1 in the old. The naive comparison
+#' says that it makes patients *worse*, because three quarters of the treated are old. With the same mix of ages in
+#' both groups the effect is -1, as it should be.
+#'
+
+#' ## 4. The other way: weights from the propensity score
+#'
+#' With ten confounders there are too many kinds of patients for a table. The **propensity score** puts them
+#' into one number: the chance that this patient gets the drug (eq. (32.3)):
+#'
+#' $$e(\mathbf Z) = \Pr(A = 1 \mid \mathbf Z)$$
+#'
+#' Imagine five similar patients with $e = 0.2$. One of them gets the drug. This one has to stand for all
+#' five, so it gets the weight 5. In general (eq. (32.4)):
+#'
+#' $$w_i = \frac{A_i}{\hat e_i} + \frac{1 - A_i}{1 - \hat e_i}$$
+#'
+#' Then we take the weighted mean of each group and subtract. (We divide by the
+#' sum of the weights in each group, so the weights of a group always add up to 1. Some books divide by the number of
+#' patients instead. In large samples the two are nearly the same.)
+#'
+
+#' ### Example 2: Weights by hand
+#'
+#' **Goal.** Six patients with known propensity. Find the weights and the effect.
+#'
 
 #+ example_2
-m_t <- mean(age[A == 1]); m_c <- mean(age[A == 0])
-v_t <- mean((age[A == 1] - m_t)^2); v_c <- mean((age[A == 0] - m_c)^2)   # divisor n, as in smd()
-my_smd <- (m_t - m_c) / sqrt((v_t + v_c) / 2)
-check(my_smd, smd(age, A), what = "SMD of age")
+six <- data.frame(A = c(1, 1, 1, 0, 0, 0), propensity = c(0.2, 0.5, 0.8, 0.2, 0.5, 0.8), Y = c(5, 4, 6, 1, 2, 3))
+six$weight <- ifelse(six$A == 1, 1 / six$propensity, 1 / (1 - six$propensity))
+print(six, row.names = FALSE)
+means <- sapply(0:1, function(a) stats::weighted.mean(six$Y[six$A == a], six$weight[six$A == a]))
+cat(sprintf("weighted means: drug %.2f, no drug %.2f, effect %.2f\n", means[2], means[1], means[2] - means[1]))
 
-#' **What you see.** The same number (about 0.75): age is badly imbalanced
-#' before weighting.
+#' **What you see.** The treated patient with propensity 0.2 and the untreated one with 0.8 count five times.
 #'
-#' **Why.** An SMD of 0.75 means the treated are three quarters of a
-#' [standard deviation](../../../docs/terms/standard-deviation.md) older on average: far above the 0.1 target. The SMD, unlike a
-#' p-value, does not change with the sample size.
+#' **Why.** They are the surprising ones. They tell us about patients who usually get the other choice.
+#'
+#' A third way uses both ideas. **AIPW** starts from a regression model for the outcome and repairs it
+#' with the weighted [residuals](../../../docs/terms/residual.md) (eq. (32.5)):
+#'
+#' $$\frac 1n\sum_i\left[\hat m_1(\mathbf Z_i) - \hat m_0(\mathbf Z_i) + \frac{A_i(Y_i - \hat m_1(\mathbf Z_i))}{\hat e_i} - \frac{(1 - A_i)(Y_i - \hat m_0(\mathbf Z_i))}{1 - \hat e_i}\right]$$
+#'
+#' where $\hat m_1(\mathbf Z_i)$ and $\hat m_0(\mathbf Z_i)$ are the predicted outcomes of patient $i$ with and without the drug.
 #'
 
-#' ## 5. Mediation: splitting a total effect
+#+ average_effects
+# Saved in the course library as biostat/causal.R
+# Chance of being treated, from a logistic regression on the confounders Z (one column each).
+propensity_scores <- function(A, Z) {
+  unname(stats::fitted(stats::glm(A ~ as.matrix(Z), family = stats::binomial())))
+}
+
+# One over the chance of the treatment that the patient really got.
+treatment_weights <- function(A, propensity) ifelse(A == 1, 1 / propensity, 1 / (1 - propensity))
+
+# The average treatment effect in four ways. The two models may use different confounder columns.
+average_effects <- function(Y, A, Z_outcome, Z_propensity) {
+  propensity <- propensity_scores(A, Z_propensity)
+  w <- treatment_weights(A, propensity)
+  X <- cbind(1, as.matrix(Z_outcome))
+  predict_with <- function(group) as.vector(X %*% stats::lm.fit(X[group, , drop = FALSE], Y[group])$coefficients)
+  m1 <- predict_with(A == 1)                                              # predicted outcome of everybody with the drug
+  m0 <- predict_with(A == 0)                                              # and without
+  c("naive difference" = mean(Y[A == 1]) - mean(Y[A == 0]),
+    "standardisation" = mean(m1 - m0),
+    "weighting" = stats::weighted.mean(Y[A == 1], w[A == 1]) - stats::weighted.mean(Y[A == 0], w[A == 0]),
+    "AIPW" = mean(m1 - m0 + A * (Y - m1) / propensity - (1 - A) * (Y - m0) / (1 - propensity)))
+}
+
+#' Now 2,000 patients. Older patients and smokers get the drug more often, and they also have
+#' higher scores. The drug itself adds 2 to every score.
 #'
-#' The total effect splits into a natural direct and indirect effect
-#' (eq. (32.6)-(32.7)): $\mathrm{TE} = \mathrm{NDE} + \mathrm{NIE}$, with
-#' $\mathrm{NIE} = \mathbb E[Y(1, M(1))] - \mathbb E[Y(1, M(0))]$, where
-#' $Y(a, m)$ is the outcome under exposure $a$ with the mediator set to $m$, and
-#' $M(a)$ is the mediator value under exposure $a$. In linear models without
-#' [interaction](../../../docs/terms/interaction.md), with $M = \alpha_0 + a A$ and $Y = \beta_0 + c' A + b M$, this
-#' gives $\mathrm{NIE} = a\,b$ and $\mathrm{NDE} = c'$ (the "product of
-#' coefficients").
+
+#+ two_thousand_patients
+causal <- course$library("causal")
+
+n <- 2000
+patients <- data.frame(age = stats::rnorm(n, 50, 10), smoker = as.numeric(stats::runif(n) < 0.3))
+chance <- stats::plogis(-0.5 + 0.08 * (patients$age - 50) + 1 * patients$smoker)
+patients$A <- as.numeric(stats::runif(n) < chance)
+patients$Y <- 2 * patients$A + 0.1 * (patients$age - 50) + 1.5 * patients$smoker + stats::rnorm(n)
+
+Z <- patients[, c("age", "smoker")]
+effects <- causal$average_effects(patients$Y, patients$A, Z, Z)
+course$show_table(data.frame(estimate = effects, truth = 2), digits = 2)
+
+#' **What you see.** The naive difference is far too large. The three adjusted estimates are
+#' all close to 2.
 #'
-#' **What this cell does.** Simulates methylation exposure $A$ acting on
-#' expression $Y$ directly ($c' = 1$) and through cell composition $M$ ($a = 0.8$,
-#' $b = 1.5$, so NIE = 1.2, TE = 2.2); estimates each piece by two regressions.
-#' **Output:** a stacked bar figure.
+
+#' ## 5. What if a model is wrong?
+#'
+#' Standardisation needs a good model for the *outcome*. Weighting needs a good model for the
+#' *treatment*. Real models are never perfect. What happens if we get the shape of an effect wrong?
+#'
+#' Let the middle-aged be the healthiest: both the outcome and the choice of drug depend on age in a curve. A
+#' "right" model gets age and age squared. A "wrong" model gets a straight line only. We repeat the
+#' study 300 times. The truth is again 2.
+#'
+
+#+ wrong_models
+scenarios <- list("both models right" = c(TRUE, TRUE), "outcome model wrong" = c(FALSE, TRUE), "treatment model wrong" = c(TRUE, FALSE), "both wrong" = c(FALSE, FALSE))
+methods <- c("standardisation", "weighting", "AIPW")
+found <- replicate(300, {
+  age <- stats::rnorm(1000)                                                # in standard deviations from the mean
+  A <- as.numeric(stats::runif(1000) < stats::plogis(-0.5 + 0.5 * age + 0.4 * age^2))
+  Y <- 2 * A + age + age^2 + stats::rnorm(1000)
+  shapes <- list(wrong = cbind(age), right = cbind(age, age^2))
+  sapply(scenarios, function(right) causal$average_effects(Y, A, shapes[[right[1] + 1]], shapes[[right[2] + 1]])[methods])
+})                                                                         # methods x scenarios x studies
+course$show_table(as.data.frame(t(apply(found, 1:2, mean))), digits = 2)
+
+course$show_plot("wrong_models", function() {
+  graphics::par(mfrow = c(1, 4))
+  for (name in names(scenarios)) {
+    graphics::boxplot(t(found[, name, ]), names = methods, outline = FALSE, border = "grey30", medcol = plots$PALETTE[["red"]], col = "white",
+                      ylim = c(1.4, 3.3), ylab = "estimated effect (truth: 2)", main = name)
+    graphics::abline(h = 2, lty = 2)
+  }
+}, width = 15, height = 4)
+
+#' **What you see.** Standardisation fails when the outcome model is wrong. Weighting fails when the treatment
+#' model is wrong. AIPW survives either error. This is called **doubly robust** (Funk et al. 2011). But look at the last panel: with
+#' both models wrong it fails too. Two chances are not a guarantee.
+#'
+
+#' ## 6. Two checks: overlap and balance
+#'
+#' **Overlap.** Weighting compares similar patients. If all patients above 80 get the drug, no untreated
+#' patient above 80 can be compared with them. Then some propensities are close to 0 or 1 and some weights are
+#' huge.
+#'
+#' **Balance.** After weighting, the two groups should have the same mix of ages and smokers. We measure
+#' the **standardised mean difference**:
+#'
+#' $$\mathrm{SMD} = \frac{\bar z_1 - \bar z_0}{\sqrt{(s_1^2 + s_0^2)/2}}$$
+#'
+#' where $\bar z_1$ and $\bar z_0$ are the (weighted) means of a confounder in the two groups, and $s_1^2$ and $s_0^2$ are their
+#' [variances](../../../docs/terms/variance.md). There is no agreed limit. Some authors call a difference
+#' below 0.1 negligible (reviewed by Austin and Stuart 2015), and we use that here. Do not use [p-values](../../../docs/terms/p-value.md) here:
+#' in a large study every tiny difference is significant.
+#'
+
+#+ standardised_difference
+# Saved in the course library as biostat/causal.R
+# Difference of the two group means of a confounder, in standard deviations.
+standardised_difference <- function(z, A, weights = rep(1, length(z))) {
+  means <- sapply(0:1, function(a) stats::weighted.mean(z[A == a], weights[A == a]))
+  variances <- sapply(0:1, function(a) stats::weighted.mean((z[A == a] - means[a + 1])^2, weights[A == a]))
+  (means[2] - means[1]) / sqrt(mean(variances))
+}
+
+#+ overlap_and_balance
+causal <- course$library("causal")
+
+propensity <- causal$propensity_scores(patients$A, Z)
+w <- causal$treatment_weights(patients$A, propensity)
+balance <- data.frame(before = sapply(Z, causal$standardised_difference, A = patients$A),
+                      after_weighting = sapply(Z, causal$standardised_difference, A = patients$A, weights = w))
+course$show_table(balance, digits = 2)
+cat(sprintf("largest weight %.1f\n", max(w)))
+
+course$show_plot("overlap_and_balance", function() {
+  graphics::par(mfrow = c(1, 2))
+  bins <- seq(0, 1, length.out = 31)
+  up <- graphics::hist(propensity[patients$A == 1], bins, plot = FALSE)$counts
+  down <- graphics::hist(propensity[patients$A == 0], bins, plot = FALSE)$counts
+  graphics::plot(NA, xlim = c(0, 1), ylim = c(-max(down) * 1.1, max(up) * 1.6), xlab = "propensity score", ylab = "patients", main = "Overlap")
+  graphics::rect(bins[-31], 0, bins[-1], up, col = plots$PALETTE[["red"]], border = NA)
+  graphics::rect(bins[-31], -down, bins[-1], 0, col = plots$PALETTE[["blue"]], border = NA)
+  graphics::abline(h = 0)
+  graphics::legend("topright", bty = "n", fill = plots$PALETTE[c("red", "blue")], border = NA, legend = c("got the drug", "did not (drawn downwards)"))
+  graphics::plot(NA, xlim = range(0, balance) + c(-0.15, 0.1), ylim = c(0.4, 2.8), yaxt = "n", xlab = "standardised mean difference", ylab = "", main = "Balance (dashed: 0.1)")
+  graphics::axis(2, at = 1:2, labels = rownames(balance))
+  graphics::segments(balance$before, 1:2, balance$after_weighting, 1:2, col = "grey")
+  graphics::points(balance$before, 1:2, pch = 19, cex = 1.5, col = plots$PALETTE[["red"]])
+  graphics::points(balance$after_weighting, 1:2, pch = 15, cex = 1.5, col = plots$PALETTE[["blue"]])
+  graphics::abline(v = c(-0.1, 0.1), lty = 2)
+  graphics::legend("topright", bty = "n", pch = c(19, 15), col = plots$PALETTE[c("red", "blue")], legend = c("before", "after weighting"))
+}, width = 12, height = 4.4)
+
+#' **What you see.** Left: for almost every propensity there are patients on both sides. Right: the large
+#' differences in age and smoking disappear after weighting.
+#'
+#' Balance can only be checked for what was *measured*. And the left picture shows overlap, nothing more. Austin (2009) points out that comparing the
+#' distributions of the propensity score does not tell whether its model is right. Use the balance for that.
+#'
+#' If there is little overlap, do not trust any of the three methods. Ask a narrower question, about the patients for whom both
+#' choices were really possible.
+#'
+
+#' ## 7. How much goes through the mediator?
+#'
+#' Sometimes the path itself is the question. A drug changes the outcome. How much of that goes through the
+#' number of T cells? The total effect splits into two parts (eqs. (32.6)-(32.7)):
+#'
+#' $$\text{total} = \text{direct} + \text{indirect}$$
+#'
+#' In [linear models](../../../docs/terms/linear-regression.md) without [interaction](../../../docs/terms/interaction.md) the parts are easy. Let the drug change the mediator by $a$, and the mediator change the
+#' outcome by $b$. Then the indirect part is $a \cdot b$. The direct part is the
+#' coefficient of the drug when the mediator is in the model.
+#'
+#' There is a catch. A coin can decide who gets the drug, but no coin decides who has many T cells. Something else, say an
+#' infection, may change both the T cells and the outcome. We simulate a *[randomised](../../../docs/terms/randomisation.md)* trial with and without such a hidden cause.
+#' The truth is: direct 1, indirect 0.8 x 1.5 = 1.2.
+#'
 
 #+ mediation
-A5 <- rbinom(n, 1, 0.5); M5 <- 0.8 * A5 + rnorm(n); Y5 <- 1.0 * A5 + 1.5 * M5 + rnorm(n)
-a_hat <- coef(lm(M5 ~ A5))["A5"]
-cb <- coef(lm(Y5 ~ A5 + M5)); c_hat <- cb["A5"]; b_hat <- cb["M5"]
-te_hat <- coef(lm(Y5 ~ A5))["A5"]
-show_plot("mediation", function() {
-  barplot(cbind(truth = c(1, 1.2), estimated = c(c_hat, a_hat * b_hat)), col = COL[c("blue", "orange")], ylim = c(0, 3.2),
-          ylab = "effect on Y", main = "TE = NDE + NIE (32.6)", xlim = c(0, 2.6), width = 0.9)
-  abline(h = te_hat, lty = 2)
-  legend("topleft", c("NDE (direct)", "NIE (through M)", sprintf("TE from Y ~ A = %.2f", te_hat)),
-         fill = c(COL[c("blue", "orange")], NA), border = c("black", "black", NA), lty = c(NA, NA, 2), bty = "n", cex = 0.8)
-}, width = 5.5, height = 3.8)
-cat(sprintf("a = %.2f, b = %.2f, NIE = ab = %.2f, NDE = %.2f, sum = %.2f\n", a_hat, b_hat, a_hat * b_hat, c_hat, a_hat * b_hat + c_hat))
+n <- 20000
+one_trial <- function(strength) {
+  infection <- stats::rnorm(n)
+  trial <- data.frame(A = sample(rep(0:1, each = n / 2)))                                     # randomised
+  trial$M <- 0.8 * trial$A + strength * infection + stats::rnorm(n)
+  trial$Y <- 1 * trial$A + 1.5 * trial$M + strength * infection + stats::rnorm(n)
+  a <- stats::coef(stats::lm(M ~ A, trial))[["A"]]
+  with_mediator <- stats::coef(stats::lm(Y ~ A + M, trial))
+  data.frame(total = stats::coef(stats::lm(Y ~ A, trial))[["A"]], direct = with_mediator[["A"]], indirect_a_x_b = a * with_mediator[["M"]])
+}
+course$show_table(rbind("no hidden cause" = one_trial(0), "hidden cause of T cells and outcome" = one_trial(1), truth = c(2.2, 1, 1.2)), digits = 2)
 
-#' **What you see.** The two pieces stack up to the total effect from $Y \sim A$.
-#' This decomposition is causal only if there is no unmeasured confounding of
-#' $A$-$Y$, $A$-$M$ **and** $M$-$Y$, a strong assumption in omics.
+#' **What you see.** The total effect is right both times, because the drug was randomised. With the hidden cause the
+#' split is wrong: too much is given to the T cells, too little to the direct path.
 #'
-
-#' ## 6. Sensitivity to unmeasured confounding: the E-value
-#'
-#' The E-value (eq. (32.8)) is the minimum risk ratio that an unmeasured
-#' confounder would need with both exposure and outcome to explain away an
-#' observed risk ratio $\mathrm{RR} > 1$:
-#'
-#' $$\text{E-value} = \mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR}-1)}$$
-#'
-#' For a protective $\mathrm{RR} < 1$, use $1/\mathrm{RR}$ first.
-#'
-#' **What this cell does.** Plots the E-value against the observed RR.
-#' **Output:** a figure.
-
-#+ evalue
-rr <- seq(1, 5, length.out = 200); ev <- rr + sqrt(rr * (rr - 1))
-show_plot("evalue", function() {
-  plot(rr, ev, type = "l", lwd = 2, col = COL["purple"], xlab = "observed risk ratio", ylab = "E-value (32.8)",
-       main = "A confounder must be stronger than the effect itself")
-  lines(rr, rr, lty = 3, col = COL["grey"]); points(2, 2 + sqrt(2), pch = 19, col = COL["red"])
-  arrows(2.5, 2.5, 2.05, 3.35, length = 0.08); text(2.55, 2.4, "RR 2 -> E-value 3.41", adj = 0, cex = 0.85)
-  legend("topleft", "E-value = RR", lty = 3, col = COL["grey"], bty = "n", cex = 0.8)
-}, width = 5.5, height = 3.8)
-
-#' **What you see.** The E-value always exceeds the RR: explaining away an
-#' RR of 2 needs a confounder associated with both exposure and outcome by a
-#' risk ratio of at least 3.41.
+#' So a randomised trial does not make a mediation analysis safe. Richiardi et al. (2013) review this and
+#' two more sources of error. Module 56 shows how to give such an estimate an interval.
 #'
 
-#' ### Example 3: E-values
+#' ## 8. What about causes that nobody measured?
 #'
-#' **Goal.** Compute the E-value for an observed RR of 2 and for a
-#' protective RR of 0.5.
+#' All methods of sections 3 to 6 assume that every confounder was measured. This cannot be tested. But we can ask: how strong would a hidden
+#' confounder have to be to explain our result completely? The answer is the **E-value** (VanderWeele and Ding 2017). For a risk ratio
+#' RR above 1 (eq. (32.8)):
+#'
+#' $$\text{E-value} = \mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR} - 1)}$$
+#'
+#' The hidden cause would need a risk ratio of at least this size with the treatment *and* with the outcome. For a risk ratio below 1, take 1/RR first.
+#'
+
+#+ e_value_function
+# Saved in the course library as biostat/causal.R
+# Strength (risk ratio) that a hidden confounder needs with both treatment and outcome to explain everything.
+e_value <- function(risk_ratio) {
+  risk_ratio <- pmax(risk_ratio, 1 / risk_ratio)                          # turn a protective effect round
+  risk_ratio + sqrt(risk_ratio * (risk_ratio - 1))
+}
+
+#' ### Example 3: A weak and a strong finding
+#'
+#' **Goal.** Study 1 finds a risk ratio of 1.2, study 2 finds 3, and study 3 finds 0.5. Which is the easiest to explain
+#' by a hidden confounder?
+#'
 
 #+ example_3
-e_value <- function(RR) {
-  if (RR < 1) RR <- 1 / RR                     # protective effects: invert first
-  RR + sqrt(RR * (RR - 1))
-}
-cat(sprintf("E-value(2) = %.2f;  E-value(0.5) = %.2f\n", e_value(2), e_value(0.5)))
+causal <- course$library("causal")
 
-#' **What you see.** Both 3.41.
+for (risk_ratio in c(1.2, 3, 0.5)) cat(sprintf("risk ratio %.1f: E-value %.2f\n", risk_ratio, causal$e_value(risk_ratio)))
+
+#' **What you see.** For the first study a hidden cause with risk ratios of 1.69 is enough. For the second it
+#' would need 5.45.
 #'
-#' **Why.** A halving of risk is as hard to explain away as a doubling.
+#' **Why.** Many things (age, smoking, income) reach 1.7. Few reach 5.5. The third study gives 3.41, the same as a
+#' risk ratio of 2 would. The E-value says how strong a hidden cause must be. It does not say whether there is one.
+#'
+
+#' ## 9. Think of the trial you would have liked to run
+#'
+#' Hernan and Robins (2016) recommend to describe first the randomised trial that would answer the question, and then to copy
+#' it with the data you have. Who could take part? What exactly is the treatment, and against what? When does the
+#' clock start? What is the outcome? A question that does not fit into such a plan is
+#' often not clear enough for any analysis.
+#'
+#' | Situation | Do this |
+#' |---|---|
+#' | before any analysis | draw the causal diagram and write down the trial you copy |
+#' | the variable causes treatment and outcome | adjust for it |
+#' | the variable lies between treatment and outcome | leave it out for the total effect |
+#' | the variable is an effect of treatment and outcome | never adjust, never select on it |
+#' | your samples passed a filter | ask what decides who passes |
+#' | many confounders | weighting or AIPW; check overlap and balance |
+#' | the question is "through what?" | mediation, with the hidden-cause problem stated |
+#' | confounders may be missing | say so, and give the E-value |
+#' | [batch effects](../../../docs/terms/batch-effect.md) | they are confounders: put the batch into the drawing (Module 19) |
 #'
 
 #' ## What to take away
 #'
-#' 1. Draw the causal diagram first; it decides what to adjust for.
-#' 2. Adjust for confounders; not for mediators (if you want the total effect);
-#'    never for colliders, and beware of selecting samples on one.
-#' 3. Standardisation, IPTW and AIPW estimate the same ATE under different
-#'    modelling assumptions; AIPW is doubly robust.
-#' 4. Check overlap and balance (SMD < 0.1), not p-values.
-#' 5. Report an E-value for sensitivity to unmeasured confounding.
+#' 1. The causal drawing decides what to adjust for. The data and the p-values cannot.
+#' 2. Confounders repair, mediators change the question, colliders do damage.
+#' 3. Choosing samples is a form of adjusting.
+#' 4. Standardisation and weighting answer the same question with different models. AIPW needs only one of them
+#'    to be right.
+#' 5. Check overlap and balance before you look at the effect.
+#' 6. A randomised drug does not make its mediators randomised.
+#' 7. No method repairs a confounder that nobody measured. Say how strong it would have to be.
 #'
-#' **Next:** [Module 33](33_bayesian_and_shrinkage.nb.html).
+#' ## Sources
+#'
+#' - Austin PC (2009). Balance diagnostics for comparing the distribution of baseline covariates between treatment groups in propensity-score matched samples. *Statistics in Medicine* 28(25):3083-3107. [doi](https://doi.org/10.1002/sim.3697)
+#' - Austin PC, Stuart EA (2015). Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. *Statistics in Medicine* 34(28):3661-3679. [doi](https://doi.org/10.1002/sim.6607)
+#' - Funk MJ, et al. (2011). Doubly robust estimation of causal effects. *American Journal of Epidemiology* 173(7):761-767. [doi](https://doi.org/10.1093/aje/kwq439)
+#' - Greenland S, Pearl J, Robins JM (1999). Causal diagrams for epidemiologic research. *Epidemiology* 10(1):37-48. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9888278/)
+#' - Griffith GJ, et al. (2020). Collider bias undermines our understanding of COVID-19 disease risk and severity. *Nature Communications* 11:5749. [doi](https://doi.org/10.1038/s41467-020-19478-2)
+#' - Hernan MA, Robins JM (2016). Using big data to emulate a target trial when a randomized trial is not available. *American Journal of Epidemiology* 183(8):758-764. [doi](https://doi.org/10.1093/aje/kwv254)
+#' - Hernandez-Diaz S, Schisterman EF, Hernan MA (2006). The birth weight "paradox" uncovered? *American Journal of Epidemiology* 164(11):1115-1120. [doi](https://doi.org/10.1093/aje/kwj275)
+#' - Richiardi L, Bellocco R, Zugna D (2013). Mediation analysis in epidemiology: methods, interpretation and bias. *International Journal of Epidemiology* 42(5):1511-1519. [doi](https://doi.org/10.1093/ije/dyt127)
+#' - Schisterman EF, Cole SR, Platt RW (2009). Overadjustment bias and unnecessary adjustment in epidemiologic studies. *Epidemiology* 20(4):488-495. [doi](https://doi.org/10.1097/EDE.0b013e3181a819a1)
+#' - VanderWeele TJ, Ding P (2017). Sensitivity analysis in observational research: introducing the E-value. *Annals of Internal Medicine* 167(4):268-274. [doi](https://doi.org/10.7326/M16-2607)
+#' - Westreich D, Greenland S (2013). The table 2 fallacy: presenting and interpreting confounder and modifier coefficients. *American Journal of Epidemiology* 177(4):292-298. [doi](https://doi.org/10.1093/aje/kws412)
+#'
+#' **Next:** [Module 33 Bayesian reasoning and shrinkage](33_bayesian_and_shrinkage.nb.html).
+#'

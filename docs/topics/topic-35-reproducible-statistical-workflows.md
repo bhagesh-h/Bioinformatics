@@ -5,7 +5,8 @@
 ## The question
 
 Can someone else - including you in a year - regenerate every number, figure and
-decision from the raw data?
+decision from the raw data? Often not: of more than 9,000 published R files, 74%
+stopped with an error in a clean environment.[^trisovic]
 
 ## Principles, with the statistical reason for each
 
@@ -52,7 +53,8 @@ software tests - test *properties*:
 - **Invariance:** results are unchanged by row permutation of the input; scaling
   the outcome scales coefficients predictably.
 - **Alignment:** assert (2.1) - sample identifiers match between assay and
-  metadata - at every join.
+  metadata - at every join. Check gene names too: 30.9% of papers with gene lists in
+  Excel files had names that Excel had changed.[^abeysooriya]
 - **Null calibration:** under a simulated null, the false-positive rate is
   $\approx\alpha$ (34.x).
 - **Boundary:** zero counts, single-sample groups, all-missing features, and
@@ -112,6 +114,8 @@ CRAN task views provide maintained maps of relevant R packages but explicitly do
 ## Sources
 
 [^46]: [Task Views](https://cran.r-project.org/web/views/)
+[^trisovic]: Trisovic A, Lau MK, Pasquier T, Crosas M (2022). A large-scale study on research code quality and execution. *Scientific Data* 9:60. [doi](https://doi.org/10.1038/s41597-022-01143-6)
+[^abeysooriya]: Abeysooriya M, Soria M, Kasu MS, Ziemann M (2021). Gene name errors: lessons not learned. *PLoS Computational Biology* 17(7):e1008984. [doi](https://doi.org/10.1371/journal.pcbi.1008984)
 
 <!-- BEGIN crossref:nav -->
 ---

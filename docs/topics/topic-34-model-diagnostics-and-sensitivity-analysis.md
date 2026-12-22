@@ -36,7 +36,7 @@ quantile residual.
 *Left: raw residuals of counts fall on bands and are hard to judge. Middle: randomised quantile residuals from a correct model lie on the diagonal. Right: the same residuals reveal a Poisson model fitted to overdispersed data.*
 
 Under a correct model these are exactly $\mathcal{N}(0,1)$, so a Q-Q plot is
-interpretable even for [Poisson](../terms/poisson-distribution.md)/[NB](../terms/negative-binomial-distribution.md)/[binomial](../terms/binomial-distribution.md) outcomes - where raw residuals form
+interpretable[^feng] even for [Poisson](../terms/poisson-distribution.md)/[NB](../terms/negative-binomial-distribution.md)/[binomial](../terms/binomial-distribution.md) outcomes - where raw residuals form
 useless discrete bands.
 
 **Influence.** [Cook's distance](../terms/leverage-and-cooks-distance.md) (11.11); for GLM/Cox use `dfbeta`:
@@ -49,9 +49,13 @@ $\hat\beta_k^{(-i)}$ the same coefficient fitted without observation $i$.
 For omics, the analogous question is **leave-one-sample-out** and
 **leave-one-batch-out**: refit the whole pipeline $n$ times and record how the
 result list changes. If dropping one sample removes 40% of your discoveries,
-that is the headline, not a footnote.
+report that with the main result. Large studies are not safe either: results of
+several influential economics papers could be overturned by removing less than 1% of
+the sample.[^broderick]
 
-**Specification curve / multiverse analysis.** Enumerate the defensible analytic
+**Specification curve / multiverse analysis.** When 70 teams analysed the same brain
+images, no two chose the same workflow, and the conclusions differed.[^botvinik]
+So enumerate the defensible analytic
 choices - [normalisation](../terms/normalisation.md) $\times$ filtering $\times$ [covariate](../terms/covariate.md) set $\times$
 transformation $\times$ test - fit all $S$ combinations, and plot the estimate
 and interval for each, ordered by magnitude:
@@ -74,17 +78,20 @@ curve of Simonsohn et al. (2020).[^simonsohn]
 
 **Negative and positive controls.** Run the exact pipeline on:
 - permuted outcome labels - should produce a flat [p-value](../terms/p-value.md) [histogram](../terms/histogram.md) and
-  near-zero discoveries. If not, the pipeline is broken (usually [leakage](../terms/data-leakage.md) or an
-  unmodelled dependence);
+  near-zero discoveries. If not, the pipeline is broken (for example [leakage](../terms/data-leakage.md),
+  ignored extra variation or an unmodelled dependence). In large human RNA-seq data
+  this check showed [false discovery rates](../terms/false-discovery-rate.md) above 20% for DESeq2 and edgeR at a
+  target of 5%;[^li]
 - a known-true positive (sex genes with sex, a [spike-in](../terms/spike-in-normalisation.md), a known treatment
   effect) - should be recovered.
 
-These two checks catch more real bugs than any amount of code review.
+In observational studies an outcome that the exposure cannot change is a negative
+control too. If it seems to change, there is [bias](../terms/bias.md).[^lipsitch]
 
 **Simulation-based calibration** for any complex pipeline: simulate data from the
 assumed model with known parameters, run the analysis, and verify that nominal
 95% intervals cover in about 95% of replicates and that the false-positive rate
-is at its nominal level.
+is at its nominal level. Report the [Monte Carlo](../terms/monte-carlo-simulation.md) error with it.[^morris]
 
 ## Decision rules
 
@@ -130,6 +137,12 @@ Learn to challenge every important conclusion with diagnostics and alternative r
 
 [^steegen]: Steegen S, Tuerlinckx F, Gelman A, Vanpaemel W (2016). Increasing transparency through a multiverse analysis. *Perspectives on Psychological Science* 11(5):702-712. [doi](https://doi.org/10.1177/1745691616658637)
 [^simonsohn]: Simonsohn U, Simmons JP, Nelson LD (2020). Specification curve analysis. *Nature Human Behaviour* 4:1208-1214. [doi](https://doi.org/10.1038/s41562-020-0912-z)
+[^feng]: Feng C, Li L, Sadeghpour A (2020). A comparison of residual diagnosis tools for diagnosing regression models for count data. *BMC Medical Research Methodology* 20:175. [doi](https://doi.org/10.1186/s12874-020-01055-2)
+[^broderick]: Broderick T, Giordano R, Meager R (2023). An automatic finite-sample robustness metric: when can dropping a little data make a big difference? arXiv:2011.14999. [doi](https://doi.org/10.48550/arXiv.2011.14999)
+[^botvinik]: Botvinik-Nezer R, et al. (2020). Variability in the analysis of a single neuroimaging dataset by many teams. *Nature* 582:84-88. [doi](https://doi.org/10.1038/s41586-020-2314-9)
+[^li]: Li Y, Ge X, Peng F, Li W, Li JJ (2022). Exaggerated false positives by popular differential expression methods when analyzing human population samples. *Genome Biology* 23:79. [doi](https://doi.org/10.1186/s13059-022-02648-4)
+[^lipsitch]: Lipsitch M, Tchetgen Tchetgen E, Cohen T (2010). Negative controls: a tool for detecting confounding and bias in observational studies. *Epidemiology* 21(3):383-388. [doi](https://doi.org/10.1097/EDE.0b013e3181d61eeb)
+[^morris]: Morris TP, White IR, Crowther MJ (2019). Using simulation studies to evaluate statistical methods. *Statistics in Medicine* 38(11):2074-2102. [doi](https://doi.org/10.1002/sim.8086)
 
 <!-- BEGIN crossref:nav -->
 ---
