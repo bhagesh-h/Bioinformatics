@@ -17,325 +17,690 @@
 # **Curriculum link:** Topic 14, equations (14.1)-(14.8)
 # ([Topic 14](../../../docs/topics/topic-14-mixed-multilevel-and-repeated-measures-models.md))
 # **Assumes:** `01`, `11`, `13`.
-# **Reading order:** step 24 of 72, about 45 minutes.
+# **Reading order:** step 24 of 72, about 120 minutes.
 #
 # **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.ipynb).
+
+# %% [markdown]
+# ## Where we are
 #
+# **Looking back.** Module 01 showed that 30 cells from one mouse are not 30
+# mice. Cells from the same mouse are alike, so they carry less information
+# than their number suggests. Module 11 gave us the [linear model](../../../docs/terms/linear-regression.md), which
+# assumes that every row of the data is independent of every other row.
+#
+# Those two facts do not fit together. If we give a linear model 360 cells
+# from 12 donors, it believes it has 360 independent facts. This module
+# repairs the model. We add one number per donor, the **donor effect**, and
+# let the model work out how large these effects are. The result is a
+# **[mixed model](../../../docs/terms/mixed-model.md)**. The same idea serves patients measured at several visits,
+# mice in litters and samples in hospitals.
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | the [mixed model](../../../docs/terms/mixed-model.md) and its [covariance](../../../docs/terms/covariance.md), eqs. (14.1)-(14.3) | `smf.mixedlm("y ~ x", d, groups="donor")` |
-# | three analyses of clustered data: wrong, crude, correct | |
-# | partial pooling ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)) of cluster effects, eqs. (14.5)-(14.6) | |
+# | three analyses of the same clustered data, and which one lies | `groupby("donor").agg(...)` |
+# | the mixed model and the [covariance](../../../docs/terms/covariance.md) it implies, eqs. (14.1)-(14.3) | a covariance matrix drawn with `imshow` |
+# | how the model is fitted, eq. (14.4) | a function built by hand, then `smf.mixedlm` |
+# | how far one small experiment can miss | repeating an experiment 2,000 times |
+# | partial pooling ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)), eqs. (14.5)-(14.6) | |
 # | random slopes for repeated measures | `re_formula="~time"` |
-# | GEE and the sandwich, eq. (14.8) | `smf.gee` |
-#
-# **Where this fits.** Modules 11-13 assumed [independent observations](../../../docs/terms/independence-of-observations.md);
-# repeated measures, donors with many cells and batches break that. Mixed
-# models add [random effects](../../../docs/terms/fixed-and-random-effects.md), the formal fix for the [pseudoreplication](../../../docs/terms/pseudoreplication.md) of
-# Module 01. Module 15 deals with values that are missing or [censored](../../../docs/terms/censoring.md).
-#
+# | the cluster sandwich, eq. (14.8), and when it fails | |
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib, warnings
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-import statsmodels.api as sm
-import statsmodels.formula.api as smf
-warnings.filterwarnings("ignore")          # mixed-model convergence chatter
+import sys
+import pathlib
 
-OUT = setup("14_mixed_models")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, maths, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: the t distribution
+import statsmodels.formula.api as smf    # statsmodels: reference mixed model
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import design, models, plots, simulate, testing   # course library
+
+course.setup("14_mixed_models")
 rng = np.random.default_rng(14)
 
 # %% [markdown]
-# ## 1. The model
+# ## 1. One dataset, three analyses
 #
-# (eqs. (14.1)-(14.3)):
-#
-# $$\mathbf{y} = \mathbf{X}\boldsymbol\beta + \mathbf{Z}\mathbf{b} + \boldsymbol\varepsilon, \quad \mathbf{b}\sim\mathcal{N}(\mathbf{0},\mathbf{G}), \quad \operatorname{Var}(\mathbf{y}) = \mathbf{Z}\mathbf{G}\mathbf{Z}^\top + \mathbf{R}, \qquad \rho = \frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2}$$
-#
-# where $\mathbf X\boldsymbol\beta$ are the fixed effects (the population
-# question), $\mathbf b$ the random effects (one per donor, [variance](../../../docs/terms/variance.md)
-# $\sigma_b^2$), $\mathbf Z$ says which donor each row belongs to, $\mathbf R =
-# \sigma_e^2\mathbf I$ the residual covariance and $\rho$ the [ICC](../../../docs/terms/intraclass-correlation.md). Rows from the
-# same donor share $b$, so they are correlated.
-#
-# **What this cell does.** Simulates 6 donors per condition x 30 cells, a true
-# condition effect of 0.5 and donor SD 0.6, then analyses it three ways: all
-# cells as independent (wrong), donor means (crude but valid), and a random
-# intercept model. **Output:** a table and a figure.
+# Twelve donors, six per condition, and 30 cells from each. The treatment
+# raises the marker by 0.5. Donors differ from each other with a
+# [standard deviation](../../../docs/terms/standard-deviation.md) of 0.6, and cells within a donor with a standard deviation
+# of 1. `simulate.clustered_sample` from Foundations 2 makes the donor levels
+# and the cells; we then add 0.5 to the treated donors.
 
 # %%
-n_d, m = 12, 30
-donor = np.repeat(np.arange(n_d), m); cond = (donor >= 6).astype(int)
-b = rng.normal(0, 0.6, n_d)
-d = pd.DataFrame({"donor": donor, "cond": cond, "y": 0.5 * cond + b[donor] + rng.normal(0, 1, n_d * m)})
-naive = smf.ols("y ~ cond", d).fit()
-means = d.groupby("donor").agg(y=("y", "mean"), cond=("cond", "first"))
-crude = smf.ols("y ~ cond", means).fit()
-mixed = smf.mixedlm("y ~ cond", d, groups=d["donor"]).fit()
-show_table(pd.DataFrame({"analysis": ["cells as independent (wrong)", "donor means (t-test)", "random intercept"],
-                         "estimate": [naive.params["cond"], crude.params["cond"], mixed.params["cond"]],
-                         "SE": [naive.bse["cond"], crude.bse["cond"], mixed.bse["cond"]],
-                         "p": [naive.pvalues["cond"], crude.pvalues["cond"], 2 * st.t.sf(abs(mixed.tvalues["cond"]), n_d - 2)]}), digits=4)
-sb2 = mixed.cov_re.iloc[0, 0]; se2 = mixed.scale
-print(f"variance components: donor {sb2:.3f}, residual {se2:.3f}, ICC {sb2 / (sb2 + se2):.3f}")
-fig, ax = plt.subplots()
-for dn in range(n_d):
-    yy = d.y[d.donor == dn]
-    ax.scatter(np.full(m, dn) + rng.uniform(-0.25, 0.25, m), yy, s=5, alpha=0.4, color=COLORS["red"] if dn >= 6 else COLORS["blue"])
-    ax.plot([dn - 0.35, dn + 0.35], [yy.mean()] * 2, color="black", lw=2)
-ax.set_xlabel("donor (blue = control, red = treated)"); ax.set_ylabel("cell value")
-ax.set_title("12 donors, 360 cells: the donors carry the information")
-show(fig, "clustered_data")
+n_donors = 12
+cells_per_donor = 30
+true_effect = 0.5
+sd_donor = 0.6
+sd_cell = 1.0
+
+values, donor = simulate.clustered_sample(n_donors, cells_per_donor, sd_donor, sd_cell, rng)
+treated = (donor >= 6).astype(float)              # donors 0-5 control, 6-11 treated
+cells = pd.DataFrame({"donor": donor, "treated": treated, "marker": values + true_effect * treated})
+donor_means = cells.groupby("donor").agg(treated=("treated", "first"), marker=("marker", "mean"))
+
+fig, ax = plt.subplots(figsize=(9, 3.8))
+for d in range(n_donors):
+    y = cells["marker"][cells["donor"] == d]
+    colour = plots.PALETTE["red"] if d >= 6 else plots.PALETTE["blue"]
+    ax.scatter(d + rng.uniform(-0.2, 0.2, cells_per_donor), y, s=6, alpha=0.4, color=colour)
+    ax.plot([d - 0.35, d + 0.35], [y.mean(), y.mean()], color="black", linewidth=2.5)
+ax.set_xticks(range(n_donors))
+ax.set_xlabel("donor (blue: control, red: treated)")
+ax.set_ylabel("marker")
+ax.set_title("360 cells, but 12 donors (black bars: donor means)")
+course.show(fig, "clustered_data")
 
 # %% [markdown]
-# **What you see.** All three methods give the same estimate, because every
-# donor has the same number of cells. It is not close to the true 0.5: twelve
-# donors cannot pin the effect down. What differs is the SE. The cell-level SE
-# is far too small, because it treats 360 cells as independent. The donor-means
-# [t-test](../../../docs/terms/t-test.md) and the mixed model agree on a larger, realistic SE.
+# **What you see.** The black bars move up and down from donor to donor,
+# even within one colour. That movement is the donor effect. It hits all 30
+# cells of a donor at once, so more cells per donor cannot average it away.
 #
-# The mixed model's [p-value](../../../docs/terms/p-value.md) uses a $t$ distribution with 10
-# [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) (12 donors minus 2 group means). A [normal distribution](../../../docs/terms/normal-distribution.md)
-# would reject too often with so few donors (Luke 2017).
-#
-
-# %% [markdown]
-# ### One experiment is one draw
-#
-# How far can an estimate from 12 donors land from the truth? The SD of the
-# estimate is $\sqrt{\tfrac{2}{6}\left(\sigma_b^2 + \sigma_e^2/m\right)}$, with 6 donors
-# per group, donor variance $\sigma_b^2 = 0.6^2$, cell variance
-# $\sigma_e^2 = 1$ and $m = 30$ cells per donor. That is 0.36, almost as large
-# as the effect of 0.5.
-#
-# **What this cell does.** Repeats the experiment 2,000 times with the true
-# effect 0.5 and draws the estimates. Then repeats it with no effect at all
-# and counts how often each analysis gives p < 0.05. **Output:** a figure and
-# two false positive rates.
+# Now two analyses we already know. The first treats all 360 cells as
+# independent. The second takes one mean per donor and compares 6 means with
+# 6 means. (The third, the mixed model, comes in section 3.)
 
 # %%
-def repeat_experiment(effect, repeats=2000):
-    est, p_cells, p_donors = [], [], []
-    for _ in range(repeats):
-        y = rng.normal(0, 0.6, n_d)[:, None] + rng.normal(0, 1, (n_d, m))    # one row per donor
-        y[6:] += effect
-        est.append(y[6:].mean() - y[:6].mean())
-        p_cells.append(st.ttest_ind(y[6:].ravel(), y[:6].ravel()).pvalue)
-        p_donors.append(st.ttest_ind(y[6:].mean(axis=1), y[:6].mean(axis=1)).pvalue)
-    return np.array(est), np.mean(np.array(p_cells) < 0.05), np.mean(np.array(p_donors) < 0.05)
-est, _, _ = repeat_experiment(0.5)
-_, fpr_cells, fpr_donors = repeat_experiment(0.0)
-print(f"SD of the estimate: {est.std():.2f};  middle 95% of the estimates: {np.quantile(est, 0.025):.2f} to {np.quantile(est, 0.975):.2f}")
-print(f"no true effect, p < 0.05: cells as independent {fpr_cells:.0%}, donor means {fpr_donors:.0%}")
-fig, ax = plt.subplots(figsize=(6.5, 3.4))
-ax.hist(est, bins=50, color=COLORS["blue"]); ax.axvline(0.5, color="black", ls="--", label="true effect 0.5")
-ax.axvline(crude.params["cond"], color=COLORS["red"], lw=2, label="the experiment above")
-ax.set_xlabel("estimated effect"); ax.set_ylabel("experiments"); ax.legend(fontsize=8); ax.set_title("2,000 repeats of the same 12-donor experiment")
-show(fig, "repeated_experiments")
+naive = testing.naive_ttest(cells["marker"].to_numpy(), cells["treated"].to_numpy())
+by_donor = testing.unit_level_ttest(cells["marker"].to_numpy(), donor, cells["treated"].to_numpy())
+X_cells = np.column_stack([np.ones(len(cells)), cells["treated"]])
+X_means = np.column_stack([np.ones(n_donors), donor_means["treated"]])
+linear_cells = models.LinearModel(X_cells, cells["marker"].to_numpy(), ["intercept", "treated"])
+linear_means = models.LinearModel(X_means, donor_means["marker"].to_numpy(), ["intercept", "treated"])
+course.show_table(pd.DataFrame(
+    {"estimate": [linear_cells.coef[1], linear_means.coef[1]],
+     "standard error": [linear_cells.se[1], linear_means.se[1]],
+     "rows used": [360, 12]},
+    index=["every cell is independent", "one mean per donor"]), digits=3)
 
 # %% [markdown]
-# **What you see.** The estimates centre on 0.5, but single experiments run
-# from below 0 to above 1. A small study can easily report an effect that is
-# far too large, or in the wrong direction (Gelman and Carlin 2014).
+# **What you see.** Both analyses give the same estimate, because every donor
+# has the same number of cells. They disagree about its
+# [standard error](../../../docs/terms/standard-error.md): the cell-level one is several times smaller. It is
+# smaller because the model was told a falsehood, that it has 360 independent
+# rows. The second analysis is honest, and it is the
+# [pseudobulk](../../../docs/terms/pseudobulk.md) idea of single-cell work.
 #
-# With no true effect, the cell-level test is "significant" in about half of
-# the experiments; the donor-level test in about 5%. Nested data like these are
-# common: Aarts et al. (2014) found them in 53% of 314 neuroscience papers, and
+# Neither estimate has to be close to 0.5. With 12 donors, luck decides a
+# lot. Section 4 shows how much.
+
+# %% [markdown]
+# ## 2. The model: one extra number per donor
+#
+# Write the marker of cell $i$ from donor $j$ as
+#
+# $$y_{ij} = \beta_0 + \beta_1 x_j + b_j + \varepsilon_{ij}, \qquad b_j \sim \mathcal{N}(0, \sigma_b^2), \quad \varepsilon_{ij} \sim \mathcal{N}(0, \sigma_e^2)$$
+#
+# where $x_j$ is 1 for a treated donor and 0 otherwise, $\beta_0$ is the
+# control mean, $\beta_1$ the treatment effect, $b_j$ the effect of donor $j$
+# and $\varepsilon_{ij}$ the noise of the single cell. $\sigma_b^2$ is the
+# [variance](../../../docs/terms/variance.md) between donors and $\sigma_e^2$ the variance between cells of one
+# donor.
+#
+# The two kinds of terms have names:
+#
+# - **[Fixed effects](../../../docs/terms/fixed-and-random-effects.md)**, $\beta_0$ and $\beta_1$: the questions we ask. We want
+#   their values.
+# - **Random effects**, $b_j$: these 12 donors are a sample from many possible
+#   donors. We mostly want to know how much donors vary, $\sigma_b^2$.
+#
+# A model with both is a *mixed* model. For all rows at once it reads
+# (eq. (14.1)) $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf Z\mathbf b +
+# \boldsymbol\varepsilon$, where $\mathbf X$ is the
+# [design matrix](../../../docs/terms/design-matrix.md) of Module 11 and $\mathbf Z$ has one column per donor, with a
+# 1 in the rows of that donor.
+#
+# Two cells from the same donor share $b_j$. That makes them correlated. The
+# covariance of all rows is (eq. (14.2))
+#
+# $$\mathbf V = \sigma_b^2\,\mathbf Z\mathbf Z^\top + \sigma_e^2\,\mathbf I$$
+#
+# where $\mathbf I$ is the identity matrix. In words: the variance of one cell
+# is $\sigma_b^2 + \sigma_e^2$, the covariance of two cells is $\sigma_b^2$ if
+# they come from the same donor, and 0 if they do not. The
+# [correlation](../../../docs/terms/correlation.md) of two cells from one donor is therefore (eq. (14.3))
+#
+# $$\rho = \frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2}$$
+#
+# the [intraclass correlation](../../../docs/terms/intraclass-correlation.md) (ICC) of Module 01. Let us draw both
+# assumptions, for 4 donors with 5 cells each.
+
+# %%
+small_donor = np.repeat(np.arange(4), 5)
+Z = (small_donor[:, None] == np.arange(4)[None, :]).astype(float)     # one column per donor
+V_mixed = sd_donor ** 2 * Z @ Z.T + sd_cell ** 2 * np.eye(20)
+V_linear = (sd_donor ** 2 + sd_cell ** 2) * np.eye(20)
+
+fig, axes = plt.subplots(1, 2, figsize=(9, 4))
+for ax, matrix, title in [(axes[0], V_linear, "Linear model: every cell stands alone"),
+                          (axes[1], V_mixed, "Mixed model: donors form blocks")]:
+    picture = ax.imshow(matrix, cmap="Blues", vmin=0, vmax=1.4)
+    ax.set_xticks(np.arange(2, 20, 5), [f"donor {d}" for d in range(4)])
+    ax.set_yticks(np.arange(2, 20, 5), [f"donor {d}" for d in range(4)])
+    ax.grid(False)
+    ax.set_title(title, fontsize=10)
+fig.colorbar(picture, ax=axes[1], label="covariance of two cells")
+course.show(fig, "covariance_blocks")
+print(f"correlation of two cells from one donor: {design.intraclass_correlation(sd_donor, sd_cell):.3f}")
+
+# %% [markdown]
+# `small_donor[:, None] == np.arange(4)[None, :]` compares every cell with
+# every donor number and gives a table of True and False, which is
+# $\mathbf Z$. **What you see.** Each row and each column is one cell. On the
+# left only the diagonal is filled: a cell varies with itself and with nothing
+# else. On the right each donor is a pale square: its cells vary together.
+# The whole difference between the two models is these squares.
+
+# %% [markdown]
+# ## 3. Fitting the model by hand
+#
+# If we knew the two variances, the rest would be easy. We would weight the
+# rows by the inverse of $\mathbf V$, which is called
+# **generalised [least squares](../../../docs/terms/least-squares.md)** (eq. (14.4)):
+#
+# $$\hat{\boldsymbol\beta} = (\mathbf X^\top\mathbf V^{-1}\mathbf X)^{-1}\mathbf X^\top\mathbf V^{-1}\mathbf y, \qquad \operatorname{Var}(\hat{\boldsymbol\beta}) = (\mathbf X^\top\mathbf V^{-1}\mathbf X)^{-1}$$
+#
+# With $\mathbf V = \sigma^2\mathbf I$ this is the least squares of Module 11.
+#
+# We do not know the variances, so we try values and keep the ones that make
+# the data most likely. Only the ratio $\lambda = \sigma_b^2/\sigma_e^2$ needs
+# a search; for each $\lambda$ the best $\sigma_e^2$ follows from a formula.
+# The score we maximise is the **restricted [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md)** (REML):
+#
+# $$\ell_R(\lambda) = -\tfrac{1}{2}\Big[(n - p)\log\hat\sigma_e^2(\lambda) + \textstyle\sum_j \log(1 + n_j\lambda) + \log\left|\mathbf X^\top\mathbf W\mathbf X\right|\Big] + \text{constant}$$
+#
+# where $n$ is the number of rows, $p$ the number of fixed effects, $n_j$ the
+# number of cells of donor $j$, $\mathbf W = \sigma_e^2\mathbf V^{-1}$ and
+# $\hat\sigma_e^2(\lambda)$ the weighted [residual](../../../docs/terms/residual.md) sum of squares divided by
+# $n - p$. "Restricted" means that it pays for the $p$ fixed effects. This is
+# the same repair as dividing by $n - 1$ instead of $n$ in a variance.
+#
+# One shortcut makes this fast. Multiplying by $\mathbf W$ only needs donor
+# means: subtract from every value the fraction $n_j\lambda/(1 + n_j\lambda)$
+# of its donor mean. No large matrix has to be inverted.
+
+# %%
+# Saved in the course library as biostat/models.py
+def random_intercept_model(X, y, cluster, df=None):
+    """Mixed model with one random intercept per cluster, fitted by REML.
+
+    X        design matrix of the fixed effects, one row per observation
+    y        the outcome
+    cluster  the cluster (donor, patient, ...) of each row
+    df       degrees of freedom for the t distribution of the p-values;
+             default: number of clusters minus number of fixed effects, which
+             suits effects that are constant within a cluster
+    Returns a dictionary: coef, se, t, p (t distribution), p_normal,
+    var_between, var_within, icc and cluster_effects (shrunken, eq. (14.6)).
+    """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+    names, index = np.unique(cluster, return_inverse=True)
+    sizes = np.bincount(index)
+    n, p = X.shape
+
+    def weighted(columns, ratio):
+        """W times `columns`: take away part of each cluster mean."""
+        fraction = sizes * ratio / (1 + sizes * ratio)
+        sums = np.zeros((len(sizes), columns.shape[1]))
+        np.add.at(sums, index, columns)
+        return columns - (fraction / sizes)[index, None] * sums[index]
+
+    def solve(ratio):
+        WX = weighted(X, ratio)
+        information = X.T @ WX
+        coef = np.linalg.solve(information, WX.T @ y)
+        residuals = y - X @ coef
+        var_within = residuals @ weighted(residuals[:, None], ratio)[:, 0] / (n - p)
+        score = -0.5 * ((n - p) * np.log(var_within) + np.sum(np.log(1 + sizes * ratio))
+                        + np.linalg.slogdet(information)[1])
+        return score, coef, information, residuals, var_within
+
+    # search the ratio on a log scale, then compare with "no cluster effect"
+    best = optimize.minimize_scalar(lambda log_ratio: -solve(np.exp(log_ratio))[0], bounds=(-12, 8), method="bounded")
+    ratio = np.exp(best.x) if -best.fun > solve(0.0)[0] else 0.0
+    _, coef, information, residuals, var_within = solve(ratio)
+    se = np.sqrt(var_within * np.diag(np.linalg.inv(information)))
+    t = coef / se
+    df = len(sizes) - p if df is None else df
+    raw = np.bincount(index, weights=residuals) / sizes
+    return {"coef": coef, "se": se, "t": t, "df": df,
+            "p": 2 * stats.t.sf(np.abs(t), df), "p_normal": 2 * stats.norm.sf(np.abs(t)),
+            "var_between": ratio * var_within, "var_within": var_within, "icc": ratio / (1 + ratio),
+            "cluster_effects": dict(zip(names.tolist(), sizes * ratio / (1 + sizes * ratio) * raw))}
+
+# %% [markdown]
+# Three pieces are new. `np.unique(..., return_inverse=True)` gives the donor
+# names and, for every row, the position of its donor in that list.
+# `np.add.at(sums, index, columns)` adds each row to the total of its donor.
+# `optimize.minimize_scalar` (scipy, loaded for the library in Module 48)
+# searches one number between two bounds.
+#
+# We now fit our 360 cells and check the answer against `statsmodels`.
+
+# %%
+ours = models.random_intercept_model(X_cells, cells["marker"], cells["donor"])
+reference = smf.mixedlm("marker ~ treated", cells, groups=cells["donor"]).fit(reml=True)
+course.check(ours["coef"][1], reference.params["treated"], tol=1e-4, what="the treatment effect")
+course.check(ours["se"][1], reference.bse["treated"], tol=1e-3, what="its standard error")
+print(f"variance between donors {ours['var_between']:.3f} (true {sd_donor ** 2:.2f}), "
+      f"within donors {ours['var_within']:.3f} (true {sd_cell ** 2:.2f}), ICC {ours['icc']:.3f}")
+
+course.show_table(pd.DataFrame(
+    {"estimate": [linear_cells.coef[1], linear_means.coef[1], ours["coef"][1]],
+     "standard error": [linear_cells.se[1], linear_means.se[1], ours["se"][1]],
+     "p-value": [f"{p:.2g}" for p in (naive, by_donor, ours["p"][1])]},
+    index=["every cell is independent", "one mean per donor", "mixed model"]), digits=4)
+
+# %% [markdown]
+# **What you see.** Our function and `statsmodels` agree. The mixed model used
+# all 360 cells, yet it reports the same standard error as the 12 donor means.
+# It found the donor differences in the data and allowed for them. For equal
+# numbers of cells per donor the two honest analyses always agree like this.
+#
+# **Which distribution for the [p-value](../../../docs/terms/p-value.md)?** The estimate divided by its
+# standard error is a $t$ value. We compare it with a
+# [$t$ distribution](../../../docs/terms/t-distribution.md) with 10 [degrees of freedom](../../../docs/terms/degrees-of-freedom.md): 12 donors minus 2 fixed
+# effects. `statsmodels` uses the [normal distribution](../../../docs/terms/normal-distribution.md) instead, which assumes
+# that the variances are known exactly. With few donors they are not. Luke
+# (2017) compared the options by simulation: normal p-values fall below 0.05
+# too often in small samples, while the Kenward-Roger and Satterthwaite
+# degrees of freedom stay close to 5%. For our balanced design those methods
+# also give 10.
+
+# %% [markdown]
+# ### Example 1: The design effect, from the fitted model
+#
+# **Goal.** Module 01 said that [clustering](../../../docs/terms/clustering.md) inflates the variance of a mean by
+# the [design effect](../../../docs/terms/design-effect.md) $1 + (m - 1)\rho$, with $m$ cells per donor. Compute it
+# from the fitted ICC. Its square root should be the ratio of the honest to
+# the naive standard error.
+
+# %%
+fitted_effect = design.design_effect(cells_per_donor, ours["icc"])
+true_icc = design.intraclass_correlation(sd_donor, sd_cell)
+print(f"fitted ICC {ours['icc']:.3f}, design effect {fitted_effect:.1f}, square root {np.sqrt(fitted_effect):.2f}")
+print(f"standard errors: honest / naive = {ours['se'][1] / linear_cells.se[1]:.2f}")
+print(f"true ICC {true_icc:.3f}, true design effect {design.design_effect(cells_per_donor, true_icc):.1f}")
+
+# %% [markdown]
+# **What you see.** The two ratios nearly agree. The fitted ICC is not equal
+# to the true one, because 12 donors give only a rough idea of how much
+# donors vary.
+#
+# **Why.** The mixed model is the rule of Module 01, built into a model. It
+# also works when donors have different numbers of cells, where the simple
+# formula does not.
+
+# %% [markdown]
+# ## 4. How far can one experiment miss?
+#
+# Our estimate came from one draw of 12 donors. The spread of such estimates
+# is known from eq. (1.5): the difference of two means of 6 donors has the
+# standard deviation
+#
+# $$\sqrt{\tfrac{2}{6}\left(\sigma_b^2 + \sigma_e^2/m\right)} = \sqrt{\tfrac{2}{6}\left(0.36 + 1/30\right)} = 0.36$$
+#
+# That is almost as large as the effect of 0.5. To see it, we repeat the whole
+# experiment 2,000 times. Then we repeat it with **no** treatment effect and
+# count how often each analysis still reports p < 0.05.
+
+# %%
+def one_experiment(effect, rng, donors_per_group=6, per_donor=30):
+    """Simulate one experiment. Returns the estimate and the p-value of each analysis."""
+    y, unit = simulate.clustered_sample(2 * donors_per_group, per_donor, sd_donor, sd_cell, rng)
+    x = (unit >= donors_per_group).astype(float)
+    y = y + effect * x
+    mixed = models.random_intercept_model(np.column_stack([np.ones(len(y)), x]), y, unit)
+    return {"estimate": mixed["coef"][1],
+            "every cell is independent": testing.naive_ttest(y, x),
+            "mixed model, normal p": mixed["p_normal"][1],
+            "mixed model, t with 10 df": mixed["p"][1],
+            "one mean per donor": testing.unit_level_ttest(y, unit, x)}
+
+with_effect = pd.DataFrame([one_experiment(0.5, rng) for _ in range(2000)])
+no_effect = pd.DataFrame([one_experiment(0.0, rng) for _ in range(2000)])
+estimates = with_effect["estimate"]
+print(f"standard deviation of the 2,000 estimates: {estimates.std():.2f}")
+print(f"middle 95% of the estimates: {estimates.quantile(0.025):.2f} to {estimates.quantile(0.975):.2f}")
+false_positives = (no_effect.drop(columns="estimate") < 0.05).mean()
+course.show_table(false_positives.rename("false positive rate").to_frame(), digits=3)
+
+fig, (left, right) = plt.subplots(1, 2, figsize=(12, 3.8))
+left.hist(estimates, bins=50, color=plots.PALETTE["blue"])
+left.axvline(0.5, color="black", linestyle="--", label="true effect, 0.5")
+left.axvline(ours["coef"][1], color=plots.PALETTE["red"], linewidth=2, label="our experiment")
+left.set_xlabel("estimated effect")
+left.set_ylabel("number of experiments")
+left.set_title("The same experiment, 2,000 times")
+left.legend(fontsize=8)
+right.barh(false_positives.index[::-1], false_positives[::-1],
+           color=[plots.PALETTE[c] for c in ["green", "green", "orange", "red"]])
+right.axvline(0.05, color="black", linestyle="--")
+right.set_xlabel("share of p < 0.05 when nothing happens")
+right.set_title("Only the donor-aware analyses keep to 5%")
+fig.tight_layout()
+course.show(fig, "repeated_experiments")
+
+# %% [markdown]
+# **What you see.** Left: the estimates centre on 0.5, but single experiments
+# run from below 0 to above 1. A small study can report an effect that is far
+# too large, or that points the wrong way. Gelman and Carlin (2014) call these
+# type M (magnitude) and type S (sign) errors.
+#
+# Right: treating cells as independent gives a "discovery" in about half of
+# the experiments in which nothing happened. The mixed model with normal
+# p-values is much better but still above 5%. The mixed model with the $t$
+# distribution and the donor means are both close to 5%.
+#
+# This mistake is common. Aarts et al. (2014) looked at 314 papers in leading
+# neuroscience journals and found nested data like ours in 53% of them. They also
 # showed that ignoring the nesting can push the false positive rate up to 80%.
-#
 
 # %% [markdown]
-# ### Example 1: The ICC from variance components
+# ## 5. Partial pooling: small donors borrow from the rest
 #
-# **Goal.** From the section 1 fit, compute the ICC and the [design effect](../../../docs/terms/design-effect.md)
-# $1 + (m - 1)\rho$ with $m = 30$ cells per donor. Compare with the true
-# values, $\rho = 0.36/(0.36 + 1)$.
+# So far every donor had 30 cells. In real data one donor has 2 cells and
+# another 80. How should we estimate the level of the donor with 2 cells? Its
+# own mean is unbiased but very noisy. The mean of all donors is steady but
+# ignores that this donor may differ. The mixed model takes a weighted
+# compromise (eq. (14.6)):
+#
+# $$\hat b_j = \underbrace{\frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2/n_j}}_{\text{fraction kept}}\;\big(\bar y_j - \hat\mu_j\big)$$
+#
+# where $\hat b_j$ is the predicted effect of donor $j$, $n_j$ its number of
+# cells, $\bar y_j$ its raw mean and $\hat\mu_j$ the mean that the fixed
+# effects predict for it. The fraction is close to 1 when the donor has many
+# cells and close to 0 when it has few. Pulling a noisy value toward the
+# centre is called **shrinkage**.
 
 # %%
-icc = sb2 / (sb2 + se2)
-de = 1 + (m - 1) * icc
-icc_true = 0.36 / 1.36
-print(f"true ICC {icc_true:.3f}; true design effect {1 + (m - 1) * icc_true:.1f}")
-print(f"ICC {icc:.3f}; design effect {de:.1f}; naive SE too small by {np.sqrt(de):.2f}; observed ratio {mixed.bse['cond'] / naive.bse['cond']:.2f}")
+cell_counts = np.array([2, 3, 5, 8, 12, 20, 40, 80, 2, 4, 30, 60])
+unequal_donor = np.repeat(np.arange(12), cell_counts)
+true_level = rng.normal(0, 0.5, 12)
+y_unequal = true_level[unequal_donor] + rng.normal(0, 1.5, len(unequal_donor))
+unequal_fit = models.random_intercept_model(np.ones((len(y_unequal), 1)), y_unequal, unequal_donor)
+overall = unequal_fit["coef"][0]
+raw_level = pd.Series(y_unequal).groupby(unequal_donor).mean().to_numpy() - overall
+shrunken = np.array(list(unequal_fit["cluster_effects"].values()))
+
+fig, ax = plt.subplots(figsize=(8, 4))
+for d in range(12):
+    ax.annotate("", xy=(cell_counts[d], shrunken[d]), xytext=(cell_counts[d], raw_level[d]),
+                arrowprops={"arrowstyle": "->", "color": plots.PALETTE["grey"]})
+ax.scatter(cell_counts, raw_level, color=plots.PALETTE["red"], zorder=3, label="raw donor mean")
+ax.scatter(cell_counts, shrunken, color=plots.PALETTE["blue"], zorder=3, label="after shrinkage")
+ax.axhline(0, color="black", linewidth=1)
+ax.set_xscale("log")
+ax.set_xticks([2, 5, 10, 20, 50, 80], ["2", "5", "10", "20", "50", "80"])
+ax.minorticks_off()
+ax.set_xlabel("cells from this donor")
+ax.set_ylabel("donor level minus overall mean")
+ax.set_title("The fewer the cells, the stronger the pull toward the overall mean")
+ax.legend(fontsize=8)
+course.show(fig, "partial_pooling")
 
 # %% [markdown]
-# **What you see.** The true ICC is 0.265 and the true design effect 8.7. The
-# estimates from this one experiment differ, because the donor variance is
-# estimated from only 12 donors. The last two numbers agree closely: the naive
-# SE is too small by about the square root of the design effect.
+# **What you see.** Each arrow starts at the raw mean (red) and ends at the
+# shrunken value (blue). On the left, donors with few cells move far. On the
+# right, donors with many cells barely move.
 #
-# **Why.** The mixed model's SE and the design effect tell the same story
-# as Module 01.
+# Laird and Ware (1982) introduced this family of models for repeated
+# measurements and described the estimates as a mix of empirical Bayes and
+# maximum likelihood. Module 33 builds on the same idea, and Applied 20 uses
+# it to steady the variances of thousands of genes.
 #
-
-# %% [markdown]
-# ## 2. Partial pooling
-#
-# The predicted donor effect is shrunk toward 0 (eqs. (14.5)-(14.6)):
-#
-# $$\hat{b}_j = \frac{\sigma_b^2}{\sigma_b^2 + \sigma_e^2/n_j}\;\big(\bar{y}_j - \mathbf{x}_j^\top\hat{\boldsymbol\beta}\big)$$
-#
-# where $n_j$ is the number of observations of donor $j$, and the fraction in
-# front (between 0 and 1) says how much of the raw deviation is kept.
-#
-# **What this cell does.** Gives donors very different numbers of cells (2 to
-# 80), fits the random-intercept model, and plots the raw donor deviations
-# against the shrunken ones. **Output:** a figure.
+# Is shrinkage really better? One dataset cannot tell, so we repeat it and
+# measure how far each estimate is from the true donor level.
 
 # %%
-nj = np.array([2, 3, 5, 8, 12, 20, 40, 80, 2, 4, 30, 60])
-don2 = np.repeat(np.arange(12), nj); b2 = rng.normal(0, 0.5, 12)
-d2 = pd.DataFrame({"donor": don2, "y": b2[don2] + rng.normal(0, 1.5, don2.size)})
-m2 = smf.mixedlm("y ~ 1", d2, groups=d2["donor"]).fit()
-raw = d2.groupby("donor").y.mean() - m2.params["Intercept"]
-blup = pd.Series({k: v.iloc[0] for k, v in m2.random_effects.items()})
-fig, ax = plt.subplots()
-for j in range(12):
-    ax.annotate("", xy=(nj[j], blup[j]), xytext=(nj[j], raw[j]), arrowprops=dict(arrowstyle="->", color=COLORS["grey"]))
-ax.scatter(nj, raw, color=COLORS["red"], label="raw donor mean - overall"); ax.scatter(nj, blup, color=COLORS["blue"], label="shrunken (BLUP)")
-ax.axhline(0, color="black"); ax.set_xscale("log"); ax.xaxis.set_minor_formatter(plt.NullFormatter()); ax.set_xlabel("cells from this donor"); ax.set_ylabel("donor deviation"); ax.legend()
-ax.set_title("Donors with few cells are pulled hardest toward the mean")
-show(fig, "partial_pooling")
+def pooling_errors(rng):
+    """Squared errors of three estimates of the donor levels, one row per donor."""
+    level = rng.normal(0, 0.5, 12)
+    y = level[unequal_donor] + rng.normal(0, 1.5, len(unequal_donor))
+    fit = models.random_intercept_model(np.ones((len(y), 1)), y, unequal_donor)
+    own_mean = np.bincount(unequal_donor, weights=y) / cell_counts
+    pooled = fit["coef"][0] + np.array(list(fit["cluster_effects"].values()))
+    return np.column_stack([(own_mean - level) ** 2, (fit["coef"][0] - level) ** 2, (pooled - level) ** 2])
+
+errors = np.sqrt(np.mean([pooling_errors(rng) for _ in range(1000)], axis=0))
+few = cell_counts <= 5
+course.show_table(pd.DataFrame(
+    [np.sqrt(np.mean(errors[few] ** 2, axis=0)), np.sqrt(np.mean(errors[~few] ** 2, axis=0))],
+    index=["donors with 2-5 cells", "donors with 8-80 cells"],
+    columns=["own mean", "overall mean for all", "shrunken"]), digits=2)
 
 # %% [markdown]
-# **What you see.** Donors with 2 or 3 cells are shrunk strongly (their means are
-# mostly noise); donors with 60-80 cells almost keep their raw value. This is
-# empirical Bayes (Laird and Ware 1982; Module 33) and the mechanism by which limma borrows strength across
-# genes.
-#
+# **What you see.** The numbers are typical errors, so smaller is better. For
+# donors with few cells, their own mean is the worst choice. For donors with
+# many cells, using the overall mean is the worst choice. The shrunken value
+# is the best in both rows, and nobody had to tell it which donors to distrust.
 
 # %% [markdown]
-# ### Example 2: Shrinkage factor by hand
+# ### Example 2: The fraction kept, by hand
 #
-# **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$, compute the
-# shrinkage factor $\sigma_b^2/(\sigma_b^2 + \sigma_e^2/n_j)$ for $n_j$ = 2, 10, 80.
+# **Goal.** With $\sigma_b^2 = 0.25$ and $\sigma_e^2 = 2.25$ (the values used
+# above), compute the fraction kept for donors with 2, 10 and 80 cells.
 
 # %%
-for nj_ in [2, 10, 80]:
-    print(f"n_j = {nj_}: factor {0.25 / (0.25 + 2.25 / nj_):.2f}")
+for n_j in [2, 10, 80]:
+    print(f"{n_j:>2} cells: {0.25 / (0.25 + 2.25 / n_j):.2f} of the raw deviation is kept")
 
 # %% [markdown]
-# **What you see.** About 0.18, 0.53 and 0.90.
+# **What you see.** 0.18, 0.53 and 0.90.
 #
-# **Why.** The factor is the reliability of a donor's mean: little data,
-# little trust.
-#
+# **Why.** A mean of 2 cells has noise variance $2.25/2 = 1.125$, more than
+# four times the variance between donors. Most of what makes that donor look
+# special is noise, so most of it is removed.
 
 # %% [markdown]
-# ## 3. Random slopes for repeated measures
+# ## 6. Repeated measures: when the slope differs too
 #
-# Each subject may have its own trajectory over time (Topic 28, eqs.
-# (28.1)-(28.2)): $y_{ij} = \beta_0 + b_{0i} + (\beta_1 + b_{1i}) t_{ij} + \varepsilon_{ij}$,
-# where $b_{0i}$ and $b_{1i}$ are subject $i$'s deviations in intercept and slope.
+# Now 20 patients, each measured at 6 visits. Patients start at different
+# levels, as donors did. They also *change* at different speeds. A model with
+# only a donor intercept allows for the first difference and not for the
+# second. We add a second random effect, one slope per patient:
 #
-# **What this cell does.** 20 subjects x 6 visits with random slopes; compares the
-# SE of the average slope from a random-intercept-only model and from a
-# random-slope model. **Output:** a table and a spaghetti plot.
+# $$y_{ij} = \beta_0 + b_{0i} + (\beta_1 + b_{1i})\,t_{ij} + \varepsilon_{ij}$$
+#
+# where $y_{ij}$ is the value of patient $i$ at visit $j$, $t_{ij}$ the time,
+# $\beta_1$ the average slope, and $b_{0i}$ and $b_{1i}$ how far patient $i$
+# is from the average intercept and slope. In `statsmodels` this is
+# `re_formula="~time"`.
+#
+# There is also a simple honest analysis, the counterpart of the donor means:
+# fit one line per patient, then analyse the 20 slopes as 20 independent
+# numbers. Matthews et al. (1990) recommend such **summary measures** for
+# repeated measurements in medical studies.
 
 # %%
-S, T = 20, 6
-subj = np.repeat(np.arange(S), T); time = np.tile(np.arange(T), S)
-b0 = rng.normal(0, 1, S); b1 = rng.normal(0, 0.4, S)
-dl = pd.DataFrame({"subj": subj, "time": time, "y": 5 + b0[subj] + (0.3 + b1[subj]) * time + rng.normal(0, 0.5, S * T)})
-ri = smf.mixedlm("y ~ time", dl, groups=dl["subj"]).fit()
-rs = smf.mixedlm("y ~ time", dl, groups=dl["subj"], re_formula="~time").fit()
-show_table(pd.DataFrame({"model": ["random intercept", "random intercept + slope"],
-                         "slope": [ri.params["time"], rs.params["time"]], "SE": [ri.bse["time"], rs.bse["time"]]}), digits=4)
-fig, ax = plt.subplots()
-for s in range(S):
-    q = dl[dl.subj == s]; ax.plot(q.time, q.y, color=COLORS["grey"], alpha=0.6)
-ax.plot(np.arange(T), rs.params["Intercept"] + rs.params["time"] * np.arange(T), color=COLORS["red"], lw=3, label="population slope")
-ax.set_xlabel("visit"); ax.set_ylabel("y"); ax.legend(); ax.set_title("Each subject has its own slope")
-show(fig, "random_slopes")
+n_patients = 20
+visits = np.arange(6)
+
+def simulate_visits(average_slope, rng):
+    """One row per patient and visit; patients differ in level and in slope."""
+    level = rng.normal(5, 1, n_patients)
+    slope = rng.normal(average_slope, 0.4, n_patients)
+    y = level[:, None] + slope[:, None] * visits[None, :] + rng.normal(0, 0.5, (n_patients, 6))
+    return pd.DataFrame({"patient": np.repeat(np.arange(n_patients), 6), "time": np.tile(visits, n_patients),
+                         "y": y.ravel()})
+
+long = simulate_visits(0.3, rng)
+intercept_only = models.random_intercept_model(
+    np.column_stack([np.ones(120), long["time"]]), long["y"], long["patient"], df=99)
+with_slopes = smf.mixedlm("y ~ time", long, groups=long["patient"], re_formula="~time").fit(reml=True)
+
+def patient_slopes(data):
+    """The least-squares slope of each patient."""
+    centred = visits - visits.mean()
+    return data["y"].to_numpy().reshape(n_patients, 6) @ centred / np.sum(centred ** 2)
+
+slopes = patient_slopes(long)
+course.show_table(pd.DataFrame(
+    {"average slope": [intercept_only["coef"][1], with_slopes.params["time"], slopes.mean()],
+     "standard error": [intercept_only["se"][1], with_slopes.bse["time"], slopes.std(ddof=1) / np.sqrt(n_patients)]},
+    index=["random intercept only", "random intercept and slope", "one slope per patient, then their mean"]), digits=4)
+
+fig, ax = plt.subplots(figsize=(7, 4))
+for _, one in long.groupby("patient"):
+    ax.plot(one["time"], one["y"], color=plots.PALETTE["light"])
+ax.plot(visits, with_slopes.params["Intercept"] + with_slopes.params["time"] * visits, color=plots.PALETTE["red"],
+        linewidth=3, label="average line")
+ax.set_xlabel("visit")
+ax.set_ylabel("y")
+ax.set_title("20 patients: different levels and different slopes")
+ax.legend(fontsize=8)
+course.show(fig, "random_slopes")
 
 # %% [markdown]
-# **What you see.** Ignoring the random slopes makes the SE of the average slope
-# too small (the subjects' slopes genuinely vary). Include random slopes for
-# any effect that varies across subjects and is tested.
+# **What you see.** The grey lines fan out: some patients rise, some fall. All
+# three analyses give the same average slope. The model with only a random
+# intercept reports a standard error about half as large as the other two. It
+# assumes that all patients share one slope, so it takes 120 values as strong
+# evidence about it. The other two know that there are only 20 slopes.
 #
-
-# %% [markdown]
-# ## 4. GEE and the sandwich estimator
-#
-# GEE models only the mean and uses the sandwich for SEs (eq. (14.8)):
-#
-# $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = \mathbf{A}^{-1}\Big(\sum_{j=1}^{J}\mathbf{D}_j^\top\mathbf{V}_j^{-1}\mathbf{e}_j\mathbf{e}_j^\top\mathbf{V}_j^{-1}\mathbf{D}_j\Big)\mathbf{A}^{-1}$$
-#
-# where $J$ is the number of clusters, $\mathbf e_j$ their [residuals](../../../docs/terms/residual.md), $\mathbf V_j$
-# the working covariance and $\mathbf D_j$ the derivatives of the mean. It is
-# robust to a wrong working covariance but needs **many clusters**.
-#
-# **What this cell does.** Estimates the false positive rate of GEE (exchangeable
-# working [correlation](../../../docs/terms/correlation.md)) with 6 and with 40 clusters under the null.
+# What does this cost? We set the average slope to 0 and count false
+# positives, as in section 4.
 
 # %%
-def gee_fpr(n_clusters, reps=300):
-    hits = 0
-    for _ in range(reps):
-        cl = np.repeat(np.arange(n_clusters), 10); x = (cl % 2).astype(float)
-        yy = rng.normal(0, 1, n_clusters)[cl] + rng.normal(0, 1, cl.size)
-        g = smf.gee("y ~ x", "cl", pd.DataFrame({"y": yy, "x": x, "cl": cl}), cov_struct=sm.cov_struct.Exchangeable()).fit()
-        hits += g.pvalues["x"] < 0.05
-    return hits / reps
-show_table(pd.DataFrame({"clusters": [6, 40], "GEE false positive rate": [gee_fpr(6), gee_fpr(40)]}))
+def slope_pvalues(rng):
+    """p-values for the average slope when its true value is 0."""
+    data = simulate_visits(0.0, rng)
+    X = np.column_stack([np.ones(120), data["time"]])
+    return [models.random_intercept_model(X, data["y"], data["patient"], df=99)["p"][1],
+            stats.ttest_1samp(patient_slopes(data), 0).pvalue]
+
+rates = np.mean(np.array([slope_pvalues(rng) for _ in range(1000)]) < 0.05, axis=0)
+print(f"false positive rate: random intercept only {rates[0]:.0%}, one slope per patient {rates[1]:.0%}")
 
 # %% [markdown]
-# **What you see.** With 6 clusters the sandwich-based test rejects far more than
-# 5%; with 40 it is close. Mancl and DeRouen (2001) saw the same: with 10 to 40
-# subjects the robust test rejected up to 2 to 3 times too often. With few
-# donors prefer a mixed model with $t$ p-values, or donor means.
+# **What you see.** With only a random intercept, the test reports a trend in
+# about 3 of 10 studies in which there is none. The summary measure keeps to 5%.
 #
+# **Rule.** If an effect can differ between patients and you test that effect,
+# give it a random slope. Barr et al. (2013) showed by simulation that mixed
+# models generalise best when they contain every random effect that the design
+# calls for, and that models with only random intercepts do worse.
 
 # %% [markdown]
-# **What this cell does.** Draws the false positive rate of the cluster-robust
-# (sandwich) test with 6 and with 40 clusters. **Output:** a figure.
+# ## 7. The cluster sandwich needs many clusters
+#
+# There is another way to get honest standard errors. Fit the ordinary model,
+# then repair only its standard errors, by looking at how the residuals of
+# each cluster add up. Module 11 used this idea for unequal variances. For
+# clusters it reads (eq. (14.8), for a linear model with a simple working
+# covariance)
+#
+# $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf X^\top\mathbf X)^{-1}\Big(\sum_{j=1}^{J}\mathbf X_j^\top\mathbf e_j\mathbf e_j^\top\mathbf X_j\Big)(\mathbf X^\top\mathbf X)^{-1}$$
+#
+# where $J$ is the number of clusters, and $\mathbf X_j$ and $\mathbf e_j$ are
+# the rows of the design matrix and the residuals of cluster $j$. The two
+# outer terms are the bread and the sum is the meat, hence **sandwich**.
+# **Generalised estimating equations** (GEE) use it for counts and yes/no
+# outcomes too.
+#
+# It needs no assumption about how the cells of a donor are correlated. The
+# price: it learns the variance from $J$ clusters, so $J$ must be large.
 
 # %%
-gee_rates = [gee_fpr(6, 150), gee_fpr(40, 150)]
-fig, ax = plt.subplots(figsize=(5.5, 3.2))
-ax.bar(["6 clusters", "40 clusters"], gee_rates, color=[COLORS["red"], COLORS["blue"]]); ax.axhline(0.05, ls="--", color="black")
-ax.set_ylabel("false positive rate"); ax.set_title("Sandwich SEs need many clusters (150 runs each)")
-show(fig, "gee_clusters")
+# Saved in the course library as biostat/models.py
+def cluster_sandwich(X, residuals, cluster):
+    """Standard errors that allow for correlation within clusters (eq. (14.8)
+    with an independence working covariance)."""
+    _, index = np.unique(cluster, return_inverse=True)
+    bread = np.linalg.inv(X.T @ X)
+    cluster_scores = np.zeros((index.max() + 1, X.shape[1]))
+    np.add.at(cluster_scores, index, X * residuals[:, None])      # one row per cluster: X_j' e_j
+    return np.sqrt(np.diag(bread @ (cluster_scores.T @ cluster_scores) @ bread))
+
+# %%
+def few_cluster_pvalues(n_clusters, rng):
+    """No true effect; p-values from the sandwich and from the mixed model with a t distribution."""
+    y, unit = simulate.clustered_sample(n_clusters, 10, 1.0, 1.0, rng)
+    X = np.column_stack([np.ones(len(y)), unit % 2])
+    coef = np.linalg.lstsq(X, y, rcond=None)[0]
+    se = models.cluster_sandwich(X, y - X @ coef, unit)
+    return [2 * stats.norm.sf(abs(coef[1] / se[1])), models.random_intercept_model(X, y, unit)["p"][1]]
+
+cluster_numbers = [6, 10, 20, 40, 80]
+rates = np.array([np.mean(np.array([few_cluster_pvalues(J, rng) for _ in range(2000)]) < 0.05, axis=0)
+                  for J in cluster_numbers])
+course.show_table(pd.DataFrame(rates, index=pd.Index(cluster_numbers, name="clusters"),
+                               columns=["sandwich", "mixed model, t"]), digits=3)
+
+fig, ax = plt.subplots(figsize=(7, 3.6))
+ax.plot(cluster_numbers, rates[:, 0], "o-", color=plots.PALETTE["red"], label="sandwich, normal p-values")
+ax.plot(cluster_numbers, rates[:, 1], "s-", color=plots.PALETTE["green"], label="mixed model, t p-values")
+ax.axhline(0.05, color="black", linestyle="--", linewidth=1)
+ax.set_ylim(0, None)
+ax.set_xlabel("number of clusters")
+ax.set_ylabel("false positive rate")
+ax.set_title("The sandwich needs many clusters")
+ax.legend(fontsize=8)
+course.show(fig, "sandwich_clusters")
 
 # %% [markdown]
-# **What you see.** With 6 clusters the robust [standard error](../../../docs/terms/standard-error.md) is itself too
-# uncertain and the test rejects well above 5%; with 40 clusters it is close
-# to 5%. (A fresh, smaller simulation than the table above, so the numbers
-# differ slightly.)
+# **What you see.** With 6 clusters the sandwich raises a false alarm three to
+# four times as often as promised. The rate falls as clusters are added and is close to 5%
+# only with 80. The mixed model with a $t$ distribution is close to 5%
+# everywhere. Mancl and DeRouen (2001) saw the same with 10 to 40 subjects: the
+# robust test rejected up to 2 to 3 times too often. They proposed a
+# correction for it.
 #
+# An experiment with 6 mice is therefore no place for an uncorrected sandwich.
+# A survey with 200 families is.
+
+# %% [markdown]
+# ## 8. Which analysis should I use?
+#
+# | Situation | Use |
+# |---|---|
+# | Each donor has one condition, similar numbers of cells | one mean per donor and a [t-test](../../../docs/terms/t-test.md) |
+# | Very different numbers of cells, or [covariates](../../../docs/terms/covariate.md) that vary within a donor | mixed model with $t$ p-values |
+# | Repeated visits, question about change over time | one slope per patient, or a mixed model with random slopes |
+# | Many clusters (80 or more), correlation of unknown shape | GEE with the sandwich |
+#
+# If two honest analyses are possible, start with the simpler one. The mixed
+# model earns its place when the data are unbalanced or the question is about
+# the variation itself.
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Mixed models give valid SEs for clustered data; naive cell-level SEs do
-#    not. Twelve donors still give a rough estimate, whatever the model.
-# 2. Donor means ([pseudobulk](../../../docs/terms/pseudobulk.md)) are a simple, valid alternative for balanced designs.
-# 3. Random effects are shrunk toward the mean in proportion to their noise.
-# 4. Add random slopes for effects that vary across subjects.
-# 5. GEE/sandwich needs many clusters.
+# 1. Rows from one donor share that donor's effect, so they are correlated. A
+#    model that ignores this reports standard errors that are too small.
+# 2. A mixed model adds one random effect per donor and estimates how much
+#    donors vary. For equal numbers of cells it agrees with the donor means.
+# 3. With few donors take p-values from a $t$ distribution, not the normal.
+# 4. A correct analysis of 12 donors is still a rough answer.
+# 5. Shrinkage pulls noisy donor means toward the centre, and the pull is
+#    strongest where there is least data.
+# 6. If you test an effect that differs between patients, give it a random
+#    slope, or analyse one slope per patient.
+# 7. The cluster sandwich needs many clusters.
 #
 # ## Sources
 #
 # - Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+# - Barr DJ, Levy R, Scheepers C, Tily HJ (2013). Random effects structure for confirmatory hypothesis testing: keep it maximal. *Journal of Memory and Language* 68(3):255-278. [doi](https://doi.org/10.1016/j.jml.2012.11.001)
 # - Gelman A, Carlin J (2014). Beyond power calculations: assessing Type S (sign) and Type M (magnitude) errors. *Perspectives on Psychological Science* 9(6):641-651. [doi](https://doi.org/10.1177/1745691614551642)
 # - Laird NM, Ware JH (1982). Random-effects models for longitudinal data. *Biometrics* 38(4):963-974. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7168798/)
 # - Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
 # - Mancl LA, DeRouen TA (2001). A covariance estimator for GEE with improved small-sample properties. *Biometrics* 57(1):126-134. [doi](https://doi.org/10.1111/j.0006-341x.2001.00126.x)
+# - Matthews JN, Altman DG, Campbell MJ, Royston P (1990). Analysis of serial measurements in medical research. *BMJ* 300(6719):230-235. [doi](https://doi.org/10.1136/bmj.300.6719.230)
 #
 # **Next:** [Module 49 Curves, qPCR and derived quantities](49_dose_response_and_qpcr.ipynb).

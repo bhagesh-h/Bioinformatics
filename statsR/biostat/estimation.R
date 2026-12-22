@@ -122,6 +122,59 @@ bootstrap_interval <- function(values, statistic, units = NULL, n_resamples = 20
 }
 
 
+# ---- built in 15_missing_data_and_censoring, section 3. Multiple imputation: fill in several times ----
+# One random completion of y (eq. (15.4) needs several).
+#   X        design matrix, complete, with an intercept column
+#   y        the values; entries where `missing` is TRUE are ignored
+#   missing  TRUE where y has to be filled in
+# A new regression line and a new noise SD are drawn each time, so repeated
+# calls show the full uncertainty about the missing values.
+impute_by_regression <- function(X, y, missing) {
+  X_observed <- X[!missing, , drop = FALSE]
+  y_observed <- y[!missing]
+  df <- nrow(X_observed) - ncol(X_observed)
+  inverse <- solve(crossprod(X_observed))
+  coef <- inverse %*% crossprod(X_observed, y_observed)
+  rss <- sum((y_observed - X_observed %*% coef)^2)
+  sigma <- sqrt(rss / stats::rchisq(1, df))
+  drawn_coef <- coef + sigma * t(chol(inverse)) %*% stats::rnorm(ncol(X))
+  y[missing] <- X[missing, , drop = FALSE] %*% drawn_coef + stats::rnorm(sum(missing), 0, sigma)
+  y
+}
+
+# Rubin's rules (eqs. (15.4)-(15.7)) for the results of M imputed tables.
+# Returns a list: interval (the pooled interval), within (U bar), between (B),
+# total (T), df (nu) and missing_information.
+pool_imputations <- function(estimates, squared_ses, level = 0.95) {
+  M <- length(estimates)
+  within <- mean(squared_ses)
+  between <- stats::var(estimates)
+  extra <- (1 + 1 / M) * between
+  total <- within + extra
+  df <- (M - 1) * (1 + within / extra)^2
+  half <- stats::qt(1 - (1 - level) / 2, df) * sqrt(total)
+  centre <- mean(estimates)
+  list(interval = new_interval(centre, centre - half, centre + half, level),
+       within = within, between = between, total = total, df = df, missing_information = extra / total)
+}
+
+
+# ---- built in 15_missing_data_and_censoring, section 5. Below the detection limit: not missing, but censored ----
+# Mean and SD of a normal distribution when values below `limit` are only
+# known to be below it (eq. (15.8)), by maximum likelihood.
+censored_normal <- function(values, detected, limit) {
+  seen <- values[detected]
+  n_unseen <- sum(!detected)
+  negative_loglik <- function(parameters) {
+    mu <- parameters[1]
+    sigma <- exp(parameters[2])                          # the log keeps sigma positive
+    -(sum(stats::dnorm(seen, mu, sigma, log = TRUE)) + n_unseen * stats::pnorm(limit, mu, sigma, log.p = TRUE))
+  }
+  result <- stats::optim(c(mean(seen), log(stats::sd(seen))), negative_loglik, method = "BFGS")
+  list(mean = result$par[1], sd = exp(result$par[2]))
+}
+
+
 # ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
 # SD of f(values) when each input has an independent error with the given SD,
 # by the delta method (eq. (5.10)), with a numerical gradient.

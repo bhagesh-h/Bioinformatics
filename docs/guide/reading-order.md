@@ -20,4 +20,4 @@ bottom. Every topic page links to the previous and next topic in this order.
 <!-- END crossref:reading-order -->
 
 Short on time? See [how to study](how-to-study.md). Want a weekly
-schedule? See [the 18-week plan](weekly-plan.md).
+schedule? See [the weekly plan](weekly-plan.md).

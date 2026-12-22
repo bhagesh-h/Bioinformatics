@@ -295,6 +295,67 @@ generalized_linear_model <- function(X, y, names = colnames(X), family = "poisso
 }
 
 
+# ---- built in 14_mixed_models, section 3. Fitting the model by hand ----
+# Mixed model with one random intercept per cluster, fitted by REML.
+#   X        design matrix of the fixed effects, one row per observation
+#   y        the outcome
+#   cluster  the cluster (donor, patient, ...) of each row
+#   df       degrees of freedom for the t distribution of the p-values; default:
+#            number of clusters minus number of fixed effects, which suits
+#            effects that are constant within a cluster
+# Returns a list: coef, se, t, p (t distribution), p_normal, var_between,
+# var_within, icc and cluster_effects (shrunken, eq. (14.6)).
+random_intercept_model <- function(X, y, cluster, df = NULL) {
+  cluster <- factor(cluster)
+  index <- as.integer(cluster)
+  sizes <- tabulate(index)
+  n <- nrow(X)
+  p <- ncol(X)
+
+  # W times `columns`: take away part of each cluster mean
+  weighted <- function(columns, ratio) {
+    fraction <- sizes * ratio / (1 + sizes * ratio)
+    columns - ((fraction / sizes) * rowsum(columns, index))[index, , drop = FALSE]
+  }
+
+  solve_for <- function(ratio) {
+    WX <- weighted(X, ratio)
+    information <- crossprod(X, WX)
+    coef <- solve(information, crossprod(WX, y))
+    residuals <- y - X %*% coef
+    var_within <- sum(residuals * weighted(residuals, ratio)) / (n - p)
+    score <- -0.5 * ((n - p) * log(var_within) + sum(log(1 + sizes * ratio)) +
+                       as.numeric(determinant(information)$modulus))
+    list(score = score, coef = coef[, 1], information = information,
+         residuals = residuals[, 1], var_within = var_within)
+  }
+
+  # search the ratio on a log scale, then compare with "no cluster effect"
+  best <- stats::optimise(function(log_ratio) solve_for(exp(log_ratio))$score, c(-12, 8), maximum = TRUE)
+  ratio <- if (best$objective > solve_for(0)$score) exp(best$maximum) else 0
+  fit <- solve_for(ratio)
+  se <- sqrt(fit$var_within * diag(solve(fit$information)))
+  t_value <- fit$coef / se
+  if (is.null(df)) df <- length(sizes) - p
+  raw <- rowsum(fit$residuals, index)[, 1] / sizes
+  list(coef = fit$coef, se = se, t = t_value, df = df,
+       p = 2 * stats::pt(abs(t_value), df, lower.tail = FALSE),
+       p_normal = 2 * stats::pnorm(abs(t_value), lower.tail = FALSE),
+       var_between = ratio * fit$var_within, var_within = fit$var_within, icc = ratio / (1 + ratio),
+       cluster_effects = stats::setNames(sizes * ratio / (1 + sizes * ratio) * raw, levels(cluster)))
+}
+
+
+# ---- built in 14_mixed_models, section 7. The cluster sandwich needs many clusters ----
+# Standard errors that allow for correlation within clusters (eq. (14.8) with
+# an independence working covariance).
+cluster_sandwich <- function(X, residuals, cluster) {
+  bread <- solve(crossprod(X))
+  cluster_scores <- rowsum(X * as.numeric(residuals), cluster)      # one row per cluster: X_j' e_j
+  sqrt(diag(bread %*% crossprod(cluster_scores) %*% bread))
+}
+
+
 # ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
 # Maximised log-likelihood of a linear model with normal errors.
 gaussian_loglik <- function(rss, n) -n / 2 * (log(2 * pi * rss / n) + 1)

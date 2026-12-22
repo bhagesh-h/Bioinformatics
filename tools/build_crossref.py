@@ -340,6 +340,34 @@ def write_reading_lines(mods):
     return touched
 
 
+def write_plan_hours(mods):
+    """Fill the Hours column and the totals of the weekly plan from the module
+    times. Returns (changed, problems)."""
+    path = os.path.join(ROOT, "docs/guide/weekly-plan.md")
+    old = open(path, encoding="utf-8").read()
+    time = {k: minutes(os.path.join(ROOT, "statsPy", m["dir"], m["slug"] + ".py")) for k, m in mods.items()}
+    listed, problems, weeks = [], [], 0
+
+    def fix(match):
+        nonlocal weeks
+        weeks += 1
+        keys = [k.strip() for k in match.group(2).split(",")]
+        listed.extend(keys)
+        hours = round(sum(time.get(k, 0) for k in keys) / 30) / 2
+        if hours > 6:
+            problems.append(f"week {match.group(1)} takes {hours:g} hours")
+        return f"| {match.group(1)} | {match.group(2)} | {hours:g} |"
+    new = re.sub(r"^\| (\d+) \| ([^|]+?) \| [\d.]+ \|", fix, old, flags=re.M)
+    if listed != reading_sequence(mods):
+        problems.append("the weekly plan does not follow the reading order")
+    total = round(sum(time.values()) / 60)
+    new = re.sub(r"The \d+ notebooks take about \d+ hours in total: \d+ weeks",
+                 f"The {len(mods)} notebooks take about {total} hours in total: {weeks} weeks", new)
+    if new != old:
+        open(path, "w", encoding="utf-8").write(new)
+    return new != old, problems
+
+
 LABEL = {"foundations": "", "core": "Module ", "bioinformatics": "Applied ", "case_studies": "Case study "}
 
 
@@ -432,6 +460,9 @@ def main():
     links = write_next_lines(mods)
     if links:
         touched.append(f"Next links in {len(links)} module files")
+    plan, plan_problems = write_plan_hours(mods)
+    if plan:
+        touched.append("hours in the weekly plan")
     for path in ("README.md", "docs/guide/module-map.md", "docs/guide/reading-order.md",
                  "docs/guide/whats-in-the-course.md"):
         for name, body in blocks.items():
@@ -442,6 +473,8 @@ def main():
     if early:
         print("  WRONG ORDER: " + "; ".join(early))
         return 1
+    if plan_problems:
+        print("  PLAN: " + "; ".join(plan_problems))
     print("  updated: " + (", ".join(touched) if touched else "nothing (in sync)"))
     return 0
 

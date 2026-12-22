@@ -1,6 +1,6 @@
-# An 18-week plan
+# A weekly plan
 
-The 72 notebooks take about 84 hours in total: 18 weeks at about 5 hours a
+The 72 notebooks take about 86 hours in total: 19 weeks at about 5 hours a
 week. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 
@@ -14,16 +14,17 @@ are estimates, so move at your own pace.
 | 6 | 06, 07, 08, 47 | 5 | p-values, t-tests and rank tests, many tests at once |
 | 7 | 09, 10, 11 | 5 | Power, correlation, linear models |
 | 8 | 12, 13, 48 | 5 | ANOVA, count and yes/no outcomes, choosing a model |
-| 9 | 14, 49, 50, 15, 16 | 5 | Repeated measures, curves, time series, missing data, matrices |
-| 10 | 17, 18, 51, 19, C1, 28a | 4 | PCA, clusters, mixtures, batch effects, a design audit, survival |
-| 11 | 31, 52, 32, 33 | 5 | Prediction, trees, cause and effect, Bayes |
-| 12 | 34, C3, C4, 36, 37, 38, 55 | 5 | Checking an analysis, two case studies, modern methods |
-| 13 | 39, 40, 20, 21, 22 | 5 | Prediction intervals, simulation, RNA-seq, single cells, cytometry |
-| 14 | 23, 58, 24 | 4 | Methylation, peaks, GWAS |
-| 15 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
-| 16 | 59, 57, 25, 26, 27 | 5 | Clock signal, tool output, proteomics, microbiome, spatial data |
-| 17 | 29, 30, C2, 41, 42, 43 | 5 | Pathways, networks, RNA-seq from start to end, pseudotime, fine-mapping |
-| 18 | 56, 44, 45, 46, C5 | 4 | Instruments and mediation, power for omics, cause over time, model interpretation, real data |
+| 9 | 14, 49, 50 | 4.5 | Repeated measures, curves, time series |
+| 10 | 15, 16 | 3 | Missing data, matrices |
+| 11 | 17, 18, 51, 19, C1, 28a | 4 | PCA, clusters, mixtures, batch effects, a design audit, survival |
+| 12 | 31, 52, 32, 33 | 5 | Prediction, trees, cause and effect, Bayes |
+| 13 | 34, C3, C4, 36, 37, 38, 55 | 5 | Checking an analysis, two case studies, modern methods |
+| 14 | 39, 40, 20, 21, 22 | 5 | Prediction intervals, simulation, RNA-seq, single cells, cytometry |
+| 15 | 23, 58, 24 | 4 | Methylation, peaks, GWAS |
+| 16 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
+| 17 | 59, 57, 25, 26, 27 | 5 | Clock signal, tool output, proteomics, microbiome, spatial data |
+| 18 | 29, 30, C2, 41, 42, 43 | 5 | Pathways, networks, RNA-seq from start to end, pseudotime, fine-mapping |
+| 19 | 56, 44, 45, 46, C5 | 4 | Instruments and mediation, power for omics, cause over time, model interpretation, real data |
 
 ## Look back every week
 

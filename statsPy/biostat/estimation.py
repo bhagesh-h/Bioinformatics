@@ -137,6 +137,65 @@ def bootstrap_interval(values, statistic, rng, units=None, n_resamples=2000, lev
     return Interval(float(estimate), float(lower_q), float(upper_q), level)
 
 
+# ---- built in 15_missing_data_and_censoring, section 3. Multiple imputation: fill in several times ----
+def impute_by_regression(X, y, missing, rng):
+    """One random completion of y (eq. (15.4) needs several).
+
+    X        design matrix, complete, with an intercept column
+    y        the values; entries where `missing` is True are ignored
+    missing  True where y has to be filled in
+    A new regression line and a new noise SD are drawn each time, so repeated
+    calls show the full uncertainty about the missing values.
+    """
+    X_observed = X[~missing]
+    y_observed = y[~missing]
+    n, p = X_observed.shape
+    inverse = np.linalg.inv(X_observed.T @ X_observed)
+    coef = inverse @ X_observed.T @ y_observed
+    rss = np.sum((y_observed - X_observed @ coef) ** 2)
+    sigma = np.sqrt(rss / rng.chisquare(n - p))
+    drawn_coef = rng.multivariate_normal(coef, sigma ** 2 * inverse)
+    completed = y.copy()
+    completed[missing] = X[missing] @ drawn_coef + rng.normal(0, sigma, np.sum(missing))
+    return completed
+
+def pool_imputations(estimates, squared_ses, level=0.95):
+    """Rubin's rules (eqs. (15.4)-(15.7)) for the results of M imputed tables.
+
+    Returns the pooled Interval and a dictionary with the parts: within
+    (U bar), between (B), total (T), df (nu) and missing_information.
+    """
+    estimates = np.asarray(estimates, dtype=float)
+    M = len(estimates)
+    within = np.mean(squared_ses)
+    between = np.var(estimates, ddof=1)
+    extra = (1 + 1 / M) * between
+    total = within + extra
+    df = (M - 1) * (1 + within / extra) ** 2
+    half = stats.t.ppf(1 - (1 - level) / 2, df) * np.sqrt(total)
+    centre = np.mean(estimates)
+    return (Interval(float(centre), float(centre - half), float(centre + half), level),
+            {"within": within, "between": between, "total": total, "df": df, "missing_information": extra / total})
+
+
+# ---- built in 15_missing_data_and_censoring, section 5. Below the detection limit: not missing, but censored ----
+from scipy import optimize
+
+def censored_normal(values, detected, limit):
+    """Mean and SD of a normal distribution when values below `limit` are
+    only known to be below it (eq. (15.8)), by maximum likelihood."""
+    seen = np.asarray(values)[detected]
+    n_unseen = np.sum(~detected)
+
+    def negative_loglik(parameters):
+        mu, log_sigma = parameters                       # the log keeps sigma positive
+        sigma = np.exp(log_sigma)
+        return -(np.sum(stats.norm.logpdf(seen, mu, sigma)) + n_unseen * stats.norm.logcdf(limit, mu, sigma))
+
+    result = optimize.minimize(negative_loglik, [np.mean(seen), np.log(np.std(seen))], method="BFGS")
+    return {"mean": result.x[0], "sd": np.exp(result.x[1])}
+
+
 # ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
 def delta_method_sd(function, values, sds, step=1e-6):
     """SD of function(values) when each input has an independent error with the

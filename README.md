@@ -9,7 +9,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Getting started](docs/guide/getting-started.md)
 - [How to study](docs/guide/how-to-study.md)
 - [Reading order](docs/guide/reading-order.md)
-- [An 18-week plan](docs/guide/weekly-plan.md)
+- [A weekly plan](docs/guide/weekly-plan.md)
 - [The eight ideas that keep coming back](docs/guide/eight-ideas.md)
 - [Choosing a method](docs/guide/choosing-a-method.md)
 - [How the pages work](docs/guide/how-the-pages-work.md)

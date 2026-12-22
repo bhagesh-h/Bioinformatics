@@ -317,6 +317,67 @@ class GeneralizedLinearModel:
                 for b, s in zip(self.coef, self.se)]
 
 
+# ---- built in 14_mixed_models, section 3. Fitting the model by hand ----
+def random_intercept_model(X, y, cluster, df=None):
+    """Mixed model with one random intercept per cluster, fitted by REML.
+
+    X        design matrix of the fixed effects, one row per observation
+    y        the outcome
+    cluster  the cluster (donor, patient, ...) of each row
+    df       degrees of freedom for the t distribution of the p-values;
+             default: number of clusters minus number of fixed effects, which
+             suits effects that are constant within a cluster
+    Returns a dictionary: coef, se, t, p (t distribution), p_normal,
+    var_between, var_within, icc and cluster_effects (shrunken, eq. (14.6)).
+    """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+    names, index = np.unique(cluster, return_inverse=True)
+    sizes = np.bincount(index)
+    n, p = X.shape
+
+    def weighted(columns, ratio):
+        """W times `columns`: take away part of each cluster mean."""
+        fraction = sizes * ratio / (1 + sizes * ratio)
+        sums = np.zeros((len(sizes), columns.shape[1]))
+        np.add.at(sums, index, columns)
+        return columns - (fraction / sizes)[index, None] * sums[index]
+
+    def solve(ratio):
+        WX = weighted(X, ratio)
+        information = X.T @ WX
+        coef = np.linalg.solve(information, WX.T @ y)
+        residuals = y - X @ coef
+        var_within = residuals @ weighted(residuals[:, None], ratio)[:, 0] / (n - p)
+        score = -0.5 * ((n - p) * np.log(var_within) + np.sum(np.log(1 + sizes * ratio))
+                        + np.linalg.slogdet(information)[1])
+        return score, coef, information, residuals, var_within
+
+    # search the ratio on a log scale, then compare with "no cluster effect"
+    best = optimize.minimize_scalar(lambda log_ratio: -solve(np.exp(log_ratio))[0], bounds=(-12, 8), method="bounded")
+    ratio = np.exp(best.x) if -best.fun > solve(0.0)[0] else 0.0
+    _, coef, information, residuals, var_within = solve(ratio)
+    se = np.sqrt(var_within * np.diag(np.linalg.inv(information)))
+    t = coef / se
+    df = len(sizes) - p if df is None else df
+    raw = np.bincount(index, weights=residuals) / sizes
+    return {"coef": coef, "se": se, "t": t, "df": df,
+            "p": 2 * stats.t.sf(np.abs(t), df), "p_normal": 2 * stats.norm.sf(np.abs(t)),
+            "var_between": ratio * var_within, "var_within": var_within, "icc": ratio / (1 + ratio),
+            "cluster_effects": dict(zip(names.tolist(), sizes * ratio / (1 + sizes * ratio) * raw))}
+
+
+# ---- built in 14_mixed_models, section 7. The cluster sandwich needs many clusters ----
+def cluster_sandwich(X, residuals, cluster):
+    """Standard errors that allow for correlation within clusters (eq. (14.8)
+    with an independence working covariance)."""
+    _, index = np.unique(cluster, return_inverse=True)
+    bread = np.linalg.inv(X.T @ X)
+    cluster_scores = np.zeros((index.max() + 1, X.shape[1]))
+    np.add.at(cluster_scores, index, X * residuals[:, None])      # one row per cluster: X_j' e_j
+    return np.sqrt(np.diag(bread @ (cluster_scores.T @ cluster_scores) @ bread))
+
+
 # ---- built in 48_model_selection_and_ordinal, section 2. AIC and BIC: the fit, plus a charge for each parameter ----
 def gaussian_loglik(rss, n):
     """Maximised log-likelihood of a linear model with normal errors."""

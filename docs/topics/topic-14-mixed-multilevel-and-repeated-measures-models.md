@@ -171,6 +171,11 @@ expression.[^sc1][^sc2][^sc3]
    with few clusters.
 4. When in doubt with a simple design, aggregate to the cluster level - it is
    transparent and nearly always valid.
+5. When the effect of interest changes within a unit (time, or a treatment that
+   every patient receives), give it a random slope. With a random intercept
+   only, too many false effects appear.[^barr]
+6. For repeated measures with a simple question, reduce each patient to one
+   number first (a mean, a slope, a peak) and compare those.[^matthews]
 
 ## Why this topic matters
 
@@ -215,6 +220,8 @@ Model dependence created by donors, batches, centres, families, plates, repeated
 [^luke]: Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
 [^kenward]: Kenward MG, Roger JH (1997). Small sample inference for fixed effects from restricted maximum likelihood. *Biometrics* 53(3):983-997. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9333350/)
 [^mancl]: Mancl LA, DeRouen TA (2001). A covariance estimator for GEE with improved small-sample properties. *Biometrics* 57(1):126-134. [doi](https://doi.org/10.1111/j.0006-341x.2001.00126.x)
+[^barr]: Barr DJ, Levy R, Scheepers C, Tily HJ (2013). Random effects structure for confirmatory hypothesis testing: keep it maximal. *Journal of Memory and Language* 68(3):255-278. [doi](https://doi.org/10.1016/j.jml.2012.11.001)
+[^matthews]: Matthews JNS, Altman DG, Campbell MJ, Royston P (1990). Analysis of serial measurements in medical research. *BMJ* 300:230-235. [doi](https://doi.org/10.1136/bmj.300.6719.230)
 
 <!-- BEGIN crossref:nav -->
 ---

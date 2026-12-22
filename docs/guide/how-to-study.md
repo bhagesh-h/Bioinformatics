@@ -38,7 +38,7 @@ goes wrong most often in practice.
 
 ## More
 
-- [An 18-week plan](weekly-plan.md)
+- [A weekly plan](weekly-plan.md)
 - [The eight ideas that keep coming back](eight-ideas.md)
 - [Choosing a method](choosing-a-method.md)
 - The *Points of Significance* series in *Nature Methods* gives short,

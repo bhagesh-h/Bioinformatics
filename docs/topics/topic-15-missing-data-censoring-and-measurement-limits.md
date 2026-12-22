@@ -121,12 +121,14 @@ into training and inflates apparent performance. It must go inside the fold
 ## Decision rules
 
 1. Name the mechanism for each variable and justify it from how the assay works.
-2. Never impute the outcome to create observations; model it instead.
-3. Use $M \ge 20$ imputations when the fraction of missing information is
-   substantial - the old "$M=5$" advice is outdated for efficiency.
+   The observed data cannot tell MAR from MNAR.[^sterne]
+2. When you impute a predictor, put the outcome into the imputation model.
+   Without it the link between the two is weakened.[^sterne]
+3. Use at least 20 imputations. Five were once thought enough, but then the
+   answer changes from one run to the next.[^sterne][^white]
 4. Model detection limits as censoring (15.8), not as missingness.
-5. Report a sensitivity analysis over plausible MNAR departures. This is not
-   optional for proteomics.
+5. Report a sensitivity analysis: how far from MAR must the truth be before
+   the conclusion changes?[^sterne]
 
 ## Why this topic matters
 
@@ -169,6 +171,8 @@ Learn that deleting incomplete cases or automatically imputing a matrix can chan
 [^lubin]: Lubin JH, et al. (2004). Epidemiologic evaluation of measurement data in the presence of detection limits. *Environmental Health Perspectives* 112(17):1691-1696. [doi](https://doi.org/10.1289/ehp.7199)
 [^lazar]: Lazar C, et al. (2016). Accounting for the multiple natures of missing values in label-free quantitative proteomics data sets to compare imputation strategies. *Journal of Proteome Research* 15(4):1116-1125. [doi](https://doi.org/10.1021/acs.jproteome.5b00981)
 [^seaman]: Seaman SR, White IR (2013). Review of inverse probability weighting for dealing with missing data. *Statistical Methods in Medical Research* 22(3):278-295. [doi](https://doi.org/10.1177/0962280210395740)
+[^sterne]: Sterne JAC, et al. (2009). Multiple imputation for missing data in epidemiological and clinical research: potential and pitfalls. *BMJ* 338:b2393. [doi](https://doi.org/10.1136/bmj.b2393)
+[^white]: White IR, Royston P, Wood AM (2011). Multiple imputation using chained equations: issues and guidance for practice. *Statistics in Medicine* 30(4):377-399. [doi](https://doi.org/10.1002/sim.4067)
 
 <!-- BEGIN crossref:nav -->
 ---
