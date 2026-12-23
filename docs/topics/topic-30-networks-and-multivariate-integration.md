@@ -9,8 +9,8 @@ appear again in an independent cohort?
 
 ## Key equations
 
-**Co-expression networks (WGCNA).** Soft-threshold the [correlation](../terms/correlation.md) to
-approximate a scale-free topology:
+**Co-expression networks (WGCNA[^wgcna]).** Soft-threshold the [correlation](../terms/correlation.md) to
+approximate a scale-free topology:[^soft]
 
 $$a_{ij} = \big|\operatorname{cor}(x_i,x_j)\big|^{\beta}. \tag{30.1}$$
 
@@ -19,8 +19,9 @@ and $x_j$ their expression profiles, and $\beta$ the soft-thresholding power:
 with $\beta = 6$, a correlation of 0.9 gives $a = 0.53$ and 0.5 gives
 $a = 0.016$.
 
-Choosing $\beta$ by scale-free fit avoids the arbitrariness of a hard cutoff and
-emphasises strong correlations. The topological overlap measure adds shared
+A soft threshold avoids the arbitrariness of a hard cutoff and
+emphasises strong correlations. The scale-free rule is a convention: in nearly 1000 real networks
+a strong form of this structure was rare,[^scalefree] so try another power too. The topological overlap measure adds shared
 neighbourhood information, which is more robust to noise than pairwise
 correlation:
 
@@ -47,10 +48,16 @@ $\mathbf{e}_M$ its first principal component score across samples.
 
 Module-trait association then regresses $\mathbf{e}_M$ on the phenotype. Note the
 sample-size trap: correlations estimated from $n < 20$ samples are so noisy that
-modules are unstable. WGCNA's own guidance is $n \ge 15$, preferably $\ge 20$.
+modules are unstable. For RNA-seq, more than 20 samples were the minimum in a study of 1970
+samples.[^ballouz]
+
+**A module is not a pathway.** In bulk tissue, a changing mixture of cell types makes genes move
+together. In brain and blood this explains much of the co-expression.[^cells] Batches do the same.
+Removing the first principal components before building the network reduced false
+links,[^parsana] but can also remove real biology.
 
 **Graphical models.** Marginal correlation confuses direct and indirect
-association. The graphical [lasso](../terms/lasso-and-ridge-regression.md) estimates a sparse precision matrix (10.6):
+association. The graphical [lasso](../terms/lasso-and-ridge-regression.md)[^glasso] estimates a sparse precision matrix (10.6):
 
 $$\hat{\boldsymbol\Theta} = \arg\max_{\boldsymbol\Theta \succ 0}
 \Big\{\log\det\boldsymbol\Theta - \operatorname{tr}(\mathbf{S}\boldsymbol\Theta)
@@ -65,7 +72,8 @@ larger $\lambda$, more entries set exactly to 0, fewer edges.
 
 An edge is absent iff $\Theta_{ij}=0$, meaning conditional [independence](../terms/independence-of-observations.md) given all
 other features. The $\ell_1$ penalty makes (30.4) solvable when $p > n$, where
-$\mathbf{S}$ is singular.
+$\mathbf{S}$ is singular. Links that are not explained by the measured genes may still come from
+unmeasured ones. In a test of over 30 network methods none was best everywhere.[^marbach]
 
 **Two-block integration.** Canonical correlation analysis finds paired directions
 maximising cross-block correlation:
@@ -77,12 +85,13 @@ samples, and $\mathbf{a}$, $\mathbf{b}$ weight vectors whose combinations
 $\mathbf{X}\mathbf{a}$ and $\mathbf{Y}\mathbf{b}$ are as correlated as
 possible.
 
-Classical CCA requires $n > p_X + p_Y$ and is useless in omics; **sparse CCA**
-adds $\ell_1$ penalties on $\mathbf{a},\mathbf{b}$. PLS instead maximises
+Classical CCA needs many more samples than features. With few samples it reports high
+correlations that vanish in new samples; in brain and behaviour data about 1000 people were not
+enough.[^helmer] **Sparse CCA**[^pmd] adds $\ell_1$ penalties on $\mathbf{a},\mathbf{b}$. PLS instead maximises
 *covariance*, which is more stable because it does not divide by nearly-singular
 within-block covariance matrices.
 
-**Multi-block latent factors (MOFA-style).** Decompose $M$ assays sharing samples
+**Multi-block latent factors (MOFA[^mofa]).** Decompose $M$ assays sharing samples
 into common factors plus assay-specific loadings:
 
 $$\mathbf{Y}^{(m)} = \mathbf{Z}\mathbf{W}^{(m)\top} + \mathbf{E}^{(m)}, \qquad m = 1,\dots,M. \tag{30.6}$$
@@ -102,7 +111,7 @@ same batches share technical factors, which (30.6) will happily merge into a
 **Validation is the whole game.** Modules and factors are unsupervised summaries
 and will always be produced. Minimum standards:
 
-- **Preservation statistics** in an independent dataset (WGCNA's $Z_{\text{summary}}$).
+- **Preservation statistics** in an independent dataset (WGCNA's $Z_{\text{summary}}$[^preserve]).
 - **[Permutation](../terms/permutation-test.md) null** for module-trait associations.
 - **Stability** across subsamples and hyperparameters.
 - **[Cross-validation](../terms/cross-validation.md) at the biological-unit level** if anything is predictive.
@@ -110,7 +119,8 @@ and will always be produced. Minimum standards:
 ## Decision rules
 
 1. Decide the goal - visualisation, latent biology, prediction, or mechanism -
-   before picking a method; they have different validation standards.
+   before picking a method; they have different validation standards. In a comparison of nine
+   multi-omics methods the best one depended on the goal.[^cantini]
 2. Use partial correlation / graphical models for "direct" association claims.
 3. Check that shared factors are not shared batches.
 4. Report module preservation or factor reproducibility in independent data.
@@ -154,6 +164,22 @@ Learn how co-expression, graphical models, latent factors, and multi-omics integ
 `MultiAssayExperiment` - the structure module 30 simulates. The **CLL
 dataset** from the MOFA paper (Argelaguet *et al.* 2018, *Molecular Systems
 Biology*) is the canonical multi-omics factor-analysis example.
+
+## Sources
+
+[^wgcna]: Langfelder P, Horvath S (2008). WGCNA: an R package for weighted correlation network analysis. *BMC Bioinformatics* 9:559. [doi](https://doi.org/10.1186/1471-2105-9-559)
+[^soft]: Zhang B, Horvath S (2005). A general framework for weighted gene co-expression network analysis. *Statistical Applications in Genetics and Molecular Biology* 4:17. [doi](https://doi.org/10.2202/1544-6115.1128)
+[^scalefree]: Broido AD, Clauset A (2019). Scale-free networks are rare. *Nature Communications* 10:1017. [doi](https://doi.org/10.1038/s41467-019-08746-5)
+[^ballouz]: Ballouz S, Verleyen W, Gillis J (2015). Guidance for RNA-seq co-expression network construction and analysis: safety in numbers. *Bioinformatics* 31(13):2123-2130. [doi](https://doi.org/10.1093/bioinformatics/btv118)
+[^cells]: Farahbod M, Pavlidis P (2020). Untangling the effects of cellular composition on coexpression analysis. *Genome Research* 30(6):849-859. [doi](https://doi.org/10.1101/gr.256735.119)
+[^parsana]: Parsana P, et al. (2019). Addressing confounding artifacts in reconstruction of gene co-expression networks. *Genome Biology* 20:94. [doi](https://doi.org/10.1186/s13059-019-1700-9)
+[^glasso]: Friedman J, Hastie T, Tibshirani R (2008). Sparse inverse covariance estimation with the graphical lasso. *Biostatistics* 9(3):432-441. [doi](https://doi.org/10.1093/biostatistics/kxm045)
+[^marbach]: Marbach D, et al. (2012). Wisdom of crowds for robust gene network inference. *Nature Methods* 9(8):796-804. [doi](https://doi.org/10.1038/nmeth.2016)
+[^helmer]: Helmer M, et al. (2024). On the stability of canonical correlation analysis and partial least squares with application to brain-behavior associations. *Communications Biology* 7:217. [doi](https://doi.org/10.1038/s42003-024-05869-4)
+[^pmd]: Witten DM, Tibshirani R, Hastie T (2009). A penalized matrix decomposition, with applications to sparse principal components and canonical correlation analysis. *Biostatistics* 10(3):515-534. [doi](https://doi.org/10.1093/biostatistics/kxp008)
+[^mofa]: Argelaguet R, et al. (2018). Multi-Omics Factor Analysis - a framework for unsupervised integration of multi-omics data sets. *Molecular Systems Biology* 14(6):e8124. [doi](https://doi.org/10.15252/msb.20178124)
+[^preserve]: Langfelder P, Luo R, Oldham MC, Horvath S (2011). Is my network module preserved and reproducible? *PLoS Computational Biology* 7(1):e1001057. [doi](https://doi.org/10.1371/journal.pcbi.1001057)
+[^cantini]: Cantini L, et al. (2021). Benchmarking joint multi-omics dimensionality reduction approaches for the study of cancer. *Nature Communications* 12:124. [doi](https://doi.org/10.1038/s41467-020-20430-7)
 
 <!-- BEGIN crossref:nav -->
 ---
