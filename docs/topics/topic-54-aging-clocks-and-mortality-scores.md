@@ -79,7 +79,8 @@ where $i$ is a case by time $t$ and $j$ a control still at risk at $t$; with
 ## Decision rules
 
 1. Train and tune on a training set split by family; report test-set error
-   in years, $r$ and the [calibration](../terms/calibration.md) slope.
+   in years, $r$ and the [calibration](../terms/calibration.md) slope. The one-SE rule keeps fewer
+   [CpGs](../terms/cpg.md) but can make calibration worse.
 2. Define age acceleration as the residual on age.
 3. Use penalised Cox for marker selection and a parametric (Gompertz) model
    when risk must be converted to years.
@@ -92,6 +93,19 @@ where $i$ is a case by time $t$ and $j$ a control still at risk at $t$; with
 **The decision it supports:** One-SE rule, residual acceleration, Gompertz, time-dependent AUC.
 
 **What goes wrong without it:** Acceleration that just re-measures age.
+
+## Sources
+
+- Bell CG, et al. (2019). DNA methylation aging clocks: challenges and recommendations. *Genome Biology* 20:249. [doi](https://doi.org/10.1186/s13059-019-1824-y)
+- Dunias ZS, et al. (2024). A comparison of hyperparameter tuning procedures for clinical prediction models: a simulation study. *Statistics in Medicine* 43(6):1119-1134. [doi](https://doi.org/10.1002/sim.9932)
+- Friedman J, Hastie T, Tibshirani R (2010). Regularization paths for generalized linear models via coordinate descent. *Journal of Statistical Software* 33(1):1-22. [doi](https://doi.org/10.18637/jss.v033.i01)
+- Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+- Heagerty PJ, Lumley T, Pepe MS (2000). Time-dependent ROC curves for censored survival data and a diagnostic marker. *Biometrics* 56(2):337-344. [doi](https://doi.org/10.1111/j.0006-341X.2000.00337.x)
+- Horvath S (2013). DNA methylation age of human tissues and cell types. *Genome Biology* 14:R115. [doi](https://doi.org/10.1186/gb-2013-14-10-r115)
+- Kirkwood TBL (2015). Deciphering death: a commentary on Gompertz (1825). *Philosophical Transactions of the Royal Society B* 370(1666):20140379. [doi](https://doi.org/10.1098/rstb.2014.0379)
+- Levine ME, et al. (2018). An epigenetic biomarker of aging for lifespan and healthspan. *Aging* 10(4):573-591. [doi](https://doi.org/10.18632/aging.101414)
+- Lin DY (1994). Cox regression analysis of multivariate failure time data: the marginal approach. *Statistics in Medicine* 13(21):2233-2247. [doi](https://doi.org/10.1002/sim.4780132105)
+- Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
 
 <!-- BEGIN crossref:nav -->
 ---

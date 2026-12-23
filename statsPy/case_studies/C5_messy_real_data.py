@@ -33,7 +33,7 @@
 #
 # - **Wisconsin breast biopsies** (`MASS::biopsy`): 699 fine-needle biopsies,
 #   nine cell features scored 1 to 10 by a pathologist, and the diagnosis
-#   (benign or malignant). Original source: Wolberg and Mangasarian, 1990.
+#   (benign or malignant). Original source: Wolberg and Mangasarian (1990).
 # - **New York air quality** (`datasets::airquality`): daily ozone, sunlight,
 #   wind and temperature for May to September 1973.
 #
@@ -73,8 +73,9 @@ print(biopsy["class"].value_counts().to_dict())
 #
 # There are 699 rows but fewer distinct IDs: some patients were biopsied more
 # than once. Rows from the same patient are not independent (the unit of
-# Foundations 1). For a model of "is this biopsy malignant", we keep one row
-# per patient (the first), and count how much that changes the sample size.
+# Foundations 1; Lazic et al. 2018). For a model of "is this biopsy
+# malignant", we keep one row per patient (the first), and count how much that
+# changes the sample size.
 
 # %%
 repeats = biopsy.ID.value_counts()
@@ -109,12 +110,13 @@ print(f"Fisher's exact test (safer with small counts): p = {stats.fisher_exact(t
 # %% [markdown]
 # **What you see.** Biopsies with missing V6 are mostly benign, more so than
 # the rest. The chi-squared p is near 0.05, but one cell has an expected count
-# below 5, so Fisher's exact test (Module 07) is the safer check, and it
-# gives a similar answer: missingness may well be related to the diagnosis.
-# Dropping these biopsies would slightly change the case mix. Here they are few, so we compare two
-# simple choices in Step 4: drop them, or fill V6 with the median of the
-# observed values (a single imputation, which understates uncertainty; Module
-# 15 describes multiple imputation).
+# below 5, so Fisher's exact test (Module 07) is the safer check, and it gives
+# a similar answer: missingness may well be related to the diagnosis. Dropping
+# these biopsies would slightly change the case mix. Here they are few, so we
+# compare two simple choices in Step 4: drop them, or fill V6 with the median
+# of the observed values (a single imputation, which understates uncertainty;
+# Module 15 describes multiple imputation, and Sterne et al. 2009 explain how
+# to report it).
 
 # %% [markdown]
 # ## Step 3: Scores on a 1-to-10 scale
@@ -217,8 +219,11 @@ course.show(fig, "air_quality")
 
 # %% [markdown]
 # **What you see.** Log ozone is much less [skewed](../../../docs/terms/skewness.md) than ozone. Warmer, calmer
-# days have more ozone, as expected. Once temperature and wind are in the
-# model, the residuals are only weakly autocorrelated, so the effective
+# days have more ozone. That agrees with later studies: in 74 areas of the
+# eastern US, temperature was one of the two most important weather variables
+# for daily ozone (Davis et al. 2011), and low wind speed went with high ozone
+# in London, Paris and Rome (Bi et al. 2022). Once temperature and wind are in
+# the model, the residuals are only weakly autocorrelated, so the effective
 # number of days is close to the count and the table's [standard errors](../../../docs/terms/standard-error.md) are
 # nearly right. That had to be checked, not assumed: ozone itself is strongly
 # autocorrelated, and a model without temperature would leave runs in its
@@ -237,5 +242,13 @@ course.show(fig, "air_quality")
 #    survives other reasonable choices for missing values.
 # 5. Transform skewed outcomes, and check residuals in time order for
 #    [autocorrelation](../../../docs/terms/autocorrelation.md).
+#
+# ## Sources
+#
+# - Bi Z, Ye Z, He C, Li Y (2022). Analysis of the meteorological factors affecting the short-term increase in O3 concentrations in nine global cities during COVID-19. *Atmospheric Pollution Research* 13(9):101523. [doi](https://doi.org/10.1016/j.apr.2022.101523)
+# - Davis J, Cox W, Reff A, Dolwick P (2011). A comparison of CMAQ-based and observation-based statistical models relating ozone to meteorological parameters. *Atmospheric Environment* 45(20):3481-3487. [doi](https://doi.org/10.1016/j.atmosenv.2010.12.060)
+# - Lazic SE, Clarke-Williams CJ, Munafo MR (2018). What exactly is 'N' in cell culture and animal experiments? *PLoS Biology* 16(4):e2005282. [doi](https://doi.org/10.1371/journal.pbio.2005282)
+# - Sterne JAC, et al. (2009). Multiple imputation for missing data in epidemiological and clinical research: potential and pitfalls. *BMJ* 338:b2393. [doi](https://doi.org/10.1136/bmj.b2393)
+# - Wolberg WH, Mangasarian OL (1990). Multisurface method of pattern separation for medical diagnosis applied to breast cytology. *PNAS* 87(23):9193-9196. [doi](https://doi.org/10.1073/pnas.87.23.9193)
 #
 # **Next:** this is the last case study. Return to the [course map](https://bhagesh-h.github.io/Bioinformatics/).

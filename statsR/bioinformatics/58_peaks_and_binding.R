@@ -72,12 +72,13 @@ set.seed(58)
 #'
 #' $$p_b = P(X_b \ge x_b \mid \lambda_b) = 1 - \sum_{k=0}^{x_b - 1} \frac{e^{-\lambda_b}\lambda_b^k}{k!}$$
 #'
-#' The question is which rate to use. The genome-wide rate $\lambda_{\text{BG}}$
-#' (all ChIP reads divided by the number of bins) assumes the background is
-#' flat. It is not: open chromatin, copy-number gains and mapping biases give
-#' whole regions more reads, in the control as well as in the ChIP. MACS
-#' therefore estimates the rate around each bin from the **control** sample
-#' (input DNA or IgG) and keeps the largest of several estimates (eq. (58.2)):
+#' The question is which rate to use. The genome-wide rate
+#' $\lambda_{\text{BG}}$ (all ChIP reads divided by the number of bins)
+#' assumes the background is flat. It is not: open chromatin, copy-number
+#' gains and mapping biases give whole regions more reads, in the control as
+#' well as in the ChIP. MACS (Zhang et al. 2008) therefore estimates the rate
+#' around each bin from the **control** sample (input DNA or IgG) and keeps
+#' the largest of several estimates (eq. (58.2)):
 #'
 #' $$\lambda_{\text{local}} = \max\big(\lambda_{\text{BG}},\ \lambda_{1\text{k}},\ \lambda_{5\text{k}},\ \lambda_{10\text{k}}\big), \qquad \lambda_w = \frac{C_w}{w/200}\cdot\frac{N_{\text{ChIP}}}{N_{\text{control}}}$$
 #'
@@ -172,13 +173,15 @@ course$show_plot("local_lambda", function() {
 #' **What you see.** The middle of the stretch is a block with a fourfold
 #' gain. The genome-wide rate (blue) is far below its counts, so the test
 #' calls many bins there (blue ticks under the axis) that hold no binding
-#' site. The local rate (orange) rises with the control in that block and
-#' the false calls disappear, while the true sites (green triangles) are
-#' still found. In the table, the genome-wide rate gives a false discovery
-#' proportion far above the 5% the [BH](../../../docs/terms/benjamini-hochberg.md) procedure promised, because the
-#' Poisson null with one rate is wrong. The local rate brings it below 5%
-#' (the maximum in eq. (58.2) makes it conservative). BH can only control the
-#' FDR if the null model is right.
+#' site. The local rate (orange) rises with the control in that block and the
+#' false calls disappear, while the true sites (green triangles) are still
+#' found. In the table, the genome-wide rate gives a false discovery
+#' proportion far above the 5% the [BH](../../../docs/terms/benjamini-hochberg.md) procedure promised, because the Poisson
+#' null with one rate is wrong. The local rate brings it below 5% (the maximum
+#' in eq. (58.2) makes it conservative). BH can only control the FDR if the
+#' null model is right. Zhang et al. (2008) saw the same on real data for the
+#' protein FoxA1 without a control sample: among 7,000 peaks the estimated FDR
+#' was 41% with the genome-wide rate and 4% with the local rate.
 #'
 #' ## 2. Sparse background: let the control set the threshold
 #'
@@ -200,20 +203,21 @@ course$show_plot("local_lambda", function() {
 #'
 #' MACS uses the same idea with p-values: it calls peaks of the control over
 #' the ChIP ("sample swap") and divides their number by the number of ChIP
-#' peaks. SEACR, the CUT&RUN [peak caller](../../../docs/terms/peak-calling.md), works on blocks of adjacent
-#' non-zero bins and picks the threshold from the same two curves: in
-#' "stringent" mode, where the share of target blocks retained relative to
-#' IgG blocks is largest. We use the simplest rule: the smallest $t$ with
-#' $\widehat{\text{FDR}}(t) \le 0.05$.
+#' peaks. SEACR (Meers, Tenenbaum and Henikoff 2019), the CUT&RUN [peak caller](../../../docs/terms/peak-calling.md),
+#' works on blocks of adjacent non-zero bins and picks the threshold from the
+#' same two curves: in "stringent" mode, where the share of target blocks
+#' retained relative to IgG blocks is largest. We use the simplest rule: the
+#' smallest $t$ with $\widehat{\text{FDR}}(t) \le 0.05$.
 #'
 #' Some regions give high signal in every experiment, IgG included: repeats,
 #' rDNA, mitochondrial insertions. ENCODE publishes a **[blacklist](../../../docs/terms/blacklist-and-suspect-list.md)** of such
-#' regions for ChIP-seq, and Nordin et al. (2023) a CUT&RUN **suspect
-#' list**, compiled from peaks that keep appearing in negative controls.
-#' They are removed **before** the threshold is set, because they would
-#' inflate the IgG counts in eq. (58.3). (SEACR also drops target blocks that
-#' overlap IgG blocks above its threshold, which catches some of them.) We add
-#' 40 such "sticky" bins to both samples and assume they are on the list.
+#' regions for ChIP-seq (Amemiya et al. 2019), and Nordin et al. (2023) a
+#' CUT&RUN **suspect list**, compiled from peaks that keep appearing in
+#' negative controls. They are removed **before** the threshold is set,
+#' because they would inflate the IgG counts in eq. (58.3). (SEACR also drops
+#' target blocks that overlap IgG blocks above its threshold, which catches
+#' some of them.) We add 40 such "sticky" bins to both samples and assume they
+#' are on the list.
 
 #+ sparse
 clumpy_background <- function(n) stats::rgamma(n, shape = 0.05, scale = 0.05 / 0.05)   # mean 0.05, clumpy
@@ -272,16 +276,20 @@ course$show_plot("igg_threshold", function() {
 #'
 #' ## 3. Is the experiment any good? FRiP, complexity and duplicates
 #'
-#' Before peaks are interpreted, ENCODE checks a few numbers (eq. (58.4)):
+#' Before peaks are interpreted, ENCODE checks a few numbers (Landt et al.
+#' 2012) (eq. (58.4)):
 #'
 #' $$\text{FRiP} = \frac{\text{fragments in peaks}}{\text{all mapped fragments}}, \qquad \text{NRF} = \frac{\text{distinct fragment positions}}{\text{all mapped fragments}}$$
 #'
 #' FRiP measures [enrichment](../../../docs/terms/gene-set-and-enrichment.md): a failed antibody gives the same peaks' worth of
-#' background and a small FRiP. ENCODE looks closely at experiments with
-#' FRiP below 1%. The non-redundant fraction NRF measures library
-#' complexity: if few DNA molecules went into the library, PCR copies the
-#' same ones and many reads are **duplicates** (same start and end). ENCODE
-#' aims for NRF above 0.8.
+#' background and a small FRiP. ENCODE looks closely at experiments with FRiP
+#' below 1%. This is a flag, not a verdict: a protein with very few binding
+#' sites has a low FRiP even in a good experiment (Landt et al. 2012). The
+#' non-redundant fraction NRF measures library complexity: if few DNA
+#' molecules went into the library, PCR copies the same ones and many reads
+#' are **duplicates** (same start and end). ENCODE aims for an NRF of at least
+#' 0.8 at 10 million reads; NRF falls as you sequence deeper, so compare it at
+#' equal depth.
 #'
 #' Duplicates are usually removed as PCR copies. But two fragments can also
 #' share a position by chance, if many fragments come from a short stretch.
@@ -290,12 +298,16 @@ course$show_plot("igg_threshold", function() {
 #'
 #' $$E[\text{distinct}] = L\left(1 - e^{-N/L}\right)$$
 #'
-#' because each position stays empty with probability $(1 - 1/L)^N \approx
-#' e^{-N/L}$. In background, $N \ll L$ and duplicates are rare. In a strong
-#' CUT&Tag peak, the Tn5 enzyme cuts at a few hundred accessible positions,
-#' so $N$ can exceed $L$ and many duplicates are real signal. Murray et al.
-#' (2026) found such "biological duplicates" at high-signal sites, so removing
-#' every duplicate flattens the strongest peaks.
+#' because each position stays empty with probability
+#' $(1 - 1/L)^N \approx e^{-N/L}$. In background, $N \ll L$ and duplicates are
+#' rare. In a strong CUT&Tag peak, the Tn5 enzyme cuts at a few hundred
+#' accessible positions, so $N$ can exceed $L$ and many duplicates are real
+#' signal. Murray et al. (2026) found such "biological duplicates" at
+#' high-signal sites, by tracing equal fragments to different single cells.
+#' Removing every duplicate therefore flattens the strongest peaks. What to do
+#' depends on the peak caller: in their tests on H3K27me3, MACS2 agreed best
+#' with ENCODE when PCR copies were removed, and SEACR when all fragments were
+#' kept.
 
 #+ qc_functions
 # Saved in the course library as biostat/peaks.R
@@ -343,11 +355,12 @@ course$show_table(do.call(rbind, lapply(c(20, 100, 300, 1000, 3000), function(N)
 #'
 #' $$(z_{i1}, z_{i2}) \sim \pi_1\, N_2\!\left(\begin{pmatrix}\mu\\\mu\end{pmatrix}, \sigma^2\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}\right) + \pi_0\, N_2(\mathbf 0, \mathbf I), \qquad \text{idr}_i = \frac{\pi_0 f_0(z_i)}{\pi_0 f_0(z_i) + \pi_1 f_1(z_i)}$$
 #'
-#' where $\pi_1 = 1 - \pi_0$ is the share of reproducible peaks, $f_1$ and $f_0$
-#' are the two densities, and the local idr is the [posterior](../../../docs/terms/prior-and-posterior.md) probability
+#' where $\pi_1 = 1 - \pi_0$ is the share of reproducible peaks, $f_1$ and
+#' $f_0$ are the two densities, and the local idr is the [posterior](../../../docs/terms/prior-and-posterior.md) probability
 #' that peak $i$ is irreproducible. Ordering peaks by idr and keeping the
 #' first $k$, the **IDR** is the mean idr of those $k$, just as the FDR is the
-#' mean local fdr (Module 36). ENCODE keeps peaks with IDR below 1% to 5%.
+#' mean local fdr (Module 36). Landt et al. (2012) show ENCODE examples with
+#' an IDR threshold of 1%; we use 5%.
 #'
 #' The published method also re-estimates how ranks map to normal scores
 #' while fitting (a copula model). Our version maps them once,
@@ -436,28 +449,30 @@ course$show_plot("replicate_agreement", function() {
 #' are ties among noise bins with the same count). On the right, the top-k
 #' overlap climbs to about 0.85 near the number of true sites (dotted line)
 #' and then falls, as noise enters both lists. (Over all 3,000 candidates it
-#' would climb back to 1, because the two full lists hold the same bins.)
-#' The mixture finds a reproducible share close to the true share among the
-#' candidates (about 0.1), and the peaks kept at IDR 5% are almost all true sites.
-#' They are only the strongest quarter of the true sites: a weak true site is
-#' ranked almost at random in a replicate, so it looks irreproducible. IDR is
-#' conservative by design. IDR uses the **ranks** within each replicate, so
-#' it needs a relaxed candidate list that includes noise; on a list already
-#' cut at a strict threshold there is no noise left to model.
+#' would climb back to 1, because the two full lists hold the same bins.) The
+#' mixture finds a reproducible share close to the true share among the
+#' candidates (about 0.1), and the peaks kept at IDR 5% are almost all true
+#' sites. They are only the strongest quarter of the true sites: a weak true
+#' site is ranked almost at random in a replicate, so it looks irreproducible.
+#' IDR is conservative by design. IDR uses the **ranks** within each
+#' replicate, so it needs a relaxed candidate list that includes noise; on a
+#' list already cut at a strict threshold there is no noise left to model
+#' (Landt et al. 2012 give the same warning).
 #'
 #' ## 5. When the whole mark changes: spike-in calibration
 #'
 #' Normalising by [library size](../../../docs/terms/library-size.md) ([counts per million](../../../docs/terms/tpm-and-cpm.md), CPM) assumes the total
 #' amount of signal is the same in every sample. Some treatments break that:
-#' an EZH2 inhibitor removes H3K27me3 everywhere. Every library is
-#' sequenced to about the same depth, so after CPM the loss is partly
+#' an EZH2 inhibitor lowers H3K27me3 across the whole genome, and the usual
+#' ChIP-seq normalisation failed to show it (Egan et al. 2016). Every library
+#' is sequenced to about the same depth, so after CPM the loss is partly
 #' hidden.
 #'
 #' A **spike-in** is a fixed amount of foreign DNA in every sample, so its
 #' reads measure how much the sample was "diluted" by the target's DNA. In
-#' CUT&RUN the spike-in comes free: E. coli DNA carried over with the
-#' enzyme (Meers et al. 2019). The calibrated count of region $r$ is
-#' (eq. (58.7)):
+#' CUT&RUN the spike-in comes free: E. coli DNA carried over with the enzyme
+#' (Meers, Bryson et al. 2019). Egan et al. (2016) added fruit fly chromatin
+#' instead. The calibrated count of region $r$ is (eq. (58.7)):
 #'
 #' $$\tilde K_r = \frac{K_r \cdot c}{S}, \qquad \operatorname{SE}(\log \hat S) \approx \frac{1}{\sqrt S}$$
 #'
@@ -520,9 +535,9 @@ course$show_plot("spike_in", function() {
 #' ## 6. What changed? Choose regions blind to the groups, then test
 #'
 #' For differential binding, count fragments per sample in **regions**
-#' (consensus peaks in DiffBind, sliding windows in csaw), and test each
-#' region with the count models of Module 20. Two decisions are specific to
-#' binding data.
+#' (consensus peaks in DiffBind, Ross-Innes et al. 2012; sliding windows in
+#' csaw, Lun and Smyth 2016), and test each region with the count models of
+#' Module 20. Two decisions are specific to binding data.
 #'
 #' **Which regions to test.** Calling peaks separately in each group and
 #' testing the union looks natural. But a region then enters the test
@@ -533,9 +548,10 @@ course$show_plot("spike_in", function() {
 #' filtering, Module 20).
 #'
 #' **How to report regions.** A broad mark covers many windows. Controlling
-#' the FDR over windows does not control it over regions: a region with
-#' many windows has more chances to contain one false window. csaw combines
-#' the $m$ window p-values of a region with **Simes' method** (eq. (58.8)):
+#' the FDR over windows does not control it over regions: a region with many
+#' windows has more chances to contain one false window (Lun and Smyth 2014).
+#' csaw combines the $m$ window p-values of a region with **Simes' method**
+#' (eq. (58.8)):
 #'
 #' $$p_{\text{region}} = \min_{i = 1,\dots,m} \frac{m\, p_{(i)}}{i}$$
 #'
@@ -632,5 +648,20 @@ course$show_table(data.frame(t(colMeans(results)), row.names = "mean over 50 dat
 #'    (eq. (58.7)); library-size normalisation hides global changes.
 #' 6. Choose regions for differential testing without the group labels, and
 #'    combine windows into regions with Simes (eq. (58.8)) before BH.
+#'
+#' ## Sources
+#'
+#' - Amemiya HM, Kundaje A, Boyle AP (2019). The ENCODE Blacklist: identification of problematic regions of the genome. *Scientific Reports* 9:9354. [doi](https://doi.org/10.1038/s41598-019-45839-z)
+#' - Egan B, et al. (2016). An alternative approach to ChIP-Seq normalization enables detection of genome-wide changes in histone H3 lysine 27 trimethylation upon EZH2 inhibition. *PLoS One* 11(11):e0166438. [doi](https://doi.org/10.1371/journal.pone.0166438)
+#' - Landt SG, et al. (2012). ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. *Genome Research* 22(9):1813-1831. [doi](https://doi.org/10.1101/gr.136184.111)
+#' - Li Q, Brown JB, Huang H, Bickel PJ (2011). Measuring reproducibility of high-throughput experiments. *Annals of Applied Statistics* 5(3):1752-1779. [doi](https://doi.org/10.1214/11-AOAS466)
+#' - Lun ATL, Smyth GK (2014). De novo detection of differentially bound regions for ChIP-seq data using peaks and windows: controlling error rates correctly. *Nucleic Acids Research* 42(11):e95. [doi](https://doi.org/10.1093/nar/gku351)
+#' - Lun ATL, Smyth GK (2016). csaw: a Bioconductor package for differential binding analysis of ChIP-seq data using sliding windows. *Nucleic Acids Research* 44(5):e45. [doi](https://doi.org/10.1093/nar/gkv1191)
+#' - Meers MP, Bryson TD, Henikoff JG, Henikoff S (2019). Improved CUT&RUN chromatin profiling tools. *eLife* 8:e46314. [doi](https://doi.org/10.7554/eLife.46314)
+#' - Meers MP, Tenenbaum D, Henikoff S (2019). Peak calling by Sparse Enrichment Analysis for CUT&RUN chromatin profiling. *Epigenetics & Chromatin* 12:42. [doi](https://doi.org/10.1186/s13072-019-0287-4)
+#' - Murray JD, et al. (2026). Systematic benchmarking of CUT&Tag improves the reliability and reproducibility of chromatin analysis. *Cell Reports Methods* 6(8):101499. [doi](https://doi.org/10.1016/j.crmeth.2026.101499)
+#' - Nordin A, Zambanini G, Pagella P, Cantu C (2023). The CUT&RUN suspect list of problematic regions of the genome. *Genome Biology* 24:185. [doi](https://doi.org/10.1186/s13059-023-03027-3)
+#' - Ross-Innes CS, et al. (2012). Differential oestrogen receptor binding is associated with clinical outcome in breast cancer. *Nature* 481(7381):389-393. [doi](https://doi.org/10.1038/nature10730)
+#' - Zhang Y, et al. (2008). Model-based analysis of ChIP-Seq (MACS). *Genome Biology* 9:R137. [doi](https://doi.org/10.1186/gb-2008-9-9-r137)
 #'
 #' **Next:** [Applied 24 GWAS association](24_gwas_association.nb.html).

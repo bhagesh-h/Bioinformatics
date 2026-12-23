@@ -64,9 +64,12 @@ if not modelled, inflates $h^2$.
 
 ## Decision rules
 
-1. Report the first-stage $F$ for every instrument; avoid $F < 10$.
+1. Report the first-stage $F$ for every instrument; avoid $F < 10$. At
+   $F = 10$ about 10% of the [confounding](../terms/confounder.md) bias is still there in one-sample
+   data.
 2. Screen for pleiotropic outliers and check direction with the Steiger
-   test before interpreting an MR estimate.
+   test before interpreting an MR estimate. Steiger can mislead when one
+   trait is measured with much more error than the other.
 3. Test indirect effects with a bootstrap interval; justify the causal order
    from design or timing.
 4. Distinguish family-based from SNP-based heritability; model shared
@@ -77,6 +80,24 @@ if not modelled, inflates $h^2$.
 **The decision it supports:** Wald ratio, F, outliers, Steiger; bootstrap mediation; kinship.
 
 **What goes wrong without it:** Weak or pleiotropic instruments; Sobel misuse.
+
+## Sources
+
+- Burgess S, Butterworth A, Thompson SG (2013). Mendelian randomization analysis with multiple genetic variants using summarized data. *Genetic Epidemiology* 37(7):658-665. [doi](https://doi.org/10.1002/gepi.21758)
+- Burgess S, Davies NM, Thompson SG (2016). Bias due to participant overlap in two-sample Mendelian randomization. *Genetic Epidemiology* 40(7):597-608. [doi](https://doi.org/10.1002/gepi.21998)
+- Burgess S, Thompson SG (2011). Avoiding bias from weak instruments in Mendelian randomization studies. *International Journal of Epidemiology* 40(3):755-764. [doi](https://doi.org/10.1093/ije/dyr036)
+- Hemani G, Tilling K, Davey Smith G (2017). Orienting the causal relationship between imprecisely measured traits using GWAS summary data. *PLoS Genetics* 13(11):e1007081. [doi](https://doi.org/10.1371/journal.pgen.1007081)
+- Kirmani S, et al. (2025). Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. *Nature Communications* 16:4678. [doi](https://doi.org/10.1038/s41467-025-59333-w)
+- Lawlor DA, et al. (2008). Mendelian randomization: using genes as instruments for making causal inferences in epidemiology. *Statistics in Medicine* 27(8):1133-1163. [doi](https://doi.org/10.1002/sim.3034)
+- Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+- MacKinnon DP, Lockwood CM, Williams J (2004). Confidence limits for the indirect effect: distribution of the product and resampling methods. *Multivariate Behavioral Research* 39(1):99. [doi](https://doi.org/10.1207/s15327906mbr3901_4)
+- Maxwell SE, Cole DA (2007). Bias in cross-sectional analyses of longitudinal mediation. *Psychological Methods* 12(1):23-44. [doi](https://doi.org/10.1037/1082-989X.12.1.23)
+- Munoz M, et al. (2016). Evaluating the contribution of genetics and familial shared environment to common disease using the UK Biobank. *Nature Genetics* 48(9):980-983. [doi](https://doi.org/10.1038/ng.3618)
+- Polderman TJC, et al. (2015). Meta-analysis of the heritability of human traits based on fifty years of twin studies. *Nature Genetics* 47(7):702-709. [doi](https://doi.org/10.1038/ng.3285)
+- Preacher KJ, Hayes AF (2004). SPSS and SAS procedures for estimating indirect effects in simple mediation models. *Behavior Research Methods, Instruments, and Computers* 36(4):717-731. [doi](https://doi.org/10.3758/BF03206553)
+- Uddin MDM, et al. (2022). Clonal hematopoiesis of indeterminate potential, DNA methylation, and risk for coronary artery disease. *Nature Communications* 13:5350. [doi](https://doi.org/10.1038/s41467-022-33093-3)
+- Yang J, et al. (2010). Common SNPs explain a large proportion of the heritability for human height. *Nature Genetics* 42(7):565-569. [doi](https://doi.org/10.1038/ng.608)
+- Zhu Z, et al. (2018). Causal associations between risk factors and common diseases inferred from GWAS summary data. *Nature Communications* 9:224. [doi](https://doi.org/10.1038/s41467-017-02317-2)
 
 <!-- BEGIN crossref:nav -->
 ---

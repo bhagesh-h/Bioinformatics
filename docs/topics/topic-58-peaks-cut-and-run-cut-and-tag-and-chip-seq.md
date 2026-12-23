@@ -80,7 +80,9 @@ is then applied to the region p-values.
 2. For CUT&RUN and CUT&Tag, remove blacklist and suspect-list regions, then
    set the threshold from the IgG control (58.3).
 3. Report FRiP and library complexity (58.4). Before removing duplicates in
-   CUT&Tag, compare their rate in peaks with the chance level (58.5).
+   CUT&Tag, compare their rate in peaks with the chance level (58.5), and
+   check what your [peak caller](../terms/peak-calling.md) expects: MACS2 did better without PCR
+   copies, SEACR with all fragments.
 4. Assess replicates with rank agreement or IDR (58.6) on a relaxed
    candidate list.
 5. Use spike-in [calibration](../terms/calibration.md) (58.7) when the whole mark may change between
@@ -100,28 +102,18 @@ whose false discovery rate is far above the stated level.
 
 ## Sources
 
-- Zhang Y et al. Model-based analysis of ChIP-Seq (MACS). *Genome Biol*
-  2008;9:R137.
-- Landt SG et al. ChIP-seq guidelines and practices of the ENCODE and
-  modENCODE consortia. *Genome Res* 2012;22:1813-31.
-- Meers MP, Tenenbaum D, Henikoff S. [Peak calling](../terms/peak-calling.md) by Sparse [Enrichment](../terms/gene-set-and-enrichment.md)
-  Analysis for CUT&RUN chromatin profiling (SEACR). *Epigenetics Chromatin*
-  2019;12:42.
-- Meers MP et al. Improved CUT&RUN chromatin profiling tools. *eLife*
-  2019;8:e46314.
-- Amemiya HM, Kundaje A, Boyle AP. The ENCODE Blacklist. *Sci Rep*
-  2019;9:9354.
-- Nordin A et al. The CUT&RUN suspect list of problematic regions of the
-  genome. *Genome Biol* 2023;24:185.
-- Lun ATL, Smyth GK. csaw: a Bioconductor package for differential binding
-  analysis of ChIP-seq data using sliding windows. *Nucleic Acids Res*
-  2016;44:e45.
-- Ross-Innes CS et al. Differential oestrogen receptor binding is
-  associated with clinical outcome in breast cancer (DiffBind). *Nature*
-  2012;481:389-93.
-- Murray JD et al. Systematic benchmarking of CUT&Tag improves the
-  reliability and reproducibility of chromatin analysis. *Cell Rep Methods*
-  2026.
+- Amemiya HM, Kundaje A, Boyle AP (2019). The ENCODE Blacklist: identification of problematic regions of the genome. *Scientific Reports* 9:9354. [doi](https://doi.org/10.1038/s41598-019-45839-z)
+- Egan B, et al. (2016). An alternative approach to ChIP-Seq normalization enables detection of genome-wide changes in histone H3 lysine 27 trimethylation upon EZH2 inhibition. *PLoS One* 11(11):e0166438. [doi](https://doi.org/10.1371/journal.pone.0166438)
+- Landt SG, et al. (2012). ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. *Genome Research* 22(9):1813-1831. [doi](https://doi.org/10.1101/gr.136184.111)
+- Li Q, Brown JB, Huang H, Bickel PJ (2011). Measuring reproducibility of high-throughput experiments. *Annals of Applied Statistics* 5(3):1752-1779. [doi](https://doi.org/10.1214/11-AOAS466)
+- Lun ATL, Smyth GK (2014). De novo detection of differentially bound regions for ChIP-seq data using peaks and windows: controlling error rates correctly. *Nucleic Acids Research* 42(11):e95. [doi](https://doi.org/10.1093/nar/gku351)
+- Lun ATL, Smyth GK (2016). csaw: a Bioconductor package for differential binding analysis of ChIP-seq data using sliding windows. *Nucleic Acids Research* 44(5):e45. [doi](https://doi.org/10.1093/nar/gkv1191)
+- Meers MP, Bryson TD, Henikoff JG, Henikoff S (2019). Improved CUT&RUN chromatin profiling tools. *eLife* 8:e46314. [doi](https://doi.org/10.7554/eLife.46314)
+- Meers MP, Tenenbaum D, Henikoff S (2019). Peak calling by Sparse Enrichment Analysis for CUT&RUN chromatin profiling. *Epigenetics & Chromatin* 12:42. [doi](https://doi.org/10.1186/s13072-019-0287-4)
+- Murray JD, et al. (2026). Systematic benchmarking of CUT&Tag improves the reliability and reproducibility of chromatin analysis. *Cell Reports Methods* 6(8):101499. [doi](https://doi.org/10.1016/j.crmeth.2026.101499)
+- Nordin A, Zambanini G, Pagella P, Cantu C (2023). The CUT&RUN suspect list of problematic regions of the genome. *Genome Biology* 24:185. [doi](https://doi.org/10.1186/s13059-023-03027-3)
+- Ross-Innes CS, et al. (2012). Differential oestrogen receptor binding is associated with clinical outcome in breast cancer. *Nature* 481(7381):389-393. [doi](https://doi.org/10.1038/nature10730)
+- Zhang Y, et al. (2008). Model-based analysis of ChIP-Seq (MACS). *Genome Biology* 9:R137. [doi](https://doi.org/10.1186/gb-2008-9-9-r137)
 
 <!-- BEGIN crossref:nav -->
 ---

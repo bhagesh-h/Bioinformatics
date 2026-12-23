@@ -8,21 +8,26 @@ output: html_notebook
 **Curriculum link:** Topic 53, equations (53.1)-(53.10)
 ([Topic 53](../../../docs/topics/topic-53-an-epigenome-wide-association-study-start-to-finish.md))
 **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
-**Reading order:** step 54 of 74, about 105 minutes.
+**Reading order:** step 54 of 74, about 120 minutes.
 
 **Next:** [Applied 28b Survival analysis with molecular biomarkers](28b_survival_biomarkers.nb.html).
 
 ## Where we are
 
 Module 23 covered the units of methylation data (beta and M values) and
-cell-type adjustment. Module 24 covered genomic inflation in [GWAS](../../../docs/terms/gwas.md), Module 38
-[meta-analysis](../../../docs/terms/meta-analysis.md), and Module 47 the [sign test](../../../docs/terms/sign-test.md). Papers on clonal
-haematopoiesis (CHIP) and methylation chain all of these together: one
-regression per [CpG](../../../docs/terms/cpg.md), a check of inflation, replication in a second cohort,
-a meta-analysis, and an [enrichment](../../../docs/terms/gene-set-and-enrichment.md) test. This module runs that chain once,
-on simulated data where we know the truth, and stops at the two places
-where it most often goes wrong: correcting inflation that is real signal,
-and testing enrichment against the wrong background.
+cell-type adjustment. Module 24 covered genomic inflation in [GWAS](../../../docs/terms/gwas.md), Module
+38 [meta-analysis](../../../docs/terms/meta-analysis.md), and Module 47 the [sign test](../../../docs/terms/sign-test.md). Papers on clonal
+haematopoiesis (CHIP) and methylation chain all of these together (Uddin et
+al. 2022; Kirmani et al. 2025): one regression per [CpG](../../../docs/terms/cpg.md), a check of
+inflation, replication in a second cohort, a meta-analysis, and an
+[enrichment](../../../docs/terms/gene-set-and-enrichment.md) test. This module runs that chain once, on simulated data where
+we know the truth, and stops at the two places where it most often goes
+wrong: correcting inflation that is real signal, and testing enrichment
+against the wrong background.
+
+CHIP means that one blood stem cell with a mutation in a leukaemia gene has
+grown into a clone, in a person without blood cancer. It is rare below age
+40 and found in about 10% of people aged 70 to 79 (Jaiswal et al. 2014).
 
 ## What you will learn
 
@@ -55,13 +60,15 @@ set.seed(53)
 ## 1. The data: two cohorts, 3,000 CpGs
 
 Each person has an age, a sex, a processing batch, a neutrophil fraction
-(blood cell mix), and CHIP status (carried more often when older).
-Methylation, on the [M-value](../../../docs/terms/beta-value-and-m-value.md) scale, depends on age at many CpGs, on
-neutrophil fraction at many CpGs, and on CHIP at 150 CpGs (5%). CHIP also
-raises the neutrophil fraction, so cell mix is a [confounder](../../../docs/terms/confounder.md) (Topic 23).
-Real CpGs also differ in their mean level; at intermediate levels (near
-50% methylated) a CpG has more room to move, and we let effects be larger
-there.
+(blood cell mix; in real studies it is estimated from the methylation data
+themselves, Houseman et al. 2012), and CHIP status (about 10% carry it,
+more often when older; in the two cohorts of Uddin et al. 2022 it was 5%
+and 15%). Methylation, on the [M-value](../../../docs/terms/beta-value-and-m-value.md) scale, depends on age at many CpGs,
+on neutrophil fraction at many CpGs, and on CHIP at 150 CpGs (5%). CHIP
+also raises the neutrophil fraction, so cell mix is a [confounder](../../../docs/terms/confounder.md) (Topic
+23). Real CpGs also differ in their mean level; at intermediate levels
+(near 50% methylated) a CpG has more room to move, and we let effects be
+larger there.
 
 ```{r data}
 n_cpgs <- 3000
@@ -156,8 +163,11 @@ $$\lambda = \frac{\operatorname{median}(z_j^2)}{0.455}$$
 where $z_j$ is the z-value of CpG $j$ (here the t-value) and 0.455 the
 median of a $\chi^2_1$ variable. In a GWAS most [SNPs](../../../docs/terms/snp.md) have no effect, so
 $\lambda > 1$ signals [bias](../../../docs/terms/bias.md). In an EWAS of age, smoking or CHIP, *many* CpGs
-truly change, which also pushes the median up. Dividing every $z^2$ by
-$\lambda$ (genomic control) then removes real signal.
+truly change, which also pushes the median up. Van Iterson et al. (2017)
+make the same point: $\lambda$ is not a valid measure of inflation when
+many small effects are real, and in an EWAS that is the rule, not the
+exception. Dividing every $z^2$ by $\lambda$ (genomic control, Devlin and
+Roeder 1999) then removes real signal.
 
 A gentler tool estimates the null from the **centre** of the z-values,
 where null CpGs should dominate (Efron's empirical null). Take the middle
@@ -166,12 +176,12 @@ $\sigma_0$, and rescale (eq. (53.3)):
 
 $$z^*_j = \frac{z_j - \hat\mu_0}{\hat\sigma_0}$$
 
-Tools such as `bacon` do a more careful version of this. The question is
-whether a correction helps, and the answer depends on *why* the z-values
-are inflated. We compare two situations with $\lambda$ above 1: **bias**
-(the model without cell adjustment) and **real widespread signal** (we add
-a small true CHIP effect to 40% of CpGs, a pattern seen for age and
-smoking).
+The `bacon` package does a more careful version of this (van Iterson et al.
+2017). The question is whether a correction helps, and the answer depends
+on *why* the z-values are inflated. We compare two situations with
+$\lambda$ above 1: **bias** (the model without cell adjustment) and **real
+widespread signal** (we add a small true CHIP effect to 40% of CpGs; the
+40% is our choice).
 
 ```{r inflation_functions}
 # Saved in the course library as biostat/epigenome.R
@@ -270,24 +280,32 @@ course$show_plot("replication", function() {
 **What you see.** Nearly every discovery hit has the same sign in the
 replication cohort, and the sign test is overwhelming. Fewer pass FDR in
 the smaller cohort: replication [power](../../../docs/terms/power.md) is lower, and the discovery effects
-are inflated by selection (the winner's curse of Topic 43). The
-meta-analysis finds more true targets than either cohort alone, and
-Cochran's Q flags about the expected 5% of CpGs, as it should when the
-cohorts share one true effect.
+are inflated by selection (the winner's curse of Topic 43; Palmer and Pe'er
+2017 measured it in published GWAS). The meta-analysis finds more true
+targets than either cohort alone, and Cochran's Q flags about the expected
+5% of CpGs, as it should when the cohorts share one true effect.
+
+Uddin et al. (2022) used the same two rules, FDR below 0.05 and the same
+direction. In their second cohort 66% of the CpGs found for any CHIP and
+84% of those found for mutations in the gene DNMT3A replicated, but only
+13% of those for TET2. They put the low number down to the few people with
+a TET2 mutation in that cohort: a failed replication can be a lack of
+power.
 
 ## 5. Enrichment: choose the background carefully
 
 Are CHIP hits enriched in enhancers? Suppose enhancer CpGs tend to sit at
 intermediate methylation levels. Our hits also favour intermediate levels,
 for a technical reason: those CpGs have room to move, so their effects are
-bigger and easier to detect. A Fisher test of "hit" against "enhancer"
-over all CpGs (Module 07) then reports enrichment even though CHIP targets
-were chosen with no regard to enhancers. The fix is a **matched
-background**: compare the hits with random sets of CpGs that have the
-same distribution of methylation level (eFORGE and similar tools match on
-probe properties in this way). Split the CpGs into bins of mean level,
-and in each permutation draw, from each bin, as many random CpGs as there
-are hits in that bin (eq. (53.5)):
+bigger and easier to detect. A Fisher test of "hit" against "enhancer" over
+all CpGs (Module 07) then reports enrichment even though CHIP targets were
+chosen with no regard to enhancers. The fix is a **matched background**:
+compare the hits with random sets of CpGs that have the same distribution
+of methylation level. (The eFORGE tool works this way: it compares the hits
+with 1,000 random probe sets matched on their position in genes and CpG
+islands; Breeze et al. 2016.) Split the CpGs into bins of mean level, and
+in each permutation draw, from each bin, as many random CpGs as there are
+hits in that bin (eq. (53.5)):
 
 $$p = \frac{1 + \#\{b : E_b \ge E_{\text{obs}}\}}{1 + B}$$
 
@@ -323,13 +341,13 @@ cat(sprintf("matched background: %.1f expected, permutation p = %.3f\n", matched
 
 `pool[sample.int(length(pool), k)]` draws $k$ CpGs from one bin without
 replacement (safer than `sample(pool, k)`, which behaves differently when
-`pool` has length 1). **What you see.** The naive test calls the
-enrichment significant; against a background matched on methylation
-level, the hits contain about as many enhancer CpGs as matched random sets
-do. The enrichment was a property of which CpGs are detectable, not of
-CHIP biology. The same logic lies behind GREAT for region sets (which
-accounts for how much of the genome each gene's regulatory domain covers)
-and the probe-number correction for gene sets in Module 23.
+`pool` has length 1). **What you see.** The naive test calls the enrichment
+significant; against a background matched on methylation level, the hits
+contain about as many enhancer CpGs as matched random sets do. The
+enrichment was a property of which CpGs are detectable, not of CHIP
+biology. The same logic lies behind GREAT for region sets (which accounts
+for how much of the genome each gene's regulatory domain covers, McLean et
+al. 2010) and the probe-number correction for gene sets in Module 23.
 
 ## 6. Who counts as a carrier: clone size and misclassification
 
@@ -343,22 +361,24 @@ needs at least $a$ mutant reads finds the clone with probability
 $$P(\text{called} \mid f, d) = P(A \ge a) = 1 - \sum_{k=0}^{a-1} \binom{d}{k} f^k (1-f)^{d-k}$$
 
 where $f$ is the VAF, $d$ the depth and $a$ the smallest number of mutant
-reads the caller accepts. At the 40x depth of whole-genome sequencing
-small clones are often missed, so some true carriers are counted as
-controls. If a share $m$ of the people called controls are in fact
-carriers, the called controls have mean $(1-m)\mu_0 + m\,\mu_{\text{missed}}$,
-and the difference we estimate is (eq. (53.7)):
+reads the caller accepts. At the 40x depth of whole-genome sequencing small
+clones are often missed, so some true carriers are counted as controls.
+(Kirmani et al. 2025 say that at this depth clones with a VAF above 10% are
+found reliably and smaller ones are not.) If a share $m$ of the people
+called controls are in fact carriers, the called controls have mean
+$(1-m)\mu_0 + m\,\mu_{\text{missed}}$, and the difference we estimate is
+(eq. (53.7)):
 
 $$\hat\Delta = \mu_{\text{called}} - \big[(1-m)\,\mu_0 + m\,\mu_{\text{missed}}\big] = (\mu_{\text{called}} - \mu_0) - m\,(\mu_{\text{missed}} - \mu_0)$$
 
 where $\mu_{\text{called}}$, $\mu_{\text{missed}}$ and $\mu_0$ are the mean
-methylation of called carriers, missed carriers and true non-carriers.
-The last term is the **misclassification** of carriers as controls, and
-it always pulls the estimate toward zero. A second force pushes the other
-way: a mutant clone changes methylation only in its own cells, so the
-shift in a blood sample grows with the clone's share of the cells, and
-the carriers we do call are the larger clones. Papers therefore repeat the
-EWAS with a stricter definition (VAF above 10%) as a sensitivity analysis.
+methylation of called carriers, missed carriers and true non-carriers. The
+last term is the **misclassification** of carriers as controls, and it
+always pulls the estimate toward zero. A second force pushes the other way:
+a mutant clone changes methylation only in its own cells, so the shift in a
+blood sample grows with the clone's share of the cells, and the carriers we
+do call are the larger clones. Both CHIP papers therefore repeat the EWAS
+with a stricter definition (VAF above 10%) as a sensitivity analysis.
 
 ```{r detection_function}
 # Saved in the course library as biostat/epigenome.R
@@ -417,39 +437,44 @@ course$show_plot("clone_detection", function() {
 }, width = 12, height = 4.2)
 ```
 
-`stats::pbinom(a - 1, d, f, lower.tail = FALSE)` is $P(A \ge a)$. **What you see.** At 40x a
-clone with VAF 2% is called about 5% of the time and one with VAF 10%
-about 80% of the time; at 150x even 5% clones are found almost always.
-In the simulated cohort fewer than half of the carriers are called, and
-the missed ones sit among the controls (about 8% of the called controls).
-Eq. (53.7) reproduces the estimated difference exactly: the missed
-carriers subtract $m(\mu_{\text{missed}} - \mu_0)$, a small amount
+`stats::pbinom(a - 1, d, f, lower.tail = FALSE)` is $P(A \ge a)$. **What
+you see.** At 40x a clone with VAF 2% is called about 5% of the time and
+one with VAF 10% about 80% of the time; at 150x even 5% clones are found
+almost always. In the simulated cohort fewer than half of the carriers are
+called, and the missed ones sit among the controls (about 8% of the called
+controls). Eq. (53.7) reproduces the estimated difference exactly: the
+missed carriers subtract $m(\mu_{\text{missed}} - \mu_0)$, a small amount
 because their clones are small. The estimate is still larger than the
 difference between all true carriers and non-carriers, because calling
 keeps the large clones, and the stricter VAF > 10% comparison is larger
 again. A stronger effect under the stricter definition is what this model
 predicts, so it supports, rather than contradicts, the main analysis; the
-estimate always describes the carriers that sequencing can see.
+estimate always describes the carriers that sequencing can see. In real
+data the two analyses were similar: Kirmani et al. (2025) found 78% of
+their CpGs again with the stricter definition.
 
 ## 7. Pooling cohorts: genomic control and shared participants
 
-Two checks come before a meta-analysis. First, a cohort whose
-z-values are inflated by [bias](../../../docs/terms/bias.md) would get too much weight. Some papers
-correct such a cohort with its own $\lambda$ before pooling (eq. (53.8)):
+Two checks come before a meta-analysis. First, a cohort whose z-values are
+inflated by [bias](../../../docs/terms/bias.md) would get too much weight. Kirmani et al. (2025) corrected
+such cohorts before pooling. The usual correction uses the cohort's own
+$\lambda$ (eq. (53.8)):
 
 $$z_{\text{GC}} = \frac{z}{\sqrt{\lambda}}, \qquad \text{SE}_{\text{GC}} = \text{SE}\,\sqrt{\lambda}$$
 
 which divides each $z^2$ by $\lambda$ and lowers that cohort's weight
-$w = 1/\text{SE}^2$ by the factor $\lambda$. Section 3 showed the cost:
-if the inflation is real signal, the correction removes signal too, which
-is why papers apply it only above a high value such as $\lambda > 1.5$.
+$w = 1/\text{SE}^2$ by the factor $\lambda$. Section 3 showed the cost: if
+the inflation is real signal, the correction removes signal too, which is
+why that paper applied a correction only above a high value,
+$\lambda > 1.5$.
 
 Second, the meta-analysis formula (eq. (53.4)) assumes the cohorts are
-**independent**. Cohorts sometimes share participants (one paper notes
-people enrolled in two of its cohorts). Then the two estimates are
-correlated, with correlation close to $\rho = n_s / \sqrt{n_1 n_2}$ under the
-null, where $n_s$ is the number of [shared people](../../../docs/terms/sample-overlap.md) and $n_1, n_2$ the cohort
-sizes. The [variance](../../../docs/terms/variance.md) of the pooled estimate is then (eq. (53.9)):
+**independent**. Cohorts sometimes share participants: in Kirmani et al.
+(2025) some people were in two of the four cohorts and were kept in both.
+Then the two estimates are correlated, with correlation close to
+$\rho = n_s / \sqrt{n_1 n_2}$ under the null, where $n_s$ is the number of
+[shared people](../../../docs/terms/sample-overlap.md) and $n_1, n_2$ the cohort sizes (Lin and Sullivan 2009). The
+[variance](../../../docs/terms/variance.md) of the pooled estimate is then (eq. (53.9)):
 
 $$\operatorname{Var}(\hat\beta_{\text{meta}}) = \frac{w_1^2 v_1 + w_2^2 v_2 + 2\,w_1 w_2\,\rho\,\sqrt{v_1 v_2}}{(w_1 + w_2)^2}$$
 
@@ -498,19 +523,21 @@ many people they share, or estimate $\rho$ from the null CpGs.
 
 ## 8. Comparing two EWAS, and linking CpGs to expression
 
-**Do two exposures change the same CpGs?** One paper compared its CHIP
-EWAS with an EWAS of age by the [correlation](../../../docs/terms/correlation.md) of the two sets of z-values
-across all CpGs. A z-value is the effect divided by its standard error,
-and the standard error depends on the sample size, so the correlation of z
-measures how similar the two patterns of effects are, but only if nothing
-links the two analyses. Two things can create a correlation on their own:
-shared people (section 7) and a shared [confounder](../../../docs/terms/confounder.md). CHIP becomes more common
-with age, so a CHIP model without age picks up the age pattern.
+**Do two exposures change the same CpGs?** Uddin et al. (2022) compared
+their CHIP EWAS with an EWAS of age by the [correlation](../../../docs/terms/correlation.md) of the two sets of
+z-values across all CpGs, and found none (-0.015). Among the CpGs that were
+hits for CHIP it was 0.44, so say which CpGs a correlation was computed on.
+A z-value is the effect divided by its standard error, and the standard
+error depends on the sample size, so the correlation of z measures how
+similar the two patterns of effects are, but only if nothing links the two
+analyses. Two things can create a correlation on their own: shared people
+(section 7) and a shared [confounder](../../../docs/terms/confounder.md). CHIP becomes more common with age, so
+a CHIP model without age picks up the age pattern.
 
 **From a CpG to a gene.** An expression quantitative trait methylation
-(**eQTM**) analysis regresses the expression of a nearby gene on the
-CpG's methylation, adjusting for covariates. One paper first removed the
-covariates from both and then regressed residual on residual. The
+(**eQTM**) analysis regresses the expression of a nearby gene on the CpG's
+methylation, adjusting for covariates. Kirmani et al. (2025) first removed
+the covariates from both and then regressed residual on residual. The
 [Frisch-Waugh-Lovell theorem](../../../docs/terms/frisch-waugh-lovell-theorem.md) says this gives exactly the same slope as the
 full model (eq. (53.10)):
 
@@ -584,5 +611,18 @@ to the true $-0.8$.
    shared people need the correlation term of eq. (53.9).
 7. A correlation between two EWAS signatures can come from a shared
    confounder; residual-on-residual regression gives the full-model slope.
+
+## Sources
+
+- Breeze CE, et al. (2016). eFORGE: a tool for identifying cell type-specific signal in epigenomic data. *Cell Reports* 17(8):2137-2150. [doi](https://doi.org/10.1016/j.celrep.2016.10.059)
+- Devlin B, Roeder K (1999). Genomic control for association studies. *Biometrics* 55(4):997-1004. [doi](https://doi.org/10.1111/j.0006-341X.1999.00997.x)
+- Houseman EA, et al. (2012). DNA methylation arrays as surrogate measures of cell mixture distribution. *BMC Bioinformatics* 13:86. [doi](https://doi.org/10.1186/1471-2105-13-86)
+- Jaiswal S, et al. (2014). Age-related clonal hematopoiesis associated with adverse outcomes. *New England Journal of Medicine* 371(26):2488-2498. [doi](https://doi.org/10.1056/NEJMoa1408617)
+- Kirmani S, et al. (2025). Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. *Nature Communications* 16:4678. [doi](https://doi.org/10.1038/s41467-025-59333-w)
+- Lin DY, Sullivan PF (2009). Meta-analysis of genome-wide association studies with overlapping subjects. *American Journal of Human Genetics* 85(6):862-872. [doi](https://doi.org/10.1016/j.ajhg.2009.11.001)
+- McLean CY, et al. (2010). GREAT improves functional interpretation of cis-regulatory regions. *Nature Biotechnology* 28(5):495-501. [doi](https://doi.org/10.1038/nbt.1630)
+- Palmer C, Pe'er I (2017). Statistical correction of the Winner's Curse explains replication variability in quantitative trait genome-wide association studies. *PLoS Genetics* 13(7):e1006916. [doi](https://doi.org/10.1371/journal.pgen.1006916)
+- Uddin MDM, et al. (2022). Clonal hematopoiesis of indeterminate potential, DNA methylation, and risk for coronary artery disease. *Nature Communications* 13:5350. [doi](https://doi.org/10.1038/s41467-022-33093-3)
+- van Iterson M, van Zwet EW, Heijmans BT (2017). Controlling bias and inflation in epigenome- and transcriptome-wide association studies using the empirical null distribution. *Genome Biology* 18:19. [doi](https://doi.org/10.1186/s13059-016-1131-9)
 
 **Next:** [Applied 28b Survival analysis with molecular biomarkers](28b_survival_biomarkers.nb.html).

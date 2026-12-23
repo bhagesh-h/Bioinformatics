@@ -113,7 +113,8 @@ the matrix that fits the covariates $\mathbf C$. The residual regression's
    the exposure changes cell mix.
 2. Treat $\lambda > 1$ as a warning, not a correction factor; report results
    with and without any correction.
-3. Replicate by FDR and sign, then meta-analyse and inspect heterogeneity.
+3. Replicate by FDR and sign (a cohort with few carriers may simply lack
+   [power](../terms/power.md)), then meta-analyse and inspect heterogeneity.
 4. Test enrichment against a matched background, never against all probes
    when detection depends on probe properties.
 5. Report how carriers were called (depth, VAF threshold), expect missed
@@ -121,13 +122,27 @@ the matrix that fits the covariates $\mathbf C$. The residual regression's
 6. Before a meta-analysis, check each cohort's $\lambda$ and whether cohorts
    share people; use eq. (53.9) when they do.
 7. Before reading two correlated EWAS signatures as shared biology, check
-   that each model adjusts for what links the two exposures.
+   that each model adjusts for what links the two exposures, and say which
+   CpGs the correlation was computed on.
 
 ## Why this topic matters
 
 **The decision it supports:** Per-CpG models, inflation, replication, matched enrichment, clone calling, pooling cohorts.
 
 **What goes wrong without it:** Genomic control removing real signal; naive backgrounds.
+
+## Sources
+
+- Breeze CE, et al. (2016). eFORGE: a tool for identifying cell type-specific signal in epigenomic data. *Cell Reports* 17(8):2137-2150. [doi](https://doi.org/10.1016/j.celrep.2016.10.059)
+- Devlin B, Roeder K (1999). Genomic control for association studies. *Biometrics* 55(4):997-1004. [doi](https://doi.org/10.1111/j.0006-341X.1999.00997.x)
+- Houseman EA, et al. (2012). DNA methylation arrays as surrogate measures of cell mixture distribution. *BMC Bioinformatics* 13:86. [doi](https://doi.org/10.1186/1471-2105-13-86)
+- Jaiswal S, et al. (2014). Age-related clonal hematopoiesis associated with adverse outcomes. *New England Journal of Medicine* 371(26):2488-2498. [doi](https://doi.org/10.1056/NEJMoa1408617)
+- Kirmani S, et al. (2025). Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. *Nature Communications* 16:4678. [doi](https://doi.org/10.1038/s41467-025-59333-w)
+- Lin DY, Sullivan PF (2009). Meta-analysis of genome-wide association studies with overlapping subjects. *American Journal of Human Genetics* 85(6):862-872. [doi](https://doi.org/10.1016/j.ajhg.2009.11.001)
+- McLean CY, et al. (2010). GREAT improves functional interpretation of cis-regulatory regions. *Nature Biotechnology* 28(5):495-501. [doi](https://doi.org/10.1038/nbt.1630)
+- Palmer C, Pe'er I (2017). Statistical correction of the Winner's Curse explains replication variability in quantitative trait genome-wide association studies. *PLoS Genetics* 13(7):e1006916. [doi](https://doi.org/10.1371/journal.pgen.1006916)
+- Uddin MDM, et al. (2022). Clonal hematopoiesis of indeterminate potential, DNA methylation, and risk for coronary artery disease. *Nature Communications* 13:5350. [doi](https://doi.org/10.1038/s41467-022-33093-3)
+- van Iterson M, van Zwet EW, Heijmans BT (2017). Controlling bias and inflation in epigenome- and transcriptome-wide association studies using the empirical null distribution. *Genome Biology* 18:19. [doi](https://doi.org/10.1186/s13059-016-1131-9)
 
 <!-- BEGIN crossref:nav -->
 ---

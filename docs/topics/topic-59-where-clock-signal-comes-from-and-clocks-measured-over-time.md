@@ -90,25 +90,16 @@ donors they were trained on.
 
 ## Sources
 
-- Meyer DH, Schumacher B. Aging clocks based on accumulating stochastic
-  variation. *Nat Aging* 2024;4:871-85.
-- Okada D. Application of a mathematical model to clarify the statistical
-  characteristics of a pan-tissue DNA methylation clock. *GeroScience*
-  2024;46:2001-15.
-- Grosser K, Metzler D. Modeling methylation dynamics with simultaneous
-  changes in CpG islands. *BMC Bioinformatics* 2020;21:115.
-- Lu AT et al. Universal DNA methylation age across mammalian tissues.
-  *Nat Aging* 2023;3:1144-66.
-- Hannum G et al. Genome-wide methylation profiles reveal quantitative views
-  of human aging rates. *Mol Cell* 2013;49:359-67.
-- Jacques M et al. [Meta-analysis](../terms/meta-analysis.md) of DNA methylation aging signatures in 17
-  human tissues. *Nat Aging* 2026;6:1501-15.
-- Grossbach A et al. Maximizing insights from longitudinal epigenetic age
-  data: simulations, applications, and practical guidance. *Clin
-  Epigenetics* 2024;16:187.
-- Li W et al. Single-cell immune aging clocks reveal inter-individual
-  heterogeneity during infection and vaccination. *Nat Aging*
-  2025;5:607-21.
+- Grossbach A, et al. (2024). Maximizing insights from longitudinal epigenetic age data: simulations, applications, and practical guidance. *Clinical Epigenetics* 16:187. [doi](https://doi.org/10.1186/s13148-024-01784-x)
+- Grosser K, Metzler D (2020). Modeling methylation dynamics with simultaneous changes in CpG islands. *BMC Bioinformatics* 21:115. [doi](https://doi.org/10.1186/s12859-020-3438-5)
+- Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+- Horvath S (2013). DNA methylation age of human tissues and cell types. *Genome Biology* 14:R115. [doi](https://doi.org/10.1186/gb-2013-14-10-r115)
+- Jacques M, et al. (2026). Meta-analysis of DNA methylation aging signatures in 17 human tissues. *Nature Aging* 6(7):1501-1515. [doi](https://doi.org/10.1038/s43587-026-01164-5)
+- Li W, et al. (2025). Single-cell immune aging clocks reveal inter-individual heterogeneity during infection and vaccination. *Nature Aging* 5(4):607-621. [doi](https://doi.org/10.1038/s43587-025-00819-z)
+- Lu AT, et al. (2023). Universal DNA methylation age across mammalian tissues. *Nature Aging* 3(9):1144-1166. [doi](https://doi.org/10.1038/s43587-023-00462-6)
+- Meyer DH, Schumacher B (2024). Aging clocks based on accumulating stochastic variation. *Nature Aging* 4(6):871-885. [doi](https://doi.org/10.1038/s43587-024-00619-x)
+- Okada D (2024). Application of a mathematical model to clarify the statistical characteristics of a pan-tissue DNA methylation clock. *GeroScience* 46(2):2001-2015. [doi](https://doi.org/10.1007/s11357-023-00949-5)
+- Phipson B, Oshlack A (2014). DiffVar: a new method for detecting differential variability with application to methylation in cancer and aging. *Genome Biology* 15:465. [doi](https://doi.org/10.1186/s13059-014-0465-4)
 
 <!-- BEGIN crossref:nav -->
 ---

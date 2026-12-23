@@ -27,7 +27,10 @@
 #
 # Module 43 estimated causal effects with [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) (MR) from
 # many genetic variants, and [heritability](../../../docs/terms/heritability.md) from [GWAS](../../../docs/terms/gwas.md) summary statistics.
-# Methylation papers use three more tools that were missing:
+# Methylation papers use three more tools that were missing. Uddin et al.
+# (2022) and Kirmani et al. (2025) asked whether methylation changes linked to
+# clonal haematopoiesis (CHIP) cause heart disease. Both used instruments, and
+# Uddin et al. also tested mediation:
 #
 # - **checks on the genetic instruments**: the [Wald ratio](../../../docs/terms/wald-ratio.md) for one variant,
 #   instrument strength, removing outlying variants, and the direction of the
@@ -35,8 +38,9 @@
 # - **testing an indirect (mediated) effect**, for example "age changes
 #   methylation partly through clonal haematopoiesis", with the [Sobel test](../../../docs/terms/sobel-test.md)
 #   and the [bootstrap](../../../docs/terms/bootstrap.md);
-# - **heritability from families**, the older route that GrimAge's authors
-#   used, with a kinship matrix.
+# - **heritability from families**, the older route, with a kinship matrix. Lu
+#   et al. (2019) used it to show that [age acceleration](../../../docs/terms/age-acceleration.md) by GrimAge is partly
+#   inherited ($h^2 = 0.30$).
 
 # %% [markdown]
 # ## What you will learn
@@ -83,10 +87,13 @@ rng = np.random.default_rng(56)
 # $$\hat\theta = \frac{\hat\beta_Y}{\hat\beta_X}, \qquad \text{SE}(\hat\theta) \approx \sqrt{\frac{\text{SE}_Y^2}{\hat\beta_X^2} + \frac{\hat\beta_Y^2\,\text{SE}_X^2}{\hat\beta_X^4}}$$
 #
 # where $\text{SE}_X$ and $\text{SE}_Y$ are the standard errors of the two
-# regression slopes; the SE comes from the delta method (Module 05). The
-# first term is often used alone; the second matters when $\hat\beta_X$ is
+# regression slopes; the SE comes from the delta method (Module 05). The first
+# term is often used alone; the second matters when $\hat\beta_X$ is
 # imprecise. A hidden [confounder](../../../docs/terms/confounder.md) $U$ affects both $X$ and $Y$; the ordinary
-# regression of $Y$ on $X$ is [biased](../../../docs/terms/bias.md) by it, but $G$ is not related to $U$.
+# regression of $Y$ on $X$ is [biased](../../../docs/terms/bias.md) by it, but $G$ is not related to $U$:
+# people get their alleles at random from their parents (Lawlor et al. 2008).
+# Kirmani et al. (2025) used the Wald ratio for every CpG that had only one
+# usable variant.
 
 # %%
 def simulate_mr(n, instrument_strength, theta, rng):
@@ -122,14 +129,18 @@ print(f"Wald ratio: {wald:.3f} (SE {wald_se:.3f}, first term only {se_y / abs(be
 #
 # If the variant barely moves $X$, the ratio divides by a number close to 0
 # and becomes unstable; in one-sample MR it is also biased **toward the
-# confounded regression**. Instrument strength is measured by the
-# **first-stage F statistic** (eq. (56.2)):
+# confounded regression** (Burgess and Thompson 2011). When the two slopes
+# come from two separate samples, the bias is toward zero instead (Burgess et
+# al. 2016). Instrument strength is measured by the **first-stage F
+# statistic** (eq. (56.2)):
 #
 # $$F = \frac{\hat\beta_X^2}{\text{SE}_X^2}$$
 #
 # for one variant (the squared t-statistic of $G$ in the regression of $X$ on
-# $G$). The usual rule asks for $F > 10$. We repeat the study 500 times at
-# three strengths.
+# $G$). The usual rule asks for $F > 10$. In one-sample data, $F = 10$ means
+# that about 10% of the confounding bias is left (Burgess et al. 2016), so 10
+# is a minimum, not a guarantee. We repeat the study 500 times at three
+# strengths.
 
 # %%
 rows = []
@@ -155,26 +166,31 @@ course.show_table(pd.DataFrame(rows), digits=3)
 # %% [markdown]
 # ## 3. Many variants: outliers and direction
 #
-# With several independent variants, each gives its own Wald ratio $r_j$,
-# and the inverse-variance weighted (IVW) average of Module 43 combines them.
-# A variant that also affects $Y$ by another route (pleiotropy) gives a ratio
-# far from the rest. GSMR's **HEIDI-outlier** step removes such variants; a
-# simple version tests each ratio against the IVW estimate (eq. (56.3)):
+# With several independent variants, each gives its own Wald ratio $r_j$, and
+# the inverse-variance weighted (IVW) average of Module 43 combines them
+# (Burgess et al. 2013). A variant that also affects $Y$ by another route
+# (pleiotropy) gives a ratio far from the rest. The **HEIDI-outlier** step of
+# the GSMR method removes such variants, those with $P < 0.01$ in a test
+# against the rest (Zhu et al. 2018); a simple version tests each ratio
+# against the IVW estimate (eq. (56.3)):
 #
 # $$z_j = \frac{r_j - \hat\theta_{\text{IVW}}}{\text{SE}(r_j)}$$
 #
 # where $\text{SE}(r_j)$ is the Wald-ratio SE of variant $j$; variants with
-# $|z_j|$ beyond a strict threshold are dropped and the estimate recomputed.
+# $|z_j|$ above 3 are dropped and the estimate recomputed.
 #
 # Is the effect really from $X$ to $Y$, and not the reverse? The **Steiger
-# test** compares how much [variance](../../../docs/terms/variance.md) the variants explain in each (eq. (56.4)):
+# test** (Hemani et al. 2017) compares how much [variance](../../../docs/terms/variance.md) the variants explain
+# in each (eq. (56.4)):
 #
 # $$z_{\text{Steiger}} = \frac{\operatorname{atanh}(r_{GX}) - \operatorname{atanh}(r_{GY})}{\sqrt{1/(n_X - 3) + 1/(n_Y - 3)}}$$
 #
 # where $r_{GX}$ and $r_{GY}$ are the [correlations](../../../docs/terms/correlation.md) of the variant score with
 # $X$ and $Y$ and $n$ the sample sizes (the Fisher $z$ of Module 10). If $X$
 # causes $Y$, the variants should explain more of $X$ than of $Y$
-# ($z_{\text{Steiger}} > 0$).
+# ($z_{\text{Steiger}} > 0$). The test can point the wrong way when one of the
+# two traits is measured with much more error than the other, or when variants
+# are pleiotropic (Hemani et al. 2017).
 
 # %%
 n = 20000
@@ -240,11 +256,14 @@ course.show(fig, "mr_outliers")
 #
 # $$z = \frac{\hat a\hat b}{\sqrt{\hat b^2\,\text{SE}_a^2 + \hat a^2\,\text{SE}_b^2}}$$
 #
-# where $\text{SE}_a$ and $\text{SE}_b$ are the SEs of the two coefficients.
-# A product of two normal estimates is [skewed](../../../docs/terms/skewness.md), so the Sobel test is
-# conservative in small samples; the bootstrap (refit both models on
-# resampled people, take the 2.5% and 97.5% points of $\hat a\hat b$) does
-# not need normality. We compare them in a study of 200 people.
+# where $\text{SE}_a$ and $\text{SE}_b$ are the SEs of the two coefficients. A
+# product of two normal estimates is not normal except in special cases
+# (MacKinnon et al. 2004). Here it is [skewed](../../../docs/terms/skewness.md), so the Sobel test is
+# conservative in small samples (our simulation below shows the shape); the
+# bootstrap (refit both models on resampled people, take the 2.5% and 97.5%
+# points of $\hat a\hat b$) does not need normality (Preacher and Hayes 2004),
+# and resampling gave more accurate intervals in simulations (MacKinnon et al.
+# 2004). We compare them in a study of 200 people.
 
 # %%
 def indirect_effect(a_data, m_data, y_data):
@@ -281,12 +300,18 @@ ax.legend(fontsize=8)
 course.show(fig, "sobel")
 
 # %% [markdown]
-# **What you see.** The bootstrap distribution of $ab$ is skewed to the
-# right, and the Sobel normal curve does not fit it well. The bootstrap
-# interval is the one to report. One caution no test can fix: with
-# cross-sectional data, "age causes CHIP causes methylation" and other
-# orderings can fit the same correlations; the order must come from biology
-# or from the timing of measurements, not from the model.
+# **What you see.** The bootstrap distribution of $ab$ is skewed to the right,
+# and the Sobel normal curve does not fit it well. The bootstrap interval is
+# the one to report.
+#
+# A real answer can be "no". Uddin et al. (2022) ran a Sobel test at 4,341
+# CpGs that change with age, with CHIP as the mediator. Only 174 had
+# $p < 0.05$, fewer than chance alone would give, and none passed an [FDR](../../../docs/terms/false-discovery-rate.md) of
+# 5%. One caution no test can fix: with cross-sectional data, "age causes CHIP
+# causes methylation" and other orderings can fit the same correlations; the
+# order must come from biology or from the timing of measurements, not from
+# the model. Maxwell and Cole (2007) show that cross-sectional estimates of
+# mediation can be far from the effects that unfold over time.
 
 # %% [markdown]
 # ## 5. Heritability from families
@@ -331,14 +356,18 @@ print(f"heritability by maximum likelihood: {sigma_g2 / (sigma_g2 + sigma_e2):.3
 
 # %% [markdown]
 # `stats.multivariate_normal.logpdf(rows, mean, covariance)` gives the log
-# density of each family's four values under the model. **What you see.**
-# The likelihood uses every pair in each family and recovers $h^2$ near
-# 0.4; twice the sibling correlation is a rougher estimate from one pair
-# type. Both assume that relatives share no environment beyond chance;
-# siblings who grow up together do share one, which inflates family-based
-# heritability. [SNP](../../../docs/terms/snp.md) heritability from unrelated people ([LD](../../../docs/terms/linkage-disequilibrium.md) score regression,
-# Module 43) avoids that but captures only common-variant effects, so the
-# two estimates answer different questions.
+# density of each family's four values under the model. **What you see.** The
+# likelihood uses every pair in each family and recovers $h^2$ near 0.4; twice
+# the sibling correlation is a rougher estimate from one pair type. Both
+# assume that relatives share no environment beyond chance; siblings who grow
+# up together do share one, which can inflate family-based heritability. How
+# much depends on the trait: for 12 diseases in the UK Biobank simple family
+# estimates were about 47% too high (Munoz et al. 2016), while across 17,804
+# traits in twin studies the shared environment mostly played a small part
+# (Polderman et al. 2015). [SNP](../../../docs/terms/snp.md) heritability from unrelated people ([LD](../../../docs/terms/linkage-disequilibrium.md) score
+# regression, Module 43) avoids that but captures only effects tagged by
+# common variants: for height, common SNPs explained 45% of the variance (Yang
+# et al. 2010). The two estimates answer different questions.
 
 # %% [markdown]
 # ## What to take away
@@ -351,7 +380,25 @@ print(f"heritability by maximum likelihood: {sigma_g2 / (sigma_g2 + sigma_e2):.3
 #    Steiger test.
 # 4. Test indirect effects with a bootstrap interval rather than the Sobel
 #    test, and get the causal order from design, not from the model.
-# 5. Family heritability uses a kinship matrix in a variance-components
-#    model; shared environment inflates it.
+# 5. Family heritability uses a kinship matrix in a variance-components model;
+#    shared environment can inflate it.
+#
+# ## Sources
+#
+# - Burgess S, Butterworth A, Thompson SG (2013). Mendelian randomization analysis with multiple genetic variants using summarized data. *Genetic Epidemiology* 37(7):658-665. [doi](https://doi.org/10.1002/gepi.21758)
+# - Burgess S, Davies NM, Thompson SG (2016). Bias due to participant overlap in two-sample Mendelian randomization. *Genetic Epidemiology* 40(7):597-608. [doi](https://doi.org/10.1002/gepi.21998)
+# - Burgess S, Thompson SG (2011). Avoiding bias from weak instruments in Mendelian randomization studies. *International Journal of Epidemiology* 40(3):755-764. [doi](https://doi.org/10.1093/ije/dyr036)
+# - Hemani G, Tilling K, Davey Smith G (2017). Orienting the causal relationship between imprecisely measured traits using GWAS summary data. *PLoS Genetics* 13(11):e1007081. [doi](https://doi.org/10.1371/journal.pgen.1007081)
+# - Kirmani S, et al. (2025). Epigenome-wide DNA methylation association study of CHIP provides insight into perturbed gene regulation. *Nature Communications* 16:4678. [doi](https://doi.org/10.1038/s41467-025-59333-w)
+# - Lawlor DA, et al. (2008). Mendelian randomization: using genes as instruments for making causal inferences in epidemiology. *Statistics in Medicine* 27(8):1133-1163. [doi](https://doi.org/10.1002/sim.3034)
+# - Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+# - MacKinnon DP, Lockwood CM, Williams J (2004). Confidence limits for the indirect effect: distribution of the product and resampling methods. *Multivariate Behavioral Research* 39(1):99. [doi](https://doi.org/10.1207/s15327906mbr3901_4)
+# - Maxwell SE, Cole DA (2007). Bias in cross-sectional analyses of longitudinal mediation. *Psychological Methods* 12(1):23-44. [doi](https://doi.org/10.1037/1082-989X.12.1.23)
+# - Munoz M, et al. (2016). Evaluating the contribution of genetics and familial shared environment to common disease using the UK Biobank. *Nature Genetics* 48(9):980-983. [doi](https://doi.org/10.1038/ng.3618)
+# - Polderman TJC, et al. (2015). Meta-analysis of the heritability of human traits based on fifty years of twin studies. *Nature Genetics* 47(7):702-709. [doi](https://doi.org/10.1038/ng.3285)
+# - Preacher KJ, Hayes AF (2004). SPSS and SAS procedures for estimating indirect effects in simple mediation models. *Behavior Research Methods, Instruments, and Computers* 36(4):717-731. [doi](https://doi.org/10.3758/BF03206553)
+# - Uddin MDM, et al. (2022). Clonal hematopoiesis of indeterminate potential, DNA methylation, and risk for coronary artery disease. *Nature Communications* 13:5350. [doi](https://doi.org/10.1038/s41467-022-33093-3)
+# - Yang J, et al. (2010). Common SNPs explain a large proportion of the heritability for human height. *Nature Genetics* 42(7):565-569. [doi](https://doi.org/10.1038/ng.608)
+# - Zhu Z, et al. (2018). Causal associations between risk factors and common diseases inferred from GWAS summary data. *Nature Communications* 9:224. [doi](https://doi.org/10.1038/s41467-017-02317-2)
 #
 # **Next:** [Module 44 Power and design for omics](44_power_and_design_for_omics.ipynb).

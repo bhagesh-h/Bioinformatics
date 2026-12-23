@@ -15,13 +15,14 @@
 #'
 #' ## Where we are
 #'
-#' An **aging clock** predicts age from methylation. The first clocks
-#' (Hannum, Horvath) were trained on chronological age; later ones (PhenoAge,
-#' GrimAge) were trained on a *mortality* score, so that "older than your
-#' years" means "at higher risk of dying". Building one uses the penalised
-#' regression of Module 31 and the survival models of Modules 28a and 28b.
-#' This module builds a clock from start to finish and checks it the way a
-#' reader of a clock paper should, because each step has a trap:
+#' An **aging clock** predicts age from methylation. The first clocks (Hannum
+#' et al. 2013; Horvath 2013) were trained on chronological age; later ones
+#' (PhenoAge, Levine et al. 2018; GrimAge, Lu et al. 2019) were trained on a
+#' *mortality* score, so that "older than your years" means "at higher risk of
+#' dying". Building one uses the penalised regression of Module 31 and the
+#' survival models of Modules 28a and 28b. This module builds a clock from
+#' start to finish and checks it the way a reader of a clock paper should,
+#' because each step has a trap:
 #'
 #' - the penalty is chosen by [cross-validation](../../../docs/terms/cross-validation.md), often with the **one-SE rule**;
 #' - predictions **shrink toward the training mean**, so "[age acceleration](../../../docs/terms/age-acceleration.md)"
@@ -61,10 +62,10 @@ set.seed(54)
 #' ## 1. Building a clock: elastic net and the one-SE rule
 #'
 #' 800 adults aged 20 to 90, 300 [CpGs](../../../docs/terms/cpg.md). Forty CpGs drift with age (some up,
-#' some down); the rest are noise. We hold out a test set of 300 people
-#' before doing anything else, so that every choice is made on the training
-#' set alone (Module 31). In real data with relatives, the split must be by
-#' family, as GrimAge did, so that no family is on both sides.
+#' some down); the rest are noise. We hold out a test set of 300 people before
+#' doing anything else, so that every choice is made on the training set alone
+#' (Module 31). In real data with relatives, the split must be by family, as
+#' Lu et al. (2019) did for GrimAge, so that no family is on both sides.
 #'
 #' The [elastic net](../../../docs/terms/lasso-and-ridge-regression.md) (Module 31) minimises the squared error plus a penalty
 #' that mixes the lasso and ridge penalties, with strength $\lambda$. We fit
@@ -78,8 +79,9 @@ set.seed(54)
 #'
 #' where $\overline{\text{CV}}(\lambda)$ is the mean error over the folds and
 #' $\text{SE}(\lambda_{\min})$ the standard error of that mean (the SD of the
-#' fold errors divided by $\sqrt{K}$, with $K$ folds). PhenoAge chose its
-#' penalty this way. `glmnet::cv.glmnet` does all of this and reports both
+#' fold errors divided by $\sqrt{K}$, with $K$ folds). Levine et al. (2018)
+#' chose the penalty for the blood markers of PhenoAge in much this way, to
+#' keep the list short. `glmnet::cv.glmnet` does all of this and reports both
 #' choices as `lambda.min` and `lambda.1se`.
 
 #+ fig_one_se_rule
@@ -110,18 +112,24 @@ course$show_plot("one_se_rule", function() {
                    col = c(plots$PALETTE[["red"]], plots$PALETTE[["orange"]]))
 }, width = 7, height = 4)
 
-#' `glmnet`'s objective is $\frac{1}{2n}\lVert\mathbf y - \mathbf X\boldsymbol\beta\rVert^2 +
-#' \lambda\big[\alpha\lVert\boldsymbol\beta\rVert_1 + \tfrac{1-\alpha}{2}\lVert\boldsymbol\beta\rVert_2^2\big]$;
-#' `alpha = 0.5` mixes lasso and ridge equally, and `stats::coef(cv, s =
-#' "lambda.1se")` gives the coefficients at the chosen penalty (the first is
-#' the intercept). **What you see.** The error curve is flat near its
-#' minimum. The one-SE choice sits to the right, with a stronger penalty and
-#' fewer CpGs, and keeps almost only true age CpGs; its error is within the
-#' noise of the minimum.
+#' The objective of `glmnet` (Friedman et al. 2010) is
+#' $\frac{1}{2n}\lVert\mathbf y - \mathbf X\boldsymbol\beta\rVert^2 + \lambda\big[\alpha\lVert\boldsymbol\beta\rVert_1 + \tfrac{1-\alpha}{2}\lVert\boldsymbol\beta\rVert_2^2\big]$;
+#' `alpha = 0.5` mixes lasso and ridge equally, and
+#' `stats::coef(cv, s = "lambda.1se")` gives the coefficients at the chosen
+#' penalty (the first is the intercept). **What you see.** The error curve is
+#' flat near its minimum. The one-SE choice sits to the right, with a stronger
+#' penalty and fewer CpGs, and keeps almost only true age CpGs; its error is
+#' within the noise of the minimum.
+#'
+#' The short list has a price. A stronger penalty pulls predictions further
+#' toward the mean. In a [simulation study](../../../docs/terms/monte-carlo-simulation.md) of clinical prediction models with
+#' few predictors, the one-SE rule often gave badly calibrated predictions,
+#' and the plain minimum did better (Dunias et al. 2024). Use the rule when a
+#' short list matters, and always check the calibration slope (section 2).
 #'
 #' **Young ages.** Methylation changes fast in childhood and slowly in adults.
-#' Horvath's clock therefore predicts a transformed age that is logarithmic
-#' below 20 and linear above (eq. (54.2)):
+#' Horvath's clock (2013) therefore predicts a transformed age that is
+#' logarithmic below 20 and linear above (eq. (54.2)):
 #'
 #' $$F(\text{age}) = \begin{cases} \log(\text{age} + 1) - \log(21) & \text{age} \le 20 \\ (\text{age} - 20)/21 & \text{age} > 20 \end{cases}$$
 #'
@@ -149,13 +157,14 @@ cat("F(age) at ages 0, 5, 20, 40, 80:", round(horvath_transform(c(0, 5, 20, 40, 
 #'
 #' $$\text{difference} = \widehat{\text{age}} - \text{age}, \qquad \text{ratio (AMAR)} = \frac{\widehat{\text{age}}}{\text{age}}, \qquad \text{residual} = \widehat{\text{age}} - (a + b\cdot\text{age})$$
 #'
-#' where $\widehat{\text{age}}$ is the clock's prediction and $a + b\cdot\text{age}$
-#' the fitted line of predicted on actual age in the study. Because of the
-#' [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md), the difference is negatively correlated with age by
-#' construction, and the ratio (Hannum's "apparent methylomic aging rate") is
-#' both correlated with age and unstable at young ages. The residual is
-#' uncorrelated with age by construction, which is why it is the standard
-#' (Bell et al. 2019).
+#' where $\widehat{\text{age}}$ is the clock's prediction and
+#' $a + b\cdot\text{age}$ the fitted line of predicted on actual age in the
+#' study. Because of the [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md), the difference is negatively correlated
+#' with age by construction, and the ratio (the "apparent methylomic aging
+#' rate" of Hannum et al. 2013) is both correlated with age and unstable at
+#' young ages. The residual is uncorrelated with age by construction. It is
+#' the usual marker of a person's biological age (Bell et al. 2019), and the
+#' age acceleration of GrimAge is defined this way (Lu et al. 2019).
 
 #+ fig_acceleration
 predicted <- as.vector(stats::predict(cv, methylation[test, ], s = "lambda.1se"))
@@ -193,8 +202,10 @@ course$show_plot("acceleration", function() {
 #'
 #' $$r_{\text{restricted}} = \frac{r\,u}{\sqrt{1 - r^2 + r^2 u^2}}, \qquad u = \frac{\text{SD}_{\text{restricted}}(\text{age})}{\text{SD}_{\text{full}}(\text{age})}$$
 #'
-#' where $r$ is the correlation in the full range. Compare clocks by their
-#' error in years, not by $r$ from cohorts of different spread.
+#' where $r$ is the correlation in the full range. Horvath (2013) saw this in
+#' real data: across his data sets, those with a wider spread of ages had a
+#' higher $r$. Compare clocks by their error in years, not by $r$ from cohorts
+#' of different spread.
 
 #+ range_restriction
 narrow <- actual >= 60 & actual <= 70
@@ -211,7 +222,8 @@ cat(sprintf("r in ages 20-90: %.3f;  in ages 60-70: %.3f (formula: %.3f);  media
 #'
 #' ## 4. A mortality clock: Gompertz hazards and "phenotypic age"
 #'
-#' Adult mortality rises exponentially with age. The **Gompertz** model with
+#' Over much of adult life, death rates rise exponentially with age; at very
+#' old ages other patterns appear (Kirkwood 2015). The **Gompertz** model with
 #' [covariates](../../../docs/terms/covariate.md) says (eq. (54.5)):
 #'
 #' $$h(t \mid \mathbf x) = \exp(\mathbf x^\top\boldsymbol\beta)\,\exp(\gamma t), \qquad P(\text{death within } t \text{ years}) = 1 - \exp\!\Big[-e^{\mathbf x^\top\boldsymbol\beta}\,\frac{e^{\gamma t} - 1}{\gamma}\Big]$$
@@ -221,12 +233,12 @@ cat(sprintf("r in ages 20-90: %.3f;  in ages 60-70: %.3f (formula: %.3f);  media
 #' hazard grows during follow-up. It is a proportional-hazards model like Cox
 #' (Module 28a) but with the baseline hazard written out, which is what lets
 #' us compute a risk for any person. (The other common parametric choice is
-#' the **Weibull** model, $h(t \mid \mathbf x) = e^{\mathbf x^\top\boldsymbol\beta}\,k\,t^{k-1}$,
-#' whose hazard grows as a [power](../../../docs/terms/power.md) of time rather than exponentially; adult
-#' mortality follows the Gompertz shape more closely.) PhenoAge then asks: at what age would an
-#' average person have this risk? With $\eta = \mathbf x^\top\hat{\boldsymbol\beta}$
-#' and $\hat\beta_{\text{age}}$ the age coefficient, the **phenotypic age** is
-#' (eq. (54.6)):
+#' the **Weibull** model,
+#' $h(t \mid \mathbf x) = e^{\mathbf x^\top\boldsymbol\beta}\,k\,t^{k-1}$,
+#' whose hazard grows as a [power](../../../docs/terms/power.md) of time rather than exponentially.) PhenoAge
+#' then asks: at what age would an average person have this risk? With
+#' $\eta = \mathbf x^\top\hat{\boldsymbol\beta}$ and $\hat\beta_{\text{age}}$
+#' the age coefficient, the **phenotypic age** is (eq. (54.6)):
 #'
 #' $$\text{PhenoAge} = \text{age} + \frac{\eta - \bar\eta(\text{age})}{\hat\beta_{\text{age}}}$$
 #'
@@ -305,9 +317,9 @@ course$show_plot("phenotypic_age", function() {
 #' Everyone with the same phenotypic age has the same 10-year risk, which is
 #' what makes the "years" scale meaningful.
 #'
-#' **Turning a score into years.** GrimAge works differently: it builds a
-#' mortality score $s$ and then rescales it to have the mean and SD of age in
-#' the training data (eq. (54.7)):
+#' **Turning a score into years.** GrimAge works differently (Lu et al. 2019):
+#' it builds a mortality score $s$ and then rescales it to have the mean and
+#' SD of age in the training data (eq. (54.7)):
 #'
 #' $$\text{score in years} = \bar a + \frac{s_a}{s_s}\,(s - \bar s)$$
 #'
@@ -317,13 +329,14 @@ course$show_plot("phenotypic_age", function() {
 #'
 #' ## 5. Penalised Cox, time-dependent AUC, and related people
 #'
-#' PhenoAge's first step selected 10 of 42 blood markers with a **penalised
-#' Cox model**: the Cox partial log-likelihood minus a lasso penalty
-#' $\lambda\sum|\beta_k|$. We do the same with 20 candidate markers, of which
-#' only CRP and albumin matter.
+#' The first step of PhenoAge selected nine of 42 blood markers, plus age,
+#' with a **penalised Cox model**: the Cox partial log-likelihood minus a
+#' lasso penalty $\lambda\sum|\beta_k|$. We do the same with 20 candidate
+#' markers, of which only CRP and albumin matter.
 #'
 #' A survival model's accuracy at a fixed horizon $t$ is measured by the
-#' **time-dependent AUC** (cumulative cases, dynamic controls) (eq. (54.8)):
+#' **time-dependent AUC** (cumulative cases, dynamic controls; Heagerty et al.
+#' 2000) (eq. (54.8)):
 #'
 #' $$\text{AUC}(t) = P\big(\eta_i > \eta_j \mid T_i \le t,\ T_j > t\big)$$
 #'
@@ -335,9 +348,9 @@ course$show_plot("phenotypic_age", function() {
 #'
 #' Finally, GrimAge's cohort contained families. Relatives share genes and
 #' homes, so their outcomes are correlated, and the ordinary Cox standard
-#' errors are too small. **Cluster-robust** (sandwich) standard errors
-#' (Module 05) treat each family as the unit. They matter most for a
-#' predictor that is shared within families, as CRP partly is here.
+#' errors are too small. **Cluster-robust** (sandwich) standard errors (Module
+#' 05; Lin 1994 for the Cox model) treat each family as the unit. They matter
+#' most for a predictor that is shared within families, as CRP partly is here.
 
 #+ penalised_cox
 candidates <- cbind(log_crp = log(crp), albumin = albumin - 4.3, matrix(stats::rnorm(n * 18), n,
@@ -386,8 +399,8 @@ cat(sprintf("log CRP: hazard ratio %.2f;  naive SE %.4f, cluster-robust SE %.4f\
 #' ## What to take away
 #'
 #' 1. Build a clock on a training set only (split by family when there are
-#'    relatives); choose the penalty by cross-validation, often with the
-#'    one-SE rule.
+#'    relatives); choose the penalty by cross-validation. The one-SE rule
+#'    gives a shorter list of CpGs, but can make calibration worse.
 #' 2. Clock predictions shrink toward the mean (calibration slope below 1);
 #'    define age acceleration as the residual on age, not the difference or
 #'    the ratio.
@@ -396,5 +409,18 @@ cat(sprintf("log CRP: hazard ratio %.2f;  naive SE %.4f, cluster-robust SE %.4f\
 #'    "phenotypic age"; rescaling a score to years changes only its units.
 #' 5. Use penalised Cox for selection, time-dependent AUC for accuracy at a
 #'    horizon, and cluster-robust SEs for related people.
+#'
+#' ## Sources
+#'
+#' - Bell CG, et al. (2019). DNA methylation aging clocks: challenges and recommendations. *Genome Biology* 20:249. [doi](https://doi.org/10.1186/s13059-019-1824-y)
+#' - Dunias ZS, et al. (2024). A comparison of hyperparameter tuning procedures for clinical prediction models: a simulation study. *Statistics in Medicine* 43(6):1119-1134. [doi](https://doi.org/10.1002/sim.9932)
+#' - Friedman J, Hastie T, Tibshirani R (2010). Regularization paths for generalized linear models via coordinate descent. *Journal of Statistical Software* 33(1):1-22. [doi](https://doi.org/10.18637/jss.v033.i01)
+#' - Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+#' - Heagerty PJ, Lumley T, Pepe MS (2000). Time-dependent ROC curves for censored survival data and a diagnostic marker. *Biometrics* 56(2):337-344. [doi](https://doi.org/10.1111/j.0006-341X.2000.00337.x)
+#' - Horvath S (2013). DNA methylation age of human tissues and cell types. *Genome Biology* 14:R115. [doi](https://doi.org/10.1186/gb-2013-14-10-r115)
+#' - Kirkwood TBL (2015). Deciphering death: a commentary on Gompertz (1825). *Philosophical Transactions of the Royal Society B* 370(1666):20140379. [doi](https://doi.org/10.1098/rstb.2014.0379)
+#' - Levine ME, et al. (2018). An epigenetic biomarker of aging for lifespan and healthspan. *Aging* 10(4):573-591. [doi](https://doi.org/10.18632/aging.101414)
+#' - Lin DY (1994). Cox regression analysis of multivariate failure time data: the marginal approach. *Statistics in Medicine* 13(21):2233-2247. [doi](https://doi.org/10.1002/sim.4780132105)
+#' - Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
 #'
 #' **Next:** [Module 59 Where clock signal comes from](59_clock_signal_and_change.nb.html).

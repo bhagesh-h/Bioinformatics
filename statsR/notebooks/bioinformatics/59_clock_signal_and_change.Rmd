@@ -20,10 +20,11 @@ to use one well. The questions come from recent papers:
   built accurate clocks from simulated random changes. We see why.
 - Why do clocks **bend** at old ages, and why can a whole tissue be
   predicted too old? A simple model of methylation as a two-state switch
-  (Okada 2023; Grosser and Metzler 2020) explains both.
+  (Okada 2024; Grosser and Metzler 2020) explains both.
 - Methylation also becomes more **variable** with age. Variably methylated
   positions ([VMPs](../../../docs/terms/variably-methylated-position.md)) need a test for a change in [variance](../../../docs/terms/variance.md), not in mean
-  (Jacques et al. 2026).
+  (Jacques et al. 2026; Phipson and Oshlack 2014 give a test for comparing
+  groups).
 - With **repeated** clock measurements, which time variable goes in the
   model, and how well can a person's own pace be measured (Grossbach et al.
   2024)?
@@ -130,11 +131,13 @@ course$show_plot("clock_from_noise", function() {
 **What you see.** With the limits, the clock predicts age well from pure
 noise. Without them, it cannot: the elastic net keeps almost no features
 and predicts about the mean age for everyone. A random walk has the same
-mean at every age, and a linear clock can only use changes in the mean. The right panel
-shows the mechanism. Features that start near 0 or 1 cannot spread past
-the limit, so their mean moves inward year by year; features starting in
-the middle spread both ways and their mean stays put. Real methylation is
-bounded the same way, and young methylomes sit near 0 and 1 at most [CpGs](../../../docs/terms/cpg.md).
+mean at every age, and a linear clock can only use changes in the mean.
+Meyer and Schumacher (2024) report the same: no clock without the limits,
+an accurate one with them. The right panel shows the mechanism. Features
+that start near 0 or 1 cannot spread past the limit, so their mean moves
+inward year by year; features starting in the middle spread both ways and
+their mean stays put. Real methylation is bounded the same way, and young
+methylomes sit near 0 and 1 at most [CpGs](../../../docs/terms/cpg.md).
 
 So an accurate clock does not show that aging follows a programme; any
 accumulation of random change from a shared starting point produces one.
@@ -156,7 +159,7 @@ A linear clock trained on adults aged 20 to 60 therefore expects more
 change after 60 than happens, and predicts old people too young.
 
 The rates also differ between tissues: a tissue that divides more often
-loses methylation faster (passive demethylation, Okada 2023). A clock
+loses methylation faster (passive demethylation, Okada 2024). A clock
 applied to a tissue whose rates are higher than in its training tissue
 predicts the people in it too old, as a group.
 
@@ -253,8 +256,8 @@ $$e_i^2 = \gamma_0 + \gamma_1\,\text{age}_i + u_i, \qquad \text{LM} = n R^2_{e^2
 
 where $e_i$ is person $i$'s residual from the first regression and
 $R^2_{e^2}$ the $R^2$ of the second. This version (Koenker's) does not
-assume normal errors. Jacques et al. (2026) found VMPs this way in 17
-tissues.
+assume normal errors. Jacques et al. (2026) looked for VMPs this way in 17
+tissues and found few, mostly different ones in each tissue.
 
 A summary per person is the **Shannon entropy** of the methylome (Hannum
 et al. 2013, eq. (59.5)):
@@ -413,14 +416,16 @@ course$show_table(do.call(rbind, lapply(names(designs), function(label) {
 ```
 
 **What you see.** Exposed people are about 8 years older at the first
-visit. With chronological age in the model, the exposure effect is close
-to the true 2 years. With years since baseline, it absorbs the age gap and
-is several times too large. EAA as the outcome gives too *small* an
-effect: the regression of EA on age that defines EAA sees that older people
-are more often exposed and gives part of the exposure effect to the age
-slope. Residualising only the outcome is not enough (the
-[Frisch-Waugh-Lovell](../../../docs/terms/frisch-waugh-lovell-theorem.md) rule of Module 53, eq. (53.10), residualises the
-exposure too). Put age and the exposure in the same model.
+visit. With chronological age in the model, the exposure effect is close to
+the true 2 years. With years since baseline, it absorbs the age gap and is
+several times too large. EAA as the outcome gives too *small* an effect:
+the regression of EA on age that defines EAA sees that older people are
+more often exposed and gives part of the exposure effect to the age slope.
+(Grossbach et al. 2024 found that EA or EAA made little difference in their
+simulations; in ours the exposure is tied to age, and then it does.)
+Residualising only the outcome is not enough (the [Frisch-Waugh-Lovell](../../../docs/terms/frisch-waugh-lovell-theorem.md) rule
+of Module 53, eq. (53.10), residualises the exposure too). Put age and the
+exposure in the same model.
 
 In the second table, three visits over 10 years give a pace reliability
 of only about 0.3: most of the spread of fitted paces is clock noise. Six
@@ -520,10 +525,23 @@ no amount of averaging over cells removes.
    whole. Across species, use age relative to lifespan (eq. (59.3)).
 3. Test for changes in variance (Breusch-Pagan, eq. (59.4)) as well as in
    mean; entropy (eq. (59.5)) summarises drift per person.
-4. With repeated clocks, use chronological age as the time variable (or
-   EAA), and check the reliability of personal paces (eq. (59.6)) before
-   ranking people by them.
+4. With repeated clocks, use chronological age as the time variable, in the
+   same model as the exposure, and check the reliability of personal paces
+   (eq. (59.6)) before ranking people by them.
 5. Pseudocells of one donor are not independent (eq. (59.7)): split by
    donor.
+
+## Sources
+
+- Grossbach A, et al. (2024). Maximizing insights from longitudinal epigenetic age data: simulations, applications, and practical guidance. *Clinical Epigenetics* 16:187. [doi](https://doi.org/10.1186/s13148-024-01784-x)
+- Grosser K, Metzler D (2020). Modeling methylation dynamics with simultaneous changes in CpG islands. *BMC Bioinformatics* 21:115. [doi](https://doi.org/10.1186/s12859-020-3438-5)
+- Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+- Horvath S (2013). DNA methylation age of human tissues and cell types. *Genome Biology* 14:R115. [doi](https://doi.org/10.1186/gb-2013-14-10-r115)
+- Jacques M, et al. (2026). Meta-analysis of DNA methylation aging signatures in 17 human tissues. *Nature Aging* 6(7):1501-1515. [doi](https://doi.org/10.1038/s43587-026-01164-5)
+- Li W, et al. (2025). Single-cell immune aging clocks reveal inter-individual heterogeneity during infection and vaccination. *Nature Aging* 5(4):607-621. [doi](https://doi.org/10.1038/s43587-025-00819-z)
+- Lu AT, et al. (2023). Universal DNA methylation age across mammalian tissues. *Nature Aging* 3(9):1144-1166. [doi](https://doi.org/10.1038/s43587-023-00462-6)
+- Meyer DH, Schumacher B (2024). Aging clocks based on accumulating stochastic variation. *Nature Aging* 4(6):871-885. [doi](https://doi.org/10.1038/s43587-024-00619-x)
+- Okada D (2024). Application of a mathematical model to clarify the statistical characteristics of a pan-tissue DNA methylation clock. *GeroScience* 46(2):2001-2015. [doi](https://doi.org/10.1007/s11357-023-00949-5)
+- Phipson B, Oshlack A (2014). DiffVar: a new method for detecting differential variability with application to methylation in cancer and aging. *Genome Biology* 15:465. [doi](https://doi.org/10.1186/s13059-014-0465-4)
 
 **Next:** [Module 57 Reading real tool output](57_reading_tool_output.nb.html).

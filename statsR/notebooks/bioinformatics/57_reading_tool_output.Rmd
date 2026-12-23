@@ -15,12 +15,13 @@ output: html_notebook
 ## Where we are
 
 This course builds each method by hand, so that you know what it does. In
-your own work you will run a package: DESeq2 for RNA-seq counts, limma for
-log-expression, PLINK for [genotypes](../../../docs/terms/genotype.md). Their output tables use their own
-column names, and reading them is a skill of its own. This module runs our
-hand-built [estimator](../../../docs/terms/estimator.md) and the real tool on the **same data**, and goes
-through the output column by column, so that every number in a results
-table has a meaning you have seen before.
+your own work you will run a package: DESeq2 for RNA-seq counts (Love et
+al. 2014; Muzellec et al. 2023 describe the Python version), limma for
+log-expression (Ritchie et al. 2015), PLINK for [genotypes](../../../docs/terms/genotype.md). Their output
+tables use their own column names, and reading them is a skill of its own.
+This module runs our hand-built [estimator](../../../docs/terms/estimator.md) and the real tool on the **same
+data**, and goes through the output column by column, so that every number
+in a results table has a meaning you have seen before.
 
 ## What you will learn
 
@@ -88,8 +89,8 @@ $$K_{gj} \sim \text{NB}(\mu_{gj}, \alpha_g), \qquad \log \mu_{gj} = \log s_j + \
 
 where $K_{gj}$ is the count of gene $g$ in sample $j$, $s_j$ the size
 factor (median of ratios), and $\alpha_g$ the gene's dispersion, shrunk
-toward a trend over all genes (Module 33). Its results table reports
-(eq. (57.2)):
+toward a trend over all genes (Module 33; Love et al. 2014). Its results
+table reports (eq. (57.2)):
 
 | column | meaning |
 |---|---|
@@ -146,24 +147,26 @@ course$show_plot("deseq2_columns", function() {
 ```
 
 `DESeq2::dispersions(dds)` holds the final (shrunk) dispersion of each gene
-and `DESeq2::sizeFactors(dds)` the size factors. **What you see.** Our
-size factors match. With the same dispersions, our GLM reproduces
+and `DESeq2::sizeFactors(dds)` the size factors. **What you see.** Our size
+factors match. With the same dispersions, our GLM reproduces
 `log2FoldChange`, `lfcSE`, `stat` and `pvalue` almost exactly (tiny
 differences come from the stopping rules of the two fitting loops), so
-every column is something you have built. Where results differ from a
-naive analysis, it is because of three extra steps DESeq2 takes:
-**dispersion shrinkage** toward the trend (which you would need to add to
-our moment estimates), **Cook's distance** checks that set `pvalue` to NA
-for genes dominated by one outlying sample, and **independent filtering**,
-which sets `padj` to NA for genes with too low a mean count to ever reach
-significance, so that BH is applied to fewer tests.
+every column is something you have built. Where results differ from a naive
+analysis, it is because of three extra steps DESeq2 takes: **dispersion
+shrinkage** toward the trend (which you would need to add to our moment
+estimates), **Cook's distance** checks that set `pvalue` to NA for genes
+dominated by one outlying sample, and **independent filtering**, which sets
+`padj` to NA for genes with too low a mean count to ever reach
+significance, so that BH is applied to fewer tests. Filtering on the mean
+is allowed because the mean does not depend on which samples were treated
+(Bourgon et al. 2010).
 
 ## 3. limma's table and the moderated t
 
-limma works on log-scale values (for counts, log-CPM with voom weights)
-and fits one [linear model](../../../docs/terms/linear-regression.md) per gene (Module 11). Its key step is the
-**moderated t**: each gene's [residual](../../../docs/terms/residual.md) [variance](../../../docs/terms/variance.md) $s_g^2$ is shrunk toward a
-common prior value $s_0^2$ (Module 33) (eq. (57.3)):
+limma works on log-scale values (for counts, log-CPM with voom weights, Law
+et al. 2014) and fits one [linear model](../../../docs/terms/linear-regression.md) per gene (Module 11). Its key step
+is the **moderated t**: each gene's [residual](../../../docs/terms/residual.md) [variance](../../../docs/terms/variance.md) $s_g^2$ is shrunk
+toward a common prior value $s_0^2$ (Module 33; Smyth 2004) (eq. (57.3)):
 
 $$\tilde s_g^2 = \frac{d_0 s_0^2 + d_g s_g^2}{d_0 + d_g}, \qquad \tilde t_g = \frac{\hat\beta_g}{\tilde s_g\sqrt{c_g}}$$
 
@@ -226,10 +229,10 @@ information steadies the 10-degree-of-freedom variance of each gene.
 
 ## 4. PLINK's association columns
 
-PLINK tests each variant with a regression of the trait on the [allele](../../../docs/terms/allele.md)
-count (0, 1 or 2 copies of A1), with [covariates](../../../docs/terms/covariate.md): logistic for case/control
-(`--logistic`), linear for a quantitative trait (`--linear`). For a
-case/control trait each row reports (eq. (57.4)):
+PLINK (Purcell et al. 2007) tests each variant with a regression of the
+trait on the [allele](../../../docs/terms/allele.md) count (0, 1 or 2 copies of A1), with [covariates](../../../docs/terms/covariate.md):
+logistic for case/control (`--logistic`), linear for a quantitative trait
+(`--linear`). For a case/control trait each row reports (eq. (57.4)):
 
 | column | meaning |
 |---|---|
@@ -264,7 +267,8 @@ course$show_table(plink, digits = 4)
 ratio per copy of the effect allele, its Wald statistic and p-value. Two
 reading tips: check which allele is A1 before comparing ORs across studies
 (a flipped allele turns OR into 1/OR), and in a [GWAS](../../../docs/terms/gwas.md) compare `P` with the
-genome-wide threshold $5 \times 10^{-8}$ (Module 24), not with 0.05.
+genome-wide threshold $5 \times 10^{-8}$ (Module 24; Pe'er et al. 2008),
+not with 0.05.
 
 ## What to take away
 
@@ -276,5 +280,16 @@ genome-wide threshold $5 \times 10^{-8}$ (Module 24), not with 0.05.
 3. limma's `t` is a moderated t that borrows variance information across
    genes; `B` is a log-odds of differential expression.
 4. PLINK's `OR`/`BETA` is per copy of A1; check A1 before comparing studies.
+
+## Sources
+
+- Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
+- Law CW, Chen Y, Shi W, Smyth GK (2014). voom: precision weights unlock linear model analysis tools for RNA-seq read counts. *Genome Biology* 15:R29. [doi](https://doi.org/10.1186/gb-2014-15-2-r29)
+- Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+- Muzellec B, et al. (2023). PyDESeq2: a python package for bulk RNA-seq differential expression analysis. *Bioinformatics* 39(9):btad547. [doi](https://doi.org/10.1093/bioinformatics/btad547)
+- Pe'er I, Yelensky R, Altshuler D, Daly MJ (2008). Estimation of the multiple testing burden for genomewide association studies of nearly all common variants. *Genetic Epidemiology* 32(4):381-385. [doi](https://doi.org/10.1002/gepi.20303)
+- Purcell S, et al. (2007). PLINK: a tool set for whole-genome association and population-based linkage analyses. *American Journal of Human Genetics* 81(3):559-575. [doi](https://doi.org/10.1086/519795)
+- Ritchie ME, et al. (2015). limma powers differential expression analyses for RNA-sequencing and microarray studies. *Nucleic Acids Research* 43(7):e47. [doi](https://doi.org/10.1093/nar/gkv007)
+- Smyth GK (2004). Linear models and empirical Bayes methods for assessing differential expression in microarray experiments. *Statistical Applications in Genetics and Molecular Biology* 3:3. [doi](https://doi.org/10.2202/1544-6115.1027)
 
 **Next:** [Applied 25 Proteomics](25_proteomics_missing_values.nb.html).
