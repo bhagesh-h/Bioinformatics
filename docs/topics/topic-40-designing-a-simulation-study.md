@@ -56,6 +56,13 @@ $A$ and $B$. On shared datasets the two are positively correlated, the
 [covariance](../terms/covariance.md) term is large, and the MCSE of the difference shrinks sharply.
 Always compare paired.
 
+**The new method always wins.** Most articles that present a new method say that it is
+better than the existing ones. Part of this is optimistic bias: the choice of datasets and
+competitors, more care for the own method, and reporting the best of several
+variants.[^buchka] A neutral comparison is about the comparison itself, is made by reasonably
+neutral authors, and chooses methods, datasets and measures in a rational way.[^boulesteix]
+There is a full guide for benchmarks in computational biology.[^weber]
+
 ## Decision rules
 
 1. Write ADEMP down before coding. A simulation without a stated estimand
@@ -65,6 +72,8 @@ Always compare paired.
 4. Include a case where the method should fail. A benchmark every method passes
    discriminates nothing.
 5. Vary one thing at a time, and include the null.
+6. If you made one of the methods, fix its variant first and make the final comparison on
+   new datasets.
 
 ## Why this topic matters
 
@@ -73,8 +82,10 @@ Always compare paired.
 **What goes wrong without it:** Benchmarks that cannot be wrong.
 
 ## Sources
-
-[^ademp]: Morris TP, White IR, Crowther MJ (2019). Using simulation studies to evaluate statistical methods. *Statistics in Medicine* 38(11):2074-2102.
+[^ademp]: Morris TP, White IR, Crowther MJ (2019). Using simulation studies to evaluate statistical methods. *Statistics in Medicine* 38(11):2074-2102. [doi](https://doi.org/10.1002/sim.8086)
+[^buchka]: Buchka S, Hapfelmeier A, Gardner PP, Wilson R, Boulesteix AL (2021). On the optimistic performance evaluation of newly introduced bioinformatic methods. *Genome Biology* 22:152. [doi](https://doi.org/10.1186/s13059-021-02365-4)
+[^boulesteix]: Boulesteix AL, Lauer S, Eugster MJ (2013). A plea for neutral comparison studies in computational sciences. *PLoS One* 8(4):e61562. [doi](https://doi.org/10.1371/journal.pone.0061562)
+[^weber]: Weber LM, et al. (2019). Essential guidelines for computational method benchmarking. *Genome Biology* 20:125. [doi](https://doi.org/10.1186/s13059-019-1738-8)
 
 <!-- BEGIN crossref:nav -->
 ---

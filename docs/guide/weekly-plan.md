@@ -19,9 +19,9 @@ are estimates, so move at your own pace.
 | 11 | 17, 18 | 4 | PCA, distances and clusters |
 | 12 | 51, 19, C1, 28a | 5.5 | Mixtures, batch effects, a design audit, survival |
 | 13 | 31, 52, 32 | 5 | Prediction, trees, cause and effect |
-| 14 | 33, 34, C3, C4 | 4 | Bayes and shrinkage, checking an analysis, two case studies |
-| 15 | 36, 37, 38, 55, 39, 40 | 6.5 | Modern methods, prediction intervals, simulation |
-| 16 | 20, 21, 22 | 3 | RNA-seq, single cells, cytometry |
+| 14 | 33, 34, C3, C4, 36 | 5.5 | Bayes and shrinkage, checking an analysis, two case studies, modern multiple testing |
+| 15 | 37, 38, 55, 39 | 4.5 | Noisy measurements, combining studies, intervention studies, prediction intervals |
+| 16 | 40, 20, 21, 22 | 4 | Simulation studies, RNA-seq, single cells, cytometry |
 | 17 | 23, 58, 24 | 4 | Methylation, peaks, GWAS |
 | 18 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
 | 19 | 59, 57, 25, 26, 27 | 5 | Clock signal, tool output, proteomics, microbiome, spatial data |
