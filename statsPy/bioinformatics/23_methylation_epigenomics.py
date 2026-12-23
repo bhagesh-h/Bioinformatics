@@ -12,360 +12,428 @@
 # ---
 
 # %% [markdown]
-# # Applied 23: DNA methylation and epigenomics
+# # Applied 23: DNA methylation: scales, cell mixtures and regions
 #
-# **Curriculum link:** Topic 23, equations (23.1)-(23.3b)
+# **Curriculum link:** Topic 23, equations (23.1)-(23.3)
 # ([Topic 23](../../../docs/topics/topic-23-dna-methylation-and-epigenomics.md))
-# **Core modules used:** 02 (M-values), 11 ([linear models](../../../docs/terms/linear-regression.md)), 13 ([GLMs](../../../docs/terms/generalised-linear-model.md)), 32 ([confounder](../../../docs/terms/confounder.md) or [mediator](../../../docs/terms/mediator.md)), 33 (beta-binomial)
+# **Core modules used:** 02 (beta and [M-values](../../../docs/terms/beta-value-and-m-value.md)), 08 (many tests), 12 (regression), 13 (counts), 32 ([confounders](../../../docs/terms/confounder.md) and [mediators](../../../docs/terms/mediator.md)).
 #
-# **Reading order:** step 51 of 72, about 60 minutes.
+# **Reading order:** step 51 of 72, about 75 minutes.
 # **Next:** [Module 58 Peaks: CUT&RUN, CUT&Tag and ChIP-seq](58_peaks_and_binding.ipynb).
-#
 
 # %% [markdown]
-# ## Dataset card
+# ## Where we are
 #
-# | | |
-# |---|---|
-# | **Real analogue** | Illumina EPIC whole-blood case/control cohort; a bisulfite-sequencing counterpart |
-# | **Key confounder** | **Blood cell composition**, usually the largest signal |
-# | **Here** | Simulated: 60 people, 2,000 CpGs, 2 blood cell types, and a known truth |
+# **Looking back.** In Module 22 the share of one cell type went up, and the shares of all others had to go down. Mixtures of cells come back here, and this time they are hidden inside every single number.
 #
-# **The three decisions.** Which scale to model on (beta or M), what to do about
-# cell composition, and whether to test single [CpGs](../../../docs/terms/cpg.md) or regions.
+# DNA methylation is a small chemical mark on the letter C, mostly where a C is followed by a G (a **[CpG](../../../docs/terms/cpg.md)**). In one DNA molecule a CpG has the mark or not. In a blood sample with many cells we measure the **share** of molecules with the mark. Arrays measure this share
+# at more than 450,000 CpGs (Phipson et al. 2016).
 #
+# We compare 30 patients and 30 controls. The question is simple: at which CpGs do they differ? The answer needs care at every step.
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [beta and M-values](../../../docs/terms/beta-value-and-m-value.md), eq. (23.1) | logit base 2 and its inverse |
-# | probe-wise linear models, with and without adjustment | vectorised [least squares](../../../docs/terms/least-squares.md) over many CpGs |
-# | reference-based [deconvolution](../../../docs/terms/deconvolution.md), eq. (23.3) | constrained least squares |
-# | [beta-binomial](../../../docs/terms/beta-binomial-distribution.md) models for bisulfite counts, eq. (23.2) | maximising a [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) with `scipy.optimize.minimize` |
-# | regions versus positions | running means and label [permutation](../../../docs/terms/permutation-test.md) |
-#
-# **Where this fits.** Methylation brings bounded proportions (beta values)
-# and a dominant confounder, cell composition, whose causal role must be
-# decided (Module 32). It also uses deconvolution (Applied 42) and region-
-# level testing.
-#
+# | a scale for shares, eq. (23.1) | `transforms.beta_to_m`, `transforms.m_to_beta` |
+# | a sample is a mixture of cell types, eq. (23.3) | [least squares](../../../docs/terms/least-squares.md) on reference profiles |
+# | the same test for each CpG, with and without cell shares | `models.fit_every_gene` |
+# | counts of methylated reads, eq. (23.2) | `stats.betabinom` |
+# | regions instead of single CpGs | [permutation](../../../docs/terms/permutation-test.md) |
+# | groups that differ in spread | a [t-test](../../../docs/terms/t-test.md) on distances from the median |
+
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-from scipy.optimize import minimize
-from scipy.special import betaln, gammaln
+import sys
+import pathlib
 
-OUT = setup("23_methylation_epigenomics")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: distributions and tests
+from scipy.optimize import minimize       # scipy: maximum likelihood
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import models, plots, testing, transforms              # course library
+
+course.setup("23_methylation_epigenomics")
 rng = np.random.default_rng(23)
-to_beta = lambda M: 2 ** M / (2 ** M + 1)            # inverse of (23.1)
-to_M = lambda b: np.log2(b / (1 - b))                # (23.1)
 
 # %% [markdown]
-# ## 1. Beta values and M-values
+# ## 1. Two scales for one number
 #
-# From methylated and unmethylated intensities (eq. (23.1)):
+# An array reports two signals for each CpG: $M_{\text{int}}$ from methylated and $U_{\text{int}}$ from unmethylated molecules. From these we get two numbers (eq. (23.1)):
 #
-# $$\beta = \frac{M_{\text{int}}}{M_{\text{int}} + U_{\text{int}} + \alpha},\qquad M = \log_2\frac{\beta}{1-\beta}$$
+# $$\beta = \frac{M_{\text{int}}}{M_{\text{int}} + U_{\text{int}} + \alpha}, \qquad M = \log_2\frac{\beta}{1-\beta}$$
 #
-# where $M_{\text{int}}$ and $U_{\text{int}}$ are the methylated and
-# unmethylated intensities, $\alpha$ (about 100) stabilises dim probes, $\beta$
-# is the fraction methylated and $M$ the M-value. $\beta$ is bounded by 0 and
-# 1, so its spread shrinks near the bounds.
+# The **beta value** $\beta$ is the share of methylated molecules, between 0 and 1. The constant $\alpha$ (often 100) keeps weak signals stable. The **M-value** has no limits; $M=0$ means $\beta=0.5$.
 #
-# **What this cell does.** Simulates 3,000 CpGs x 20 samples with the same
-# noise on the M scale, then plots each CpG's SD against its mean on both
-# scales. **Output:** a two-panel figure.
+# We simulate 3,000 CpGs in 20 samples. On the M scale, all of them have the same noise.
 
 # %%
-Mmu = rng.normal(0, 2.5, 3000); Mx = Mmu[:, None] + rng.normal(0, 0.4, (3000, 20)); Bx = to_beta(Mx)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.6))
-ax1.scatter(Bx.mean(1), Bx.std(1), s=3, color=COLORS["orange"]); ax1.set_xlabel("mean beta"); ax1.set_ylabel("SD across samples")
-ax1.set_title("Beta scale: spread depends on the mean")
-ax2.scatter(Mx.mean(1), Mx.std(1), s=3, color=COLORS["blue"]); ax2.set_xlabel("mean M-value"); ax2.set_ylabel("SD across samples")
-ax2.set_ylim(0, 0.8); ax2.set_title("M scale: roughly constant spread")
-show(fig, "beta_vs_m")
+centre = rng.normal(0, 2.5, 3000)
+m_values = centre[:, None] + rng.normal(0, 0.4, (3000, 20))
+beta_values = transforms.m_to_beta(m_values)
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+for ax, values, name, colour in [(axes[0], beta_values, "beta value", "orange"), (axes[1], m_values, "M-value", "blue")]:
+    ax.scatter(values.mean(axis=1), values.std(axis=1, ddof=1), s=4, color=plots.PALETTE[colour], alpha=0.5)
+    ax.set_xlabel(f"mean {name} of a CpG")
+    ax.set_ylabel("standard deviation")
+    ax.set_ylim(0)
+course.show(fig, "beta_and_m")
 
 # %% [markdown]
-# **What you see.** On the beta scale an arch: CpGs near 0 or 1 barely vary,
-# mid-range CpGs vary a lot, which breaks the equal-variance assumption of a
-# linear model. On the M scale the spread is flat. **Model on M, report on
-# beta.**
+# **What you see.** Left: an arch. Near 0 and 1 the values are squeezed, in the middle they have room. Right: the spread is the same everywhere.
 #
+# **Why it matters.** A [linear model](../../../docs/terms/linear-regression.md) assumes equal spread. Du et al. (2010) mixed samples with known methylation and compared both scales: tests on M-values worked much better for CpGs near 0 and 1. Their advice is the rule until today: **test on M-values, report beta values.**
 
 # %% [markdown]
-# ### Example 1: Report an M-value effect as a beta difference
+# ### Example 1: Back to beta
 #
-# **Goal.** A CpG gains 1 unit on the M scale. Convert to beta at a
-# baseline beta of 0.5 and of 0.9.
+# **Goal.** A CpG goes up by 1 on the M scale. What is this in beta, if we start at 0.5? And if we start at 0.9?
 
 # %%
-for b0 in (0.5, 0.9):
-    b1 = to_beta(to_M(b0) + 1)
-    print(f"baseline {b0}: new beta {b1:.3f} (change {b1 - b0:+.3f})")
+for start in (0.5, 0.9):
+    after = transforms.m_to_beta(transforms.beta_to_m(start) + 1)
+    print(f"from {start} to {after:.3f}: change {after - start:+.3f}")
 
 # %% [markdown]
-# **What you see.** From 0.5 to 0.667 (+0.167); from 0.9 to 0.947
-# (+0.047).
+# **What you see.** $+0.167$ and $+0.047$.
 #
-# **Why.** The same M-scale effect is a bigger beta change near 0.5
-# than near the bounds: report beta values at the actual baseline.
-#
+# **Why.** The same step on the M scale is a small step in beta near the border. So always report the beta values of both groups, not only the change in M.
 
 # %% [markdown]
-# ## 2. A whole-blood cohort where cell composition confounds
+# ## 2. Blood is a mixture
 #
-# **What this cell does.** Simulates 60 people (30 cases) whose blood is a mix
-# of neutrophils (fraction $w$) and lymphocytes; cases have about 10 points more
-# neutrophils. 300 CpGs differ strongly between the two cell types; 60 other
-# CpGs are directly changed by disease (+0.8 on the M scale); the rest do
-# nothing. Each sample's beta is the mixture of the two cell-type profiles.
-# **Output:** a figure of $w$ by group.
+# Blood contains several cell types, and each type has its own methylation. So the beta value of a blood sample is an average over the types. With only two types, neutrophils and lymphocytes:
+#
+# $$\beta_{\text{blood}} = w\,\beta_{\text{neutrophil}} + (1-w)\,\beta_{\text{lymphocyte}}$$
+#
+# where $w$ is the share of neutrophils. If the patients have more neutrophils, for example from an inflammation, then every CpG that differs between the two cell types will differ between patients and controls.
+#
+# We simulate 2,000 CpGs. 300 of them differ between the cell types. The disease itself changes 60 others.
 
 # %%
-n, P = 60, 2000
-case = np.repeat([0, 1], 30)
-w = np.clip(rng.normal(0.55 + 0.10 * case, 0.08), 0.2, 0.9)          # neutrophil fraction
-Mb = rng.normal(0, 2, P); dcell = np.where(np.arange(P) < 300, 1.5, 0.0)
-B_neu, B_lym = to_beta(Mb + dcell), to_beta(Mb - dcell)             # cell-type reference profiles
-mix = w[:, None] * B_neu + (1 - w[:, None]) * B_lym                 # 60 x 2000 betas
-direct = np.zeros(P); direct[300:360] = 0.8
-M = to_M(mix) + np.outer(case, direct) + rng.normal(0, 0.4, (n, P))
-cls = np.where(np.arange(P) < 300, "cell-type CpG", np.where(direct > 0, "disease CpG", "null CpG"))
-fig, ax = plt.subplots(figsize=(5, 3.4))
-ax.boxplot([w[case == 0], w[case == 1]], widths=0.5); ax.set_xticks([1, 2], ["control", "case"])
-ax.set_ylabel("neutrophil fraction w"); ax.set_title("Cases have more neutrophils")
-show(fig, "composition")
+people, cpgs = 60, 2000
+patient = np.repeat([0, 1], 30)
+w = np.clip(rng.normal(0.50 + 0.16 * patient, 0.08), 0.2, 0.9)                          # share of neutrophils
+kind = np.array(["differs between cell types"] * 300 + ["changed by the disease"] * 60 + ["nothing"] * 1640)
+
+base, gap = rng.normal(0, 2, cpgs), np.where(kind == "differs between cell types", 1.5, 0)
+neutrophil, lymphocyte = transforms.m_to_beta(base + gap), transforms.m_to_beta(base - gap)     # pure cell types
+mixture = np.outer(w, neutrophil) + np.outer(1 - w, lymphocyte)
+m_blood = transforms.beta_to_m(mixture) + 0.8 * np.outer(patient, kind == "changed by the disease") + rng.normal(0, 0.4, (people, cpgs))
+beta_blood = transforms.m_to_beta(m_blood)
+
+example = np.argmin(np.abs(base[:300]))                                                # a CpG in the middle of the scale
+colours = np.where(patient == 1, plots.PALETTE["red"], plots.PALETTE["blue"])
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+axes[0].scatter(patient + rng.uniform(-0.12, 0.12, people), w, s=18, color=colours)
+axes[0].set_xticks([0, 1], ["controls", "patients"])
+axes[0].set_xlim(-0.5, 1.5)
+axes[0].set_ylabel("share of neutrophils")
+axes[1].scatter(w, beta_blood[:, example], s=18, color=colours)
+axes[1].set_xlabel("share of neutrophils")
+axes[1].set_ylabel("beta value of one CpG")
+axes[1].set_title("The disease does nothing to this CpG")
+course.show(fig, "mixture")
 
 # %% [markdown]
-# **What you see.** Composition differs between groups, so every CpG that
-# differs between neutrophils and lymphocytes will also differ between cases
-# and controls, whether or not the disease touches it directly.
+# **What you see.** Left: patients (red) have more neutrophils. Right: this CpG follows the share of neutrophils. The red points are higher because the *mixture* differs, not because any cell has changed.
 #
+# This is a real problem. Jaffe and Irizarry (2014) looked at five published blood studies of age. The mixture of cells changes with age, and it explained much of the variation in methylation.
 
 # %% [markdown]
-# ## 3. Reference-based deconvolution
+# ## 3. Read the mixture from the data
 #
-# With a reference matrix $\mathbf R$ of sorted-cell methylation (one column per
-# cell type), eq. (23.3) estimates each sample's proportions:
+# Usually nobody counted the cells. But the methylation itself tells us the mixture, if we know the profiles of pure cell types. Houseman et al. (2012) had this idea. For each sample we look for the shares $\mathbf{w}$ that explain it best (eq. (23.3)):
 #
-# $$\hat{\mathbf w}_j = \arg\min_{\mathbf w\ge0,\ \sum_c w_c = 1}\big\|\mathbf y_j - \mathbf R\mathbf w\big\|_2^2$$
+# $$\hat{\mathbf{w}} = \arg\min_{\mathbf{w}\ge 0,\ \sum_c w_c = 1}\ \lVert\mathbf{y} - \mathbf{R}\,\mathbf{w}\rVert^2$$
 #
-# where $\mathbf y_j$ is sample $j$'s beta profile over the reference CpGs. With
-# two cell types, $\mathbf w = (w, 1-w)$ and the solution has a closed form:
-# $\hat w = \langle \mathbf y - \mathbf r_2,\ \mathbf r_1 - \mathbf r_2\rangle / \|\mathbf r_1 - \mathbf r_2\|^2$,
-# clipped to $[0, 1]$ (a projection; more cell types need quadratic
-# programming).
-#
-# **What this cell does.** Estimates $w$ from the 300 cell-type CpGs using the
-# known reference profiles and compares with the truth. **Output:** a figure.
+# where $\mathbf{y}$ holds the beta values of the sample, and $\mathbf{R}$ has one column per pure cell type. With two types this is only a regression line without intercept: $y - \beta_{\text{lymphocyte}} = w\,(\beta_{\text{neutrophil}} - \beta_{\text{lymphocyte}})$. Module 42 treats more
+# types.
 
 # %%
-ref = np.arange(300); d_ref = B_neu[ref] - B_lym[ref]
-Bobs = to_beta(M)
-w_hat = np.clip(((Bobs[:, ref] - B_lym[ref]) @ d_ref) / (d_ref @ d_ref), 0, 1)   # (23.3), two cell types
-fig, ax = plt.subplots(figsize=(5, 4))
-ax.scatter(w, w_hat, c=np.where(case == 1, COLORS["red"], COLORS["blue"]), s=20)
-ax.plot([0.2, 0.9], [0.2, 0.9], "k--", lw=0.8); ax.set_xlabel("true neutrophil fraction"); ax.set_ylabel("estimated (23.3)")
-ax.set_title(f"Deconvolution: r = {np.corrcoef(w, w_hat)[0, 1]:.3f}")
-show(fig, "deconvolution")
+marker = kind == "differs between cell types"                                          # known from pure cells
+difference = neutrophil[marker] - lymphocyte[marker]
+w_estimated = np.clip((beta_blood[:, marker] - lymphocyte[marker]) @ difference / np.sum(difference ** 2), 0, 1)
+print(f"largest error: {np.max(np.abs(w_estimated - w)):.3f}")
+
+fig, ax = plt.subplots(figsize=(6.5, 4.2))
+ax.scatter(w, w_estimated, s=18, color=colours)
+ax.plot([0.35, 0.85], [0.35, 0.85], color="black", ls="--")
+ax.set_xlabel("true share of neutrophils")
+ax.set_ylabel("share estimated from methylation")
+course.show(fig, "estimated_shares")
 
 # %% [markdown]
-# **What you see.** The estimates track the truth closely (red cases sit to
-# the right). With real data the reference comes from sorted cells (for
-# example the FlowSorted packages).
-#
+# **What you see.** The estimates are close to the truth. In real life this depends on good profiles of pure cells, from the same tissue.
 
 # %% [markdown]
-# ## 4. Probe-wise tests, with and without the composition
+# ## 4. Test each CpG
 #
-# **What this cell does.** For every CpG fits $M \sim \text{case}$ and
-# $M \sim \text{case} + \hat w$ by least squares (all CpGs at once), applies [BH](../../../docs/terms/benjamini-hochberg.md),
-# and counts discoveries by CpG class. **Output:** a figure.
+# For each CpG we fit a linear model to the M-values, once without and once with the estimated share $\hat w$:
+#
+# $$M = b_0 + b_1\,\text{patient} + b_2\,\hat w + \varepsilon$$
 
 # %%
-def case_pvals(Xd):
-    B_, res_, *_ = np.linalg.lstsq(Xd, M, rcond=None); df_ = n - Xd.shape[1]
-    s2 = (M - Xd @ B_).var(0, ddof=0) * n / df_
-    t_ = B_[1] / np.sqrt(s2 * np.linalg.inv(Xd.T @ Xd)[1, 1])
-    return 2 * st.t.sf(np.abs(t_), df_)
-def bh_adj(p):
-    o = np.argsort(p); r = p[o] * len(p) / np.arange(1, len(p) + 1); a = np.empty_like(p)
-    a[o] = np.minimum(1, np.minimum.accumulate(r[::-1])[::-1]); return a
-fits = {"M ~ case": case_pvals(np.column_stack([np.ones(n), case])),
-        "M ~ case + w_hat": case_pvals(np.column_stack([np.ones(n), case, w_hat]))}
-counts = pd.DataFrame({k: pd.Series(bh_adj(p) < 0.05).groupby(cls).sum() for k, p in fits.items()}).T
-fig, ax = plt.subplots(figsize=(6.5, 3.4))
+designs = {"without cell shares": np.column_stack([np.ones(people), patient]),
+           "with cell shares": np.column_stack([np.ones(people), patient, w_estimated])}
+order = ["changed by the disease", "differs between cell types", "nothing"]
+found = pd.DataFrame({name: pd.Series(testing.bh_adjust(models.fit_every_gene(m_blood, x).p.to_numpy()) < 0.05).groupby(kind).sum() for name, x in designs.items()}).T[order]
+course.show_table(found, digits=0)
+
+fig, ax = plt.subplots(figsize=(9, 3))
 left = np.zeros(2)
-for c_, col in zip(counts.columns, ["orange", "green", "grey"]):
-    ax.barh(counts.index, counts[c_], left=left, color=COLORS[col], label=c_); left += counts[c_].values
-ax.invert_yaxis(); ax.set_xlabel("CpGs with BH-adjusted p < 0.05"); ax.legend(fontsize=8, loc="lower right")
-ax.set_title("Unadjusted, the cell-type CpGs swamp the list")
-show(fig, "adjustment")
-show_table(counts)
+for name, colour in zip(order, ["green", "orange", "grey"]):
+    ax.barh(found.index, found[name], left=left, color=plots.PALETTE[colour], label=name)
+    left = left + found[name].to_numpy()
+ax.invert_yaxis()
+ax.set_xlabel("CpGs found (adjusted p < 0.05)")
+ax.legend(loc="lower right")
+course.show(fig, "with_and_without_shares")
 
 # %% [markdown]
-# **What you see.** Without adjustment most discoveries are cell-type CpGs
-# (orange): real differences between groups, but caused by composition. With
-# $\hat w$ in the model, the list is essentially the 60 disease CpGs. Whether
-# to adjust is a causal question (Module 32): if composition is a
-# **confounder**, adjust; if the disease acts **through** composition (a
-# mediator), adjusting removes part of the effect you want; and composition may
-# be the outcome of interest itself.
+# **What you see.** Without the shares, most of the "disease CpGs" are only marks of the neutrophils. With the shares, nearly all of these disappear, and nearly all of the 60 true ones stay.
 #
+# **Should you always do this?** Think first (Module 32):
+#
+# - The mixture differs for another reason, and you want changes *inside* cells: put the shares into the model.
+# - The disease changes the mixture, and this is a part of its effect: the shares are a mediator. With them in the model you see only the rest of the effect.
+# - The mixture itself is interesting: then the shares are your result.
+#
+# **How small must p be?** We tested 2,000 CpGs. The newer EPIC arrays have many more. Mansell et al. (2019) simulated studies without any effect and propose $p < 9\times10^{-8}$ for EPIC arrays.
 
 # %% [markdown]
-# ### Example 2: Probe-number bias in gene-set tests
+# ## 5. Counting reads
 #
-# **Goal.** If each probe is "significant" at random with probability
-# 0.05, compute the chance that a gene with $k = 1, 10, 40$ probes has at least
-# one hit: $1 - 0.95^k$.
+# Sequencing gives counts: of $N$ reads at a CpG, $y$ are methylated. The simplest test adds up all reads of a group and compares two shares. This makes the old mistake again: reads are not people. Two people differ in their true share, no matter how many reads we have.
+#
+# The **[beta-binomial](../../../docs/terms/beta-binomial-distribution.md) model** has both parts (eq. (23.2)):
+#
+# $$y \sim \mathrm{Binomial}(N, \pi), \qquad \pi \sim \mathrm{Beta}(a, b), \qquad \operatorname{logit}\frac{a}{a+b} = b_0 + b_1\,\text{group}$$
+#
+# Each person has an own share $\pi$. The [variance](../../../docs/terms/variance.md) of $y$ is $N\pi_0(1-\pi_0)\,[1+(N-1)\rho]$, with the mean share $\pi_0 = a/(a+b)$ and $\rho = 1/(a+b+1)$. The number $\rho$ says how much people differ.
+
+# %% [markdown]
+# ### Example 2: When do people matter more than reads?
+#
+# **Goal.** Let $\rho = 0.05$. By which factor is the variance larger than for a plain [binomial](../../../docs/terms/binomial-distribution.md), with 2 reads and with 200 reads?
 
 # %%
-for k3 in (1, 10, 40):
-    print(f"k = {k3}: P(at least one hit) = {1 - 0.95 ** k3:.2f}")
-
-# %% [markdown]
-# **What you see.** 0.05, 0.40, 0.87.
-#
-# **Why.** Probe-rich genes are "hit" far more often by chance, so
-# pathways full of them look enriched in every study; `missMethyl::gometh`
-# corrects for this.
-#
-
-# %% [markdown]
-# ## 5. Bisulfite sequencing needs a beta-binomial
-#
-# Sequencing gives $y_{ij}$ methylated reads out of $N_{ij}$ at CpG $i$ in
-# sample $j$. Eq. (23.2):
-#
-# $$y_{ij}\mid\pi_{ij}\sim\mathrm{Bin}(N_{ij},\pi_{ij}),\quad \pi_{ij}\sim\mathrm{Beta}(a_{ij},b_{ij}),\quad \operatorname{logit}\mathbb E[\pi_{ij}] = \mathbf x_j^\top\boldsymbol\beta_i$$
-#
-# where $\pi_{ij}$ is the sample's true methylation fraction, varying between
-# people. Its [variance](../../../docs/terms/variance.md) $N\pi(1-\pi)[1+(N-1)\rho]$, with $\rho = 1/(a+b+1)$,
-# exceeds the [binomial](../../../docs/terms/binomial-distribution.md)'s: a plain binomial model treats a 200x CpG as 100 times
-# more certain than a 2x one and ignores biological variability.
-#
-# **What this cell does.** 300 CpGs with **no** group difference, 10 vs 10
-# samples, coverage from 2 to 200 reads, between-person variability
-# $\rho = 0.05$. Tests each CpG with a [likelihood ratio test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) (Module 13) under
-# a binomial model (closed form) and a beta-binomial model (maximised
-# numerically). **Output:** a figure of the false positive rates.
-
-# %%
-grp = np.repeat([0, 1], 10); theta = 1 / 0.05 - 1                   # a + b, so rho = 1 / (a + b + 1) = 0.05
-def bb_nll(par, y, N, X_):
-    mu_ = 1 / (1 + np.exp(-(X_ @ par[:-1]))); th = np.exp(par[-1])
-    a_, b_ = mu_ * th, (1 - mu_) * th
-    return -np.sum(gammaln(N + 1) - gammaln(y + 1) - gammaln(N - y + 1) + betaln(y + a_, N - y + b_) - betaln(a_, b_))
-def binom_ll(y, N, groups):
-    ll = 0.0
-    for g_ in np.unique(groups):
-        p_ = y[groups == g_].sum() / N[groups == g_].sum(); p_ = np.clip(p_, 1e-9, 1 - 1e-9)
-        ll += np.sum(y[groups == g_] * np.log(p_) + (N - y)[groups == g_] * np.log(1 - p_))
-    return ll
-p_bin, p_bb = [], []
-X1, X0 = np.column_stack([np.ones(20), grp]), np.ones((20, 1))
-for _ in range(300):
-    N = np.round(np.exp(rng.uniform(np.log(2), np.log(200), 20))).astype(int)
-    mu0 = rng.uniform(0.2, 0.8); pi = rng.beta(mu0 * theta, (1 - mu0) * theta, 20); y = rng.binomial(N, pi)
-    p_bin.append(st.chi2.sf(2 * (binom_ll(y, N, grp) - binom_ll(y, N, np.zeros(20))), 1))
-    f1 = minimize(bb_nll, [0, 0, 2], args=(y, N, X1), method="Nelder-Mead", options={"maxiter": 2000})
-    f0 = minimize(bb_nll, [0, 2], args=(y, N, X0), method="Nelder-Mead", options={"maxiter": 2000})
-    p_bb.append(st.chi2.sf(max(0.0, 2 * (f0.fun - f1.fun)), 1))
-fpr = {"binomial LRT": np.mean(np.array(p_bin) < 0.05), "beta-binomial LRT (23.2)": np.mean(np.array(p_bb) < 0.05)}
-fig, ax = plt.subplots(figsize=(6, 3.2))
-ax.barh(list(fpr), list(fpr.values()), color=[COLORS["red"], COLORS["blue"]]); ax.axvline(0.05, ls="--", color="black")
-ax.invert_yaxis(); ax.set_xlabel("false positive rate (300 null CpGs)"); ax.set_title("Ignoring between-person variability inflates errors")
-show(fig, "betabinomial")
-
-# %% [markdown]
-# **What you see.** The binomial model calls a large share of null CpGs
-# significant: it treats reads as the replicates and ignores that people
-# differ. The beta-binomial holds close to 5%. (DSS, methylKit with
-# [overdispersion](../../../docs/terms/overdispersion.md), and edgeR's methylation workflow all build this in.)
-#
-
-# %% [markdown]
-# ### Example 3: How much overdispersion?
-#
-# **Goal.** With $\rho = 0.05$, compute the beta-binomial variance
-# inflation $1 + (N-1)\rho$ at coverage 2 and 200.
-
-# %%
-rho2 = 0.05
-for N2 in (2, 200):
-    print(f"N = {N2}: variance inflation {1 + (N2 - 1) * rho2:.2f}")
+for reads in (2, 200):
+    print(f"{reads} reads: factor {1 + (reads - 1) * 0.05:.2f}")
 
 # %% [markdown]
 # **What you see.** 1.05 and 10.95.
 #
-# **Why.** High-coverage CpGs are the most overdispersed relative to
-# the binomial: deep sequencing cannot remove person-to-person variability.
+# **Why.** With 2 reads, the few reads are the problem, and the binomial is nearly right. With 200 reads, the differences between people dominate, and the binomial is wrong by a factor of 11.
 #
-
-# %% [markdown]
-# ## 6. Regions beat single positions
-#
-# Neighbouring CpGs are correlated and often change together. Combining
-# adjacent statistics gains [power](../../../docs/terms/power.md), but the [correlation](../../../docs/terms/correlation.md) makes naive combination
-# anti-conservative, so significance is assessed by permuting sample labels.
-#
-# **What this cell does.** 200 CpGs along a region with correlated noise
-# (AR(1), correlation 0.7 between neighbours), 20 vs 20 samples, and a
-# differentially methylated region at CpGs 90-110 (+0.4 on the M scale).
-# Computes per-CpG t statistics, a running mean over 7 CpGs, and a permutation
-# threshold for the maximum running mean. **Output:** a two-panel figure.
+# Now we compare three tests on 10 against 10 people. The number of reads per person varies from 2 to 200. We use 300 CpGs without a difference, and 300 CpGs in which the share differs by 0.2.
 
 # %%
-nC, pos = 200, np.arange(200); g6 = np.repeat([0, 1], 20)
-E6 = np.zeros((40, nC)); E6[:, 0] = rng.normal(size=40)
-for k in range(1, nC):
-    E6[:, k] = 0.7 * E6[:, k - 1] + np.sqrt(1 - 0.49) * rng.normal(size=40)
-M6 = 0.5 * E6 + np.outer(g6, np.where((pos >= 90) & (pos <= 110), 0.4, 0.0))
-def tstats(labels):
-    return st.ttest_ind(M6[labels == 1], M6[labels == 0], axis=0).statistic
-smooth = lambda t_: np.convolve(t_, np.ones(7) / 7, mode="same")
-t_obs = tstats(g6); p_cpg = 2 * st.t.sf(np.abs(t_obs), 38)
-null_max = [np.max(np.abs(smooth(tstats(rng.permutation(g6))))) for _ in range(500)]
-thr = np.quantile(null_max, 0.95)
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 5), sharex=True)
-ax1.scatter(pos, -np.log10(p_cpg), s=8, color=COLORS["grey"]); ax1.axhline(-np.log10(0.05 / nC), ls="--", color=COLORS["red"], label="Bonferroni, single CpGs")
-ax1.axvspan(90, 110, color=COLORS["orange"], alpha=0.15, label="true region"); ax1.set_ylabel("-log10 p per CpG"); ax1.legend(fontsize=8)
-ax2.plot(pos, smooth(t_obs), color=COLORS["blue"]); ax2.axhline(thr, ls="--", color=COLORS["red"], label="permutation 95% threshold")
-ax2.axhline(-thr, ls="--", color=COLORS["red"]); ax2.axvspan(90, 110, color=COLORS["orange"], alpha=0.15)
-ax2.set_xlabel("CpG position"); ax2.set_ylabel("running mean of t (7 CpGs)"); ax2.legend(fontsize=8)
-show(fig, "regions")
+group = np.repeat([0, 1], 10)
+
+def beta_binomial_p(y, N):
+    def loss(parameters, x):
+        mean, total = 1 / (1 + np.exp(-x @ parameters[:-1])), np.exp(parameters[-1])      # total is a + b
+        return -np.sum(stats.betabinom.logpmf(y, N, mean * total, (1 - mean) * total))
+    one, two = np.ones((20, 1)), np.column_stack([np.ones(20), group])
+    small = minimize(loss, [0, 2], args=(one,), method="Nelder-Mead").fun
+    big = minimize(loss, [0, 0, 2], args=(two,), method="Nelder-Mead").fun
+    return stats.chi2.sf(max(0, 2 * (small - big)), 1)                                    # likelihood ratio test
+
+def three_tests(change):
+    N = np.exp(rng.uniform(np.log(2), np.log(200), 20)).round().astype(int)
+    middle = rng.uniform(0.3, 0.7)
+    mean = middle + change * (group - 0.5)
+    y = rng.binomial(N, rng.beta(19 * mean, 19 * (1 - mean)))                              # a + b = 19 gives rho = 0.05
+    table = [[y[group == g].sum(), (N - y)[group == g].sum()] for g in (0, 1)]
+    return [stats.chi2_contingency(table, correction=False).pvalue, stats.ttest_ind((y / N)[group == 1], (y / N)[group == 0]).pvalue, beta_binomial_p(y, N)]
+
+rows = {name: np.mean(np.array([three_tests(change) for _ in range(300)]) < 0.05, axis=0) for name, change in [("false alarms", 0), ("true changes found", 0.2)]}
+reads_table = pd.DataFrame(rows, index=["all reads added up", "t-test on shares", "beta-binomial"])
+course.show_table(reads_table, digits=2)
+
+fig, ax = plt.subplots(figsize=(8.5, 3.2))
+for i, (name, colour) in enumerate([("true changes found", "green"), ("false alarms", "red")]):
+    ax.barh(np.arange(3) + 0.4 * i - 0.2, reads_table[name], 0.4, color=plots.PALETTE[colour], label=name)
+ax.axvline(0.05, color="black", ls="--", label="5%")
+ax.set_yticks(range(3), reads_table.index)
+ax.invert_yaxis()
+ax.set_xlim(0, 1.4)
+ax.set_xlabel("share of CpGs with p < 0.05")
+ax.legend(loc="center right")
+course.show(fig, "three_tests")
 
 # %% [markdown]
-# **What you see.** Top: few single CpGs pass a [Bonferroni](../../../docs/terms/bonferroni-correction.md) line. Bottom: the
-# smoothed statistic rises clearly above the permutation threshold across the
-# true region. The permutation keeps the neighbour correlation intact, so the
-# threshold is honest.
+# **What you see.** Adding up all reads gives false alarms in about one of three CpGs without a difference. The t-test on one share per person is honest, but it finds fewer changes, because it trusts a person with 2 reads as much as a person with 200. The beta-binomial
+# finds many more. Its false alarms are near 9%, a bit too many: with 20 people the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) ratio test is only an approximation (as in Module 21, few people need care).
 #
+# Programs for real data use this idea: Dolzhenko and Smith (2014) for beta-binomial regression, and Feng et al. (2014, DSS), who also share information between CpGs. This helps most with few replicates.
+
+# %% [markdown]
+# ## 6. Neighbours belong together
+#
+# CpGs close to each other often change together. A whole region with a small change is easier to believe than one CpG with a big one. So we can average the t statistics of 7 neighbours. But neighbours are also alike when nothing happens. If we treat them as independent, we fool
+# ourselves again.
+#
+# The honest way: shuffle the group labels many times, and each time write down the largest average along the whole stretch. This keeps the likeness of the neighbours as it is. Jaffe et al. (2012) call the search "bump hunting".
+
+# %%
+positions, half = 200, 20
+label = np.repeat([0, 1], half)
+region = (np.arange(positions) >= 90) & (np.arange(positions) <= 110)
+
+def t_statistics(labels, y):                                                            # one row of labels per shuffle
+    labels = np.atleast_2d(labels)
+    mean_difference = (labels @ y - (1 - labels) @ y) / half
+    rest = np.sum((y - y.mean(axis=0)) ** 2, axis=0) - half / 2 * mean_difference ** 2
+    return mean_difference / np.sqrt(rest / (2 * half - 2) * 2 / half)
+
+def average_of_7(t):
+    padded = np.cumsum(np.pad(t, ((0, 0), (1, 0))), axis=1)
+    return (padded[:, 7:] - padded[:, :-7]) / 7
+
+def one_stretch(change):
+    y = np.zeros((2 * half, positions))
+    y[:, 0] = rng.normal(size=2 * half)
+    for k in range(1, positions):                                                       # each CpG is like its neighbour, correlation 0.7
+        y[:, k] = 0.7 * y[:, k - 1] + np.sqrt(1 - 0.49) * rng.normal(size=2 * half)
+    y = 0.5 * y + change * np.outer(label, region)
+    t = t_statistics(label, y)
+    shuffled = np.array([rng.permutation(label) for _ in range(200)])
+    limit = np.quantile(np.abs(average_of_7(t_statistics(shuffled, y))).max(axis=1), 0.95)
+    return t[0], average_of_7(t)[0], limit
+
+line_single = stats.t.isf(0.025 / positions, 2 * half - 2)                               # Bonferroni for single CpGs
+line_naive = stats.norm.isf(0.025 / positions) / np.sqrt(7)                              # as if 7 neighbours were independent
+rows = {}
+for name, change in [("false alarms", 0), ("region found", 0.4)]:
+    runs = [one_stretch(change) for _ in range(300)]
+    rows[name] = [np.mean([np.abs(t).max() > line_single for t, _, _ in runs]), np.mean([np.abs(a).max() > line_naive for _, a, _ in runs]), np.mean([np.abs(a).max() > limit for _, a, limit in runs])]
+course.show_table(pd.DataFrame(rows, index=["single CpGs, Bonferroni", "average of 7, as if independent", "average of 7, shuffled labels"]), digits=2)
+
+t, average, limit = next(run for run in runs if np.abs(run[0]).max() < line_single and np.abs(run[1]).max() > run[2])     # an example
+fig, axes = plt.subplots(2, 1, figsize=(11, 5.4), sharex=True)
+axes[0].scatter(np.arange(positions), t, s=10, color=plots.PALETTE["grey"])
+axes[0].axhline(line_single, color=plots.PALETTE["red"], ls="--", label="limit (Bonferroni)")
+axes[0].set_ylabel("t of single CpGs")
+axes[0].set_ylim(-4, 6.5)
+axes[1].plot(np.arange(3, positions - 3), average, color=plots.PALETTE["blue"])
+axes[1].axhline(limit, color=plots.PALETTE["red"], ls="--", label="limit (shuffled labels)")
+axes[1].set_ylabel("average t of 7 CpGs")
+axes[1].set_ylim(-3, 5)
+axes[1].set_xlabel("CpG along the DNA")
+for ax in axes:
+    ax.axvspan(90, 110, color=plots.PALETTE["orange"], alpha=0.2, label="true region")
+    ax.legend(loc="upper left", fontsize=9)
+course.show(fig, "regions")
+
+# %% [markdown]
+# **What you see.** The table: averages that treat neighbours as independent give a false alarm in most stretches without any change. With shuffled labels the false alarms are near 5%, and the region is found more often than with single CpGs.
+#
+# The figure shows a stretch in which only the average finds the region. No single CpG crosses its limit, but many neighbours point in the same direction.
+
+# %% [markdown]
+# ## 7. The same average, but another spread
+#
+# Sometimes the mean stays, but one group becomes more variable. Phipson and Oshlack (2014, DiffVar) test this with a simple trick: take the distance of each value from the median of its group, and compare these distances (eq. (23.3a)).
+
+# %% [markdown]
+# ### Example 3: Find the unsteady CpGs
+#
+# **Goal.** 1,000 CpGs, 30 controls and 30 patients. In the first 200 CpGs the values of the patients scatter twice as much, but the mean is the same. Which test sees it?
+
+# %%
+wide = np.arange(1000) < 200
+values = rng.normal(0, 0.4, (people, 1000)) * np.where(np.outer(patient, wide), 2, 1)
+distance = np.abs(values - np.where(patient[:, None] == 1, np.median(values[patient == 1], axis=0), np.median(values[patient == 0], axis=0)))
+p_mean = stats.ttest_ind(values[patient == 1], values[patient == 0], equal_var=False).pvalue
+p_spread = stats.ttest_ind(distance[patient == 1], distance[patient == 0], equal_var=False).pvalue
+course.show_table(pd.DataFrame({"200 CpGs with more spread": [np.mean(p[wide] < 0.05) for p in (p_mean, p_spread)], "800 other CpGs": [np.mean(p[~wide] < 0.05) for p in (p_mean, p_spread)]}, index=["test of the mean", "test of the spread"]), digits=2)
+
+fig, ax = plt.subplots(figsize=(8, 3.6))
+for j in range(8):
+    k = j if j < 4 else 200 + j
+    for g, colour in [(0, "blue"), (1, "red")]:
+        ax.scatter(j + 0.3 * g - 0.15 + rng.uniform(-0.05, 0.05, 30), values[patient == g, k], s=8, color=plots.PALETTE[colour], label=["controls", "patients"][g] if j == 0 else None)
+ax.set_xticks(range(8), [f"wide {j + 1}" for j in range(4)] + [f"other {j + 1}" for j in range(4)], fontsize=9)
+ax.set_ylabel("M-value")
+ax.legend(loc="upper right", fontsize=9)
+course.show(fig, "spread")
+
+# %% [markdown]
+# **What you see.** The test of the mean finds nothing beyond chance (5%). The test of the spread finds most of the 200 CpGs.
+
+# %% [markdown]
+# ## 8. From CpGs to genes: count the chances
+#
+# Often the last step is: "which pathways do the hits belong to?" Here waits one more trap.
+
+# %% [markdown]
+# ### Example 4: Genes with many probes
+#
+# **Goal.** Nothing is going on, and each CpG is "significant" by chance with probability 0.05. How likely is it that a gene has at least one such CpG, if the array has 1, 10 or 40 CpGs for this gene?
+
+# %%
+for probes in (1, 10, 40):
+    print(f"{probes:>2} CpGs: {1 - 0.95 ** probes:.2f}")
+
+# %% [markdown]
+# **What you see.** 0.05, 0.40 and 0.87.
+#
+# **Why it matters.** Genes with many CpGs on the array are "hit" almost always. Pathways with such genes look important in every study. Geeleher et al. (2013) showed this on real data: several of their [gene sets](../../../docs/terms/gene-set-and-enrichment.md) would also be found with [randomised](../../../docs/terms/randomisation.md) data. Use a method that corrects for the number of CpGs, such as
+# the gene set analysis in `missMethyl` (Phipson et al. 2016).
+
+# %% [markdown]
+# ## 9. What to do when
+#
+# | Situation | Do this |
+# |---|---|
+# | before any test | remove probes that failed, that bind to several places in the genome, or that lie on common DNA variants. On the 450K array 6% of the probes can bind elsewhere (Chen et al. 2013) |
+# | array data | linear model on M-values, report beta values |
+# | blood or another mixed tissue | estimate the cell shares; decide with a causal diagram if they belong in the model |
+# | bisulfite sequencing | beta-binomial model; never add up the reads of a group |
+# | small changes over many CpGs | regions, with shuffled labels |
+# | one group is more variable | test the distances from the median |
+# | pathways | correct for the number of CpGs per gene |
+# | a complete workflow in R | Maksimovic et al. (2016); Module 53 goes through a whole study |
+# | age from methylation | clocks (Horvath 2013), Module 54 |
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Model on M-values, report on beta.
-# 2. Cell composition dominates blood methylation: estimate it (23.3) and decide
-#    its causal role before adjusting.
-# 3. Bisulfite counts need a beta-binomial model, not a binomial.
-# 4. Region-level statistics with permutation thresholds beat single CpGs.
-# 5. Correct gene-set tests for probes per gene.
+# 1. Test on M-values, report beta values.
+# 2. Blood is a mixture. A changed mixture looks like changed methylation.
+# 3. The mixture can be estimated from the methylation itself.
+# 4. People are replicates. Reads are not.
+# 5. Neighbouring CpGs help each other, but they are not independent.
+# 6. Genes with many CpGs are hit by chance more often.
+#
+# ## Sources
+#
+# - Chen YA, et al. (2013). Discovery of cross-reactive probes and polymorphic CpGs in the Illumina Infinium HumanMethylation450 microarray. *Epigenetics* 8(2):203-209. [doi](https://doi.org/10.4161/epi.23470)
+# - Dolzhenko E, Smith AD (2014). Using beta-binomial regression for high-precision differential methylation analysis in multifactor whole-genome bisulfite sequencing experiments. *BMC Bioinformatics* 15:215. [doi](https://doi.org/10.1186/1471-2105-15-215)
+# - Du P, et al. (2010). Comparison of Beta-value and M-value methods for quantifying methylation levels by microarray analysis. *BMC Bioinformatics* 11:587. [doi](https://doi.org/10.1186/1471-2105-11-587)
+# - Feng H, Conneely KN, Wu H (2014). A Bayesian hierarchical model to detect differentially methylated loci from single nucleotide resolution sequencing data. *Nucleic Acids Research* 42(8):e69. [doi](https://doi.org/10.1093/nar/gku154)
+# - Geeleher P, et al. (2013). Gene-set analysis is severely biased when applied to genome-wide methylation data. *Bioinformatics* 29(15):1851-1857. [doi](https://doi.org/10.1093/bioinformatics/btt311)
+# - Horvath S (2013). DNA methylation age of human tissues and cell types. *Genome Biology* 14:R115. [doi](https://doi.org/10.1186/gb-2013-14-10-r115)
+# - Houseman EA, et al. (2012). DNA methylation arrays as surrogate measures of cell mixture distribution. *BMC Bioinformatics* 13:86. [doi](https://doi.org/10.1186/1471-2105-13-86)
+# - Jaffe AE, et al. (2012). Bump hunting to identify differentially methylated regions in epigenetic epidemiology studies. *International Journal of Epidemiology* 41(1):200-209. [doi](https://doi.org/10.1093/ije/dyr238)
+# - Jaffe AE, Irizarry RA (2014). Accounting for cellular heterogeneity is critical in epigenome-wide association studies. *Genome Biology* 15:R31. [doi](https://doi.org/10.1186/gb-2014-15-2-r31)
+# - Maksimovic J, Phipson B, Oshlack A (2016). A cross-package Bioconductor workflow for analysing methylation array data. *F1000Research* 5:1281. [doi](https://doi.org/10.12688/f1000research.8839.3)
+# - Mansell G, et al. (2019). Guidance for DNA methylation studies: statistical insights from the Illumina EPIC array. *BMC Genomics* 20:366. [doi](https://doi.org/10.1186/s12864-019-5761-7)
+# - Phipson B, Oshlack A (2014). DiffVar: a new method for detecting differential variability with application to methylation in cancer and aging. *Genome Biology* 15:465. [doi](https://doi.org/10.1186/s13059-014-0465-4)
+# - Phipson B, Maksimovic J, Oshlack A (2016). missMethyl: an R package for analyzing data from Illumina's HumanMethylation450 platform. *Bioinformatics* 32(2):286-288. [doi](https://doi.org/10.1093/bioinformatics/btv560)
 #
 # **Next:** [Module 58 Peaks: CUT&RUN, CUT&Tag and ChIP-seq](58_peaks_and_binding.ipynb).
