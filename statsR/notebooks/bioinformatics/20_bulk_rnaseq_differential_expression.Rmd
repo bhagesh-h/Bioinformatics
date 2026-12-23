@@ -7,423 +7,446 @@ output: html_notebook
 
 **Curriculum link:** Topic 20, equations (20.1)-(20.7a)
 ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
-**Core modules used:** 04 ([negative binomial](../../../docs/terms/negative-binomial-distribution.md)), 08 ([FDR](../../../docs/terms/false-discovery-rate.md)), 13 ([GLM](../../../docs/terms/generalised-linear-model.md)), 19 (batch), 33 ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md))
+**Core modules used:** 04 ([negative binomial](../../../docs/terms/negative-binomial-distribution.md)), 08 ([FDR](../../../docs/terms/false-discovery-rate.md)), 13 (count models), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 33 ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)).
 
-**Reading order:** step 48 of 72, about 75 minutes.
+**Reading order:** step 48 of 72, about 90 minutes.
 **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.nb.html).
 
-## Dataset card
+## Where we are
 
-| | |
-|---|---|
-| **Real analogue** | `airway` (Himes et al. 2014, GSE52778): 4 donors x (untreated, dexamethasone) |
-| **Design** | Paired: each donor gives one untreated and one treated sample |
-| **Assay** | Poly(A) RNA-seq, gene-level [read counts](../../../docs/terms/gene-expression-and-read-counts.md) |
-| **Here** | Simulated with the same structure, so we know which genes truly change |
+**Looking back.** You know all the parts. Module 13 fitted counts with a negative binomial model. Module 33 made noisy estimates better by letting many genes help each other. Module 08 corrected thousands of
+[p-values](../../../docs/terms/p-value.md). Now we put the parts together for the first time.
 
-**The biological question.** Which genes respond to dexamethasone in airway
-smooth muscle cells, given that the four donors differ from each other?
+Himes et al. (2014) took airway muscle cells from four people. From each person, one dish was treated with dexamethasone, an asthma drug, and one dish was not. **Which genes does the drug change?** Eight samples, thousands
+of genes. We copy this design in a simulation, so we know the right answer and can check every step.
 
 ## What you will learn
 
 | Statistics | R |
 |---|---|
-| the NB GLM with a [size-factor](../../../docs/terms/size-factor.md) [offset](../../../docs/terms/offset.md), eq. (20.1) | simulating counts with `rnbinom` |
-| filtering on expression before testing | [counts per million](../../../docs/terms/tpm-and-cpm.md) |
-| median-of-ratios [normalisation](../../../docs/terms/normalisation.md) and composition [bias](../../../docs/terms/bias.md), eq. (20.2) | geometric means, row-wise medians |
-| [dispersion](../../../docs/terms/dispersion.md) estimation and shrinkage, eq. (20.3), (20.6) | method of moments per gene |
-| fitting the GLM by IRLS and testing, eq. (20.1) | a hand-written IRLS loop, checked against `glm` |
-| [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) shrinkage, eq. (20.7); threshold tests, eq. (20.7a) | normal-normal shrinkage (Module 33) |
-| why the paired design matters | [PCA](../../../docs/terms/principal-component-analysis.md); comparing two designs |
-
-**Where this fits.** The core track built GLMs (13), shrinkage (33) and
-[multiple testing](../../../docs/terms/multiple-testing.md) (08, 36) separately; bulk RNA-seq is where they meet. Later
-applied modules reuse this pipeline in some form.
+| the count model with [size factors](../../../docs/terms/size-factor.md), eq. (20.1) | simulating a whole experiment |
+| make samples comparable, eq. (20.2) | medians of ratios |
+| remove genes without information | logical filters |
+| noise per gene, and how genes help each other, eqs. (20.3) and (20.6) | the method of moments |
+| test every gene | fitting thousands of models at once |
+| what each mistake costs | repeating an experiment |
+| how large is the change? eqs. (20.7)-(20.7a) | shrinkage and threshold tests |
 
 ## 0. Setup
 
-**What this cell does.** Finds the repository folder, loads the shared
-helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-`show_plot`, `show_table` and the checker
-`check`), creates this module's results folder for saved figures, and fixes
-the random seed so every number below is reproducible. **Output:** nothing
-printed.
 
 ```{r setup}
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
+simulate <- course$library("simulate")
 
-course_setup("20_bulk_rnaseq_differential_expression")
+course$setup("20_bulk_rnaseq_differential_expression")
 set.seed(20)
 ```
 
-## 1. Simulating an airway-like experiment
+## 1. The experiment and its model
 
-The model (eq. (20.1)):
+The data is a table: one row per gene, one column per sample, and in each cell the number of reads. The model for the count $K_{gj}$ of gene $g$ in sample $j$ is (eq. (20.1))
 
-$$K_{gj} \sim \mathrm{NB}(\mu_{gj}, \phi_g),\qquad \log\mu_{gj} = \log s_j + \mathbf x_j^\top\boldsymbol\beta_g$$
+$$K_{gj} \sim \mathrm{NB}(\mu_{gj}, \phi_g), \qquad \log \mu_{gj} = \log s_j + \beta_{g,0} + \beta_{g,\text{drug}}\,\text{drug}_j + \beta_{g,\text{donor}(j)}$$
 
-where $K_{gj}$ is the count of gene $g$ in sample $j$, $\mu_{gj}$ its mean,
-$\phi_g$ the gene's dispersion, so that
-$\operatorname{Var}(K_{gj}) = \mu_{gj} + \phi_g\mu_{gj}^2$ (eq. (4.9)),
-$s_j$ the sample's size factor (sequencing depth), $\mathbf x_j$ the
-sample's row of the [design matrix](../../../docs/terms/design-matrix.md) (intercept, treatment, donor indicators) and
-$\boldsymbol\beta_g$ the gene's coefficients.
+- NB is the negative binomial distribution with mean $\mu_{gj}$ and [variance](../../../docs/terms/variance.md) $\mu_{gj} + \phi_g\,\mu_{gj}^2$.
+- $s_j$ is the **size factor**: how deeply sample $j$ was sequenced.
+- $\phi_g$ (phi) is the **[dispersion](../../../docs/terms/dispersion.md)**: how much the gene varies between equal samples.
+- $\beta_{g,\text{drug}}$ is what we want: the [log fold change](../../../docs/terms/fold-change-and-log-fold-change.md) caused by the drug.
 
-**What this cell does.** Simulates 4,000 genes x 8 samples (4 donors x 2
-conditions): gene baselines from a [log-normal](../../../docs/terms/log-normal-distribution.md), donor effects, 400 genes
-changed by dexamethasone ($|\log_2\mathrm{FC}|$ between 0.5 and 2), plus 5
-very highly expressed genes that go up 8-fold (they will cause composition
-bias), dispersions around a trend $0.05 + 0.5/\mu$, and unequal depths.
-**Output:** a figure of [library sizes](../../../docs/terms/library-size.md) and count distributions.
+We simulate 4,000 genes. The drug changes 400 of them. In addition, five very highly expressed genes go up 8-fold. They will cause trouble later.
 
-```{r simulate}
-G <- 4000; donors <- 4
-trt <- rep(0:1, donors); donor <- rep(1:donors, each = 2)
-X <- cbind(1, trt, sapply(2:donors, function(d) as.numeric(donor == d)))          # 8 x 5 design
-base <- exp(rnorm(G, 3.5, 1.8)); base[1:5] <- 20000                              # genes 1-5: very high
-lfc2 <- numeric(G); de <- rep(FALSE, G)
-de[6:405] <- TRUE; lfc2[6:405] <- sample(c(-1, 1), 400, replace = TRUE) * runif(400, 0.5, 2)
-lfc2[1:5] <- 3; de[1:5] <- TRUE                                                  # 8-fold up
-donor_eff <- matrix(rnorm(G * donors, 0, 0.4), G)
-phi_true <- (0.05 + 0.5 / base) * exp(rnorm(G, 0, 0.4))
-s_true <- c(0.6, 1.4, 0.9, 1.1, 1.3, 0.7, 1.0, 1.2)
-mu <- sweep(base * exp(donor_eff[, donor] + log(2) * outer(lfc2, trt)), 2, s_true, "*")
-K <- matrix(rnbinom(G * 8, size = 1 / phi_true, mu = mu), G)                     # NB(mean mu, dispersion phi)
-lib <- colSums(K)
-labs <- paste0("D", donor, ifelse(trt == 1, "T", "U"))
-show_plot("libraries", function() {
-  par(mfrow = c(1, 2))
-  barplot(lib / 1e6, names.arg = labs, col = ifelse(trt == 0, COL["blue"], COL["red"]), ylab = "library size (millions)",
-          main = "Library sizes (blue untreated, red treated)", cex.names = 0.8)
-  plot(NA, xlim = c(0, 6), ylim = c(0, 600), xlab = "log10(count + 1)", ylab = "genes", main = "Counts per gene, one line per sample")
-  for (j in 1:8) { h <- hist(log10(K[, j] + 1), breaks = seq(0, 6, length.out = 49), plot = FALSE)
-    lines(h$mids, h$counts, col = ifelse(trt[j] == 0, COL["blue"], COL["red"])) }
-}, width = 10, height = 3.8)
+
+```{r experiment}
+# Counts (genes x samples) for untreated and treated samples of each donor, and the true log2 fold changes.
+experiment <- function(donors = 4, depth = 1) {
+  drug <- rep(0:1, donors)
+  donor <- rep(seq_len(donors), each = 2)
+  base <- exp(stats::rnorm(4000, 3.5, 1.8))
+  base[1:5] <- 20000
+  change <- numeric(4000)
+  change[1:5] <- 3
+  change[6:405] <- sample(c(-1, 1), 400, replace = TRUE) * stats::runif(400, 0.5, 2)
+  size <- depth * exp(stats::runif(2 * donors, log(0.6), log(1.5)))
+  dispersion <- (0.05 + 0.5 / base) * exp(stats::rnorm(4000, 0, 0.4))
+  donor_effects <- matrix(exp(stats::rnorm(4000 * donors, 0, 0.4)), 4000)
+  means <- t(t(base * donor_effects[, donor] * 2^outer(change, drug)) * size)
+  list(counts = simulate$negative_binomial_counts(means, dispersion), change = change, drug = drug, donor = donor, size = size)
+}
+
+data <- experiment()
+counts <- data$counts
+change <- data$change
+drug <- data$drug
+donor <- data$donor
+samples <- paste0("donor ", donor, ", ", ifelse(drug == 1, "drug", "none"))
+shown <- c(1, 11, 101, 1001, 2001)
+course$show_table(as.data.frame(matrix(counts[shown, ], 5, dimnames = list(paste("gene", shown - 1), samples)), check.names = FALSE))
 ```
-
-**What you see.** Depths differ between samples (and treated libraries are
-inflated by the 5 very high genes). Most genes have modest counts and many
-are near zero: the reason RNA-seq needs count models, not [t-tests](../../../docs/terms/t-test.md) on raw
-values.
 
 ### Example 1: More reads or more donors?
 
-**Goal.** For NB counts the squared [coefficient of variation](../../../docs/terms/coefficient-of-variation.md) is
-$\operatorname{Var}/\mu^2 = 1/\mu + \phi$. With $\phi = 0.1$, compute the CV
-at $\mu = 10$, 100 and 10,000 reads.
+**Goal.** For a gene with the mean count $\mu$, the relative noise is $\sqrt{1/\mu + \phi}$. The first part comes from counting, the second from biology. Compute it for $\phi = 0.1$ and 10, 100 and 10,000 reads.
+
 
 ```{r example_1}
-phi2 <- 0.1
-for (m2 in c(10, 100, 10000)) cat(sprintf("mu = %5d: CV = %.3f\n", m2, sqrt(1 / m2 + phi2)))
+for (mean_count in c(10, 100, 10000)) cat(sprintf("%5.0f reads: relative noise %.2f\n", mean_count, sqrt(1 / mean_count + 0.1)))
 ```
 
-**What you see.** 0.447, 0.332, 0.316: beyond about 100 reads the
-biological term $\phi$ dominates.
+**What you see.** 0.45, 0.33 and 0.32.
 
-**Why.** Deeper sequencing only shrinks $1/\mu$; the biological
-variability between donors ($\phi$) is reduced only by more donors.
+**Why.** After about 100 reads the counting noise is gone. What remains is biology, and only more donors help against it.
 
-## 2. Filtering low counts, before testing
+## 2. Make the samples comparable
 
-Genes with almost no reads cannot be significant but still count towards the
-multiple-testing burden. Filtering on an outcome-independent criterion is
-valid (Module 08, 36). Rule used here (like edgeR's `filterByExpr`): keep
-genes with at least 5 counts per million (CPM) in at least 4 samples (the
-size of the smallest group).
+A sample with twice as many reads has twice as high counts, for every gene. We must divide by the size factor. The simple idea is to use the total number of reads. But look at gene 0 in the table: it alone takes a large share of all
+reads in the treated samples. The total then grows because of a few genes, and not because of the sequencing depth.
 
-**What this cell does.** Computes CPM $= K_{gj}/N_j \times 10^6$ ($N_j$ the
-library size), applies the rule and plots the average log-CPM of kept and
-removed genes. **Output:** a figure.
+DESeq2 (Love et al. 2014) uses the **median of ratios** (eq. (20.2)):
 
-```{r filter}
-cpm <- sweep(K, 2, lib, "/") * 1e6
-keep <- rowSums(cpm >= 5) >= 4
-avg <- log2(rowMeans(cpm) + 0.5)
-show_plot("filtering", function() {
-  b <- seq(min(avg), max(avg), length.out = 60)
-  hist(avg[!keep], b, col = COL["grey"], border = "white", ylim = c(0, max(hist(avg, b, plot = FALSE)$counts)),
-       xlab = "average log2 CPM", ylab = "genes", main = "Filtering removes genes that carry no information")
-  hist(avg[keep], b, col = COL["blue"], border = "white", add = TRUE)
-  legend("topright", c(sprintf("removed (%d)", sum(!keep)), sprintf("kept (%d)", sum(keep))), fill = COL[c("grey", "blue")], bty = "n", cex = 0.8)
-}, width = 6.5, height = 3.6)
-Kf <- K[keep, ]; de_f <- de[keep]; lfc_f <- lfc2[keep]; base_f <- base[keep]
-cat(sprintf("kept %d genes, %d of them truly changed (of %d)\n", sum(keep), sum(de_f), sum(de)))
-cat(sprintf("median count per sample: changed genes removed %.0f, changed genes kept %.0f\n", median(K[de & !keep, ]), median(K[de & keep, ])))
-```
+$$s_j = \underset{g}{\mathrm{median}}\ \frac{K_{gj}}{\text{geometric mean of gene } g \text{ over all samples}}$$
 
-**What you see.** The removed genes are those with average expression
-around a few CPM or less. The filter has a price: almost one in five truly
-changed genes is removed too. Those genes have only a handful of reads per
-sample, too few to show a change. In return there are fewer tests to correct
-for. Bourgon et al. (2010) showed that this trade can find more genes in
-total, and that it is valid only if the filter does not use the group labels.
+In words: each gene votes how deep the sample is, compared with an average sample. The median ignores the few genes with extreme votes. Genes with a zero count do not vote.
 
-## 3. Normalisation: median-of-ratios size factors
 
-DESeq2's size factor for sample $j$ (eq. (20.2)):
-
-$$s_j = \operatorname{median}_{g}\left(\frac{K_{gj}}{\big(\prod_{v=1}^{n}K_{gv}\big)^{1/n}}\right)$$
-
-where the denominator is gene $g$'s geometric mean over the $n$ samples
-(indexed by $v$), and the median runs over genes with no zero count. Dividing
-by total counts instead would let a few huge genes decide the scaling.
-
-**What this cell does.** Computes median-of-ratios and total-count factors
-and compares both with the true $s_j$ (all scaled to geometric mean 1).
-**Output:** a figure.
-
-```{r sizefactors}
-size_factors <- function(Kmat) {
-  pos <- rowSums(Kmat > 0) == ncol(Kmat)
-  logK <- log(Kmat[pos, ]); geo <- rowMeans(logK)                        # log geometric mean per gene
-  exp(apply(logK - geo, 2, median))
+```{r size_factors_function}
+# Saved in the course library as biostat/rnaseq.R
+# Median-of-ratios size factor of each sample (eq. (20.2)); counts: genes x samples.
+size_factors <- function(counts) {
+  logs <- log(counts[rowSums(counts > 0) == ncol(counts), ])
+  exp(apply(logs - rowMeans(logs), 2, stats::median))
 }
-gm1 <- function(s) s / exp(mean(log(s)))
-s_mor <- gm1(size_factors(Kf)); s_tot <- gm1(colSums(Kf))
-show_plot("size_factors", function() {
-  barplot(rbind(gm1(s_true), s_mor, s_tot), beside = TRUE, names.arg = labs, col = COL[c("grey", "blue", "orange")], ylim = c(0, 2),
-          ylab = "size factor (geometric mean 1)", main = "Total counts are distorted by the 5 huge genes in treated samples")
-  legend("topleft", c("true", "median of ratios (20.2)", "total counts"), fill = COL[c("grey", "blue", "orange")], bty = "n", cex = 0.8, ncol = 3)
-}, width = 7, height = 3.8)
+
+```
+```{r size_factors}
+rnaseq <- course$library("rnaseq")
+
+relative <- function(size) size / exp(mean(log(size)))                     # geometric mean 1
+size <- rnaseq$size_factors(counts)
+total <- relative(colSums(counts))
+
+course$show_plot("size_factors", function() {
+  colours <- plots$PALETTE[c("grey", "blue", "orange")]
+  graphics::barplot(rbind(relative(data$size), relative(size), total), beside = TRUE, col = colours, border = NA, names.arg = sub(", ", ",\n", samples), ylim = c(0, 2.3), ylab = "size factor")
+  graphics::legend("topright", bty = "n", horiz = TRUE, fill = colours, border = NA, legend = c("truth", "median of ratios", "total reads"))
+}, width = 10, height = 4.2)
 ```
 
-**What you see.** Median-of-ratios recovers the true depths. Total counts
-overstate every treated sample (odd bars): the 5 up-regulated giants take
-reads from everything else, so without correction every other gene would look
-down-regulated in treated samples. That is **composition bias**.
+**What you see.** The median of ratios is right. The total number of reads is too high for every treated sample and too low for every untreated one. If we divided by it, thousands of unchanged genes would seem to go down with the drug. Robinson and Oshlack (2010) showed
+this problem, now called **composition [bias](../../../docs/terms/bias.md)**, and solved it in a similar way for edgeR.
 
-## 4. Dispersion: estimate per gene, then shrink
+Both methods assume that most genes do not change. If this is wrong, the size factors are wrong too, and so are the results (Evans et al. 2018).
 
-With 8 samples and 5 coefficients, each gene has only $d = 3$ [residual](../../../docs/terms/residual.md) degrees
-of freedom, so a per-gene dispersion is very noisy. DESeq2 fits a
-mean-dispersion trend and shrinks each gene towards it (eq. (20.3)). Here we
-use a simpler version of the same idea: a method-of-moments estimate per gene,
-$\hat\phi_g = (v_g - m_g\,\overline{1/s})/m_g^2$ from the residual [variance](../../../docs/terms/variance.md)
-$v_g$ and mean $m_g$ of the normalised counts $K_{gj}/s_j$, a trend
-$\phi(\mu) = a + b/\mu$, and the weighted average of eq. (20.6),
-$\tilde\phi_g = (d_0\,\phi^{\text{trend}}_g + d\,\hat\phi_g)/(d_0 + d)$ with
-prior weight $d_0 = 10$.
+### Example 2: Size factors by hand
 
-**What this cell does.** Computes the three dispersion estimates and plots
-them against mean expression. **Output:** a figure.
+**Goal.** Three genes have the counts (10, 20), (100, 200) and (30, 90) in two samples. How much deeper is sample 2?
 
-```{r dispersion}
-dispersions <- function(Kmat, Xd, s, d0 = 10) {
-  q <- sweep(Kmat, 2, s, "/"); m <- rowMeans(q); d <- nrow(Xd) - ncol(Xd)
-  res <- q - q %*% t(Xd %*% MASS::ginv(Xd))                          # residuals of q on the design
-  v <- rowSums(res^2) / d
-  raw <- pmax((v - m * mean(1 / s)) / m^2, 0)                        # method of moments
-  ab <- coef(lm(raw ~ I(1 / m)))
-  trend <- max(ab[1], 1e-3) + max(ab[2], 0) / m
-  list(raw = raw, trend = trend, shr = (d0 * trend + d * raw) / (d0 + d), m = m)
-}
-s_hat <- size_factors(Kf)
-dsp <- dispersions(Kf, X, s_hat)
-show_plot("dispersion", function() {
-  o <- order(dsp$m)
-  plot(dsp$m, pmax(dsp$raw, 1e-4), log = "xy", pch = 19, cex = 0.3, col = adjustcolor(COL["grey"], 0.5), ylim = c(1e-4, 10),
-       xlab = "mean normalised count", ylab = "dispersion phi", main = "Few replicates: shrink dispersions towards the trend")
-  points(dsp$m, dsp$shr, pch = 19, cex = 0.3, col = adjustcolor(COL["red"], 0.5)); lines(dsp$m[o], dsp$trend[o], col = COL["blue"], lwd = 2)
-  legend("bottomleft", c("per gene (3 df)", "shrunken", "fitted trend a + b / mean"), col = COL[c("grey", "red", "blue")],
-         pch = c(19, 19, NA), lty = c(NA, NA, 1), lwd = 2, bty = "n", cex = 0.8)
-}, width = 6.5, height = 4.2)
-```
-
-**What you see.** Per-gene estimates (grey) scatter over orders of magnitude,
-and many are exactly 0 (drawn at the floor). The shrunken values (red) hug the
-trend (blue), which rises at low counts (extra technical noise) and flattens
-at the biological dispersion of about 0.05 at high counts.
-
-## 5. Fitting the NB GLM and testing
-
-For each gene, eq. (20.1) is fitted by **iteratively reweighted [least squares](../../../docs/terms/least-squares.md)
-(IRLS)** with the dispersion fixed at $\tilde\phi_g$: repeat
-$\boldsymbol\beta \leftarrow (\mathbf X^\top\mathbf W\mathbf X)^{-1}\mathbf X^\top\mathbf W\mathbf z$,
-(plus a tiny ridge, $10^{-6}$, for numerical stability) with weights $w_j = \mu_j/(1+\phi\mu_j)$ and working response
-$z_j = \eta_j - \log s_j + (K_j - \mu_j)/\mu_j$, where $\eta_j = \log\mu_j$.
-The [standard errors](../../../docs/terms/standard-error.md) are the square roots of the diagonal of
-$(\mathbf X^\top\mathbf W\mathbf X)^{-1}$; the Wald statistic for treatment
-is $\hat\beta_{g,\text{trt}}/\mathrm{SE}$.
-
-**What this cell does.** Implements IRLS, checks it on one gene against the
-standard GLM routine, fits all genes, applies [BH](../../../docs/terms/benjamini-hochberg.md), and scores the result
-against the truth. **Output:** a check line and a table.
-
-```{r glmfit}
-irls_nb <- function(Kmat, Xd, s, phi, iters = 30) {
-  off <- log(s); p_ <- ncol(Xd)
-  t(sapply(seq_len(nrow(Kmat)), function(g) {
-    k <- Kmat[g, ]; b <- c(log(mean(k / s) + 0.1), rep(0, p_ - 1))
-    for (it in 1:iters) {
-      eta <- pmin(pmax(drop(Xd %*% b) + off, -30), 30); mu_ <- exp(eta)
-      w <- mu_ / (1 + phi[g] * mu_); z <- eta - off + (k - mu_) / mu_
-      b <- solve(crossprod(Xd, w * Xd) + diag(1e-6, p_), crossprod(Xd, w * z))   # tiny ridge for stability
-    }
-    mu_ <- exp(pmin(pmax(drop(Xd %*% b) + off, -30), 30)); w <- mu_ / (1 + phi[g] * mu_)
-    c(beta = drop(b), se = sqrt(diag(solve(crossprod(Xd, w * Xd)))))
-  }))
-}
-de_test <- function(Kmat, Xd, s, phi) {
-  fit <- irls_nb(Kmat, Xd, s, phi); k <- ncol(Xd)
-  b <- fit[, 2]; se <- fit[, k + 2]; p_ <- 2 * pnorm(-abs(b / se))
-  data.frame(lfc = b / log(2), se = se / log(2), p = p_, padj = p.adjust(p_, "BH"))
-}
-res <- de_test(Kf, X, s_hat, dsp$shr)
-g0 <- 11                                                                  # check one gene
-ref <- glm(Kf[g0, ] ~ X - 1, family = MASS::negative.binomial(1 / dsp$shr[g0]), offset = log(s_hat))
-cat(sprintf("gene %d: IRLS log2FC %.4f, glm %.4f\n", g0, res$lfc[g0], coef(ref)[2] / log(2)))
-score <- function(r, truth) { sig <- r$padj < 0.05
-  c(discoveries = sum(sig), true = sum(sig & truth), FDP = sum(sig & !truth) / max(1, sum(sig))) }
-show_table(t(data.frame("paired NB GLM, median-of-ratios" = score(res, de_f), check.names = FALSE)))
-```
-
-**What this cell does.** Draws the MA plot (log2 fold change against mean
-expression, significant genes in red, true changes circled) and the [p-value](../../../docs/terms/p-value.md)
-[histogram](../../../docs/terms/histogram.md). **Output:** a two-panel figure.
-
-```{r maplot}
-show_plot("ma_plot", function() {
-  par(mfrow = c(1, 2)); sig <- res$padj < 0.05
-  plot(dsp$m, pmin(pmax(res$lfc, -5), 5), log = "x", pch = 19, cex = 0.3, col = ifelse(sig, COL["red"], adjustcolor(COL["grey"], 0.5)),
-       ylim = c(-5, 5), xlab = "mean normalised count", ylab = "log2 fold change", main = "MA plot")
-  points(dsp$m[de_f], lfc_f[de_f], col = COL["blue"], cex = 0.5); abline(h = 0)
-  legend("bottomright", c("not significant", "padj < 0.05", "true log2FC"), col = c(COL["grey"], COL["red"], COL["blue"]), pch = c(19, 19, 1), bty = "n", cex = 0.7)
-  hist(res$p, breaks = 30, col = COL["blue"], border = "white", xlab = "p-value", ylab = "genes", main = "Spike at 0 (real changes) over a flat floor (nulls)")
-}, width = 11, height = 4.2)
-```
-
-**What you see.** Significant genes (red) sit where the true changes
-(circles) are; at low counts only large changes reach significance. The
-p-value histogram has the healthy shape: a flat floor of nulls and a spike
-near 0. The [FDP](../../../docs/terms/false-discovery-proportion.md) in the table is close to or below 0.05.
-
-### Example 2: Testing against a threshold
-
-**Goal.** A gene has $\hat\beta = 0.9$ (log2 fold change) with SE 0.2.
-Compare the p-value for $H_0: \beta = 0$ with the threshold test of
-eq. (20.7a) for $\tau = \log_2 1.5 = 0.585$, using DESeq2's rule
-$p = \min\{1,\ 2\Pr(Z > (|\hat\beta| - \tau)/\mathrm{SE})\}$.
 
 ```{r example_2}
-b3 <- 0.9; se3 <- 0.2; tau <- log2(1.5)
-p_zero <- 2 * pnorm(-abs(b3) / se3)
-p_thr <- min(1, 2 * pnorm(-(abs(b3) - tau) / se3))
-cat(sprintf("p (beta = 0) = %.1e;  p (|beta| <= tau) = %.3f\n", p_zero, p_thr))
+table <- rbind(c(10, 20), c(100, 200), c(30, 90))
+ratios <- table / exp(rowMeans(log(table)))
+cat("votes of the genes:\n")
+print(round(ratios, 2))
+cat("size factors:", round(apply(ratios, 2, stats::median), 2), "\n")
 ```
 
-**What you see.** $p = 6.8\times10^{-6}$ against 0, but $p = 0.115$
-against the threshold.
+**What you see.** 0.71 and 1.41, so sample 2 is twice as deep.
 
-**Why.** The gene is clearly changed, but not clearly changed by more
-than 1.5-fold. Filtering a $\beta = 0$ list by $|\hat\beta| > \tau$ would
-have reported it without any error control for that claim.
+**Why.** Two genes say "twice", one says "three times". The median follows the majority. The third gene is probably a real change.
 
-## 6. Shrink the fold change for ranking, not for testing
+## 3. Remove genes without information
 
-At low counts the estimated log fold change is extremely noisy. Eq. (20.7)
-takes the [posterior](../../../docs/terms/prior-and-posterior.md) mode under a prior $\pi(\beta)$:
-$\hat\beta^{\text{shrunk}}_g = \arg\max_\beta[\ell_g(\beta) + \log\pi(\beta)]$,
-where $\ell_g$ is the gene's log-likelihood. With a normal prior
-$\mathcal N(0, \tau^2)$ and a normal approximation to the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) this is
-the normal-normal result of Module 33 (eq. (33.3)):
-$\hat\beta^{\text{shrunk}} = \hat\beta\,\tau^2/(\tau^2 + \mathrm{SE}^2)$. We
-estimate $\tau^2$ from all genes by the method of moments,
-$\hat\tau^2 = \max\{0, \overline{\hat\beta^2} - \overline{\mathrm{SE}^2}\}$.
+Many genes have almost no reads. They can never be significant, but each one makes the correction for [multiple testing](../../../docs/terms/multiple-testing.md) harder. We keep genes with at least 10 reads in at least 4 of the 8 samples. The rule does not look at the
+drug. This is important: a filter that uses the group labels breaks the error control (Bourgon et al. 2010; Module 36).
 
-**What this cell does.** Shrinks the log2 fold changes, redraws the MA plot,
-and compares how many of the top 100 genes are truly changed when ranked by
-raw versus shrunken fold change. **Output:** a two-panel figure.
+
+```{r filter}
+keep <- rowSums(counts >= 10) >= 4
+cat(sprintf("kept %d of 4000 genes, with %d of the %d changed genes\n", sum(keep), sum(change[keep] != 0), sum(change != 0)))
+all_counts <- counts                                                       # we need them once more in section 7
+all_change <- change
+counts <- counts[keep, ]
+change <- change[keep]
+```
+
+## 4. How noisy is each gene?
+
+The model has five coefficients: a baseline, the drug, and three donor differences. Eight samples minus five coefficients leave only three independent pieces of information about the noise of a gene. An estimate of $\phi_g$ from this is very rough. By luck, some noisy
+genes look perfectly quiet. These genes would then get tiny p-values.
+
+The cure is the one from Module 33. There are thousands of genes, and genes with similar expression have similar dispersion. So we
+
+1. estimate $\hat\phi_g$ for each gene alone,
+2. fit a smooth **trend** $a + b/\text{mean}$ through all genes,
+3. pull each gene towards the trend. With $d = 3$ pieces of information from the gene and a weight of $d_0 = 10$ for the trend (the idea of eqs. (20.3) and (20.6)):
+
+$$\tilde\phi_g = \frac{d_0\,\phi_{\text{trend}} + d\,\hat\phi_g}{d_0 + d}$$
+
+DESeq2 and edgeR do the same in a better way: they learn the weight $d_0$ from the data.
+
+
+```{r shrink_dispersions}
+# Saved in the course library as biostat/rnaseq.R
+# Dispersion per gene: alone (method of moments), trend over the mean, and the weighted average of both.
+shrink_dispersions <- function(counts, design, size, prior_weight = 10) {
+  scaled <- t(t(counts) / size)
+  mean <- rowMeans(scaled)
+  free <- nrow(design) - ncol(design)
+  hat <- design %*% solve(crossprod(design), t(design))
+  residuals <- scaled - scaled %*% hat
+  alone <- pmax((rowSums(residuals^2) / free - mean * mean(1 / size)) / mean^2, 0)
+  line <- stats::coef(stats::lm(alone ~ I(1 / mean)))
+  trend <- max(line[[1]], 0.001) + max(line[[2]], 0) / mean
+  data.frame(mean, alone, trend, final = (prior_weight * trend + free * alone) / (prior_weight + free))
+}
+
+```
+```{r dispersion}
+design <- cbind(baseline = 1, drug, donor_2 = donor == 2, donor_3 = donor == 3, donor_4 = donor == 4)
+cat("one row per sample: baseline, drug, donor 2, donor 3, donor 4\n")
+print(design)
+noise <- rnaseq$shrink_dispersions(counts, design, size)
+cat(sprintf("genes with an estimate of exactly 0: %.0f%%\n", 100 * mean(noise$alone == 0)))
+
+course$show_plot("dispersion", function() {
+  graphics::par(mar = c(4.5, 5.5, 1, 1))
+  graphics::plot(noise$mean, pmax(noise$alone, 0.001), log = "xy", pch = 19, cex = 0.4, col = "grey65", xlab = "mean count", ylab = "")
+  graphics::title(ylab = "dispersion", line = 4)
+  graphics::points(noise$mean, noise$final, pch = 19, cex = 0.4, col = grDevices::adjustcolor(plots$PALETTE[["red"]], 0.5))
+  sorted <- order(noise$mean)
+  graphics::lines(noise$mean[sorted], noise$trend[sorted], lwd = 2, col = plots$PALETTE[["blue"]])
+  graphics::legend("topright", bty = "n", cex = 0.85, pch = c(19, 19, NA), lty = c(NA, NA, 1), lwd = 2, col = c("grey65", plots$PALETTE[c("red", "blue")]), legend = c("each gene alone (0 drawn at 0.001)", "pulled towards the trend", "trend"))
+}, width = 8, height = 4.8)
+```
+
+**What you see.** The grey points spread over a huge range, and many genes get an estimate of exactly 0: "this gene does not vary at all". That is luck, not biology. The red points are close to the trend.
+
+## 5. Test every gene
+
+Now we fit the model of eq. (20.1) to each gene, with its size factors and its dispersion. The fit repeats a weighted regression until the values do not change any more (Module 13). Then we divide the drug coefficient by its [standard error](../../../docs/terms/standard-error.md) ([Wald test](../../../docs/terms/wald-and-likelihood-ratio-tests.md)) and correct the
+p-values with [Benjamini-Hochberg](../../../docs/terms/benjamini-hochberg.md).
+
+
+```{r fit_genes}
+# Saved in the course library as biostat/rnaseq.R
+# Negative binomial regression for every gene (eq. (20.1)): coefficients and standard errors, natural log scale.
+fit_genes <- function(counts, design, size, dispersion, steps = 12) {
+  k <- ncol(design)
+  pairs <- expand.grid(a = seq_len(k), b = seq_len(k))
+  products <- design[, pairs$a] * design[, pairs$b]                        # samples x k^2: all products of two columns
+  beta <- matrix(0, nrow(counts), k)
+  beta[, 1] <- log(rowMeans(t(t(counts) / size)) + 0.1)
+  for (step in seq_len(steps)) {
+    eta <- pmin(pmax(beta %*% t(design), -30), 30)
+    mu <- t(t(exp(eta)) * size)
+    weights <- mu / (1 + dispersion * mu)
+    information <- weights %*% products
+    target <- (weights * (eta + (counts - mu) / mu)) %*% design
+    for (g in seq_len(nrow(counts))) beta[g, ] <- solve(matrix(information[g, ], k) + diag(1e-6, k), target[g, ])
+  }
+  errors <- t(apply(information, 1, function(values) sqrt(diag(solve(matrix(values, k) + diag(1e-6, k))))))
+  list(coefficients = beta, errors = errors)
+}
+
+# The whole analysis: log2 fold change, standard error, p-value and BH-adjusted p-value of one design column.
+differential_expression <- function(counts, design, column = 2, size = size_factors(counts), dispersion = shrink_dispersions(counts, design, size)$final) {
+  fit <- fit_genes(counts, design, size, dispersion)
+  p <- 2 * stats::pnorm(-abs(fit$coefficients[, column] / fit$errors[, column]))
+  data.frame(mean = rowMeans(t(t(counts) / size)), log2_change = fit$coefficients[, column] / log(2), error = fit$errors[, column] / log(2), p, p_adjusted = stats::p.adjust(p, "BH"))
+}
+
+```
+```{r ma_plot}
+result <- rnaseq$differential_expression(counts, design)
+found <- result$p_adjusted < 0.05
+cat(sprintf("genes found: %d, really changed: %d, false: %d\n", sum(found), sum(found & change != 0), sum(found & change == 0)))
+
+course$show_plot("ma_plot", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::plot(result$mean, result$log2_change, log = "x", pch = 19, cex = ifelse(found, 0.5, 0.35), col = ifelse(found, plots$PALETTE[["red"]], "grey75"), xlab = "mean count", ylab = "log2 fold change")
+  graphics::abline(h = 0)
+  graphics::legend("bottomright", bty = "n", pch = 19, col = c("grey75", plots$PALETTE[["red"]]), legend = c("not significant", "significant"))
+  plots$pvalue_histogram(result$p, bins = 30, main = "p-values of all genes")
+}, width = 13, height = 4.8)
+```
+
+**What you see.** The left figure is the **MA plot**: change against expression. The cloud lies around 0 at every expression level, which is what good size factors should give. Genes with few reads need a larger change to be significant.
+The p-values on the right are flat, with a peak near 0. The flat part are the genes that do not change (Module 08).
+
+## 6. What does each mistake cost?
+
+One experiment can be lucky. So we repeat the whole experiment 20 times and analyse each one in four ways: right, without shrinking the dispersions, with total reads as size factors, and without the donors in the model.
+
+
+```{r mistakes}
+analyse <- function(data) {
+  keep <- rowSums(data$counts >= 10) >= 4
+  counts <- data$counts[keep, ]
+  change <- data$change[keep]
+  paired <- cbind(1, data$drug, sapply(2:max(data$donor), function(d) data$donor == d))
+  size <- rnaseq$size_factors(counts)
+  results <- list("right" = rnaseq$differential_expression(counts, paired),
+                  "each gene alone" = rnaseq$differential_expression(counts, paired, dispersion = rnaseq$shrink_dispersions(counts, paired, size)$alone),
+                  "total reads" = rnaseq$differential_expression(counts, paired, size = relative(colSums(counts))),
+                  "donors ignored" = rnaseq$differential_expression(counts, paired[, 1:2]))
+  t(sapply(results, function(table) {
+    found <- table$p_adjusted < 0.05
+    c(changed_genes_found = sum(found & change != 0), false_genes = sum(found & change == 0), share_of_false_genes = sum(found & change == 0) / max(sum(found), 1))
+  }))
+}
+
+average <- Reduce(`+`, lapply(1:20, function(i) analyse(experiment()))) / 20
+course$show_table(as.data.frame(average), digits = 2)
+
+scaled <- log2(t(t(counts) / size) + 1)
+scores <- stats::prcomp(t(scaled))$x
+course$show_plot("mistakes", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::plot(scores[, 1:2], pch = c(19, 15, 18, 17)[donor], cex = 1.6, col = ifelse(drug == 1, plots$PALETTE[["red"]], plots$PALETTE[["blue"]]), xlab = "PC1", ylab = "PC2", main = "Samples (blue: none, red: drug)")
+  graphics::legend("topright", bty = "n", cex = 0.85, pch = c(19, 15, 18, 17), legend = paste("donor", 1:4))
+  graphics::par(mar = c(4, 8, 2, 1))
+  graphics::barplot(t(average[4:1, 1:2]), horiz = TRUE, las = 1, border = NA, col = plots$PALETTE[c("green", "red")], xlab = "genes found (average of 20 experiments)")
+  graphics::legend("topright", bty = "n", fill = plots$PALETTE[c("green", "red")], border = NA, legend = c("really changed", "false"))
+}, width = 13, height = 4.6)
+```
+
+**What you see.** The right analysis finds about 200 changed genes, and about 4% of its list is false, as promised. Each mistake has its own price:
+
+- **Each gene alone** (no shrinkage of the dispersions): a third of the list is false. These are the genes that looked quiet by luck.
+- **Total reads:** more than 90% of the list is false. This is composition bias.
+- **Donors ignored:** no false genes, but more than half of the real ones are lost. The left figure shows why. The two samples of one donor lie next to each other, so donors differ much more than drug and no drug. Without the donors in the
+  model, this difference counts as noise.
+
+## 7. How large is the change?
+
+"Significant" does not mean "large". There are two separate tools for the size of a change.
+
+**Shrinkage, for ranking.** Genes with few reads can show a large change by luck. If you sort by the raw change, they come to the top. To see this, we bring back most of the genes that we removed in section 3. Then we pull uncertain changes towards 0 (eq. (20.7); here in the simple form of Module 33):
+
+$$\hat\beta_{\text{shrunk}} = \hat\beta \cdot \frac{\tau^2}{\tau^2 + \mathrm{SE}^2}$$
+
+where SE is the standard error of $\hat\beta$ and $\tau^2$ the variance of the true changes, estimated from all genes. The simple form also shrinks real large changes. The method apeglm uses a prior with heavy tails, which removes the noise and leaves large changes
+as they are (Zhu et al. 2019).
+
 
 ```{r shrinkage}
-tau2 <- max(0, mean(res$lfc^2) - mean(res$se^2))
-res$lfc_shrunk <- res$lfc * tau2 / (tau2 + res$se^2)
-top <- function(v) order(-abs(v))[1:100]
-prec <- c("raw log2FC" = mean(de_f[top(res$lfc)]), "shrunken log2FC" = mean(de_f[top(res$lfc_shrunk)]))
-show_plot("lfc_shrinkage", function() {
-  layout(matrix(1:2, 1), widths = c(2, 1))
-  plot(dsp$m, pmin(pmax(res$lfc, -6), 6), log = "x", pch = 19, cex = 0.3, col = adjustcolor(COL["grey"], 0.5),
-       xlab = "mean normalised count", ylab = "log2 fold change", main = "Noisy low-count fold changes are pulled in")
-  points(dsp$m, res$lfc_shrunk, pch = 19, cex = 0.3, col = adjustcolor(COL["blue"], 0.6))
-  legend("topright", c("raw", "shrunken (20.7)"), col = COL[c("grey", "blue")], pch = 19, bty = "n", cex = 0.8)
-  barplot(prec, col = COL[c("grey", "blue")], ylim = c(0, 1.05), ylab = "fraction truly changed in top 100", main = "Ranking", cex.names = 0.8)
-}, width = 10, height = 4)
+some_reads <- rowSums(all_counts > 0) >= 6                                 # a much weaker filter
+weak <- rnaseq$differential_expression(all_counts[some_reads, ], design)
+weak_change <- all_change[some_reads]
+spread <- max(0, mean(weak$log2_change^2) - mean(weak$error^2))
+weak$shrunk <- weak$log2_change * spread / (spread + weak$error^2)
+
+course$show_plot("shrinkage", function() {
+  graphics::par(mfrow = c(1, 2))
+  for (column in c("log2_change", "shrunk")) {
+    top <- order(-abs(weak[[column]]))[1:100]
+    graphics::plot(weak$mean, weak[[column]], log = "x", pch = 19, cex = 0.35, col = "grey75", ylim = range(weak$log2_change), xlab = "mean count", ylab = "log2 fold change",
+                   main = sprintf("%s: %.0f%% of the top 100 really changed", if (column == "shrunk") "shrunken" else "raw", 100 * mean(weak_change[top] != 0)))
+    graphics::points(weak$mean[top], weak[[column]][top], pch = 19, cex = 0.7, col = plots$PALETTE[["red"]])
+    graphics::abline(h = 0)
+    graphics::legend("topright", bty = "n", pch = 19, col = plots$PALETTE[["red"]], legend = "100 largest changes")
+  }
+}, width = 13, height = 4.6)
+cat(sprintf("standard deviation of the true changes, estimated: %.2f\n", sqrt(spread)))
 ```
 
-**What you see.** Raw fold changes fan out at low counts; shrinkage pulls
-the uncertain ones towards 0 and leaves the precise ones alone. Ranking by
-shrunken fold change puts more real changes at the top. Use shrunken values
-for ranking and plots; keep the unshrunken [Wald test](../../../docs/terms/wald-and-likelihood-ratio-tests.md) for p-values.
+**What you see.** On the left, about one in ten of the 100 largest changes is not real. These false ones have few reads. On the right, the uncertain changes on the left side of the cloud are pulled in, and all of the top 100 are real.
 
-## 7. Why the paired design matters
+The five genes on the far right show the weak point of the simple form. Their true change is 8-fold (3 on the log2 scale), they are measured well, and still they are pulled to about 2. So use shrunken values for ranking and figures, not for p-values, and
+in real work take a method such as apeglm.
 
-**What this cell does.** Plots the first two principal components of
-log-normalised counts (Module 17), then refits the whole pipeline ignoring the
-donors (design: intercept + treatment) and with total-count size factors, and
-compares with the correct analysis. **Output:** a two-panel figure and a
-table.
+**A test against a threshold, for claims.** You want to say "these genes change by more than 1.5-fold". Taking the significant genes and then keeping those with a large estimate does not test this claim. Instead, put the threshold into the [null hypothesis](../../../docs/terms/null-and-alternative-hypothesis.md) (eq. (20.7a)):
 
-```{r design}
-L <- log2(sweep(Kf, 2, s_hat, "/") + 1)
-pc <- prcomp(t(L)); ve <- pc$sdev^2 / sum(pc$sdev^2)
-X_unp <- X[, 1:2]
-cmp <- rbind("paired, median-of-ratios" = score(res, de_f),
-             "unpaired (donor ignored)" = score(de_test(Kf, X_unp, s_hat, dispersions(Kf, X_unp, s_hat)$shr), de_f),
-             "paired, total-count factors" = score(de_test(Kf, X, gm1(colSums(Kf)), dispersions(Kf, X, gm1(colSums(Kf)))$shr), de_f))
-show_plot("design_comparison", function() {
-  par(mfrow = c(1, 2))
-  plot(pc$x[, 1:2], pch = c(19, 15, 18, 17)[donor], cex = 1.6, col = ifelse(trt == 1, COL["red"], COL["blue"]),
-       xlab = sprintf("PC1 (%.0f%%)", 100 * ve[1]), ylab = sprintf("PC2 (%.0f%%)", 100 * ve[2]), main = "Colour = treatment, shape = donor")
-  par(mar = c(4.5, 13, 3, 1))
-  barplot(t(cbind(cmp[, "true"], cmp[, "discoveries"] - cmp[, "true"])), horiz = TRUE, names.arg = rownames(cmp), las = 1, cex.names = 0.75,
-          col = COL[c("green", "red")], xlab = "genes at FDR 0.05", main = "Design and normalisation choices")
-  legend("bottomright", c("true discoveries", "false discoveries"), fill = COL[c("green", "red")], bty = "n", cex = 0.75)
-}, width = 11, height = 4.2)
-show_table(cmp)
-```
+$$H_0: |\beta_g| \le \tau \qquad \text{with } \tau = \log_2 1.5 = 0.585$$
 
-**What you see.** Samples from the same donor sit together in the PCA: donor
-is a large source of variation. Ignoring it pushes that variation into the
-residuals and costs many discoveries. Total-count normalisation produces a
-wave of false "down-regulated" genes (composition bias), so its FDP is far
-above 0.05.
+McCarthy and Smyth (2009) introduced this idea for expression data. In DESeq2 it is the option `lfcThreshold`, in limma the function `treat`.
 
-**Real data.** With network access, `airway` counts can be loaded
-(Bioconductor `airway` in R, or the GEO series GSE52778); every function
-above takes a genes x samples count matrix and a design matrix.
+### Example 3: Changed, or changed a lot?
 
-### Example 3: Size factors by hand
+**Goal.** A gene has a log2 fold change of 0.9 with a standard error of 0.2. Test it against 0 and against a 1.5-fold change.
 
-**Goal.** Three genes in two samples have counts (10, 20), (100, 200)
-and (30, 90). Compute each gene's geometric mean, the ratios, and the median
-ratio per sample (eq. (20.2)).
 
 ```{r example_3}
-K1 <- rbind(c(10, 20), c(100, 200), c(30, 90))
-geo <- exp(rowMeans(log(K1)))                      # geometric mean per gene
-ratios <- K1 / geo
-cat("size factors:", round(apply(ratios, 2, median), 3), "\n")
+threshold <- log2(1.5)
+cat(sprintf("against 0:        p = %.1e\n", 2 * stats::pnorm(-0.9 / 0.2)))
+cat(sprintf("against 1.5-fold: p = %.3f\n", 2 * stats::pnorm(-(0.9 - threshold) / 0.2)))
 ```
 
-**What you see.** Size factors 0.707 and 1.414.
+**What you see.** 0.0000068 and 0.115.
 
-**Why.** Two of three genes say sample 2 is sequenced twice as
-deeply; the third gene (3-fold) is outvoted by the median, which is exactly
-what makes (20.2) robust to genes that really change.
+**Why.** The gene certainly changes. The estimate is 1.9-fold, but the data is also compatible with less than 1.5-fold.
+
+## 8. More donors or more reads?
+
+Example 1 said that donors matter more. We check it with whole experiments: four donors, four donors with twice as many reads, and eight donors. The last two cost the same number of reads.
+
+
+```{r donors_or_reads}
+share_found <- function(n_donors, depth) {
+  data <- experiment(n_donors, depth)
+  kept <- rowSums(data$counts >= 10) >= n_donors
+  x <- cbind(1, data$drug, sapply(2:n_donors, function(d) data$donor == d))
+  hits <- rnaseq$differential_expression(data$counts[kept, ], x)$p_adjusted < 0.05
+  sum(hits & data$change[kept] != 0) / sum(data$change != 0)
+}
+
+designs <- list("4 donors" = c(4, 1), "4 donors, double reads" = c(4, 2), "8 donors" = c(8, 1))
+power <- sapply(designs, function(d) mean(replicate(10, share_found(d[1], d[2]))))
+for (name in names(power)) cat(sprintf("%s: %.0f%% of the changed genes found\n", name, 100 * power[[name]]))
+
+course$show_plot("donors_or_reads", function() {
+  graphics::par(mar = c(4, 12, 1, 1))
+  graphics::barplot(rev(power), horiz = TRUE, las = 1, border = NA, xlim = c(0, 1), col = plots$PALETTE[c("blue", "orange", "grey")], xlab = "share of the changed genes found")
+}, width = 7, height = 3)
+```
+
+**What you see.** Twice as many reads help a little. Twice as many donors help more, for the same number of reads.
+
+Real data says the same. In a study of a human cell line, more than 10 million reads per sample gave little extra [power](../../../docs/terms/power.md), but each extra replicate helped (Liu et al. 2014). Schurch et al. (2016) sequenced 48 replicates per condition. With three replicates, most tools found only 20% to 40% of the genes that
+the full data showed. They recommend at least six replicates, and at least twelve if small changes matter.
+
+## 9. What to do when
+
+| Situation | Do this |
+|---|---|
+| the software asks for counts | give raw counts, never [TPM](../../../docs/terms/tpm-and-cpm.md) or FPKM: the model needs the real number of reads |
+| your own study | DESeq2, edgeR or limma-voom; the functions here are for learning |
+| samples from the same donor, or batches | put donor or batch into the design |
+| most genes change | the size factors are not safe; use [spike-ins](../../../docs/terms/spike-in-normalisation.md) or other controls (Evans et al. 2018) |
+| a list for follow-up | rank by shrunken change |
+| a claim about size | test against a threshold |
+| dozens of patients per group | also try a rank test: Li et al. (2022) found false discovery rates above 20% for DESeq2 and edgeR in some large human datasets |
+| extra money | more donors before more reads |
+
+In R, the whole analysis of this module with DESeq2 is: `dds <- DESeqDataSetFromMatrix(counts, samples, ~ donor + drug)`, `dds <- DESeq(dds)`, `results(dds)`.
 
 ## What to take away
 
-1. Model raw counts with an NB GLM and put depth in the offset (20.1).
-2. Filter low counts before testing; normalise with median-of-ratios (20.2),
-   not total counts.
-3. Shrink dispersions towards a mean trend: few replicates cannot estimate them alone.
-4. Put the donor (pairing) in the design.
-5. Shrink fold changes for ranking; test against a threshold when the claim
-   is about size.
+1. Give raw counts to a count model. Depth goes into the size factor.
+2. The median of ratios is not fooled by a few huge genes. Total reads are.
+3. With few samples, a gene cannot tell its own noise. Let all genes help.
+4. Put donors into the design.
+5. Rank by shrunken changes. Test a claim about size against a threshold.
+6. Replicates are worth more than reads.
 
 ## Sources
 
 - Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
+- Evans C, Hardin J, Stoebel DM (2018). Selecting between-sample RNA-Seq normalization methods from the perspective of their assumptions. *Briefings in Bioinformatics* 19(5):776-792. [doi](https://doi.org/10.1093/bib/bbx008)
+- Himes BE, et al. (2014). RNA-Seq transcriptome profiling identifies CRISPLD2 as a glucocorticoid responsive gene that modulates cytokine function in airway smooth muscle cells. *PLoS One* 9(6):e99625. [doi](https://doi.org/10.1371/journal.pone.0099625)
+- Li Y, Ge X, Peng F, Li W, Li JJ (2022). Exaggerated false positives by popular differential expression methods when analyzing human population samples. *Genome Biology* 23:79. [doi](https://doi.org/10.1186/s13059-022-02648-4)
+- Liu Y, Zhou J, White KP (2014). RNA-seq differential expression studies: more sequence or more replication? *Bioinformatics* 30(3):301-304. [doi](https://doi.org/10.1093/bioinformatics/btt688)
+- Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+- McCarthy DJ, Smyth GK (2009). Testing significance relative to a fold-change threshold is a TREAT. *Bioinformatics* 25(6):765-771. [doi](https://doi.org/10.1093/bioinformatics/btp053)
+- Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
+- Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
+- Zhu A, Ibrahim JG, Love MI (2019). Heavy-tailed prior distributions for sequence count data: removing the noise and preserving large differences. *Bioinformatics* 35(12):2084-2092. [doi](https://doi.org/10.1093/bioinformatics/bty895)
 
-**Next:** [Applied 21](21_single_cell_pseudobulk.nb.html).
+**Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.nb.html).
+

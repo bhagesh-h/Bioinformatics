@@ -49,7 +49,10 @@ gene-wise $\hat\phi_g$ is hopeless on its own. The fix is to fit a mean-dispersi
 trend across all genes and shrink toward it:
 
 $$\log\hat\phi_g \ \big|\ \phi^{\text{trend}}(\bar\mu_g) \ \sim\
-\mathcal{N}\big(\log\phi^{\text{trend}}(\bar\mu_g),\ \sigma_{\mathrm{lfc}}^2\big), \tag{20.3}$$
+\mathcal{N}\big(\log\phi^{\text{trend}}(\bar\mu_g),\ \sigma_d^2\big), \tag{20.3}$$
+
+where $\phi^{\text{trend}}(\bar\mu_g)$ is the trend at the mean count $\bar\mu_g$ of the gene and
+$\sigma_d$ the spread of the true log dispersions around the trend.[^rna1]
 
 ![Dispersion shrinkage and MA plot](../figures/topics/t20_dispersion_ma.png)
 
@@ -109,7 +112,7 @@ several extra samples - and removes the pathology where a gene with an
 accidentally tiny $s_g$ tops the list.
 
 **[Log fold-change](../terms/fold-change-and-log-fold-change.md) shrinkage.** The MLE of $\beta_g$ is wildly noisy for
-low-count genes. `apeglm`/`ashr` place a heavy-tailed prior on $\beta_g$ and
+low-count genes. `apeglm`[^zhu] and `ashr` place a heavy-tailed prior on $\beta_g$ and
 report the posterior:
 
 $$\hat\beta_g^{\text{shrunk}} = \arg\max_{\beta}\ \big[\ell_g(\beta) + \log \pi(\beta)\big]. \tag{20.7}$$
@@ -132,9 +135,19 @@ $$H_0: |\beta_g| \le \tau \quad \text{versus} \quad H_1: |\beta_g| > \tau \tag{2
 
 where $\beta_g$ is the log2 fold change of gene $g$ and $\tau$ (tau) the
 smallest change worth reporting ($\tau = \log_2 1.5 = 0.585$ for a 1.5-fold
-change). Use DESeq2's `lfcThreshold` or limma's `treat` rather than filtering a
+change).[^treat] Use DESeq2's `lfcThreshold` or limma's `treat` rather than filtering a
 $\beta_g = 0$ result list by $|\hat\beta_g| > \tau$. The latter has no error
 control for the threshold claim.
+
+**More replicates or more reads?** For a gene with mean count $\mu$ the squared relative noise
+is $1/\mu + \phi$. More reads lower only the first part. In a human cell line, more than 10
+million reads per sample gave little extra power, while each replicate helped.[^liu] With three
+replicates per condition, most tools found only 20% to 40% of the genes that 42 replicates
+showed; the authors recommend at least six, and at least twelve for small changes.[^schurch]
+
+**Large human cohorts.** With dozens of patients per group, the count models can break: in
+some datasets the real false discovery rate of DESeq2 and edgeR was above 20% at a target of
+5%. The authors recommend the [Wilcoxon rank-sum test](../terms/mann-whitney-test.md) there.[^li]
 
 ## Diagnostics
 
@@ -192,7 +205,7 @@ The current edgeR guidance recommends filtering lowly expressed features, normal
 ## Real data to try
 
 **`airway`**, GEO [GSE52778](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE52778),
-Himes *et al.* 2014, *PLoS ONE* 9(6):e99625
+Himes *et al.* 2014[^himes]
 
 Four primary human airway smooth muscle cell lines, each with an untreated and
 a dexamethasone-treated sample. This is exactly the structure module 20
@@ -212,16 +225,22 @@ paired-design lesson from Topic 12 on real data.
 
 ## Sources
 
-[^rna1]: Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550.
 [^rna2]: Law CW, Chen Y, Shi W, Smyth GK (2014). voom: precision weights unlock linear model analysis tools for RNA-seq read counts. *Genome Biology* 15:R29.
 [^rna3]: Chen Y, Chen L, Lun ATL, Baldoni PL, Smyth GK (2025). edgeR v4: powerful differential analysis of sequencing data with expanded functionality. *Nucleic Acids Research* 53:gkaf018.
 [^19]: [RNA-seq workflow: gene-level exploratory analysis and ...](https://www.bioconductor.org/packages//release/workflows/vignettes/rnaseqGene/inst/doc/rnaseqGene.html)
 [^20]: [RNA-seq workflow: gene-level exploratory analysis and ...](https://bioconductor.org/help/course-materials/2022/CSAMA/lab/2-tuesday/lab-03-rnaseq/rnaseqGene_CSAMA2022.html)
 [^21]: [Analyzing RNA-seq data with DESeq2](https://bioconductor.org/packages/devel/bioc/vignettes/DESeq2/inst/doc/DESeq2.html)
 [^22]: [edgeR: differential analysis of sequence read count data User's Guide](https://bioconductor.org/packages//release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
+[^rna1]: Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
 [^robinson]: Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
 [^evans]: Evans C, Hardin J, Stoebel DM (2018). Selecting between-sample RNA-Seq normalization methods from the perspective of their assumptions. *Briefings in Bioinformatics* 19(5):776-792. [doi](https://doi.org/10.1093/bib/bbx008)
 [^bourgon]: Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
+[^zhu]: Zhu A, Ibrahim JG, Love MI (2019). Heavy-tailed prior distributions for sequence count data: removing the noise and preserving large differences. *Bioinformatics* 35(12):2084-2092. [doi](https://doi.org/10.1093/bioinformatics/bty895)
+[^treat]: McCarthy DJ, Smyth GK (2009). Testing significance relative to a fold-change threshold is a TREAT. *Bioinformatics* 25(6):765-771. [doi](https://doi.org/10.1093/bioinformatics/btp053)
+[^liu]: Liu Y, Zhou J, White KP (2014). RNA-seq differential expression studies: more sequence or more replication? *Bioinformatics* 30(3):301-304. [doi](https://doi.org/10.1093/bioinformatics/btt688)
+[^schurch]: Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
+[^li]: Li Y, Ge X, Peng F, Li W, Li JJ (2022). Exaggerated false positives by popular differential expression methods when analyzing human population samples. *Genome Biology* 23:79. [doi](https://doi.org/10.1186/s13059-022-02648-4)
+[^himes]: Himes BE, et al. (2014). RNA-Seq transcriptome profiling identifies CRISPLD2 as a glucocorticoid responsive gene that modulates cytokine function in airway smooth muscle cells. *PLoS One* 9(6):e99625. [doi](https://doi.org/10.1371/journal.pone.0099625)
 
 <!-- BEGIN crossref:nav -->
 ---
