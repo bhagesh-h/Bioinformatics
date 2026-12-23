@@ -33,14 +33,18 @@ observed and expected counts, and $\chi^2_1$ the [chi-squared distribution](../t
 estimating $p$).
 
 Strong HWE deviation in *controls* usually indicates genotyping error. Apply it
-to controls only - a real disease association can cause HWE deviation in cases.
+to controls only - a real disease association can cause HWE deviation in cases - and within
+one ancestry group. For rare alleles use the exact test; the chi-square version gives too many
+false alarms.[^wigginton]
 
 **Population structure.** Ancestry creates allele-frequency differences
-correlated with phenotype, producing [confounding](../terms/confounder.md) at genome-wide scale. Two
+correlated with phenotype, producing [confounding](../terms/confounder.md) at genome-wide scale. In a real
+example, a lactase variant was associated with height among European Americans ($p < 10^{-6}$),
+largely or completely because both differ across Europe.[^campbell] Two
 standard fixes:
 
 *Principal components of the genotype matrix* added as covariates in (24.1),
-usually the top 10.
+usually the top 10.[^price]
 
 *Linear [mixed model](../terms/mixed-model.md) with a genetic relationship matrix*
 $\mathbf{K} = \frac{1}{m}\tilde{\mathbf{G}}\tilde{\mathbf{G}}^\top$, where
@@ -59,7 +63,7 @@ $h^2_{\mathrm{SNP}}$ the SNP [heritability](../terms/heritability.md).
 The SNP heritability follows directly:
 $h^2_{\mathrm{SNP}} = \sigma_g^2/(\sigma_g^2+\sigma_e^2)$.
 
-**Genomic inflation factor.** Under the null, the median of a $\chi^2_1$ is
+**Genomic inflation factor.**[^devlin] Under the null, the median of a $\chi^2_1$ is
 $0.4549$, so
 
 $$\lambda_{\mathrm{GC}} = \frac{\operatorname{median}(\chi^2_{\text{obs}})}{0.4549}. \tag{24.4}$$
@@ -69,17 +73,18 @@ $$\lambda_{\mathrm{GC}} = \frac{\operatorname{median}(\chi^2_{\text{obs}})}{0.45
 *Each dot is a SNP; three loci pass the genome-wide line. In the Q-Q plot, the bulk follows the diagonal ($\lambda_{GC}$ near 1) and only true signals lift off at the end.*
 
 $\lambda \approx 1$ means calibrated. $\lambda > 1.05$ suggests residual
-structure - **but** polygenic traits genuinely inflate $\lambda$ with large $n$,
+structure - **but** polygenic traits genuinely inflate $\lambda$ with large $n$,[^yang]
 so use [LD](../terms/linkage-disequilibrium.md) score regression to separate polygenicity (slope) from confounding
-(intercept). A QQ plot of $-\log_{10}p$ is the visual version.
+(intercept).[^ldsc] A QQ plot of $-\log_{10}p$ is the visual version.
 
 **Genome-wide significance.** The conventional threshold
 
 $$\alpha_{\mathrm{GW}} = 5\times 10^{-8} \approx \frac{0.05}{10^6} \tag{24.5}$$
 
 is a [Bonferroni correction](../terms/bonferroni-correction.md) for the ~1 million effectively independent common
-variants in European-ancestry LD structure. It is not universal: denser
-sequencing data and other ancestries need a stricter threshold.
+variants in European-ancestry LD structure. It is not universal: the estimate for African
+populations is about twice as many independent tests,[^peer] and denser sequencing data also need a
+stricter threshold.
 
 **Linkage disequilibrium.** For alleles $A$ and $B$:
 
@@ -94,11 +99,11 @@ allele indicators.
 LD means significant variants come in correlated blocks. Clumping ($r^2 < 0.1$
 within 250 kb) yields approximately independent signals; conditional analysis
 and [fine-mapping](../terms/fine-mapping-and-credible-set.md) (computing [posterior](../terms/prior-and-posterior.md) inclusion probabilities and 95% credible
-sets) identify likely causal variants. **The lead SNP is usually not the causal
-variant.**
+sets) identify likely causal variants. **The lead SNP is often not the causal
+variant.**[^schaid]
 
 **Rare variants.** Single-variant tests have no power at [MAF](../terms/minor-allele-frequency.md) $< 0.1\%$, so
-aggregate within a gene. Burden tests assume one direction of effect; SKAT is a
+aggregate within a gene. Burden tests assume one direction of effect; SKAT[^wu] is a
 variance-component score test that does not:
 
 $$Q = \sum_{j=1}^{J} w_j S_j^2, \qquad S_j = \mathbf{g}_j^\top(\mathbf{y}-\hat{\boldsymbol\mu}), \tag{24.7}$$
@@ -120,14 +125,14 @@ dosage of person $i$ at variant $j$, and $m$ the number of variants in the
 score.
 
 Three failure modes: (i) weights fitted and evaluated on overlapping samples
-([leakage](../terms/data-leakage.md)); (ii) LD not accounted for (use LDpred/lassosum rather than raw
-clumping when possible); (iii) **portability decay**: scores trained in
-European-ancestry cohorts typically lose 50-80% of their predictive $R^2$ in
-African-ancestry cohorts because LD patterns and allele frequencies differ.
+([leakage](../terms/data-leakage.md));[^wray] (ii) LD not accounted for (use LDpred/lassosum rather than raw
+clumping when possible); (iii) **portability decay**: the scores available in
+2019 were several times more accurate in people of European ancestry than in others, because most
+studies were done there.[^martin]
 Report the ancestry of both training and test data.
 
 **Mendelian [randomisation](../terms/randomisation.md).** Using variants as instruments for exposure $X$ on
-outcome $Y$, the inverse-variance-weighted estimate is
+outcome $Y$, the inverse-variance-weighted estimate[^burgess] is
 
 $$\hat\beta_{\mathrm{IVW}} = \frac{\sum_j \hat\beta_{Xj}\hat\beta_{Yj}/\sigma_{Yj}^2}
 {\sum_j \hat\beta_{Xj}^2/\sigma_{Yj}^2}. \tag{24.9}$$
@@ -135,13 +140,13 @@ $$\hat\beta_{\mathrm{IVW}} = \frac{\sum_j \hat\beta_{Xj}\hat\beta_{Yj}/\sigma_{Y
 Valid only under three assumptions: relevance ($\beta_{Xj}\ne0$; check the
 F-statistic $> 10$), independence (no confounding of instrument-outcome), and
 **exclusion restriction** (no pathway from instrument to outcome except through
-$X$). The third is untestable; MR-Egger's intercept and weighted-median
+$X$). The third is untestable; MR-Egger's intercept[^bowden] and weighted-median
 [estimators](../terms/estimator.md) are sensitivity analyses for horizontal pleiotropy, not proofs.
 
 ## Decision rules
 
 1. Do QC first: call rates, MAF, HWE in controls, sex checks, relatedness,
-   heterozygosity [outliers](../terms/outlier.md).
+   heterozygosity [outliers](../terms/outlier.md).[^anderson] A tutorial with scripts is available.[^marees]
 2. Control structure with PCs or an LMM; verify with $\lambda_{\mathrm{GC}}$ and
    a QQ plot.
 3. Clump before counting "independent loci"; fine-map before naming a gene.
@@ -198,6 +203,21 @@ on the genotype matrix and watch them recover continental ancestry.
 [^gwas1]: Uffelmann E, et al. (2021). Genome-wide association studies. *Nature Reviews Methods Primers* 1:59.
 [^34]: [GWAS.BAYES](https://bioconductor.org/packages/release/bioc/html/GWAS.BAYES.html) - This package is built to perform GWAS analysis using Bayesian techniques. Currently, GWAS.BAYES has ...
 [^35]: [GWASTools: Tools for Genome Wide Association Studies](https://bioconductor.org/packages/release/bioc/manuals/GWASTools/man/GWASTools.pdf)
+[^wigginton]: Wigginton JE, Cutler DJ, Abecasis GR (2005). A note on exact tests of Hardy-Weinberg equilibrium. *American Journal of Human Genetics* 76(5):887-893. [doi](https://doi.org/10.1086/429864)
+[^campbell]: Campbell CD, et al. (2005). Demonstrating stratification in a European American population. *Nature Genetics* 37(8):868-872. [doi](https://doi.org/10.1038/ng1607)
+[^price]: Price AL, et al. (2006). Principal components analysis corrects for stratification in genome-wide association studies. *Nature Genetics* 38(8):904-909. [doi](https://doi.org/10.1038/ng1847)
+[^devlin]: Devlin B, Roeder K (1999). Genomic control for association studies. *Biometrics* 55(4):997-1004. [doi](https://doi.org/10.1111/j.0006-341X.1999.00997.x)
+[^yang]: Yang J, et al. (2011). Genomic inflation factors under polygenic inheritance. *European Journal of Human Genetics* 19(7):807-812. [doi](https://doi.org/10.1038/ejhg.2011.39)
+[^ldsc]: Bulik-Sullivan BK, et al. (2015). LD Score regression distinguishes confounding from polygenicity in genome-wide association studies. *Nature Genetics* 47(3):291-295. [doi](https://doi.org/10.1038/ng.3211)
+[^peer]: Pe'er I, Yelensky R, Altshuler D, Daly MJ (2008). Estimation of the multiple testing burden for genomewide association studies of nearly all common variants. *Genetic Epidemiology* 32(4):381-385. [doi](https://doi.org/10.1002/gepi.20303)
+[^schaid]: Schaid DJ, Chen W, Larson NB (2018). From genome-wide associations to candidate causal variants by statistical fine-mapping. *Nature Reviews Genetics* 19(8):491-504. [doi](https://doi.org/10.1038/s41576-018-0016-z)
+[^wu]: Wu MC, et al. (2011). Rare-variant association testing for sequencing data with the sequence kernel association test. *American Journal of Human Genetics* 89(1):82-93. [doi](https://doi.org/10.1016/j.ajhg.2011.05.029)
+[^wray]: Wray NR, et al. (2013). Pitfalls of predicting complex traits from SNPs. *Nature Reviews Genetics* 14(7):507-515. [doi](https://doi.org/10.1038/nrg3457)
+[^martin]: Martin AR, et al. (2019). Clinical use of current polygenic risk scores may exacerbate health disparities. *Nature Genetics* 51(4):584-591. [doi](https://doi.org/10.1038/s41588-019-0379-x)
+[^burgess]: Burgess S, Butterworth A, Thompson SG (2013). Mendelian randomization analysis with multiple genetic variants using summarized data. *Genetic Epidemiology* 37(7):658-665. [doi](https://doi.org/10.1002/gepi.21758)
+[^bowden]: Bowden J, Davey Smith G, Burgess S (2015). Mendelian randomization with invalid instruments: effect estimation and bias detection through Egger regression. *International Journal of Epidemiology* 44(2):512-525. [doi](https://doi.org/10.1093/ije/dyv080)
+[^anderson]: Anderson CA, et al. (2010). Data quality control in genetic case-control association studies. *Nature Protocols* 5(9):1564-1573. [doi](https://doi.org/10.1038/nprot.2010.116)
+[^marees]: Marees AT, et al. (2018). A tutorial on conducting genome-wide association studies: quality control and statistical analysis. *International Journal of Methods in Psychiatric Research* 27(2):e1608. [doi](https://doi.org/10.1002/mpr.1608)
 
 <!-- BEGIN crossref:nav -->
 ---

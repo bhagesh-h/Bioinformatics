@@ -22,7 +22,7 @@ are estimates, so move at your own pace.
 | 14 | 33, 34, C3, C4, 36 | 5.5 | Bayes and shrinkage, checking an analysis, two case studies, modern multiple testing |
 | 15 | 37, 38, 55, 39 | 4.5 | Noisy measurements, combining studies, intervention studies, prediction intervals |
 | 16 | 40, 20, 21, 22 | 5 | Simulation studies, RNA-seq, single cells, cytometry |
-| 17 | 23, 58, 24 | 4 | Methylation, peaks, GWAS |
+| 17 | 23, 58, 24 | 5 | Methylation, peaks, GWAS |
 | 18 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
 | 19 | 59, 57, 25, 26, 27 | 5 | Clock signal, tool output, proteomics, microbiome, spatial data |
 | 20 | 29, 30, C2, 41, 42, 43 | 5 | Pathways, networks, RNA-seq from start to end, pseudotime, fine-mapping |

@@ -1,366 +1,449 @@
 #' ---
-#' title: "Applied 24 - [Genotypes](../../../docs/terms/genotype.md), [GWAS](../../../docs/terms/gwas.md), and statistical genetics"
+#' title: "Applied 24 - Genome-wide association studies"
 #' output: html_notebook
 #' ---
 #'
 
-#' # Applied 24: Genotypes, GWAS, and statistical genetics
+#' # Applied 24: Genome-wide association studies
 #'
 #' **Curriculum link:** Topic 24, equations (24.1)-(24.9)
 #' ([Topic 24](../../../docs/topics/topic-24-genotypes-gwas-and-statistical-genetics.md))
-#' **Core modules used:** 08 (multiplicity), 11 (regression), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 31 ([leakage](../../../docs/terms/data-leakage.md)), 32 (instruments)
+#' **Core modules used:** 08 (many tests), 12 (regression), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 31 (honest prediction), 32 ([confounders](../../../docs/terms/confounder.md)).
 #'
-#' **Reading order:** step 53 of 72, about 60 minutes.
+#' **Reading order:** step 53 of 72, about 90 minutes.
 #' **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.nb.html).
 #'
 
-#' ## Dataset card
+#' ## Where we are
 #'
-#' | | |
-#' |---|---|
-#' | **Real analogue** | a two-ancestry GWAS of a quantitative trait (1000 Genomes-like LD) |
-#' | **Assay** | [SNP](../../../docs/terms/snp.md) dosages $g \in \{0, 1, 2\}$ |
-#' | **Key threats** | [population structure](../../../docs/terms/population-structure.md), [linkage disequilibrium](../../../docs/terms/linkage-disequilibrium.md), extreme multiplicity |
-#' | **Here** | 2,000 people from 2 populations, 3,000 SNPs in LD blocks, known causal variants |
+#' **Looking back.** In Module 23 patients and controls differed in their mixture of blood cells, and hundreds of [CpGs](../../../docs/terms/cpg.md) looked like disease CpGs. The trap was a hidden third variable. In genetics there is a hidden third variable too: **ancestry**.
 #'
-#' **The central problem.** [Allele](../../../docs/terms/allele.md) frequencies differ between ancestries, and
-#' so, for non-genetic reasons, can the trait. Every SNP whose frequency differs
-#' between populations then "associates" with the trait.
+#' Here is a real case. Campbell et al. (2005) compared tall and short people of European origin in the USA. A variant in the lactase gene, which helps adults to digest milk, was strongly associated with height ($p < 10^{-6}$). But this variant is frequent in some parts of Europe and
+#' rare in others, and height differs across Europe too. When people with the same origin were compared, most of the association was gone. The gene does not make people tall.
+#'
+#' A genome-wide association study (**[GWAS](../../../docs/terms/gwas.md)**) tests hundreds of thousands of variants or more. We simulate one, fall into this trap, and get out again.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the additive model, eq. (24.1) | scanning thousands of SNPs with matrix algebra |
-#' | Hardy-Weinberg QC, eq. (24.2) | [chi-square](../../../docs/terms/chi-square-distribution.md) from genotype counts |
-#' | genomic inflation $\lambda_{GC}$, eq. (24.4); the $5\times10^{-8}$ threshold, eq. (24.5) | Manhattan and Q-Q plots |
-#' | ancestry PCs as [covariates](../../../docs/terms/covariate.md) (and the LMM, eq. (24.3)) | [SVD](../../../docs/terms/eigenvalue-and-singular-value.md) of the genotype matrix; residualising |
-#' | LD and clumping, eq. (24.6) | [correlation](../../../docs/terms/correlation.md) between SNPs |
-#' | [polygenic scores](../../../docs/terms/polygenic-score.md) and leakage, eq. (24.8); Mendelian [randomisation](../../../docs/terms/randomisation.md), eq. (24.9) | train/test splits |
-#'
-#' **Where this fits.** Genetics tests hundreds of thousands of variants (the
-#' multiplicity of Module 08 at its extreme), and population structure
-#' confounds everything unless PCA (Module 17) is used to adjust. Applied 43
-#' continues with [fine-mapping](../../../docs/terms/fine-mapping-and-credible-set.md) and [heritability](../../../docs/terms/heritability.md).
+#' | [genotypes](../../../docs/terms/genotype.md) as numbers, and a check for errors, eq. (24.2) | [chi-square](../../../docs/terms/chi-square-distribution.md) by hand |
+#' | one regression per variant, eq. (24.1) | matrix products |
+#' | a threshold for a million tests, eq. (24.5); inflation, eq. (24.4) | QQ plot |
+#' | correcting for ancestry | `decompose$pca` |
+#' | why hits come in groups, eq. (24.6) | [correlation](../../../docs/terms/correlation.md) between variants |
+#' | scores for persons, eq. (24.8) | training and new people |
+#' | rare variants, eq. (24.7) | shuffling |
 #'
 
 #' ## 0. Setup
 #'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table` and the checker
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
+decompose <- course$library("decompose")
 
-course_setup("24_gwas_association")
+course$setup("24_gwas_association")
 set.seed(24)
 
-#' ## 1. Genotypes with ancestry structure and LD
+#' ## 1. Genotypes
 #'
-#' **What this cell does.** Two populations of 1,000 people. Each SNP has an
-#' ancestral allele frequency, shifted a little in each population. SNPs come in
-#' 300 blocks of 10; within a block, neighbouring alleles are correlated (LD),
-#' made by thresholding a correlated [Gaussian](../../../docs/terms/normal-distribution.md). Each person gets two haplotypes;
-#' the genotype is the allele count. Then plots the LD ($r^2$) among the first
-#' 30 SNPs. **Output:** a heatmap.
-
-#+ genotypes
-n_pop <- 1000; m <- 3000; blk <- 10
-pop <- rep(0:1, each = n_pop); n <- 2 * n_pop
-p_anc <- runif(m, 0.1, 0.9)
-p_pop <- pmin(pmax(rbind(p_anc, p_anc) + matrix(rnorm(2 * m, 0, 0.08), 2), 0.02), 0.98)
-haplotypes <- function() {
-  z <- array(rnorm(n * blk * (m / blk)), c(n, blk, m / blk))
-  for (k in 2:blk) z[, k, ] <- 0.9 * z[, k - 1, ] + sqrt(1 - 0.81) * z[, k, ]   # AR(1) within block
-  (pnorm(matrix(z, n)) < p_pop[pop + 1, ]) * 1
-}
-Gt <- haplotypes() + haplotypes()                                    # n x m allele counts
-r2 <- cor(Gt[, 1:30])^2
-show_plot("ld_blocks", function() {
-  image(1:30, 1:30, r2, col = hcl.colors(30, "Reds", rev = TRUE), zlim = c(0, 1), xlab = "SNP", ylab = "SNP",
-        main = "LD comes in blocks (first 30 SNPs)")
-}, width = 5, height = 4.4)
-
-#' **What you see.** Red squares along the diagonal: SNPs in the same block are
-#' correlated, SNPs in different blocks are not. This is why GWAS hits come in
-#' groups.
+#' At most places in the genome all people have the same letter. At a **[SNP](../../../docs/terms/snp.md)** there are two versions ([alleles](../../../docs/terms/allele.md)), say A and G. Everybody has two copies of the genome, so a person has 0, 1 or 2 copies of G. This number is the **genotype**. If the frequency of G is $p$ and people mix freely,
+#' we expect the Hardy-Weinberg shares:
 #'
-#' **What this cell does.** Builds a quantitative trait: 3 causal SNPs with
-#' per-allele effect 0.25 SD, 60 more with small effects, **and** a
-#' non-genetic difference of 0.5 SD between the populations (diet, environment,
-#' recruitment). **Output:** none.
-
-#+ trait
-causal_big <- c(506, 1506, 2506); causal_small <- sample(setdiff(1:m, causal_big), 60)
-beta_true <- numeric(m); beta_true[causal_big] <- 0.25; beta_true[causal_small] <- rnorm(60, 0, 0.08)
-Gc <- scale(Gt, scale = FALSE)
-y <- drop(Gc %*% beta_true) + 0.5 * pop + rnorm(n)
-
-#' ## 2. Quality control: Hardy-Weinberg equilibrium
-#'
-#' With allele frequency $p$, a randomly mating population has genotype
-#' proportions $p^2, 2p(1-p), (1-p)^2$. Eq. (24.2):
-#'
-#' $$X^2_{\mathrm{HWE}} = \sum_k\frac{(O_k-E_k)^2}{E_k}\sim\chi^2_1$$
-#'
-#' where $k$ runs over the three genotypes and $O_k, E_k$ are observed and
-#' expected counts. Genotyping errors (for example heterozygotes called as
-#' homozygotes) cause strong deviations.
-#'
-#' **What this cell does.** Adds a calling error to 15 SNPs (30% of
-#' heterozygotes miscalled), then computes the HWE [p-value](../../../docs/terms/p-value.md) per SNP within
-#' population 0 and in the pooled sample, and draws Q-Q plots. **Output:** a
-#' two-panel figure.
-
-#+ hwe
-bad <- sample(m, 15)
-for (j in bad) { het <- which(Gt[, j] == 1); flip <- sample(het, floor(0.3 * length(het))); Gt[flip, j] <- 0 }
-hwe_p <- function(Gm) {
-  O <- rbind(colSums(Gm == 0), colSums(Gm == 1), colSums(Gm == 2)); nn <- colSums(O)
-  p_ <- (O[2, ] + 2 * O[3, ]) / (2 * nn); E <- rbind((1 - p_)^2, 2 * p_ * (1 - p_), p_^2) * rep(nn, each = 3)
-  pchisq(colSums((O - E)^2 / E, na.rm = TRUE), 1, lower.tail = FALSE)
-}
-p_hwe0 <- hwe_p(Gt[pop == 0, ]); p_hwe_all <- hwe_p(Gt)
-qq <- function(p, title, highlight = NULL) {
-  o <- order(p); ex <- -log10((seq_along(p) - 0.5) / length(p)); ob <- -log10(p[o])
-  plot(ex, ob, pch = 19, cex = 0.4, col = if (is.null(highlight)) COL["blue"] else ifelse(o %in% highlight, COL["red"], COL["grey"]),
-       xlab = "expected -log10 p", ylab = "observed -log10 p", main = title)
-  abline(0, 1, lty = 2)
-}
-show_plot("hwe", function() {
-  par(mfrow = c(1, 2))
-  qq(p_hwe0, "HWE within population 0 (red = bad calls)", bad); qq(p_hwe_all, "HWE in the pooled sample (red = bad calls)", bad)
-}, width = 10, height = 4)
-maf <- pmin(colMeans(Gt) / 2, 1 - colMeans(Gt) / 2)
-keep <- p_hwe0 > 1e-6 & maf > 0.01
-cat(sprintf("SNPs removed by QC: %d (of which bad calls: %d of 15)\n", sum(!keep), sum(which(!keep) %in% bad)))
-
-#' **What you see.** Within one population the bad calls stand far above the
-#' diagonal while everything else follows it: HWE flags genotyping errors. In
-#' the pooled sample many good SNPs also deviate, because mixing two populations
-#' with different frequencies creates a deficit of heterozygotes (the Wahlund
-#' effect). Test HWE within ancestry groups (and in controls only for case/control
-#' studies).
+#' $$P(0) = (1-p)^2, \qquad P(1) = 2p(1-p), \qquad P(2) = p^2$$
 #'
 
-#' ## 3. The naive scan and genomic inflation
+#' ### Example 1: How many people have two copies?
 #'
-#' For each SNP fit the additive model (eq. (24.1)),
-#' $\mathbb E[y_i\mid g_i] = \beta_0 + \beta_g g_i + \mathbf z_i^\top\boldsymbol\gamma$,
-#' where $g_i$ is person $i$'s allele count, $\beta_g$ the per-allele effect and
-#' $\mathbf z_i$ covariates (none yet). The genomic inflation factor (eq. (24.4))
-#' compares the median [test statistic](../../../docs/terms/test-statistic.md) with its null value:
-#' $\lambda_{GC} = \operatorname{median}(\chi^2_{\text{obs}})/0.4549$, where
-#' 0.4549 is the median of $\chi^2_1$. The genome-wide threshold (eq. (24.5)) is
-#' $5\times10^{-8} \approx 0.05/10^6$.
+#' **Goal.** 1,000 people, and G has the frequency 0.3. How many people have 0, 1 and 2 copies?
 #'
-#' **What this cell does.** Scans all QC-passing SNPs at once (correlation form
-#' of simple regression), then draws a Manhattan plot and a Q-Q plot.
-#' **Output:** a two-panel figure.
-
-#+ naive
-Gq <- Gt[, keep]; idx <- which(keep)
-scan <- function(Gm, yv, n_cov = 0) {
-  Gc_ <- scale(Gm, scale = FALSE); yc <- yv - mean(yv); sxy <- drop(crossprod(Gc_, yc)); sxx <- colSums(Gc_^2)
-  r <- sxy / sqrt(sxx * sum(yc^2)); df <- length(yv) - 2 - n_cov; t_ <- r * sqrt(df / (1 - r^2))
-  list(p = 2 * pt(-abs(t_), df), chi = t_^2, beta = sxy / sxx)
-}
-lam <- function(chi) median(chi) / 0.4549
-nv <- scan(Gq, y)
-manhattan <- function(p, title) {
-  plot(idx, -log10(p), pch = 19, cex = 0.35, col = ifelse(((idx - 1) %/% 500) %% 2 == 0, COL["blue"], COL["grey"]),
-       xlab = "SNP position", ylab = "-log10 p", main = title)
-  abline(h = -log10(5e-8), lty = 2, col = COL["red"]); points(causal_big, rep(0.3, 3), pch = 17, col = COL["orange"], cex = 1.2)
-  legend("topright", "big causal SNPs", pch = 17, col = COL["orange"], bty = "n", cex = 0.7)
-}
-show_plot("naive_scan", function() {
-  layout(matrix(1:2, 1), widths = c(2, 1))
-  manhattan(nv$p, sprintf("No ancestry adjustment: %d SNPs pass 5e-8", sum(nv$p < 5e-8)))
-  qq(nv$p, sprintf("Q-Q plot, lambda_GC = %.2f", lam(nv$chi)))
-}, width = 11, height = 4)
-
-#' **What you see.** Hits everywhere, and the Q-Q plot lifts off the diagonal
-#' from the start ($\lambda_{GC}$ far above 1): the signature of [confounding](../../../docs/terms/confounder.md) by
-#' ancestry, not of biology.
-#'
-
-#' ### Example 1: Genomic inflation
-#'
-#' **Goal.** A GWAS reports a median $\chi^2$ of 0.52. Compute
-#' $\lambda_{GC}$ (eq. (24.4)).
 
 #+ example_1
-median_chi2 <- 0.52
-cat(sprintf("lambda_GC = %.3f\n", median_chi2 / 0.4549))
+p <- 0.3
+print(round(1000 * c((1 - p)^2, 2 * p * (1 - p), p^2)))
 
-#' **What you see.** 1.143: clear inflation (structure, or strong
-#' polygenicity; LD score regression tells them apart).
+#' **What you see.** 490, 420 and 90.
 #'
-#' **Why.** 0.4549 is the median of $\chi^2_1$ (check:
-#' `qchisq(0.5, 1)`).
-#'
-
-#' ## 4. Adjusting for ancestry with principal components
-#'
-#' The top principal components of the standardised genotype matrix (Module 17)
-#' capture ancestry. Adding them as covariates in (24.1) removes the
-#' confounding. (A linear [mixed model](../../../docs/terms/mixed-model.md) with a genetic relationship matrix,
-#' eq. (24.3), handles structure and relatedness together; with many PCs the two
-#' agree.) By the Frisch-Waugh theorem, adjusting for covariates equals
-#' regressing both $y$ and each SNP on the covariates and scanning the
-#' [residuals](../../../docs/terms/residual.md).
-#'
-#' **What this cell does.** Computes the top 10 PCs, plots PC1 against PC2,
-#' rescans with the PCs as covariates. **Output:** a three-panel figure.
-
-#+ pcs
-Gs <- scale(Gq)
-sv <- svd(Gs, nu = 10, nv = 0); PCs <- sv$u %*% diag(sv$d[1:10])
-Z <- cbind(1, PCs)
-resid <- function(A) A - Z %*% qr.solve(Z, A)
-ad <- scan(resid(Gq), drop(resid(y)), n_cov = 10)
-show_plot("pc_adjusted_scan", function() {
-  layout(matrix(1:3, 1), widths = c(1, 2, 1))
-  plot(PCs[, 1], PCs[, 2], pch = 19, cex = 0.3, col = ifelse(pop == 1, COL["red"], COL["blue"]), xlab = "PC1", ylab = "PC2",
-       main = "PC1 separates the populations")
-  manhattan(ad$p, sprintf("With 10 PCs: %d SNPs pass 5e-8", sum(ad$p < 5e-8)))
-  qq(ad$p, sprintf("lambda_GC = %.2f", lam(ad$chi)))
-}, width = 13, height = 4)
-
-#' **What you see.** PC1 separates the two populations perfectly. After
-#' adjustment the Manhattan plot is quiet except at the causal loci (orange
-#' triangles), and $\lambda_{GC}$ is close to 1. The remaining hits come in
-#' towers because of LD.
+#' Now our study: 2,000 people, 1,000 from each of two ancestry groups, and 3,000 SNPs. The allele frequencies differ a little between the groups. SNPs that are close to each other are inherited together. So neighbours are correlated, which is called **[linkage disequilibrium](../../../docs/terms/linkage-disequilibrium.md)** (LD). We
+#' simulate it in blocks of 10 SNPs.
 #'
 
-#' ## 5. LD: hits come in blocks
-#'
-#' For alleles $A$ and $B$ at two SNPs (eq. (24.6)):
-#'
-#' $$D = p_{AB} - p_Ap_B,\qquad r^2 = \frac{D^2}{p_A(1-p_A)p_B(1-p_B)}$$
-#'
-#' where $p_A, p_B$ are allele frequencies and $p_{AB}$ the frequency of
-#' chromosomes carrying both; $r^2$ is the squared correlation of the allele
-#' indicators (approximated here by the correlation of genotype dosages).
-#' **Clumping** keeps the most significant SNP and drops SNPs in LD with it
-#' ($r^2 > 0.1$), repeatedly, to count roughly independent signals.
-#'
-#' **What this cell does.** Zooms on the middle causal locus, colours SNPs by
-#' $r^2$ with the lead SNP, and clumps all genome-wide hits. **Output:** a
-#' figure and a count.
+#+ ld_blocks
+people <- 2000
+snps <- 3000
+block <- 10
+ancestry <- rep(0:1, each = people / 2)
+middle <- stats::runif(snps, 0.1, 0.9)
+frequency <- pmin(pmax(rbind(middle, middle) + stats::rnorm(2 * snps, 0, 0.08), 0.03), 0.97)       # one row per group
 
-#+ ldlocus
-cand_win <- which(idx > 1451 & idx < 1561)
-lead_col <- cand_win[which.min(ad$p[cand_win])]; lead_pos <- idx[lead_col]
-win <- which(idx >= lead_pos - 40 & idx <= lead_pos + 40)
-r2_lead <- as.numeric(cor(Gq[, lead_col], Gq[, win])^2)
-show_plot("ld_locus", function() {
-  pal <- hcl.colors(100, "Plasma")
-  plot(idx[win], -log10(ad$p[win]), pch = 19, col = pal[pmax(1, ceiling(r2_lead * 100))], xlab = "SNP position", ylab = "-log10 p",
-       main = "One causal variant, a tower of correlated hits")
-  abline(v = 1506, lty = 3); abline(h = -log10(5e-8), lty = 2, col = COL["red"])
-  legend("topright", c("r^2 = 0", "r^2 = 0.5", "r^2 = 1", "causal SNP"), col = c(pal[c(1, 50, 100)], "black"), pch = c(19, 19, 19, NA),
-         lty = c(NA, NA, NA, 3), bty = "n", cex = 0.8)
-}, width = 7, height = 4)
-clump <- function(p, thr = 5e-8, r2max = 0.1) {
-  cand <- order(p)[seq_len(sum(p < thr))]; leads <- c()
-  while (length(cand)) { j <- cand[1]; leads <- c(leads, j); cand <- cand[-1]
-    if (length(cand)) cand <- cand[as.numeric(cor(Gq[, j], Gq[, cand])^2) <= r2max] }
-  leads
+one_copy <- function() {                                                                        # one copy of the genome for each person
+  z <- matrix(stats::rnorm(people * snps), people)
+  for (k in setdiff(1:snps, seq(1, snps, by = block))) {
+    z[, k] <- 0.9 * z[, k - 1] + sqrt(1 - 0.81) * z[, k]                                        # like the neighbour in the same block
+  }
+  (stats::pnorm(z) < frequency[ancestry + 1, ]) + 0
 }
-leads <- clump(ad$p)
-cat(sprintf("%d genome-wide significant SNPs clump into %d loci at positions %s\n", sum(ad$p < 5e-8), length(leads), paste(sort(idx[leads]), collapse = ", ")))
+genotype <- one_copy() + one_copy()                                                             # 0, 1 or 2
 
-#' **What you see.** The SNPs around the causal one are significant in
-#' proportion to their LD with it; the lead SNP need not be the causal one.
-#' Clumping reduces the tower to a single locus. Fine-mapping (Applied 43) then
-#' asks which SNP in the block is causal.
+course$show_plot("ld_blocks", function() {
+  plots$heatmap(stats::cor(genotype[, 1:40])^2, colours = c("#fff5f0", "#fb6a4a", "#67000d"), zlim = c(0, 1), main = "40 neighbouring SNPs", key_label = "r squared")
+}, width = 6, height = 5)
+
+#' **What you see.** Blocks along the diagonal. Inside a block, one SNP tells you a lot about its neighbours. This will matter in section 5.
 #'
 
-#' ### Example 2: LD from haplotype frequencies
+#' ### Example 2: LD by hand
 #'
-#' **Goal.** $p_A = 0.6$, $p_B = 0.3$, and 25% of chromosomes carry both.
-#' Compute $D$ and $r^2$ (eq. (24.6)).
+#' **Goal.** Allele A has frequency 0.6 and allele B, at a SNP nearby, 0.3. On 25% of all chromosomes both occur together. How strong is the LD (eq. (24.6))?
+#'
+#' $$D = p_{AB} - p_A\,p_B, \qquad r^2 = \frac{D^2}{p_A(1-p_A)\,p_B(1-p_B)}$$
+#'
 
 #+ example_2
-pA <- 0.6; pB <- 0.3; pAB <- 0.25
-D <- pAB - pA * pB
-cat(sprintf("D = %.3f;  r^2 = %.3f\n", D, D^2 / (pA * (1 - pA) * pB * (1 - pB))))
+p_a <- 0.6
+p_b <- 0.3
+p_ab <- 0.25
+d <- p_ab - p_a * p_b
+cat(sprintf("D = %.2f, r squared = %.3f\n", d, d^2 / (p_a * (1 - p_a) * p_b * (1 - p_b))))
 
-#' **What you see.** $D = 0.07$, $r^2 = 0.097$.
-#'
-#' **Why.** The pair co-occurs more than chance ($D > 0$) but $r^2$ is
-#' small: one SNP is a poor proxy for the other.
+#' **What you see.** $D = 0.07$: together more often than by chance, which would be $0.6\times0.3 = 0.18$. But $r^2 = 0.097$ is low. One SNP is a poor replacement for the other.
 #'
 
-#' ## 6. Polygenic scores and the leakage trap
+#' ## 2. First clean the data
 #'
-#' A polygenic score (eq. (24.8)) is $\mathrm{PGS}_i = \sum_j \hat\beta_j g_{ij}$,
-#' where $\hat\beta_j$ are GWAS effect estimates and $g_{ij}$ person $i$'s
-#' dosages. Its predictive $R^2$ must be measured in people who were **not** in
-#' the GWAS (Module 31).
+#' The machine makes errors. A typical one: some people with genotype 1 are read as 0. Then there are too few 1s, and the Hardy-Weinberg shares do not fit. We test this with a chi-square statistic (eq. (24.2)):
 #'
-#' **What this cell does.** Splits the people in half; runs the PC-adjusted
-#' GWAS in the discovery half; builds a score from SNPs with $p < 10^{-4}$;
-#' measures $R^2$ in the discovery half itself, in the target half, and (a
-#' common leak) in the target half when the GWAS used everyone. **Output:** a
-#' figure.
+#' $$X^2 = \sum_{k=0}^{2} \frac{(O_k - E_k)^2}{E_k} \sim \chi^2_1$$
+#'
+#' where $O_k$ is the observed number of people with genotype $k$ and $E_k$ the expected number. We spoil 15 SNPs and see if the test finds them.
+#'
 
-#+ pgs
-half <- sample(n) <= n / 2
-Gr <- resid(Gq); yr <- drop(resid(y))
-pgs_r2 <- function(train, test) {
-  s_ <- scan(Gr[train, ], yr[train], n_cov = 10); sel <- s_$p < 1e-4
-  cor(drop(Gr[test, sel, drop = FALSE] %*% s_$beta[sel]), yr[test])^2
+#+ hardy_weinberg
+spoiled <- sample(snps, 15)
+for (j in spoiled) {
+  ones <- which(genotype[, j] == 1)
+  genotype[sample(ones, floor(0.3 * length(ones))), j] <- 0                                     # 30% of the 1s are read as 0
 }
-r2s <- c("discovery half\n(same people)" = pgs_r2(half, half), "target half,\nGWAS on everyone" = pgs_r2(rep(TRUE, n), !half),
-         "target half\n(independent)" = pgs_r2(half, !half))
-show_plot("pgs_leakage", function() {
-  mids <- barplot(r2s, col = COL[c("red", "orange", "blue")], ylab = "R^2 of the polygenic score", main = "Only the independent evaluation is honest", axisnames = FALSE)
-  axis(1, at = mids, labels = names(r2s), tick = FALSE, padj = 0.5, cex.axis = 0.8)
-}, width = 6.5, height = 3.8)
 
-#' **What you see.** Evaluated on the people used to pick SNPs and estimate
-#' weights, the score looks far better than it is; letting the target people
-#' into the GWAS inflates it too. Only the independent half gives the honest
-#' $R^2$. Scores trained in one ancestry also lose much of their $R^2$ in
-#' another (portability).
+hardy_weinberg_p <- function(g) {
+  observed <- sapply(0:2, function(k) colSums(g == k))
+  p <- colMeans(g) / 2
+  expected <- nrow(g) * cbind((1 - p)^2, 2 * p * (1 - p), p^2)
+  stats::pchisq(rowSums((observed - expected)^2 / expected), 1, lower.tail = FALSE)
+}
+
+qq_plot <- function(p, title, marked = integer(0)) {
+  order <- order(p)
+  expected <- -log10((seq_along(p) - 0.5) / length(p))
+  graphics::plot(expected, -log10(p[order]), pch = 19, cex = 0.5, col = plots$PALETTE[ifelse(order %in% marked, "red", "grey")], xlab = "expected -log10(p)", ylab = "observed -log10(p)", main = title)
+  graphics::abline(0, 1, lty = 2)
+}
+
+one_group <- hardy_weinberg_p(genotype[ancestry == 0, ])
+within <- pmin(one_group, hardy_weinberg_p(genotype[ancestry == 1, ]))
+together <- hardy_weinberg_p(genotype)
+course$show_plot("hardy_weinberg", function() {
+  graphics::par(mfrow = c(1, 2))
+  qq_plot(one_group, "one ancestry group", spoiled)
+  qq_plot(together, "both groups together", spoiled)
+}, width = 12, height = 4.4)
+
+good <- within > 1e-6
+cat(sprintf("removed %d SNPs, %d of them spoiled\n", sum(!good), sum(!good[spoiled])))
+cat(sprintf("good SNPs with p < 0.01, one group: %.1f%%, together: %.1f%%\n", 100 * mean(one_group[-spoiled] < 0.01), 100 * mean(together[-spoiled] < 0.01)))
+
+#' **What you see.** Left: the spoiled SNPs (red) stand out, and all others follow the diagonal. Right: with both groups together also good SNPs move away from the line.
+#'
+#' **Why.** Mix two groups with different allele frequencies, and there are fewer people with genotype 1 than expected, without any error. So test within one ancestry group. In a study of patients and controls, test in the controls, because a real effect can also change the shares in
+#' patients. For real data use the exact test; the chi-square version gives too many false alarms for rare alleles (Wigginton et al. 2005). Anderson et al. (2010) describe the other checks: missing values, sex, relatives, sample swaps.
 #'
 
-#' ### Example 3: A Mendelian randomisation estimate
+#' ## 3. The first scan
 #'
-#' **Goal.** Three independent SNPs have effects on the exposure
-#' $\hat\beta_X = (0.10, 0.20, 0.15)$ and on the outcome
-#' $\hat\beta_Y = (0.05, 0.09, 0.08)$, all with $\sigma_Y = 0.02$. Compute the
-#' IVW estimate (eq. (24.9)).
+#' Now the trait, for example height in standard units. Three SNPs have a clear effect of 0.35 per copy, 60 others a tiny one. And there is one more difference, which has nothing to do with genes: the second group is 0.8 higher, for example because of a different diet.
+#'
+#' For each SNP we fit the additive model (eq. (24.1)):
+#'
+#' $$\mathbb{E}[y_i] = \beta_0 + \beta_g\, g_i + \mathbf{z}_i^\top\boldsymbol{\gamma}$$
+#'
+#' where $y_i$ is the trait of person $i$, $g_i$ the genotype, $\beta_g$ the effect per copy, and $\mathbf{z}_i$ other variables. In the first scan there are none.
+#'
+#' **Which threshold?** With a million tests, 5% false alarms would be 50,000 hits. Pe'er et al. (2008) estimated that the common variants in Europeans are worth about one million independent tests. [Bonferroni](../../../docs/terms/bonferroni-correction.md) gives (eq. (24.5)):
+#'
+#' $$\frac{0.05}{1{,}000{,}000} = 5\times10^{-8}$$
+#'
+#' They found about twice as many independent tests in African populations. So the threshold is not a law of nature.
+#'
+
+#+ first_scan
+causal <- c(505, 1505, 2505)
+tiny <- sample(setdiff(1:snps, unlist(lapply(causal, function(c) (c - 5):(c + 5)))), 60)
+effect <- numeric(snps)
+effect[causal] <- 0.35
+effect[tiny] <- stats::rnorm(60, 0, 0.05)
+trait <- drop(scale(genotype, scale = FALSE) %*% effect) + 0.8 * ancestry + stats::rnorm(people)
+
+# One regression per SNP; z holds other variables. Works with the residuals after z (Module 12).
+scan <- function(g, y, z = NULL) {
+  columns <- cbind(rep(1, length(y)), z)
+  q <- qr.Q(qr(columns))
+  g <- g - q %*% crossprod(q, g)
+  y <- drop(y - q %*% crossprod(q, y))
+  size <- colSums(g^2)
+  beta <- drop(crossprod(g, y)) / size
+  df <- length(y) - ncol(columns) - 1
+  t <- beta / sqrt((sum(y^2) - beta^2 * size) / df / size)
+  data.frame(effect = beta, t = t, p = 2 * stats::pt(-abs(t), df))
+}
+
+position <- which(good)
+block_of <- function(j) (j - 1) %/% block
+near_causal <- block_of(position) %in% block_of(c(causal, tiny))                                # in the block of a SNP with an effect
+g <- genotype[, good]
+
+manhattan <- function(p, title) {
+  graphics::plot(position, -log10(p), pch = 19, cex = 0.4, col = plots$PALETTE[c("blue", "grey")][(position %/% 500) %% 2 + 1], ylim = c(-1.5, max(-log10(p))), xlab = "position of the SNP (orange: the three clear effects)", ylab = "-log10(p)", main = title)
+  graphics::abline(h = -log10(5e-8), lty = 2, col = plots$PALETTE[["red"]])
+  graphics::points(causal, rep(-1, 3), pch = 17, cex = 1.3, col = plots$PALETTE[["orange"]])
+}
+
+report <- function(result, name) {
+  hits <- result$p < 5e-8
+  cat(sprintf("%s: %d hits, %d of them in blocks without any effect\n", name, sum(hits), sum(hits & !near_causal)))
+  cat(sprintf("    lambda = %.2f\n", stats::median(result$t^2) / 0.4549))
+}
+
+first <- scan(g, trait)
+report(first, "first scan")
+course$show_plot("first_scan", function() {
+  graphics::layout(matrix(1:2, 1), widths = c(2, 1))
+  manhattan(first$p, "First scan")
+  qq_plot(first$p, "QQ plot")
+}, width = 14, height = 4.4)
+
+#' **What you see.** Hits all over the genome. Most lie in blocks where no SNP has any effect. The QQ plot leaves the diagonal right at the beginning. With a few real effects, only the last points on the right should leave it.
+#'
+#' One number for this is the **genomic inflation factor** (eq. (24.4)), an idea of Devlin and Roeder (1999):
+#'
+#' $$\lambda = \frac{\text{median of the observed } t^2}{0.4549}$$
+#'
+#' 0.4549 is the median of the chi-square distribution with 1 degree of freedom, the value we expect if nothing happens. So $\lambda$ should be near 1.
+#'
+
+#' ## 4. Correct for ancestry
+#'
+#' Why does this happen? The second group is higher because of its diet. A SNP that is more frequent in the second group is then more frequent in tall people. Ancestry is a confounder (Module 32). But we usually do not know the diet, and people do not know their exact ancestry.
+#'
+#' The genotypes themselves know it. Price et al. (2006) computed the principal components of all SNPs (Module 17) and put the first ones into the model. Neighbouring SNPs say almost the same, so every third SNP is enough. We take 10 components.
+#'
+
+#+ second_scan
+components <- decompose$pca(g[, seq(1, ncol(g), by = 3)], scale = TRUE)$scores[, 1:10]
+second <- scan(g, trait, components)
+report(second, "with 10 components")
+report(scan(g, trait, ancestry), "with the true ancestry (known only in a simulation)")
+
+course$show_plot("second_scan", function() {
+  graphics::layout(matrix(1:3, 1), widths = c(1, 2, 1))
+  graphics::plot(components[, 1:2], pch = 19, cex = 0.4, col = plots$PALETTE[c("blue", "red")][ancestry + 1], xlab = "PC1", ylab = "PC2", main = "Every point is a person")
+  manhattan(second$p, "Second scan, with 10 components")
+  qq_plot(second$p, "QQ plot")
+}, width = 17, height = 4.8)
+
+#' **What you see.** The first component separates the two groups, although nobody told the program about them. In the second scan the false towers are gone, and the three true ones are left. $\lambda$ falls to a value a little above 1.
+#'
+#' Is the rest still ancestry? No. With the true ancestry in the model $\lambda$ is about the same. The rest comes from the 60 tiny effects, which are real, and from chance, because our genome is so small. In large studies many small effects raise $\lambda$ without any error (Yang et al. 2011). LD score regression tells the two reasons apart
+#' (Bulik-Sullivan et al. 2015; Module 43).
+#'
+#' Relatives in the study need more than components: a [mixed model](../../../docs/terms/mixed-model.md) in which related people have correlated [random effects](../../../docs/terms/fixed-and-random-effects.md) (eq. (24.3)).
+#'
+
+#' ### Example 3: Inflation by hand
+#'
+#' **Goal.** A study reports a median $t^2$ of 0.52. How large is $\lambda$?
+#'
 
 #+ example_3
-bX <- c(0.10, 0.20, 0.15); bY <- c(0.05, 0.09, 0.08); sY <- rep(0.02, 3)
-ivw <- sum(bX * bY / sY^2) / sum(bX^2 / sY^2)
-cat(sprintf("IVW estimate = %.3f\n", ivw))
+cat(sprintf("lambda = %.2f\n", 0.52 / stats::qchisq(0.5, 1)))
 
-#' **What you see.** 0.483.
+#' **What you see.** 1.14. The authors should explain where this comes from.
 #'
-#' **Why.** IVW is a weighted regression of $\hat\beta_Y$ on
-#' $\hat\beta_X$ through the origin. It is valid only if the SNPs affect the
-#' outcome solely through the exposure (exclusion restriction), which cannot be
-#' tested; MR-Egger and weighted-median estimates are sensitivity analyses.
+
+#' ## 5. Hits come in groups
+#'
+#' We look closely at one of the towers. Each point is a SNP. The colour shows the LD with the best SNP.
+#'
+
+#+ one_tower
+window <- which(abs(position - 1505) <= 30)
+best <- window[which.min(second$p[window])]
+ld <- drop(stats::cor(g[, best], g[, window]))^2
+
+course$show_plot("one_tower", function() {
+  colours <- grDevices::hcl.colors(20, "viridis", rev = TRUE)
+  graphics::plot(position[window], -log10(second$p[window]), pch = 19, cex = 1.3, col = colours[pmax(1, ceiling(20 * ld))], xlab = "position of the SNP", ylab = "-log10(p)")
+  graphics::abline(v = 1505, lty = 3, lwd = 2, col = plots$PALETTE[["orange"]])
+  graphics::abline(h = -log10(5e-8), lty = 2, col = plots$PALETTE[["red"]])
+  graphics::legend("topright", bty = "n", pch = c(19, 19, 19, NA), lty = c(NA, NA, NA, 3), lwd = 2, col = c(colours[c(20, 10, 1)], plots$PALETTE[["orange"]]), legend = c("r squared 1 with the best SNP", "r squared 0.5", "r squared 0", "the SNP with the effect"))
+}, width = 9, height = 4.6)
+
+clump <- function(p, limit = 5e-8, r2 = 0.1) {
+  waiting <- order(p)[seq_len(sum(p < limit))]
+  leads <- integer(0)
+  while (length(waiting) > 0) {
+    lead <- waiting[1]
+    leads <- c(leads, lead)
+    waiting <- waiting[drop(stats::cor(g[, lead], g[, waiting, drop = FALSE]))^2 <= r2]
+  }
+  leads
+}
+cat(sprintf("%d hits, %d independent signals at %s\n", sum(second$p < 5e-8), length(clump(second$p)), paste(sort(position[clump(second$p)]), collapse = ", ")))
+
+#' **What you see.** Only one SNP has an effect, but its neighbours are significant too, because they travel with it. **Clumping** takes the best SNP, removes all SNPs in LD with it, and goes on with the next one. So many hits become a few signals. If one tower leaves two signals, test the second SNP again with the first one in the model.
+#'
+#' The best SNP is not always the true one. By chance a neighbour can win. [Fine-mapping](../../../docs/terms/fine-mapping-and-credible-set.md) asks which SNPs of a tower could be the cause (Schaid et al. 2018; Module 43).
+#'
+
+#' ## 6. A score for each person
+#'
+#' A **[polygenic score](../../../docs/terms/polygenic-score.md)** adds up the effects over many SNPs (eq. (24.8)):
+#'
+#' $$\text{score}_i = \sum_j \hat\beta_j\, g_{ij}$$
+#'
+#' where $\hat\beta_j$ is the estimated effect of SNP $j$. How well does it predict the trait? We take SNPs with $p < 10^{-4}$ and measure $R^2$ (the squared correlation with the trait, after the components). There are three ways to do it, and two are wrong. We repeat each one for 20 random splits of the people.
+#'
+
+#+ polygenic_score
+q <- qr.Q(qr(cbind(1, components)))
+g_clean <- g - q %*% crossprod(q, g)
+trait_clean <- drop(trait - q %*% crossprod(q, trait))
+
+score_r2 <- function(train, test) {
+  result <- scan(g_clean[train, ], trait_clean[train])
+  chosen <- result$p < 1e-4
+  score <- g_clean[test, chosen, drop = FALSE] %*% result$effect[chosen]
+  drop(stats::cor(score, trait_clean[test]))^2
+}
+
+rows <- replicate(20, {
+  half <- sample(people) <= people / 2
+  c(score_r2(half, half), score_r2(rep(TRUE, people), !half), score_r2(half, !half))
+})
+r2 <- data.frame(R_squared = rowMeans(rows), row.names = c("same people", "GWAS included the test people", "new people"))
+course$show_table(r2, digits = 3)
+
+course$show_plot("polygenic_score", function() {
+  graphics::par(mar = c(4.5, 14, 1, 1))
+  graphics::barplot(rev(r2$R_squared), names.arg = rev(rownames(r2)), horiz = TRUE, las = 1, border = NA, col = plots$PALETTE[c("blue", "orange", "red")], xlab = "R squared of the score")
+}, width = 8, height = 3.2)
+
+#' **What you see.** The score looks best in the people it was made from. If the test people were a part of the GWAS, the result is too good as well. Only new people give the honest number. This is the [leakage](../../../docs/terms/data-leakage.md) of Module 31, and Wray et al. (2013) describe it as a common mistake with polygenic scores.
+#'
+#' A second limit: a score works best in people with the same ancestry as in the GWAS. Martin et al. (2019) report that the scores available at that time were several times more accurate in people of European ancestry than in others, because most studies were done there.
+#'
+
+#' ## 7. Rare variants
+#'
+#' Some variants are so rare that only a few people of 2,000 have them. One by one we have no chance to find their effect. So we test all rare variants of a gene together. There are two ideas:
+#'
+#' - **Burden test:** count the rare variants of each person and use this number in a regression. Good if all of them push in the same direction.
+#' - **SKAT** (Wu et al. 2011): for each variant $j$ compute the score $S_j = \sum_i g_{ij}(y_i - \hat\mu_i)$, where $\hat\mu_i$ is the prediction without the gene. Then add up the squares (eq. (24.7)): $Q = \sum_j w_j S_j^2$, with weights $w_j$. Squares cannot cancel.
+#'
+
+#' ### Example 4: Which test for which gene?
+#'
+#' **Goal.** A gene has 10 rare variants with frequency 0.3%. In the first case all of them raise the trait. In the second case half of them raise it and half lower it. How often does each test find the gene? We get the [p-values](../../../docs/terms/p-value.md) by shuffling the trait, and take $w_j = 1$.
+#'
+
+#+ rare_variants
+gene_tests <- function(effects, shuffles = 200) {
+  rare <- matrix(stats::rbinom(people * 10, 2, 0.003), people)
+  y <- drop(rare %*% effects) + stats::rnorm(people)
+  shuffled <- cbind(y, replicate(shuffles, sample(y)))                                          # the first column is the real one
+  scores <- crossprod(scale(rare, scale = FALSE), shuffled)                                     # one S for each variant and column
+  statistics <- list(burden = colSums(scores)^2, SKAT = colSums(scores^2))
+  sapply(statistics, function(value) mean(value >= value[1]))
+}
+
+signs <- list("no effect" = numeric(10), "all raise the trait" = rep(0.4, 10), "half raise, half lower" = rep(c(0.7, -0.7), each = 5))
+rare_table <- t(sapply(signs, function(e) rowMeans(replicate(200, gene_tests(e)) < 0.05)))
+course$show_table(as.data.frame(rare_table), digits = 2)
+
+course$show_plot("rare_variants", function() {
+  graphics::par(mar = c(4.5, 12.5, 1, 1))
+  graphics::barplot(t(rare_table[3:1, 2:1]), beside = TRUE, horiz = TRUE, las = 1, border = NA, col = plots$PALETTE[c("blue", "orange")], xlim = c(0, 1.3), xlab = "share of studies with p < 0.05")
+  graphics::abline(v = 0.05, lty = 2)
+  graphics::legend("topright", bty = "n", fill = plots$PALETTE[c("orange", "blue")], border = NA, legend = c("burden", "SKAT"))
+}, width = 8, height = 3.8)
+
+#' **What you see.** Without an effect both tests stay near 5%. If all variants raise the trait, the burden test is better. If the directions are mixed, the effects cancel in the burden test, and it sees almost nothing. SKAT still works.
+#'
+
+#' ## 8. What to do when
+#'
+#' | Situation | Do this |
+#' |---|---|
+#' | raw genotypes | remove SNPs and people with many missing values, SNPs that fail Hardy-Weinberg within one group, sample swaps (Anderson et al. 2010; Marees et al. 2018 give a tutorial with scripts) |
+#' | people from different places | components of the genotypes in the model; look at $\lambda$ and the QQ plot |
+#' | relatives | mixed model |
+#' | common variants | threshold $5\times10^{-8}$ |
+#' | many hits in one place | clump, then fine-map before you name a gene |
+#' | rare variants | tests per gene |
+#' | a polygenic score | test it in new people, and report the ancestry of both groups |
+#' | "does X cause Y?" | variants as natural experiments ([Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md)), Module 56 |
+#'
+
+#' ### Example 5: From variants to a cause
+#'
+#' **Goal.** Three independent SNPs change the cholesterol level by 0.10, 0.20 and 0.15. The same SNPs change a disease score by 0.05, 0.09 and 0.08, each with [standard error](../../../docs/terms/standard-error.md) 0.02. How much does cholesterol change the score? The usual estimate weights the SNPs by their precision (eq. (24.9); Burgess et al. 2013):
+#'
+#' $$\hat\beta = \frac{\sum_j \hat\beta_{Xj}\,\hat\beta_{Yj}/\sigma_{Yj}^2}{\sum_j \hat\beta_{Xj}^2/\sigma_{Yj}^2}$$
+#'
+
+#+ example_5
+on_x <- c(0.10, 0.20, 0.15)
+on_y <- c(0.05, 0.09, 0.08)
+cat(sprintf("estimate %.2f\n", sum(on_x * on_y / 0.02^2) / sum(on_x^2 / 0.02^2)))
+
+#' **What you see.** About 0.48 per unit.
+#'
+#' **Why it can fail.** The estimate is right only if the SNPs act on the disease *through* cholesterol and in no other way. The data cannot prove this. Bowden et al. (2015) give a check (MR-Egger) that can discover some violations.
 #'
 
 #' ## What to take away
 #'
-#' 1. QC first: [MAF](../../../docs/terms/minor-allele-frequency.md), call rate, HWE within ancestry groups.
-#' 2. Ancestry confounds GWAS; adjust with PCs or an LMM and check
-#'    $\lambda_{GC}$ and the Q-Q plot.
-#' 3. Use $5\times10^{-8}$; hits come in LD blocks: clump, then fine-map.
-#' 4. Evaluate polygenic scores only in independent people, and report ancestry.
-#' 5. [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) rests on an untestable exclusion restriction.
+#' 1. A genotype is a number: 0, 1 or 2.
+#' 2. Check for errors first. Hardy-Weinberg within one ancestry group finds many of them.
+#' 3. Ancestry is the great confounder. Principal components of the genotypes remove it.
+#' 4. $5\times10^{-8}$ is Bonferroni for a million independent tests.
+#' 5. A tower of hits is usually one signal. The best SNP need not be the cause.
+#' 6. Test a score in new people.
 #'
-#' **Next:** [Module 53](53_ewas_start_to_finish.nb.html).
+#' ## Sources
+#'
+#' - Anderson CA, et al. (2010). Data quality control in genetic case-control association studies. *Nature Protocols* 5(9):1564-1573. [doi](https://doi.org/10.1038/nprot.2010.116)
+#' - Bowden J, Davey Smith G, Burgess S (2015). Mendelian randomization with invalid instruments: effect estimation and bias detection through Egger regression. *International Journal of Epidemiology* 44(2):512-525. [doi](https://doi.org/10.1093/ije/dyv080)
+#' - Bulik-Sullivan BK, et al. (2015). LD Score regression distinguishes confounding from polygenicity in genome-wide association studies. *Nature Genetics* 47(3):291-295. [doi](https://doi.org/10.1038/ng.3211)
+#' - Burgess S, Butterworth A, Thompson SG (2013). Mendelian randomization analysis with multiple genetic variants using summarized data. *Genetic Epidemiology* 37(7):658-665. [doi](https://doi.org/10.1002/gepi.21758)
+#' - Campbell CD, et al. (2005). Demonstrating stratification in a European American population. *Nature Genetics* 37(8):868-872. [doi](https://doi.org/10.1038/ng1607)
+#' - Devlin B, Roeder K (1999). Genomic control for association studies. *Biometrics* 55(4):997-1004. [doi](https://doi.org/10.1111/j.0006-341X.1999.00997.x)
+#' - Marees AT, et al. (2018). A tutorial on conducting genome-wide association studies: quality control and statistical analysis. *International Journal of Methods in Psychiatric Research* 27(2):e1608. [doi](https://doi.org/10.1002/mpr.1608)
+#' - Martin AR, et al. (2019). Clinical use of current polygenic risk scores may exacerbate health disparities. *Nature Genetics* 51(4):584-591. [doi](https://doi.org/10.1038/s41588-019-0379-x)
+#' - Pe'er I, Yelensky R, Altshuler D, Daly MJ (2008). Estimation of the multiple testing burden for genomewide association studies of nearly all common variants. *Genetic Epidemiology* 32(4):381-385. [doi](https://doi.org/10.1002/gepi.20303)
+#' - Price AL, et al. (2006). Principal components analysis corrects for stratification in genome-wide association studies. *Nature Genetics* 38(8):904-909. [doi](https://doi.org/10.1038/ng1847)
+#' - Schaid DJ, Chen W, Larson NB (2018). From genome-wide associations to candidate causal variants by statistical fine-mapping. *Nature Reviews Genetics* 19(8):491-504. [doi](https://doi.org/10.1038/s41576-018-0016-z)
+#' - Wigginton JE, Cutler DJ, Abecasis GR (2005). A note on exact tests of Hardy-Weinberg equilibrium. *American Journal of Human Genetics* 76(5):887-893. [doi](https://doi.org/10.1086/429864)
+#' - Wray NR, et al. (2013). Pitfalls of predicting complex traits from SNPs. *Nature Reviews Genetics* 14(7):507-515. [doi](https://doi.org/10.1038/nrg3457)
+#' - Wu MC, et al. (2011). Rare-variant association testing for sequencing data with the sequence kernel association test. *American Journal of Human Genetics* 89(1):82-93. [doi](https://doi.org/10.1016/j.ajhg.2011.05.029)
+#' - Yang J, et al. (2011). Genomic inflation factors under polygenic inheritance. *European Journal of Human Genetics* 19(7):807-812. [doi](https://doi.org/10.1038/ejhg.2011.39)
+#'
+#' **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.nb.html).
+#'
