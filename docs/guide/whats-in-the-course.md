@@ -11,7 +11,7 @@
 | topic pages (Part 0, Topics 1-59, appendices) | 74 |
 | numbered equations | 505 |
 | term pages | 248 |
-| course library files per language | 29 |
+| course library files per language | 30 |
 <!-- END crossref:facts -->
 
 | Path | What it is |
