@@ -19,14 +19,16 @@ constrained [least squares](../terms/least-squares.md),
 $$\hat w = \arg\min_{w \ge 0,\ \mathbf{1}^\top w = 1} \| y - Sw \|_2^2, \tag{42.2}$$
 
 optionally with support vector regression or a weighted loss to downweight
-high-variance genes.
+high-variance genes. MuSiC, for example, gives more weight to genes that behave the same in all
+people.[^music] Work on the linear scale, not on logs: the parts add up in counts.[^avila]
 
-Three things break it: signatures from the wrong tissue or platform; collinear
+Four things break it: a cell type that is in the tissue but not in $S$ (results get much worse
+with every method[^avila]); signatures from the wrong tissue or platform; collinear
 signatures for related cell types, which makes $\hat w$ unstable in exactly the
 way collinear predictors do in Topic 11; and the fact that the estimates are
 **[compositional](../terms/compositional-data.md)** (Topic 26), so one cell type rising forces others to fall.
 
-**[Batch integration](../terms/batch-integration.md).** Mutual nearest neighbours estimates a correction from
+**[Batch integration](../terms/batch-integration.md).** Mutual nearest neighbours (MNN)[^mnn] estimates a correction from
 cells that are reciprocally nearest across batches,
 
 $$\delta_i = \frac{1}{|\mathcal{M}_i|}\sum_{j \in \mathcal{M}_i} (x_j - x_i), \tag{42.3}$$
@@ -37,14 +39,17 @@ $i$'s nearest neighbours *and* $i$ among $j$'s), $|\mathcal{M}_i|$ their number,
 and $\delta_i$ (delta) the average shift between cell $i$ and its matches: the
 estimated batch shift at that point.
 
-MNN then subtracts a smoothed version of $\delta$. The mutual criterion is what
+MNN then adds a smoothed version of $\delta$ to the cells of the second batch. The mutual criterion is what
 stops it forcing together populations present in only one batch.
 
 Integration trades mixing against biological preservation. Any correction
 strong enough to remove all batch signal will remove biology that is correlated
 with batch, and if the design is confounded there is no correction that
 distinguishes them (Topic 19). Report both a mixing metric and a
-biology-preservation metric, never one alone.
+biology-preservation metric, never one alone.[^luecken] A correction can also create errors where
+nothing was wrong: in a test of eight methods most changed the data in measurable ways, and only
+Harmony[^harmony] did well in all tests.[^antonsson] An earlier comparison also recommended
+Harmony first.[^tran]
 
 **[Zero-inflation](../terms/zero-inflation.md).** A zero-inflated [negative binomial](../terms/negative-binomial-distribution.md) adds a point mass:
 
@@ -56,7 +61,7 @@ $\text{NB}(y;\mu,\phi)$ the negative binomial probability (0.21) of count $y$
 with mean $\mu$ and [dispersion](../terms/dispersion.md) $\phi$.
 
 The question is whether $\pi > 0$ is needed. For **UMI-based** protocols the
-answer is generally no: the negative binomial already predicts the observed
+answer is generally no:[^sarkar] the negative binomial already predicts the observed
 number of zeros once the mean-variance relationship is fitted, because a small
 $\mu$ produces many zeros by itself. Fitting an unnecessary $\pi$ costs [power](../terms/power.md)
 and can distort $\mu$.
@@ -74,8 +79,12 @@ $\phi = 0.5$ is zero in about 91% of cells with no inflation at all.
 *Fraction of zero counts per gene against its mean: the points follow the NB prediction (42.5) without any zero inflation; [Poisson](../terms/poisson-distribution.md) (blue) under-predicts zeros only slightly.*
 
 Excess zeros beyond this curve are evidence for inflation; agreement is
-evidence against it. Read-based and plate-based protocols behave differently
-from [UMI](../terms/umi.md) protocols, so the answer is assay-specific, not universal.
+evidence against it. Do the check inside each cell type: a gene that only some cell types use has
+extra zeros in the mixture, and these are biology. Where zeros come from can differ between
+protocols (with and without [UMI](../terms/umi.md)), so check your own data.[^jiang]
+
+Filling zeros with values of similar cells (imputation) can create false connections between genes.
+In a test of 18 methods most did not improve the later steps.[^hou]
 
 **Cell-cell communication** scores a ligand-receptor pair by combining its
 expression in a sender and a receiver cell type,
@@ -88,10 +97,11 @@ the ligand in type $a$, $\bar x_R^{(b)}$ that of the receptor in type $b$, $f$ a
 combining function (commonly the product or geometric mean), and
 $C_{LR}^{(a \to b)}$ the communication score.
 
-Each pair is tested by permuting cell-type labels. That null permutes labels but keeps
+Each pair is tested by permuting cell-type labels, as in CellPhoneDB.[^cpdb] That null permutes labels but keeps
 the same cells, so it tests "is this pair unusual for these cell types", not "do
 these cells talk". Scores are also driven by expression magnitude, so abundant
-ligands dominate. False-positive rates in benchmarks are high.
+ligands dominate. The choice of the method and of the list of pairs changes the results
+strongly.[^dimitrov]
 
 ## Decision rules
 
@@ -107,6 +117,21 @@ ligands dominate. False-positive rates in benchmarks are high.
 **The decision it supports:** Estimate cell mix and integrate batches with checks.
 
 **What goes wrong without it:** Biology removed with the batch.
+
+## Sources
+
+[^music]: Wang X, Park J, Susztak K, Zhang NR, Li M (2019). Bulk tissue cell type deconvolution with multi-subject single-cell expression reference. *Nature Communications* 10:380. [doi](https://doi.org/10.1038/s41467-018-08023-x)
+[^avila]: Avila Cobos F, et al. (2020). Benchmarking of cell type deconvolution pipelines for transcriptomics data. *Nature Communications* 11:5650. [doi](https://doi.org/10.1038/s41467-020-19015-1)
+[^mnn]: Haghverdi L, Lun ATL, Morgan MD, Marioni JC (2018). Batch effects in single-cell RNA-sequencing data are corrected by matching mutual nearest neighbors. *Nature Biotechnology* 36(5):421-427. [doi](https://doi.org/10.1038/nbt.4091)
+[^luecken]: Luecken MD, et al. (2022). Benchmarking atlas-level data integration in single-cell genomics. *Nature Methods* 19(1):41-50. [doi](https://doi.org/10.1038/s41592-021-01336-8)
+[^harmony]: Korsunsky I, et al. (2019). Fast, sensitive and accurate integration of single-cell data with Harmony. *Nature Methods* 16(12):1289-1296. [doi](https://doi.org/10.1038/s41592-019-0619-0)
+[^antonsson]: Antonsson SE, Melsted P (2025). Batch correction methods used in single-cell RNA sequencing analyses are often poorly calibrated. *Genome Research* 35(8):1832-1841. [doi](https://doi.org/10.1101/gr.279886.124)
+[^tran]: Tran HTN, et al. (2020). A benchmark of batch-effect correction methods for single-cell RNA sequencing data. *Genome Biology* 21:12. [doi](https://doi.org/10.1186/s13059-019-1850-9)
+[^sarkar]: Sarkar A, Stephens M (2021). Separating measurement and expression models clarifies confusion in single-cell RNA sequencing analysis. *Nature Genetics* 53(6):770-777. [doi](https://doi.org/10.1038/s41588-021-00873-4)
+[^jiang]: Jiang R, Sun T, Song D, Li JJ (2022). Statistics or biology: the zero-inflation controversy about scRNA-seq data. *Genome Biology* 23:31. [doi](https://doi.org/10.1186/s13059-022-02601-5)
+[^hou]: Hou W, Ji Z, Ji H, Hicks SC (2020). A systematic evaluation of single-cell RNA-sequencing imputation methods. *Genome Biology* 21:218. [doi](https://doi.org/10.1186/s13059-020-02132-x)
+[^cpdb]: Efremova M, Vento-Tormo M, Teichmann SA, Vento-Tormo R (2020). CellPhoneDB: inferring cell-cell communication from combined expression of multi-subunit ligand-receptor complexes. *Nature Protocols* 15(4):1484-1506. [doi](https://doi.org/10.1038/s41596-020-0292-x)
+[^dimitrov]: Dimitrov D, et al. (2022). Comparison of methods and resources for cell-cell communication inference from single-cell RNA-Seq data. *Nature Communications* 13:3224. [doi](https://doi.org/10.1038/s41467-022-30755-0)
 
 <!-- BEGIN crossref:nav -->
 ---

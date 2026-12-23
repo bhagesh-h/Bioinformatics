@@ -12,313 +12,387 @@
 # ---
 
 # %% [markdown]
-# # Applied 42: Deconvolution, batch integration, and zero-inflation
+# # Applied 42: Mixtures, batches and zeros
 #
 # **Curriculum link:** Topic 42, equations (42.1)-(42.6)
 # ([Topic 42](../../../docs/topics/topic-42-deconvolution-integration-and-zero-inflation.md))
-# **Core modules used:** 11 (collinearity), 13 (count models), 19 (batch), 26 (compositions)
+# **Core modules used:** 11 (similar predictors), 13 (count models), 19 (batches), 21 (single cells), 26 (shares).
 #
-# **Reading order:** step 66 of 72, about 45 minutes.
+# **Reading order:** step 66 of 72, about 75 minutes.
 # **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.ipynb).
-#
 
 # %% [markdown]
-# ## Dataset card
+# ## Where we are
 #
-# | | |
-# |---|---|
-# | **Real analogue** | bulk RNA-seq of blood with a single-cell reference; two [scRNA-seq](../../../docs/terms/single-cell-data.md) batches; [UMI](../../../docs/terms/umi.md) counts |
-# | **Here** | simulated signatures of 4 immune cell types (two of them similar); a 2-D toy for [batch integration](../../../docs/terms/batch-integration.md); [NB](../../../docs/terms/negative-binomial-distribution.md) counts with and without extra zeros |
+# **Looking back.** In Module 27 a spot was a mixture of cells. In Module 19 we removed batches. In Module 13 we met counts with many zeros. In this module these three come back together, because every larger single-cell project meets them:
 #
-# **Three claims to test.** Deconvolution recovers cell proportions;
-# integration removes batch without removing biology; single-cell data are
-# "zero-inflated".
+# 1. Which cells are in my tissue sample? (**[deconvolution](../../../docs/terms/deconvolution.md)**)
+# 2. Can I put cells from two labs on one map? (**integration**)
+# 3. Most of my numbers are zero. Is something missing? (**zeros**)
 #
+# There are many programs for this. A comparison for the second question alone tested 68 combinations of methods (Luecken et al. 2022). Each program gives an answer, mostly without a warning. So for each we ask: when is the answer wrong, and how would we notice?
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [deconvolution](../../../docs/terms/deconvolution.md) as constrained [least squares](../../../docs/terms/least-squares.md), eq. (42.1)-(42.2) | projected gradient onto the simplex |
-# | collinear signatures and unstable estimates | [correlation](../../../docs/terms/correlation.md) of signatures |
-# | mutual nearest neighbours integration, eq. (42.3) | nearest-neighbour search |
-# | checking [zero-inflation](../../../docs/terms/zero-inflation.md) against the NB prediction, eq. (42.4)-(42.5) | moment estimates per gene |
-# | ligand-receptor scores with a [permutation](../../../docs/terms/permutation-test.md) null, eq. (42.6) | shuffling labels |
-#
-# **Where this fits.** Three tools that sit on top of Applied 20-21: splitting
-# bulk samples into cell types, integrating batches (Module 19) and checking
-# whether counts really need zero-inflation (Module 13).
-#
+# | mixture by [least squares](../../../docs/terms/least-squares.md), eqs. (42.1)-(42.2) | a simple update rule |
+# | three ways to get wrong mixtures | similar types, log values, a missing type |
+# | [mutual nearest neighbours](../../../docs/terms/batch-integration.md), eq. (42.3) | distances between two batches |
+# | two scores for a map | mixing and biology |
+# | are there too many zeros? eqs. (42.4)-(42.5) | compare with the [negative binomial](../../../docs/terms/negative-binomial-distribution.md) |
+# | "talking" cells, eq. (42.6) | shuffling labels |
+
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
+import sys
+import pathlib
 
-OUT = setup("42_deconvolution_and_integration")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: distributions and tests
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import plots                # course library
+
+course.setup("42_deconvolution_and_integration")
 rng = np.random.default_rng(42)
 
 # %% [markdown]
-# ## 1. Deconvolution is constrained regression
+# ## 1. Which cells are in the sample?
 #
-# A bulk profile is a weighted sum of cell-type signatures (eq. (42.1)):
-# $y = Sw + \varepsilon$ with $w_k \ge 0$ and $\sum_k w_k = 1$, where $y$ is
-# the bulk expression of $G$ genes, $S$ the $G\times K$ signature matrix (one
-# column per cell type) and $w$ the proportions. Estimate (eq. (42.2)):
+# A blood sample contains T cells, NK cells, B cells and monocytes. We measured the RNA of all of them together. From single-cell data we know the typical profile of each type. Then (eq. (42.1)):
 #
-# $$\hat w = \arg\min_{w\ge0,\ \mathbf 1^\top w = 1}\|y - Sw\|_2^2$$
+# $$y = S w + \varepsilon, \qquad w_k \ge 0, \quad \sum_k w_k = 1$$
 #
-# We solve it by **projected gradient descent**: step against the gradient
-# $S^\top(Sw - y)$, then project back onto the simplex (non-negative weights
-# summing to 1).
+# where $y$ is the expression of all genes in the sample, $S$ is the table of profiles (genes x cell types), $w_k$ is the part of cell type $k$, and $\varepsilon$ is noise. We look for the $w$ with the smallest squared error (eq. (42.2)).
 #
-# **What this cell does.** Builds signatures for T, NK, B cells and monocytes
-# over 200 genes (NK is made similar to T), mixes 40 bulk samples with random
-# proportions plus noise, deconvolves them, and plots estimated against true
-# proportions. **Output:** a figure.
+# This is a regression (Module 11), but with two rules: no negative parts, and they add up to 1.
 
 # %%
-types = ["T", "NK", "B", "Mono"]; Gs = 200
-base = rng.lognormal(2, 1, Gs)
-S = np.column_stack([base * rng.lognormal(0, 0.8, Gs) for _ in range(4)])
-S[:, 1] = S[:, 0] * rng.lognormal(0, 0.25, Gs)                           # NK resembles T
-def proj_simplex(v):
-    u = np.sort(v)[::-1]; css = np.cumsum(u); k = np.flatnonzero(u - (css - 1) / np.arange(1, len(v) + 1) > 0)[-1]
-    return np.maximum(v - (css[k] - 1) / (k + 1), 0)
-def deconvolve(y, S_, iters=3000):
-    w = np.full(S_.shape[1], 1 / S_.shape[1]); step = 1 / np.linalg.norm(S_, 2) ** 2
-    for _ in range(iters):
-        w = proj_simplex(w - step * S_.T @ (S_ @ w - y))                   # (42.2)
-    return w
-W_true = rng.dirichlet([3, 2, 2, 3], 40)
-Yb = (S @ W_true.T).T * rng.lognormal(0, 0.1, (40, Gs))                  # multiplicative noise
-W_hat = np.array([deconvolve(y, S) for y in Yb])
-fig, ax = plt.subplots(figsize=(5.5, 4.2))
-for k, col in enumerate(["blue", "orange", "green", "red"]):
-    ax.scatter(W_true[:, k], W_hat[:, k], s=18, color=COLORS[col], label=f"{types[k]}: r = {np.corrcoef(W_true[:, k], W_hat[:, k])[0, 1]:.2f}")
-ax.plot([0, 0.8], [0, 0.8], "k--", lw=0.8); ax.set_xlabel("true proportion"); ax.set_ylabel("estimated (42.2)"); ax.legend(fontsize=8)
-ax.set_title("Similar signatures (T, NK) are hard to separate")
-show(fig, "deconvolution")
+types = ["T cells", "NK cells", "B cells", "monocytes"]
+genes = 200
+profile = np.exp(rng.normal(2, 1, (genes, 1)) + rng.normal(0, 0.4, (genes, 4)))
+for k, start in [(0, 0), (2, 40), (3, 80)]:
+    profile[start:start + 40, k] *= 15                                                  # 40 marker genes for each type
+profile[:, 1] = profile[:, 0] * np.exp(rng.normal(0, 0.25, genes))                      # NK cells are similar to T cells
+
+def unmix(y, profile, rounds=3000):
+    """Parts of each cell type (samples x types) by least squares, never negative, scaled to a sum of 1."""
+    w = np.full((len(y), profile.shape[1]), y.mean() / profile.mean() / profile.shape[1])
+    for _ in range(rounds):
+        w = w * (y @ profile) / (w @ profile.T @ profile)                               # grows if more is needed, shrinks if less
+    return w / w.sum(axis=1, keepdims=True)
+
+truth = rng.dirichlet([3, 2, 2, 3], 60)
+tissue = truth @ profile.T * np.exp(rng.normal(0, 0.15, (60, genes)))
+estimate = unmix(tissue, profile)
+
+fig, axes = plt.subplots(1, 4, figsize=(14, 3.6), sharex=True, sharey=True)
+for k, ax in enumerate(axes):
+    ax.scatter(truth[:, k], estimate[:, k], s=20, color=plots.PALETTE[["blue", "orange", "green", "red"][k]])
+    ax.plot([0, 0.8], [0, 0.8], color="black", ls="--")
+    ax.set(title=f"{types[k]}: average error {np.mean(np.abs(truth[:, k] - estimate[:, k])):.3f}", xlabel="true part")
+axes[0].set_ylabel("estimated part")
+course.show(fig, "four_cell_types")
 
 # %% [markdown]
-# **What you see.** B cells and monocytes, with distinct signatures, are
-# recovered well. T and NK scatter much more: with nearly collinear columns in
-# $S$, the data cannot tell a little more T from a little more NK, exactly like
-# collinear predictors in Module 11. The estimates are also [compositional](../../../docs/terms/compositional-data.md): an
-# error in one type forces errors in others because they must sum to 1.
+# **What you see.** B cells and monocytes are close to the line. T and NK cells scatter much more.
 #
-# **What this cell does.** Quantifies the link: correlation between each pair
-# of signatures, and the estimation error per cell type. **Output:** a table.
+# **Why.** Their profiles are similar. A bit more T and a bit less NK gives nearly the same $y$. It is the problem of similar predictors from Module 11. Special methods such as MuSiC (Wang et al. 2019) give more weight to genes that behave the same in all people, and do better with related cell types.
+
+# %% [markdown]
+# ### Example 1: A mixture by hand
+#
+# **Goal.** Three genes have the profiles $(10, 0, 5)$ in cell type A and $(0, 10, 5)$ in type B. The sample shows $(3, 7, 5)$. What is the mixture?
 
 # %%
-show_table(pd.DataFrame({"RMSE": np.sqrt(((W_hat - W_true) ** 2).mean(0)),
-                         "max corr of signature with another": [np.max(np.delete(np.corrcoef(np.log(S).T)[k], k)) for k in range(4)]}, index=types))
+print(unmix(np.array([[3, 7, 5]]), np.array([[10, 0], [0, 10], [5, 5]])).round(2))
 
 # %% [markdown]
-# **What you see.** The two cell types whose signatures correlate most have
-# by far the largest errors. Merge them, or report them jointly.
+# **What you see.** 30% A and 70% B.
 #
-
-# %% [markdown]
-# ### Example 1: Deconvolution by hand
+# **Why.** Gene 1 comes only from A, so $10w = 3$. Gene 2 comes only from B. Gene 3 is the same in both and tells us nothing. Good marker genes are high in one type and low in the others.
 #
-# **Goal.** Two cell types have signatures over 3 genes $(10, 0, 5)$ and
-# $(0, 10, 5)$; a bulk sample reads $(3, 7, 5)$. Solve for $w$ and check it
-# sums to 1.
+# Now we make two common mistakes on purpose: we use log values, or we forget a cell type. We also try one honest solution: report T and NK cells as one group.
 
 # %%
-S2 = np.array([[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]); y2 = np.array([3.0, 7.0, 5.0])
-w2 = deconvolve(y2, S2)
-print(f"w = {np.round(w2, 3)};  sum = {w2.sum():.2f}")
+def join(w):
+    """T and NK cells as one group."""
+    return np.column_stack([w[:, 0] + w[:, 1], w[:, 2:]])
+
+def without_b(w):
+    return w[:, [0, 1, 3]] / w[:, [0, 1, 3]].sum(axis=1, keepdims=True)
+
+attempts = {"all correct": (estimate, truth),
+            "log values": (unmix(np.log1p(tissue), np.log1p(profile)), truth),
+            "B cells missing in the profiles": (unmix(tissue, profile[:, [0, 1, 3]]), without_b(truth))}
+average_error = lambda w, true: np.mean(np.abs(w - true))
+print(pd.DataFrame({name: [average_error(w, true), average_error(join(w), join(true))] for name, (w, true) in attempts.items()},
+                   index=["T and NK separate", "T and NK joined"]).T.round(3).to_string())
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 4), sharex=True, sharey=True)
+for ax, (name, (w, true)) in zip(axes, attempts.items()):
+    ax.scatter(true[:, -1], w[:, -1], s=20, color=plots.PALETTE["red"])
+    ax.plot([0, 1], [0, 1], color="black", ls="--")
+    ax.set(title=name, xlabel="true part of monocytes")
+axes[0].set_ylabel("estimated part of monocytes")
+course.show(fig, "three_attempts")
 
 # %% [markdown]
-# **What you see.** $w = (0.3, 0.7)$.
+# **What you see.** Look at the right column first. With everything correct the error is small. With log values it is two to three times as large: in the figure, small parts come out too big and large parts too small. Without B cells it is larger too.
 #
-# **Why.** The third gene is uninformative (equal in both types); the
-# first two identify the mixture exactly.
+# The left column hides this. There the confusion of T and NK cells is the main error, and the log values even look a bit better. One average number can hide a mistake, so look at each cell type.
 #
+# **Why.** Parts add up in counts, not in logs: the log of a sum is not the sum of the logs. And if a type is missing in the profiles, its RNA must be explained by the others, so their parts are wrong, even relative to each other. In a large comparison, Avila Cobos et al. (2020) found the same: use the linear scale, and a missing cell type makes the results much worse, with every method.
+#
+# Reporting T and NK cells together is honest and far more exact: the errors of the two cancel.
+#
+# One more rule: the parts are shares (Module 26). If one goes up, another *must* go down.
 
 # %% [markdown]
-# ## 2. Batch integration with mutual nearest neighbours
+# ## 2. One map for two batches
 #
-# Eq. (42.3): for cell $i$ in one batch, with $\mathcal M_i$ its **mutual**
-# nearest neighbours in the other batch (each is among the other's $k$ nearest),
+# Two labs measured the same kind of tissue. All cells of lab 2 are shifted (Module 19). We want one map. A simple idea is to move the average of lab 2 onto the average of lab 1. But lab 2 has no cells of type C, so the averages differ for a good reason.
 #
-# $$\delta_i = \frac{1}{|\mathcal M_i|}\sum_{j\in\mathcal M_i}(x_j - x_i)$$
+# **Mutual nearest neighbours** (Haghverdi et al. 2018) are smarter. Take a pair of cells, one from each lab. If each is among the nearest neighbours of the other, they are probably the same kind of cell. The difference between the two shows the shift (eq. (42.3)):
 #
-# where $x_i$ is the cell's expression vector; $\delta_i$ estimates the batch
-# shift at that point, and MNN subtracts a smoothed $\delta$. The mutual
-# requirement stops it from pairing a population that exists in only one batch.
+# $$\delta_i = \frac{1}{|\mathcal{M}_i|}\sum_{j \in \mathcal{M}_i}(x_j - x_i)$$
 #
-# **What this cell does.** A 2-D toy: three populations; batch 2 is shifted
-# and **lacks population C**. Compares no correction, centring each batch on
-# its mean, and a simple MNN correction ($k = 15$, shift averaged over MNN
-# pairs with a [Gaussian](../../../docs/terms/normal-distribution.md) kernel). **Output:** a three-panel figure.
+# where $x_i$ is a cell of lab 2, $\mathcal{M}_i$ are its mutual neighbours in lab 1, and $\delta_i$ is the correction. It is then smoothed over nearby cells.
 
 # %%
-cent = np.array([[0, 0], [4, 0], [2, 3.5]])
-def batch(npop, shift):
-    X_, lab_ = [], []
-    for p_, m_ in enumerate(npop):
-        X_.append(cent[p_] + rng.normal(0, 0.5, (m_, 2)) + shift); lab_ += [p_] * m_
-    return np.vstack(X_), np.array(lab_)
-X1, l1 = batch([150, 150, 150], np.zeros(2)); X2, l2 = batch([150, 150, 0], np.array([2.5, -1.5]))
-def knn(A, B, k):
-    d = ((A[:, None, :] - B[None, :, :]) ** 2).sum(2); return np.argsort(d, axis=1)[:, :k]
-n12, n21 = knn(X2, X1, 15), knn(X1, X2, 15)
-pairs = [(i, j) for i in range(len(X2)) for j in n12[i] if i in n21[j]]      # mutual pairs (batch-2 cell i, batch-1 cell j)
-P2 = np.array([X2[i] for i, j in pairs]); D = np.array([X1[j] - X2[i] for i, j in pairs])   # (42.3) shift vectors
-wk = np.exp(-((X2[:, None, :] - P2[None, :, :]) ** 2).sum(2) / (2 * 1.0 ** 2))
-X2_mnn = X2 + (wk @ D) / wk.sum(1, keepdims=True)
-X2_mean = X2 - X2.mean(0) + X1.mean(0)
-fig, axs = plt.subplots(1, 3, figsize=(12, 3.8), sharex=True, sharey=True)
-for ax, X2c, t in zip(axs, [X2, X2_mean, X2_mnn], ["no correction", "centre each batch", f"MNN ({len(pairs)} mutual pairs)"]):
-    for X_, l_, mk in [(X1, l1, "o"), (X2c, l2, "^")]:
-        ax.scatter(X_[:, 0], X_[:, 1], c=[COLORS[["blue", "orange", "green"][q]] for q in l_], marker=mk, s=8, alpha=0.6)
-    ax.set_title(t)
-axs[0].set_ylabel("dimension 2"); axs[1].set_xlabel("dimension 1 (circles batch 1, triangles batch 2; colour = population)")
-show(fig, "integration")
+centre = np.array([[0, 0], [4, 0], [1.5, 2.4]])
+
+def lab(counts, shift=(0, 0), activated=0):
+    """Cells of the types A, B, C in two dimensions; `activated` moves type B, as a real biological change."""
+    kind = np.repeat([0, 1, 2], counts)
+    move = np.where(kind[:, None] == 1, [[0, activated]], 0)
+    return centre[kind] + move + rng.normal(0, 0.45, (len(kind), 2)) + np.array(shift), kind
+
+def mutual_neighbours(new, old, k=20):
+    """Moves the cells `new` towards `old` (eq. (42.3)), smoothed over nearby cells, in 10 small rounds."""
+    for _ in range(10):
+        d = np.linalg.norm(new[:, None, :] - old[None, :, :], axis=2)
+        close_new = d <= np.sort(d, axis=1)[:, [k - 1]]                                 # old cells near each new cell
+        close_old = d <= np.sort(d, axis=0)[[k - 1], :]                                 # new cells near each old cell
+        i, j = np.nonzero(close_new & close_old)
+        weight = np.exp(-np.sum((new[:, None, :] - new[None, i, :]) ** 2, axis=2) / 2)
+        new = new + weight @ (old[j] - new[i]) / weight.sum(axis=1, keepdims=True)
+    return new
+
+def two_scores(new, new_kind, old, old_kind, k=20):
+    """Mixing: part of lab 1 among the k nearest cells of each new cell. Biology: do the k nearest cells of lab 1 have the same type?"""
+    d = np.linalg.norm(new[:, None, :] - np.vstack([old, new])[None, :, :], axis=2)
+    near = np.argsort(d, axis=1)[:, 1:k + 1]                                            # the first one is the cell itself
+    near_old = np.argsort(d[:, :len(old)], axis=1)[:, :k]
+    return np.mean(near < len(old)), np.mean(old_kind[near_old] == new_kind[:, None])
+
+old, old_kind = lab([150, 150, 300])
+new, new_kind = lab([240, 60, 0], shift=(1.2, -1.4))
+versions = {"no correction": new, "same average": new - new.mean(axis=0) + old.mean(axis=0),
+            "mutual neighbours": mutual_neighbours(new, old), "the true shift removed": new - np.array([1.2, -1.4])}
+
+fig, axes = plt.subplots(1, 4, figsize=(16, 4), sharex=True, sharey=True)
+colours = np.array([plots.PALETTE[c] for c in ("blue", "orange", "green")])
+scores = {}
+for ax, (name, cells) in zip(axes, versions.items()):
+    ax.scatter(*old.T, s=10, c=colours[old_kind], alpha=0.35)
+    ax.scatter(*cells.T, s=14, c=colours[new_kind], marker="^", edgecolor="black", lw=0.3)
+    ax.set_title(name)
+    scores[name] = two_scores(cells, new_kind, old, old_kind)
+axes[0].set_ylabel("circles: lab 1, triangles: lab 2")
+course.show(fig, "two_labs")
+print(pd.DataFrame(scores, index=["mixing", "biology"]).T.round(2).to_string())
 
 # %% [markdown]
-# **What you see.** Uncorrected, batch 2 (triangles) sits away from batch 1.
-# Centring each batch misaligns everything, because batch 2 lacks population
-# C and its mean is in a different place. MNN pairs only cells of shared
-# populations, so A and B line up and C is left alone. Report a mixing metric
-# **and** a biology-preservation metric; if batch is confounded with biology,
-# no correction can tell them apart (Module 19).
+# **What you see.** Blue is type A, orange B, green C.
 #
+# - **Same average:** the blue cells of lab 2 land between blue and green. Half of their neighbours in lab 1 now have the wrong type. The method "corrected" the missing type C.
+# - **Mutual neighbours:** green cells find no partner, so most blue and orange cells go to the right place. It is not perfect: a trail of blue cells stays between the groups. On a real map such a trail could be taken for cells on their way from A to B (Module 41).
+#
+# The table has **two** scores. *Mixing*: how many of the 20 nearest cells come from lab 1? Compare it with the last row, the best possible value. *Biology*: do the 20 nearest cells of lab 1 have the same type? Always give both. One alone is easy to cheat: if you throw all cells on one point, the labs are perfectly mixed. Luecken et al. (2022) compared 68 combinations of methods with 14 such scores.
 
 # %% [markdown]
-# ### Example 2: One MNN shift vector
+# ### Example 2: When the method removes the discovery
 #
-# **Goal.** A batch-2 cell has three mutual neighbours in batch 1 at
-# [offsets](../../../docs/terms/offset.md) $(1, 2)$, $(1.2, 1.8)$ and $(0.8, 2.2)$ from it. Compute
-# $\delta_i$ (eq. (42.3)).
+# **Goal.** Lab 1 measured healthy people, lab 2 patients. In the patients, type B is really activated: these cells move up by 1.2. There is also a batch shift. What is left of the activation after the correction?
 
 # %%
-offsets = np.array([[1.0, 2.0], [1.2, 1.8], [0.8, 2.2]])
-print("delta =", np.round(offsets.mean(axis=0), 2))
+def activation_left(activated):
+    old, old_kind = lab([150, 150, 300])
+    new, new_kind = lab([240, 60, 0], shift=(1.2, -1.4), activated=activated)
+    fixed = mutual_neighbours(new, old)
+    difference = lambda cells: cells[new_kind == 1].mean(axis=0) - old[old_kind == 1].mean(axis=0)
+    return difference(new - np.array([1.2, -1.4]))[1], difference(fixed)[1]
+
+left = np.mean([activation_left(1.2) for _ in range(20)], axis=0)
+print(f"true activation {left[0]:.2f}, after the correction {left[1]:.2f}")
 
 # %% [markdown]
-# **What you see.** $(1, 2)$.
+# **What you see.** The activation is gone.
 #
-# **Why.** Averaging over several matches makes the local batch
-# estimate robust to any single mismatched pair.
+# **Why.** The method cannot know which part of the difference is the lab and which part is the disease. If all patients come from lab 2, nobody can (Module 19). Only a design with patients and healthy people in *both* labs helps.
 #
+# Correction can also create errors where there was nothing to correct. Antonsson and Melsted (2025) tested eight methods. Most of them changed the data in measurable ways, MNN among the strongest; only Harmony (Korsunsky et al. 2019) did well in all tests. Tran et al. (2020) also recommend Harmony first. A practical rule: use the corrected values for the map and the clusters. For testing
+# genes, go back to the raw counts and put the batch in the model (Module 21).
 
 # %% [markdown]
-# ## 3. Is there really zero-inflation?
+# ## 3. Too many zeros?
 #
-# The zero-inflated NB (eq. (42.4)) adds structural zeros with probability
-# $\pi$: $\Pr(Y=0) = \pi + (1-\pi)\,\mathrm{NB}(0;\mu,\phi)$. Before adding
-# $\pi$, check whether the plain NB already predicts the zeros (eq. (42.5)):
+# In single-cell data most counts are 0. For years people said "the zeros are missing values" and added a special part for them, the **[zero-inflated](../../../docs/terms/zero-inflation.md)** model (eq. (42.4)): with probability $\pi$ the count is 0, whatever the gene does.
 #
-# $$\Pr(Y=0) = \left(\frac{1/\phi}{1/\phi + \mu}\right)^{1/\phi}$$
+# But a small average gives many zeros by itself. The negative binomial (Module 13) predicts (eq. (42.5)):
 #
-# where $\mu$ is the gene's mean and $\phi$ its [dispersion](../../../docs/terms/dispersion.md).
+# $$\Pr(Y = 0) = \left(\frac{1/\phi}{1/\phi + \mu}\right)^{1/\phi}$$
 #
-# **What this cell does.** Simulates 1,000 cells x 400 genes of NB counts with
-# a wide range of means (no inflation), plus 40 genes with 30% extra zeros.
-# Estimates $\mu$ and $\phi$ per gene by moments
-# ($\hat\phi = (s^2 - \bar y)/\bar y^2$) and compares observed with predicted
-# zero fractions. **Output:** a figure.
+# where $\mu$ is the average of the gene and $\phi$ the [dispersion](../../../docs/terms/dispersion.md).
+
+# %% [markdown]
+# ### Example 3: Zeros that nobody lost
+#
+# **Goal.** A gene has on average 0.1 molecules per cell and a dispersion of 0.5. How many cells show a zero?
 
 # %%
-nc, G3 = 1000, 440
-mu3 = np.exp(rng.uniform(np.log(0.05), np.log(20), G3)); phi3 = 0.5
-Y3 = rng.negative_binomial(1 / phi3, 1 / (1 + phi3 * mu3), (nc, G3))
-zi = np.arange(G3) >= 400; Y3[:, zi] *= rng.uniform(size=(nc, zi.sum())) > 0.3   # extra (structural) zeros
-m_, v_ = Y3.mean(0), Y3.var(0, ddof=1)
-ph_ = np.clip((v_ - m_) / m_ ** 2, 1e-3, None)
-pred0 = (1 / ph_ / (1 / ph_ + m_)) ** (1 / ph_)                          # (42.5)
-fig, ax = plt.subplots(figsize=(6.5, 4))
-ax.scatter(m_[~zi], (Y3[:, ~zi] == 0).mean(0), s=8, color=COLORS["grey"], label="NB genes: observed")
-ax.scatter(m_[zi], (Y3[:, zi] == 0).mean(0), s=12, color=COLORS["red"], label="genes with 30% extra zeros")
-o = np.argsort(m_); ax.plot(m_[o], np.exp(-m_[o]), color=COLORS["blue"], label="Poisson prediction")
-ax.scatter(m_[~zi], pred0[~zi], s=3, color="black", label="NB prediction (42.5)")
-ax.set_xscale("log"); ax.set_xlabel("gene mean"); ax.set_ylabel("fraction of zero counts"); ax.legend(fontsize=8)
-ax.set_title("Most zeros are predicted by the NB itself")
-show(fig, "zero_inflation")
+mu, phi = 0.1, 0.5
+print(f"{(1 / phi / (1 / phi + mu)) ** (1 / phi):.1%} zeros")
 
 # %% [markdown]
-# **What you see.** Ordinary NB genes have many zeros, far more than a
-# [Poisson](../../../docs/terms/poisson-distribution.md) would predict, yet they sit on the NB prediction: "mostly zeros" is
-# not evidence of zero-inflation. The truly inflated genes (red) stand above the
-# curve (their moment estimates of $\phi$ are also inflated, which partly hides
-# them; a proper ZINB [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) comparison is sharper).
+# **What you see.** 90.7% zeros, and nothing is missing.
 #
-
-# %% [markdown]
-# ### Example 3: Zeros predicted by the NB
-#
-# **Goal.** Using eq. (42.5), compute the probability of a zero for a gene
-# with $\mu = 0.1$ and $\phi = 0.5$, and compare with a Poisson ($e^{-\mu}$).
+# Now 1000 cells and 400 genes. 360 genes are plain negative binomial. 40 genes are used by only one of two cell types, and are off in the other. We compare the zeros that we see with the zeros that the formula predicts.
 
 # %%
-mu1, phi1 = 0.1, 0.5
-r1 = 1 / phi1
-print(f"NB: {(r1 / (r1 + mu1)) ** r1:.3f};  Poisson: {np.exp(-mu1):.3f}")
+cells, number = 1000, 400
+average = np.exp(rng.uniform(np.log(0.05), np.log(15), number))
+marker = np.arange(number) >= 360
+kind = rng.integers(0, 2, cells)
+mean = average * np.where(marker & (kind[:, None] == 0), 0.02, 1)
+counts = rng.poisson(mean * rng.gamma(1 / phi, phi, (cells, number)))
+
+def predicted_zeros(counts, phi):
+    return (1 / phi / (1 / phi + counts.mean(axis=0))) ** (1 / phi)
+
+def seen_zeros(counts):
+    return np.mean(counts == 0, axis=0)
+
+ordinary = counts[:, ~marker]
+dispersion = np.median((ordinary.var(axis=0) - ordinary.mean(axis=0)) / ordinary.mean(axis=0) ** 2)      # one value for all genes
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+line = np.geomspace(0.03, 20, 100)
+for ax, table, title in [(axes[0], counts, "all cells together"), (axes[1], counts[kind == 1], "only cell type 2")]:
+    ax.scatter(table[:, ~marker].mean(axis=0), seen_zeros(table)[~marker], s=10, color=plots.PALETTE["grey"], label="ordinary genes")
+    ax.scatter(table[:, marker].mean(axis=0), seen_zeros(table)[marker], s=16, color=plots.PALETTE["red"], label="genes of cell type 2")
+    ax.plot(line, (1 / dispersion / (1 / dispersion + line)) ** (1 / dispersion), color="black", label="negative binomial")
+    ax.plot(line, np.exp(-line), color=plots.PALETTE["blue"], ls="--", label="Poisson")
+    ax.set(xscale="log", xlabel="average count of the gene", title=title)
+axes[0].set_ylabel("part of zeros")
+axes[0].legend()
+course.show(fig, "zeros")
+extra = [np.mean((seen_zeros(table) - predicted_zeros(table, dispersion))[marker]) for table in (counts, counts[kind == 1])]
+print(f"zeros in total: {np.mean(counts == 0):.0%}; extra zeros of the marker genes: {extra[0]:.2f} in all cells, {extra[1]:.2f} within cell type 2")
 
 # %% [markdown]
-# **What you see.** NB 0.907, Poisson 0.905: both near 91% with no
-# inflation at all.
+# **What you see.** The ordinary genes follow the black line: many zeros, all as predicted. On the left the red genes have more zeros than predicted. They look "zero-inflated". On the right, inside one cell type, the extra zeros are gone. They were biology: half of the cells do not use these genes.
 #
-# **Why.** Low-expressed genes are mostly zero whatever the model;
-# only zeros beyond the fitted NB curve suggest inflation.
+# So look for cell types before you blame the machine. Sarkar and Stephens (2021) advise to start with a [Poisson](../../../docs/terms/poisson-distribution.md) model for the measurement, because it is simple and fits the data in general, and call words like "dropout" confusing. Jiang et al. (2022) discuss where real and technical zeros come from. Methods that read each molecule several times and do not count molecules (no [UMI](../../../docs/terms/umi.md)) can behave differently, so do this check with your own data.
 #
-
-# %% [markdown]
-# ## 4. Cell-cell communication scores need a null
-#
-# Eq. (42.6): $C^{(a\to b)}_{LR} = f(\bar x^{(a)}_L, \bar x^{(b)}_R)$, a
-# function (here the product) of the ligand's mean expression in sender type
-# $a$ and the receptor's mean in receiver type $b$. High expression alone gives
-# high scores, so compare with a null from shuffled cell-type labels.
-#
-# **What this cell does.** 600 cells of 3 types; the ligand is high in type 1
-# and the receptor high in type 2. Scores the pair 1 to 2, and a pair of two
-# broadly expressed genes, against 999 label permutations. **Output:** a figure.
+# **Do not fill the zeros without need.** Some programs replace a zero by the average of similar cells. We do this with 100 genes that have nothing to do with each other.
 
 # %%
-ct = rng.integers(0, 3, 600)
-lig = rng.poisson(np.where(ct == 0, 5.0, 1.0)); rec = rng.poisson(np.where(ct == 1, 5.0, 1.0))
-hk1, hk2 = rng.poisson(6.0, 600), rng.poisson(6.0, 600)                  # broadly expressed genes
-score = lambda L_, R_, lab: L_[lab == 0].mean() * R_[lab == 1].mean()    # (42.6), f = product
-fig, axs = plt.subplots(1, 2, figsize=(10, 3.4))
-for ax, (L_, R_, t) in zip(axs, [(lig, rec, "specific ligand-receptor pair"), (hk1, hk2, "two broadly expressed genes")]):
-    obs = score(L_, R_, ct); null = np.array([score(L_, R_, rng.permutation(ct)) for _ in range(999)])
-    ax.hist(null, 30, color=COLORS["grey"]); ax.axvline(obs, color=COLORS["red"], lw=2)
-    ax.set_title(f"{t}: score {obs:.1f}, p = {(1 + np.sum(null >= obs)) / 1000:.3f}", fontsize=10); ax.set_xlabel("score 1 -> 2")
-axs[0].set_ylabel("permutations")
-show(fig, "communication")
+def fill(counts, k=20):
+    """Each cell becomes the average of its k nearest cells."""
+    logs = np.log1p(counts)
+    d = np.linalg.norm(logs[:, None, :] - logs[None, :, :], axis=2)
+    return logs[np.argsort(d, axis=1)[:, :k]].mean(axis=1)
+
+independent = rng.poisson(rng.gamma(2, 0.5, (400, 100)))
+pair = np.triu_indices(100, 1)
+before, after = (np.corrcoef(table.T)[pair] for table in (np.log1p(independent), fill(independent)))
+print(f"pairs of genes with |r| > 0.2: before {np.mean(np.abs(before) > 0.2):.1%}, after filling {np.mean(np.abs(after) > 0.2):.1%}")
 
 # %% [markdown]
-# **What you see.** The specific pair's score is far outside its null. The
-# broadly expressed pair has an even higher raw score (36 versus about 25) but
-# is unremarkable against its null: raw scores rank abundance, not
-# specificity. Communication claims are hypotheses for experiments.
+# **What you see.** Before, no pair of genes looks connected. After, about 7% of the pairs do, and all of them are false.
 #
+# **Why.** Neighbours share their neighbours. So the filled values of similar cells are nearly copies of each other, and copies are not new data.
+#
+# Hou et al. (2020) tested 18 such methods. Most came closer to bulk data, but most did not improve the later steps, such as clusters and trajectories. They advise caution.
+
+# %% [markdown]
+# ## 4. Do two cell types talk to each other?
+#
+# Cell type $a$ makes a signal (the **ligand** $L$), cell type $b$ has the antenna (the **receptor** $R$). Many programs give such a pair a score (eq. (42.6)):
+#
+# $$C = \bar x_L^{(a)} \cdot \bar x_R^{(b)}$$
+#
+# where $\bar x_L^{(a)}$ is the average of the ligand in type $a$ and $\bar x_R^{(b)}$ the average of the receptor in type $b$. Is the score high? Compared with what? CellPhoneDB (Efremova et al. 2020) shuffles the labels of the cells.
+
+# %%
+kind = rng.integers(0, 3, 600)
+special = rng.poisson(np.where(kind == 0, 5, 1)), rng.poisson(np.where(kind == 1, 5, 1))
+everywhere = rng.poisson(6, 600), rng.poisson(6, 600)
+score = lambda ligand, receptor, kind: ligand[kind == 0].mean() * receptor[kind == 1].mean()
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), sharey=True)
+for ax, (ligand, receptor), title in [(axes[0], special, "a special pair"), (axes[1], everywhere, "two genes that are high everywhere")]:
+    real = score(ligand, receptor, kind)
+    chance = np.array([score(ligand, receptor, rng.permutation(kind)) for _ in range(999)])
+    ax.hist(chance, 30, color=plots.PALETTE["grey"], label="shuffled labels")
+    ax.axvline(real, color=plots.PALETTE["red"], lw=2.5, label="real labels")
+    ax.set(title=title, xlabel="score")
+    print(f"{title}: score {real:.1f}, p = {(1 + np.sum(chance >= real)) / 1000:.3f}")
+axes[0].legend()
+course.show(fig, "talking_cells")
+
+# %% [markdown]
+# **What you see.** The genes on the right have the higher score, but only because they are high everywhere. The shuffling shows that they are nothing special. On the left the score is far outside of the grey values.
+#
+# **What this does not show.** The test says: these two genes belong to these two cell types. It does not say that the cells are close to each other, that the protein is made, or that anything happens. And the 600 cells are not 600 patients (Module 21). Dimitrov et al. (2022) combined 16 lists of pairs with 7 methods: both choices changed the results strongly. Take the output as a list of ideas.
+
+# %% [markdown]
+# ## 5. What to do when
+#
+# | Situation | Do this |
+# |---|---|
+# | parts of cell types in tissue | linear scale, profiles from the same tissue, all types included; join types that look alike |
+# | cells from several labs | correct for the map; report mixing *and* biology |
+# | the batch is the same as the disease | no method helps; change the design |
+# | testing genes after integration | raw counts, batch in the model |
+# | many zeros | compare with the negative binomial, inside each cell type |
+# | filling zeros | avoid before testing or networks |
+# | ligand-receptor scores | shuffle labels; then check places (Module 27) and do an experiment |
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Deconvolution is constrained regression: collinear signatures give
-#    unstable, compositional estimates; check the fit and match the reference.
-# 2. Integration must preserve biology; MNN's mutual pairing protects
-#    populations present in one batch only; report mixing and preservation.
-# 3. Test zero-inflation against the NB prediction before modelling it.
-# 4. Communication scores need a specificity null.
+# 1. Deconvolution is a regression. Similar types cannot be separated well.
+# 2. A missing cell type or log values make it wrong, without any warning.
+# 3. A correction can remove the biology together with the batch.
+# 4. Many zeros are normal for small averages.
+# 5. A score needs a comparison: high compared with what?
 #
-# **Next:** [Applied 43](43_advanced_statistical_genetics.ipynb).
+# ## Sources
+#
+# - Antonsson SE, Melsted P (2025). Batch correction methods used in single-cell RNA sequencing analyses are often poorly calibrated. *Genome Research* 35(8):1832-1841. [doi](https://doi.org/10.1101/gr.279886.124)
+# - Avila Cobos F, et al. (2020). Benchmarking of cell type deconvolution pipelines for transcriptomics data. *Nature Communications* 11:5650. [doi](https://doi.org/10.1038/s41467-020-19015-1)
+# - Dimitrov D, et al. (2022). Comparison of methods and resources for cell-cell communication inference from single-cell RNA-Seq data. *Nature Communications* 13:3224. [doi](https://doi.org/10.1038/s41467-022-30755-0)
+# - Efremova M, Vento-Tormo M, Teichmann SA, Vento-Tormo R (2020). CellPhoneDB: inferring cell-cell communication from combined expression of multi-subunit ligand-receptor complexes. *Nature Protocols* 15(4):1484-1506. [doi](https://doi.org/10.1038/s41596-020-0292-x)
+# - Haghverdi L, Lun ATL, Morgan MD, Marioni JC (2018). Batch effects in single-cell RNA-sequencing data are corrected by matching mutual nearest neighbors. *Nature Biotechnology* 36(5):421-427. [doi](https://doi.org/10.1038/nbt.4091)
+# - Hou W, Ji Z, Ji H, Hicks SC (2020). A systematic evaluation of single-cell RNA-sequencing imputation methods. *Genome Biology* 21:218. [doi](https://doi.org/10.1186/s13059-020-02132-x)
+# - Jiang R, Sun T, Song D, Li JJ (2022). Statistics or biology: the zero-inflation controversy about scRNA-seq data. *Genome Biology* 23:31. [doi](https://doi.org/10.1186/s13059-022-02601-5)
+# - Korsunsky I, et al. (2019). Fast, sensitive and accurate integration of single-cell data with Harmony. *Nature Methods* 16(12):1289-1296. [doi](https://doi.org/10.1038/s41592-019-0619-0)
+# - Luecken MD, et al. (2022). Benchmarking atlas-level data integration in single-cell genomics. *Nature Methods* 19(1):41-50. [doi](https://doi.org/10.1038/s41592-021-01336-8)
+# - Sarkar A, Stephens M (2021). Separating measurement and expression models clarifies confusion in single-cell RNA sequencing analysis. *Nature Genetics* 53(6):770-777. [doi](https://doi.org/10.1038/s41588-021-00873-4)
+# - Tran HTN, et al. (2020). A benchmark of batch-effect correction methods for single-cell RNA sequencing data. *Genome Biology* 21:12. [doi](https://doi.org/10.1186/s13059-019-1850-9)
+# - Wang X, Park J, Susztak K, Zhang NR, Li M (2019). Bulk tissue cell type deconvolution with multi-subject single-cell expression reference. *Nature Communications* 10:380. [doi](https://doi.org/10.1038/s41467-018-08023-x)
+#
+# **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.ipynb).
