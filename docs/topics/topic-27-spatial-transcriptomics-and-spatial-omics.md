@@ -34,8 +34,14 @@ similar, $C > 1$ that they differ.
 
 Significance is best assessed by permuting values over locations, because the
 normal approximation is poor for irregular lattices and [skewed](../terms/skewness.md) expression.
+In a comparison of 14 methods on 96 datasets SPARK-X[^sparkx] was best and Moran's I was
+competitive, but most methods gave poorly calibrated p-values.[^svgbench]
 
-**Spatially variable genes.** The Gaussian-process formulation decomposes
+**Two smooth maps match by chance.** The usual correlation test between two genes assumes
+independent spots. In the simulation of Module 27 it gave a false alarm for 8 of 10 pairs of
+unrelated smooth maps. Use a test that keeps the smoothness of the maps.[^viladomat]
+
+**Spatially variable genes.** The Gaussian-process formulation (SpatialDE[^spatialde], nnSVG[^nnsvg]; SPARK[^spark] does it for counts) decomposes
 expression [variance](../terms/variance.md) into a spatial and a non-spatial part:
 
 $$\mathbf{y}_g \sim \mathcal{N}\big(\mu_g\mathbf{1},\ \sigma_{s,g}^2\mathbf{K}(\boldsymbol\ell) + \sigma_{n,g}^2\mathbf{I}\big), \tag{27.3}$$
@@ -54,6 +60,10 @@ where $Y_{gs}$ is the count of gene $g$ in spot $s$, $\text{total}_s$ the
 spot's total UMI count, and $f_g$ a smooth function of the spot's coordinates
 (for example a 2-D [spline](../terms/spline.md) or [Gaussian](../terms/normal-distribution.md) process).
 
+The total is not only noise: it follows the structure of the tissue, and removing it makes it
+harder to find tissue areas.[^libsize] Use the offset for questions about single genes, and look
+at the map of the total before you search for areas.
+
 **[Deconvolution](../terms/deconvolution.md).** Each spot mixes several cells, so spot expression is
 approximately a convex combination of cell-type profiles:
 
@@ -65,8 +75,8 @@ types, $\boldsymbol\theta_c$ the expression profile of cell type $c$ (from a
 single-cell reference), and $w_{cs}$ the fraction of spot $s$ made of cell type
 $c$.
 
-The estimated $\hat{w}_{cs}$ carry substantial uncertainty that downstream
-analyses almost always ignore. Propagate it ([bootstrap](../terms/bootstrap.md) or [posterior](../terms/prior-and-posterior.md) draws) or
+RCTD[^rctd] and cell2location[^c2l] were among the best of 16 compared methods for this
+task.[^deconvbench] The estimated $\hat{w}_{cs}$ are uncertain, above all with few reads. Propagate it ([bootstrap](../terms/bootstrap.md) or [posterior](../terms/prior-and-posterior.md) draws) or
 state the limitation.
 
 **Colocalisation.** Whether two cell types are closer than chance is assessed
@@ -81,7 +91,7 @@ the tissue area, $d_{ij}$ the distance between cells $i$ and $j$, and $r$ the
 radius; $\hat K_{ab}(r) > \pi r^2$ means more $b$ cells within $r$ of $a$ cells
 than random placement predicts, ignoring edge corrections), because
 colocalisation is scale-dependent: two types can be co-localised at 50 µm and
-segregated at 500 µm.
+segregated at 500 µm. CRAWDAD[^crawdad] shows this for many distances.
 
 **The replication trap, which is the central issue.** A tissue section contains
 thousands of spots but is **one observation of one patient**. Spot-level
@@ -89,8 +99,8 @@ thousands of spots but is **one observation of one patient**. Spot-level
 compute a per-section summary (mean domain composition, Moran's I, cell-type
 proportion), then model those $n_{\text{patients}}$ summaries - or use a mixed
 model with a patient [random effect](../terms/fixed-and-random-effects.md) (Topic 14). This is exactly (1.5) again, and
-recent spatial methods are explicitly moving toward replicated, sample-level
-comparisons.[^spa1]
+methods for replicated, sample-level comparisons exist.[^spa1][^cside][^spicyr] Methods
+that ignore the variation between replicates find many false differences.[^squair]
 
 **Edge effects.** Locations near the tissue boundary have fewer neighbours,
 biasing $I$ and $K$. Use a toroidal correction, a buffer zone, or an
@@ -151,6 +161,20 @@ biological units.
 
 [^spa1]: Bioconductor. *Orchestrating Spatial Transcriptomics Analysis (OSTA)*, differential colocalization. https://bioconductor.org/books/release/OSTA/
 [^41]: [36 Differential colocalization - Orchestrating Spatial Transcriptomics ...](https://bioconductor.org/books/release/OSTA/pages/mult-diff-colocalization.html) - CRAWDAD (Dos Santos Peixoto et al. 2025) is an R package for multi-scale characterization of spatial...
+[^sparkx]: Zhu J, Sun S, Zhou X (2021). SPARK-X: non-parametric modeling enables scalable and robust detection of spatial expression patterns for large spatial transcriptomic studies. *Genome Biology* 22:184. [doi](https://doi.org/10.1186/s13059-021-02404-0)
+[^svgbench]: Li Z, et al. (2025). Systematic benchmarking of computational methods to identify spatially variable genes. *Genome Biology* 26:285. [doi](https://doi.org/10.1186/s13059-025-03731-2)
+[^viladomat]: Viladomat J, et al. (2014). Assessing the significance of global and local correlations under spatial autocorrelation: a nonparametric approach. *Biometrics* 70(2):409-418. [doi](https://doi.org/10.1111/biom.12139)
+[^spatialde]: Svensson V, Teichmann SA, Stegle O (2018). SpatialDE: identification of spatially variable genes. *Nature Methods* 15(5):343-346. [doi](https://doi.org/10.1038/nmeth.4636)
+[^nnsvg]: Weber LM, et al. (2023). nnSVG for the scalable identification of spatially variable genes using nearest-neighbor Gaussian processes. *Nature Communications* 14:4059. [doi](https://doi.org/10.1038/s41467-023-39748-z)
+[^spark]: Sun S, Zhu J, Zhou X (2020). Statistical analysis of spatial expression patterns for spatially resolved transcriptomic studies. *Nature Methods* 17(2):193-200. [doi](https://doi.org/10.1038/s41592-019-0701-7)
+[^libsize]: Bhuva DD, et al. (2024). Library size confounds biology in spatial transcriptomics data. *Genome Biology* 25:99. [doi](https://doi.org/10.1186/s13059-024-03241-7)
+[^rctd]: Cable DM, et al. (2022b). Robust decomposition of cell type mixtures in spatial transcriptomics. *Nature Biotechnology* 40(4):517-526. [doi](https://doi.org/10.1038/s41587-021-00830-w)
+[^c2l]: Kleshchevnikov V, et al. (2022). Cell2location maps fine-grained cell types in spatial transcriptomics. *Nature Biotechnology* 40(5):661-671. [doi](https://doi.org/10.1038/s41587-021-01139-4)
+[^deconvbench]: Li B, et al. (2022). Benchmarking spatial and single-cell transcriptomics integration methods for transcript distribution prediction and cell type deconvolution. *Nature Methods* 19(6):662-670. [doi](https://doi.org/10.1038/s41592-022-01480-9)
+[^crawdad]: Dos Santos Peixoto R, et al. (2025). Characterizing cell-type spatial relationships across length scales in spatially resolved omics data. *Nature Communications* 16:350. [doi](https://doi.org/10.1038/s41467-024-55700-1)
+[^cside]: Cable DM, et al. (2022a). Cell type-specific inference of differential expression in spatial transcriptomics. *Nature Methods* 19(9):1076-1087. [doi](https://doi.org/10.1038/s41592-022-01575-3)
+[^spicyr]: Canete NP, et al. (2022). spicyR: spatial analysis of in situ cytometry data in R. *Bioinformatics* 38(11):3099-3105. [doi](https://doi.org/10.1093/bioinformatics/btac268)
+[^squair]: Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692. [doi](https://doi.org/10.1038/s41467-021-25960-2)
 
 <!-- BEGIN crossref:nav -->
 ---
