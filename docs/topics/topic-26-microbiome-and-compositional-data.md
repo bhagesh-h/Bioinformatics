@@ -5,7 +5,8 @@
 ## The question
 
 Sequencing measures *relative* abundance. Which questions can relative data
-answer, and which require absolute quantification?[^mb1][^mb2]
+answer, and which require absolute quantification? The total number of microbes differs up to
+tenfold between healthy people, and relative data do not show it.[^load]
 
 ## Key equations
 
@@ -42,11 +43,13 @@ interpretable per taxon. The **Aitchison distance** (18.5) is the Euclidean
 distance between clr vectors and is the principled distance for compositions.
 
 **Zeros are the practical obstacle.** $\log 0$ is undefined, and microbiome
-tables are 70-90% zeros. Distinguish:
+tables are full of zeros. Distinguish:
 - *Sampling zeros* - present but not observed at this depth. A pseudocount or a
   Bayesian-multiplicative replacement is reasonable.
 - *Structural zeros* - genuinely absent from that environment. These should be
   modelled, not filled.
+
+In a comparison of models for zeros, simple count models were enough in most cases.[^zeros]
 
 Report the pseudocount and show that conclusions survive a change in it: a
 sensitivity analysis over $c \in \{0.5, 1, \text{Bayesian}\}$ is cheap and
@@ -60,8 +63,9 @@ $$\mathbb{E}\big[\log Y_{dj}\big] = \log A_{dj} + \log d_j, \tag{26.4}$$
 and estimates the nuisance $\log d_j$ from the data (as a location shift common
 to all taxa within a sample), then tests taxon-wise [linear models](../terms/linear-regression.md) on the
 bias-corrected log abundances with [covariates](../terms/covariate.md), repeated measures and
-multiplicity control.[^mb1][^mb2] This is why ANCOM-BC2 controls [FDR](../terms/false-discovery-rate.md) where
-naive relative-abundance tests do not.
+multiplicity control.[^mb1][^mb2] In the simulation of Module 26, tests on plain shares call about
+75 of 89 unchanged species different. On 38 real datasets, 14 methods found drastically different
+sets of species, so compare at least two methods.[^nearing]
 
 **Alpha diversity.** Within-sample summaries:
 
@@ -77,8 +81,9 @@ exactly twice (many singletons signal many unseen taxa).
 
 All are **depth-dependent**: deeper sequencing finds more taxa. Rarefy to a
 common depth *for diversity estimation* or use a coverage-based [estimator](../terms/estimator.md) -
-this is one of the few places where rarefying is defensible, unlike for
-differential abundance where it discards data.
+for diversity, rarefaction controlled uneven depth best in a recent comparison.[^schloss] For
+differential abundance it discards data and costs [power](../terms/power.md).[^waste] Others prefer models of the unseen
+species.[^willis]
 
 **Beta diversity and [PERMANOVA](../terms/permanova.md).** Test group differences on a distance matrix by
 partitioning sums of squares (from the distances alone, via the Gower-centred
@@ -96,11 +101,12 @@ and $\mathrm{SS}_{\text{between}} = \mathrm{SS}_{\text{total}} - \mathrm{SS}_{\t
 **The essential caveat:** PERMANOVA is sensitive to differences in *dispersion*
 as well as in *location*. A significant result may mean "the groups have
 different centroids" or "one group is more variable". Always run a dispersion
-test (`betadisper`/PERMDISP) alongside, and report both.
+test (`betadisper`/PERMDISP[^disp]) alongside, and report both. With unequal group sizes and unequal
+spread PERMANOVA gives false alarms or loses power; a Welch version exists.[^welch]
 
 **[Correlation](../terms/correlation.md) networks.** Pearson correlation on relative abundances is invalid
-by (2.7). Use proportionality ($\varphi$, $\rho_p$) or SparCC/SPIEC-EASI, which
-operate on log-ratios and estimate a sparse [precision matrix](../terms/precision-matrix-and-partial-correlation.md) (10.6).
+by (2.7). Use proportionality ($\varphi$, $\rho_p$) or SparCC[^sparcc]/SPIEC-EASI[^spiec], which
+operate on log-ratios; SPIEC-EASI estimates a sparse [precision matrix](../terms/precision-matrix-and-partial-correlation.md) (10.6).
 
 ## Decision rules
 
@@ -162,11 +168,21 @@ module 26 is built around.
 
 ## Sources
 
-[^mb1]: Lin H, Peddada SD (2020). Analysis of compositions of microbiomes with bias correction. *Nature Communications* 11:3514.
-[^mb2]: Lin H, Peddada SD (2024). Multigroup analysis of compositions of microbiomes with covariate adjustments and repeated measures (ANCOM-BC2). *Nature Methods* 21:83-91.
 [^38]: [ANCOMBC.pdf](https://www.bioconductor.org/packages/devel/bioc/manuals/ANCOMBC/man/ANCOMBC.pdf)
 [^39]: [dar: Differential Abundance Analysis by Consensus](https://bioconductor.org/packages//release/bioc/manuals/dar/man/dar.pdf)
 [^40]: [ANCOM-BC Tutorial - Bioconductorwww.bioconductor.org > devel > bioc > vignettes > ANCOMBC > inst > doc](https://www.bioconductor.org/packages/devel/bioc/vignettes/ANCOMBC/inst/doc/ANCOMBC.html)
+[^mb1]: Lin H, Peddada SD (2020). Analysis of compositions of microbiomes with bias correction. *Nature Communications* 11:3514. [doi](https://doi.org/10.1038/s41467-020-17041-7)
+[^mb2]: Lin H, Peddada SD (2024). Multigroup analysis of compositions of microbiomes with covariate adjustments and repeated measures. *Nature Methods* 21(1):83-91. [doi](https://doi.org/10.1038/s41592-023-02092-7)
+[^load]: Vandeputte D, et al. (2017). Quantitative microbiome profiling links gut community variation to microbial load. *Nature* 551:507-511. [doi](https://doi.org/10.1038/nature24460)
+[^zeros]: Silverman JD, Roche K, Mukherjee S, David LA (2020). Naught all zeros in sequence count data are the same. *Computational and Structural Biotechnology Journal* 18:2789-2798. [doi](https://doi.org/10.1016/j.csbj.2020.09.014)
+[^nearing]: Nearing JT, et al. (2022). Microbiome differential abundance methods produce different results across 38 datasets. *Nature Communications* 13:342. [doi](https://doi.org/10.1038/s41467-022-28034-z)
+[^schloss]: Schloss PD (2024). Rarefaction is currently the best approach to control for uneven sequencing effort in amplicon sequence analyses. *mSphere* 9(2):e00354-23. [doi](https://doi.org/10.1128/msphere.00354-23)
+[^waste]: McMurdie PJ, Holmes S (2014). Waste not, want not: why rarefying microbiome data is inadmissible. *PLoS Computational Biology* 10(4):e1003531. [doi](https://doi.org/10.1371/journal.pcbi.1003531)
+[^willis]: Willis AD (2019). Rarefaction, alpha diversity, and statistics. *Frontiers in Microbiology* 10:2407. [doi](https://doi.org/10.3389/fmicb.2019.02407)
+[^disp]: Anderson MJ (2006). Distance-based tests for homogeneity of multivariate dispersions. *Biometrics* 62(1):245-253. [doi](https://doi.org/10.1111/j.1541-0420.2005.00440.x)
+[^welch]: Alekseyenko AV (2016). Multivariate Welch t-test on distances. *Bioinformatics* 32(23):3552-3558. [doi](https://doi.org/10.1093/bioinformatics/btw524)
+[^sparcc]: Friedman J, Alm EJ (2012). Inferring correlation networks from genomic survey data. *PLoS Computational Biology* 8(9):e1002687. [doi](https://doi.org/10.1371/journal.pcbi.1002687)
+[^spiec]: Kurtz ZD, et al. (2015). Sparse and compositionally robust inference of microbial ecological networks. *PLoS Computational Biology* 11(5):e1004226. [doi](https://doi.org/10.1371/journal.pcbi.1004226)
 
 <!-- BEGIN crossref:nav -->
 ---
