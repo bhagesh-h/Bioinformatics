@@ -12,358 +12,444 @@
 # ---
 
 # %% [markdown]
-# # Applied 43: Fine-mapping, colocalisation, and heritability
+# # Applied 43: Which variant, which gene, how large?
 #
 # **Curriculum link:** Topic 43, equations (43.1)-(43.8)
 # ([Topic 43](../../../docs/topics/topic-43-fine-mapping-colocalisation-and-heritability.md))
-# **Core modules used:** 24 ([GWAS](../../../docs/terms/gwas.md)), 33 ([Bayes factors](../../../docs/terms/bayes-factor.md)), 32 (instruments), 08 (selection)
+# **Core modules used:** 08 (selection), 11 (regression), 24 ([GWAS](../../../docs/terms/gwas.md)), 32 (natural experiments), 33 ([Bayes factors](../../../docs/terms/bayes-factor.md)).
 #
-# **Reading order:** step 67 of 72, about 45 minutes.
+# **Reading order:** step 67 of 72, about 90 minutes.
 # **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.ipynb).
-#
 
 # %% [markdown]
-# ## Dataset card
+# ## Where we are
 #
-# | | |
-# |---|---|
-# | **Real analogue** | GWAS summary statistics at a locus, an eQTL study for [colocalisation](../../../docs/terms/colocalisation.md), genome-wide LD scores |
-# | **Here** | a 60-SNP locus with strong [LD](../../../docs/terms/linkage-disequilibrium.md) and one causal variant; a polygenic genome of 2,000 [SNPs](../../../docs/terms/snp.md); 30 MR instruments |
+# **Looking back.** In Module 24 we scanned the genome and found towers of significant [SNPs](../../../docs/terms/snp.md). A tower is a place on the genome. It does not tell us which SNP is the cause, or which gene.
 #
-# **What Applied 24 left unfinished.** A GWAS hit is a region, not a variant;
-# a shared hit is not a shared cause; and a significant effect estimate is too
-# large.
+# **A real case.** The strongest signal for obesity lies inside of the gene *FTO*. So is *FTO* the obesity gene? Smemo et al. (2014) found that this piece of DNA touches the start of another gene, *IRX3*, far away. In human brains the obesity SNPs go together with the expression of *IRX3*, not of *FTO*. Claussnitzer et al. (2015) then found one SNP in the region that changes a switch for *IRX3* and *IRX5* in fat cells. The nearest gene was not the answer.
 #
+# This module takes the steps after a GWAS, with one question each:
+#
+# 1. Which SNP of the tower could be the cause?
+# 2. Do the disease and the gene share the same SNP?
+# 3. Are thousands of weak signals real, or a [bias](../../../docs/terms/bias.md)?
+# 4. Does one trait cause another, if some SNPs break the rules?
+# 5. How large is the effect really?
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | approximate Bayes factors, PIPs and [credible sets](../../../docs/terms/fine-mapping-and-credible-set.md), eq. (43.1)-(43.3) | vectorised per-SNP regression |
-# | colocalisation, eq. (43.4) | combining Bayes factors across traits |
-# | LD score regression, eq. (43.5)-(43.6) | regressing [chi-square](../../../docs/terms/chi-square-distribution.md) on LD scores |
-# | MR-Egger and weighted median, eq. (43.7) | weighted regression, weighted median |
-# | the winner's curse, eq. (43.8) | selection on significance |
-#
-# **Where this fits.** Applied 24 found associated loci. This module asks
-# which variant is causal (Bayes factors, Module 33), whether two traits share
-# it, how heritable a trait is, and why discovery [effect sizes](../../../docs/terms/effect-size.md) are inflated
-# (Module 08).
-#
+# | [fine-mapping](../../../docs/terms/fine-mapping-and-credible-set.md): a list of possible causes, eqs. (43.1)-(43.3) | Bayes factors for many SNPs at once |
+# | [colocalisation](../../../docs/terms/colocalisation.md), eq. (43.4) | adding very small numbers on the log scale |
+# | [LD](../../../docs/terms/linkage-disequilibrium.md) score regression, eqs. (43.5)-(43.6) | regression with `np.polyfit` |
+# | [Mendelian randomisation](../../../docs/terms/instrumental-variable-and-mendelian-randomisation.md) with bad SNPs, eq. (43.7) | weighted median |
+# | the winner's curse, eq. (43.8) | selection of the largest results |
+
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-import statsmodels.api as sm
+import sys
+import pathlib
 
-OUT = setup("43_advanced_statistical_genetics")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: distributions and tests
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import plots                # course library
+
+course.setup("43_advanced_statistical_genetics")
 rng = np.random.default_rng(43)
 
 # %% [markdown]
-# ## 1. A locus with LD and one causal variant
+# ## 1. Which SNP is the cause?
 #
-# **What this cell does.** Simulates 2,000 people at 60 neighbouring SNPs with
-# strong LD (correlated latent haplotypes), a trait caused only by SNP 30, and
-# runs the per-SNP regression. **Output:** a locus plot coloured by $r^2$ with
-# the causal SNP.
+# We make 60 SNPs that lie next to each other, in 4000 people. Neighbours are in strong LD: they are inherited together. Only SNP 30 changes the trait.
 
 # %%
-n, P = 2000, 60
-def genotypes(n_, P_, rho, rng=rng):
-    def hap():
-        z = np.empty((n_, P_)); z[:, 0] = rng.normal(size=n_)
-        for k in range(1, P_):
-            z[:, k] = rho * z[:, k - 1] + np.sqrt(1 - rho ** 2) * rng.normal(size=n_)
-        return (z > 0.3).astype(float)
-    return hap() + hap()
-Gm = genotypes(n, P, 0.95)
-causal = 29
-y1 = 0.12 * (Gm[:, causal] - Gm[:, causal].mean()) + rng.normal(size=n)
-def marginal(Gx, y_):
-    Gc = Gx - Gx.mean(0); yc = y_ - y_.mean()
-    b = Gc.T @ yc / (Gc ** 2).sum(0); res = yc[:, None] - Gc * b
-    s = np.sqrt((res ** 2).sum(0) / (len(y_) - 2) / (Gc ** 2).sum(0)); return b, s
-b1, s1 = marginal(Gm, y1); p1 = 2 * st.norm.sf(np.abs(b1 / s1))
-r2c = np.corrcoef(Gm.T)[causal] ** 2
-fig, ax = plt.subplots(figsize=(7, 3.6))
-sc_ = ax.scatter(np.arange(1, P + 1), -np.log10(p1), c=r2c, cmap="plasma", vmin=0, vmax=1, s=30)
-fig.colorbar(sc_, ax=ax, label="r^2 with causal SNP"); ax.axvline(causal + 1, ls=":", color="black")
-ax.set_xlabel("SNP position"); ax.set_ylabel("-log10 p"); ax.set_title(f"Lead SNP: {np.argmin(p1) + 1}; causal SNP: {causal + 1}")
-show(fig, "locus")
+def genotypes(people, snps, rho, shift=0):
+    """0, 1 or 2 copies of each SNP. `rho` links the neighbours, `shift` makes copies rarer in a population."""
+    copies = 0
+    for parent in range(2):
+        z = rng.normal(size=(people, snps))
+        for j in range(1, snps):
+            z[:, j] = rho * z[:, j - 1] + np.sqrt(1 - rho ** 2) * z[:, j]
+        copies = copies + (z > 0.3 + shift)
+    return copies.astype(float)
+
+def scan(g, traits):
+    """Effect and standard error of each SNP (rows) for each trait (columns), one simple regression each."""
+    g, traits = g - g.mean(axis=0), traits - traits.mean(axis=0)
+    spread = np.sum(g ** 2, axis=0)[:, None]
+    effect = g.T @ traits / spread
+    rest = np.sum(traits ** 2, axis=0) - effect ** 2 * spread
+    return effect, np.sqrt(rest / (len(g) - 2) / spread)
+
+people, snps, cause = 4000, 60, 29                                                      # SNP 30 has index 29
+g = genotypes(people, snps, 0.99)
+trait = 0.2 * g[:, [cause]] + rng.normal(size=(people, 1))
+effect, se = scan(g, trait)
+minus_log_p = -np.log10(2 * stats.norm.sf(np.abs(effect / se)))[:, 0]
+print(f"best SNP: {np.argmax(minus_log_p) + 1}, SNPs below p = 5e-8: {np.sum(minus_log_p > -np.log10(5e-8))}")
 
 # %% [markdown]
-# **What you see.** A tower of significant SNPs, coloured by their LD with
-# the causal one; the lead SNP may or may not be the causal SNP.
+# For each SNP we ask: how much better do the data fit if this SNP has an effect? That is a Bayes factor (Module 33). Wakefield (2009) gives a simple form that needs only the estimate and its [standard error](../../../docs/terms/standard-error.md) (eq. (43.1)):
 #
-
-# %% [markdown]
-# ## 2. Fine-mapping: PIPs and a credible set
+# $$\text{ABF} = \sqrt{\frac{s^2}{s^2+W}}\;\exp\!\Big(\frac{W}{s^2+W}\cdot\frac{\hat\beta^2}{2s^2}\Big)$$
 #
-# For each SNP, the approximate Bayes factor (eq. (43.1)) under a prior
-# $\beta\sim\mathcal N(0, W)$ is
+# where $\hat\beta$ is the estimated effect, $s$ its standard error, and $W$ says how large real effects usually are (their [variance](../../../docs/terms/variance.md); here $0.15^2$).
 #
-# $$\text{ABF} = \sqrt{\frac{s^2}{s^2+W}}\exp\!\Big(\frac{W}{s^2+W}\cdot\frac{\hat\beta^2}{2s^2}\Big)$$
+# Assume that exactly one SNP of the tower is the cause, and each has the same chance before we look. Then the probability of SNP $j$ is its share of the total (eq. (43.2)):
 #
-# where $\hat\beta$ and $s$ are the SNP's estimate and [standard error](../../../docs/terms/standard-error.md) and $W$
-# the prior [variance](../../../docs/terms/variance.md) of true effects ($0.15^2$ here). Assuming exactly one
-# causal variant, the [posterior](../../../docs/terms/prior-and-posterior.md) inclusion probability (eq. (43.2)) is
-# $\text{PIP}_j = \text{ABF}_j/\sum_k \text{ABF}_k$, and the 95% credible set
-# (eq. (43.3)) is the smallest set of SNPs whose PIPs sum to at least 0.95.
+# $$\text{PIP}_j = \frac{\text{ABF}_j}{\sum_k \text{ABF}_k}$$
 #
-# **What this cell does.** Computes ABFs (on the log scale to avoid overflow),
-# PIPs and the credible set. **Output:** a figure.
+# PIP means [posterior](../../../docs/terms/prior-and-posterior.md) inclusion probability. Sort the SNPs by PIP and take them until the sum is at least 0.95 (eq. (43.3)). This list is the **95% credible set**.
 
 # %%
-W = 0.15 ** 2
-def log_abf(b, s):
-    return 0.5 * np.log(s ** 2 / (s ** 2 + W)) + W / (s ** 2 + W) * b ** 2 / (2 * s ** 2)     # (43.1)
-la1 = log_abf(b1, s1); pip = np.exp(la1 - la1.max()); pip /= pip.sum()                  # (43.2)
-order = np.argsort(-pip); cs = order[: np.searchsorted(np.cumsum(pip[order]), 0.95) + 1]  # (43.3)
-fig, ax = plt.subplots(figsize=(7, 3.4))
-ax.bar(np.arange(1, P + 1), pip, color=[COLORS["red"] if j in cs else COLORS["grey"] for j in range(P)])
-ax.axvline(causal + 1, ls=":", color="black"); ax.set_xlabel("SNP position"); ax.set_ylabel("PIP")
-ax.set_title(f"95% credible set: {len(cs)} SNPs (red); contains the causal SNP: {causal in cs}")
-show(fig, "pip")
+def log_abf(effect, se, w=0.15 ** 2):
+    return 0.5 * np.log(se ** 2 / (se ** 2 + w)) + w / (se ** 2 + w) * effect ** 2 / (2 * se ** 2)
+
+def probabilities(log_bayes):
+    shares = np.exp(log_bayes - log_bayes.max(axis=0))                                  # the largest one becomes 1: no overflow
+    return shares / shares.sum(axis=0)
+
+def credible_set(pip, level=0.95):
+    """True for the SNPs in the set: a SNP is needed as long as the better ones do not reach the level."""
+    order = np.argsort(-pip, axis=0)
+    ordered = np.take_along_axis(pip, order, axis=0)
+    needed = np.cumsum(ordered, axis=0) - ordered < level - 1e-9
+    inside = np.zeros(pip.shape, dtype=bool)
+    np.put_along_axis(inside, order, needed, axis=0)
+    return inside
+
+pip = probabilities(log_abf(effect, se))
+inside = credible_set(pip)[:, 0]
+number = np.arange(1, snps + 1)
+fig, axes = plt.subplots(1, 2, figsize=(13, 4))
+points = axes[0].scatter(number, minus_log_p, c=np.corrcoef(g.T)[cause] ** 2, cmap="viridis_r", vmin=0, vmax=1, s=35)
+fig.colorbar(points, ax=axes[0], label="r squared with SNP 30")
+axes[0].axhline(-np.log10(5e-8), color=plots.PALETTE["red"], ls="--")
+axes[0].set(xlabel="SNP", ylabel="-log10(p)", title="the tower")
+axes[1].bar(number, pip[:, 0], color=np.where(inside, plots.PALETTE["red"], plots.PALETTE["grey"]))
+axes[1].set(xlabel="SNP", ylabel="PIP", title=f"size of the credible set (red): {inside.sum()}")
+for ax in axes:
+    ax.axvline(cause + 1, color="black", ls=":")
+course.show(fig, "fine_mapping")
 
 # %% [markdown]
-# **What you see.** Probability is spread over the SNPs in tight LD with the
-# causal one; the credible set is the honest answer. Its 95% claim holds only
-# if there is exactly one causal variant (SuSiE and FINEMAP relax this).
+# **What you see.** Many neighbours are significant, but only a few can be the cause. The dotted line marks the true one. The set is a small list to test in the laboratory. Maller et al. (2012) did this for 14 regions and 3 diseases. In 3 of the regions much of the probability was on a single SNP.
 #
-
-# %% [markdown]
-# ### Example 1: An approximate Bayes factor
+# ### Example 1: A Bayes factor by hand
 #
-# **Goal.** Compute the ABF (eq. (43.1)) for $\hat\beta = 0.1$,
-# $s = 0.02$, $W = 0.15^2$.
+# **Goal.** A SNP has effect 0.1 with standard error 0.02. How strong is the evidence?
 
 # %%
-b_1, s_1 = 0.1, 0.02
-print(f"ABF = {np.exp(log_abf(b_1, s_1)):.3g}")
+print(f"Bayes factor {np.exp(log_abf(0.1, 0.02)):,.0f}")
 
 # %% [markdown]
-# **What you see.** About $2.85\times10^4$.
+# **What you see.** The data are about 28,000 times more probable with an effect than without.
 #
-# **Why.** $z = 5$ gives $e^{0.98\times12.5}$ from the exponential
-# term, discounted by $\sqrt{s^2/(s^2+W)} = 0.13$ for the vague alternative.
+# **Why.** $z = 0.1/0.02 = 5$. The exponential part gives $e^{0.98 \times 12.5}$, about 216,000. The square root (0.13) takes some of it back, because "some effect" is a vague guess.
 #
-
-# %% [markdown]
-# ### Example 2: Build a credible set
+# ### Example 2: A credible set by hand
 #
-# **Goal.** PIPs sorted from largest are 0.5, 0.3, 0.1, 0.05, 0.05. How
-# many SNPs are in the 95% credible set (eq. (43.3))?
+# **Goal.** The PIPs are 0.5, 0.3, 0.1, 0.05 and 0.05. How many SNPs are in the 95% set?
 
 # %%
-pips = np.array([0.5, 0.3, 0.1, 0.05, 0.05])
-print("credible set size:", np.searchsorted(np.cumsum(pips).round(10), 0.95) + 1)
+print(credible_set(np.array([[0.5, 0.3, 0.1, 0.05, 0.05]]).T).sum())
 
 # %% [markdown]
-# **What you see.** 4.
+# **What you see.** Four: 0.5 + 0.3 + 0.1 + 0.05 = 0.95.
 #
-# **Why.** Cumulative sums 0.5, 0.8, 0.9, 0.95: four SNPs reach 95%.
-# (The sums are rounded because floating-point addition can land a hair under 0.95.)
-#
-
-# %% [markdown]
-# ## 3. Colocalisation
-#
-# Do two traits (say a disease and a gene's expression) share a causal
-# variant? Five hypotheses: neither ($H_0$), only trait 1 ($H_1$), only trait 2
-# ($H_2$), both with different variants ($H_3$), both with the same variant
-# ($H_4$). With per-SNP Bayes factors and prior probabilities $p_1$, $p_2$
-# (a SNP is causal for one trait) and $p_{12}$ (for both), eq. (43.4) gives
-# $\Pr(H_4\mid\text{data}) \propto p_{12}\sum_j \text{ABF}^{(1)}_j\text{ABF}^{(2)}_j$;
-# the others are $H_1 \propto p_1\sum_j\text{ABF}^{(1)}_j$,
-# $H_2 \propto p_2\sum_j\text{ABF}^{(2)}_j$,
-# $H_3 \propto p_1p_2\big(\sum_j\text{ABF}^{(1)}_j\sum_k\text{ABF}^{(2)}_k - \sum_j\text{ABF}^{(1)}_j\text{ABF}^{(2)}_j\big)$
-# and $H_0 \propto 1$.
-#
-# **What this cell does.** Simulates an expression trait caused (a) by the
-# same SNP 30 or (b) by SNP 45, and computes the five posteriors with
-# $p_1 = p_2 = 10^{-4}$, $p_{12} = 10^{-5}$. **Output:** a figure.
+# Can we trust the set? We repeat the study 1000 times with a weaker effect (0.15), each time with another cause. Then we break the assumption: two SNPs are causes.
 
 # %%
-def coloc(la_a, la_b, p1_=1e-4, p2_=1e-4, p12=1e-5):
-    m_ = max(la_a.max(), la_b.max())
-    A, B = np.exp(la_a - m_), np.exp(la_b - m_); sc = np.exp(-m_)          # rescaled to avoid overflow
-    h = np.array([sc * sc, p1_ * A.sum() * sc, p2_ * B.sum() * sc, p1_ * p2_ * (A.sum() * B.sum() - (A * B).sum()), p12 * (A * B).sum()])
-    return h / h.sum()
-post = {}
-for lab, snp in [("same causal SNP", causal), ("different SNP (45)", 44)]:
-    y2 = 0.15 * (Gm[:, snp] - Gm[:, snp].mean()) + rng.normal(size=n)
-    b2, s2 = marginal(Gm, y2); post[lab] = coloc(la1, log_abf(b2, s2))
-fig, ax = plt.subplots(figsize=(6.5, 3.4))
-xp = np.arange(5)
-for j, (lab, v) in enumerate(post.items()):
-    ax.bar(xp + (j - 0.5) * 0.35, v, 0.35, color=COLORS[["green", "orange"][j]], label=lab)
-ax.set_xticks(xp, ["H0", "H1", "H2", "H3", "H4 (shared)"]); ax.set_ylabel("posterior probability"); ax.legend(fontsize=8)
-ax.set_title("Colocalisation (43.4)")
-show(fig, "coloc")
+repeats = 1000
+def fine_map(causes):
+    """`causes`: one row for each cause, one column for each study."""
+    traits = rng.normal(size=(people, repeats)) + 0.15 * sum(g[:, row] for row in causes)
+    effect, se = scan(g, traits)
+    inside = credible_set(probabilities(log_abf(effect, se)))
+    return np.argmax(np.abs(effect / se), axis=0), inside, [inside[row, np.arange(repeats)] for row in causes]
+
+one = rng.integers(0, snps, repeats)
+best, inside, (found,) = fine_map([one])
+print(f"one cause:  the best SNP is the cause in {np.mean(best == one):.0%}, the set contains it in {np.mean(found):.0%}, typical size {np.median(inside.sum(axis=0)):.0f} SNPs")
+_, _, (first, second) = fine_map([np.full(repeats, 14), np.full(repeats, 44)])
+print(f"two causes: the set contains both in {np.mean(first & second):.0%}")
 
 # %% [markdown]
-# **What you see.** With a shared causal SNP, $H_4$ dominates. With a
-# different SNP 15 positions away, weight moves to $H_3$ (distinct causal
-# variants), though in strong LD the two can be hard to separate: two
-# overlapping GWAS towers are not evidence of a shared cause.
+# **What you see.** The best SNP is the wrong one in about one of four studies. The credible set contains the cause in 98 to 99% of the studies, as promised, and it is short: typically 3 SNPs of 60. With two causes the promise is broken. Only one set in five contains both, and nothing in the result warns us.
 #
+# **Why.** The method was told that there is one cause, so it picks one of the two towers. Newer methods allow several causes: FINEMAP (Benner et al. 2016) and SuSiE (Wang et al. 2020), which gives one set for each cause. All of them need the LD of the *same* kind of people as in the GWAS. Schaid et al. (2018) review the choices.
 
 # %% [markdown]
-# ## 4. Polygenicity or confounding? LD score regression
+# ## 2. Which gene? Two towers in the same place
 #
-# Eq. (43.5)-(43.6):
-# $\mathbb E[\chi^2_j] = \frac{Nh^2}{M}\ell_j + 1 + Na$ and
-# $\hat h^2 = \frac{M}{N}\times\text{slope}$, where $\chi^2_j$ is SNP $j$'s
-# association statistic, $\ell_j = \sum_k r^2_{jk}$ its LD score (how much it
-# tags), $N$ the sample size, $M$ the number of SNPs, $h^2$ the SNP
-# [heritability](../../../docs/terms/heritability.md) and $a$ [confounding](../../../docs/terms/confounder.md). Polygenic signal raises the slope;
-# confounding raises the intercept.
+# A SNP can also change the expression of a gene (an **eQTL**). If the tower of the disease and the tower of the gene are in the same place, is it the same SNP? Or two different SNPs that are neighbours? This was the question for *FTO* and *IRX3*.
 #
-# **What this cell does.** Simulates 3,000 people and 2,000 SNPs in 100
-# blocks with different LD strengths, a trait with heritability 0.3 spread over
-# all SNPs, computes LD scores and $\chi^2$, and regresses one on the other.
-# **Output:** a figure.
+# **Colocalisation** (Giambartolomei et al. 2014) compares five stories:
+#
+# | | the story | weight |
+# |---|---|---|
+# | $H_0$ | no cause here | 1 |
+# | $H_1$ | only the disease | $p_1 \sum_j A_j$ |
+# | $H_2$ | only the gene | $p_2 \sum_j B_j$ |
+# | $H_3$ | both, two different SNPs | $p_1 p_2 \sum_{j \ne k} A_j B_k$ |
+# | $H_4$ | both, the **same** SNP | $p_{12} \sum_j A_j B_j$ |
+#
+# where $A_j$ and $B_j$ are the Bayes factors of SNP $j$ for the disease and for the gene, $p_1 = p_2 = 10^{-4}$ are the chances that a SNP acts on one trait, and $p_{12} = 10^{-5}$ on both. Divide each weight by the sum, and you have the probability of each story. The last row is eq. (43.4).
 
 # %%
-N4, M4, blk = 3000, 2000, 20
-G4 = np.hstack([genotypes(N4, blk, rng.uniform(0, 0.95)) for _ in range(M4 // blk)])
-G4s = (G4 - G4.mean(0)) / G4.std(0)
-beta4 = rng.normal(0, np.sqrt(0.3 / M4), M4)
-y4 = G4s @ beta4 + rng.normal(0, np.sqrt(0.7), N4)
-z4 = G4s.T @ (y4 - y4.mean()) / np.sqrt(N4 * y4.var()); chi2 = z4 ** 2 * 1.0
-ld = np.concatenate([(np.corrcoef(G4s[:, b * blk:(b + 1) * blk].T) ** 2).sum(1) for b in range(M4 // blk)])
-fit = sm.OLS(chi2, sm.add_constant(ld)).fit(); icpt, slope = fit.params
-bins = np.digitize(ld, np.quantile(ld, np.linspace(0.05, 0.95, 19)))
-fig, ax = plt.subplots(figsize=(6.5, 3.8))
-ax.scatter([ld[bins == k].mean() for k in range(20)], [chi2[bins == k].mean() for k in range(20)], color=COLORS["blue"], s=25, label="mean chi-square per LD-score bin")
-xs = np.linspace(ld.min(), ld.max(), 50); ax.plot(xs, icpt + slope * xs, color=COLORS["red"], label=f"intercept {icpt:.2f}, slope {slope:.4f}")
-ax.set_xlabel("LD score"); ax.set_ylabel("mean chi-square"); ax.legend(fontsize=8)
-ax.set_title(f"h2 estimate = M/N x slope = {M4 / N4 * slope:.2f} (truth 0.3)")
-show(fig, "ldsc")
+def log_sum(x):
+    """log of the sum of exp(x), without overflow."""
+    top = x.max(axis=0)
+    return top + np.log(np.sum(np.exp(x - top), axis=0))
+
+def colocalise(a, b, p1=1e-4, p2=1e-4, p12=1e-5):
+    """Probability of the five stories from the log Bayes factors of two traits."""
+    sum_a, sum_b, same = log_sum(a), log_sum(b), log_sum(a + b)
+    different = sum_a + sum_b + np.log1p(-np.exp(same - sum_a - sum_b))
+    return probabilities(np.array([0 * sum_a, np.log(p1) + sum_a, np.log(p2) + sum_b, np.log(p1 * p2) + different, np.log(p12) + same]))
+
+def average_stories(gene_snp, gene_people=people, repeats=300):
+    """The disease comes from SNP 30, the gene from `gene_snp`; the gene is measured in fewer people."""
+    disease = 0.15 * g[:, [cause]] + rng.normal(size=(people, repeats))
+    gene = 0.2 * g[:gene_people, [gene_snp]] + rng.normal(size=(gene_people, repeats))
+    return colocalise(log_abf(*scan(g, disease)), log_abf(*scan(g[:gene_people], gene))).mean(axis=1)
+
+r2 = np.corrcoef(g.T)[cause] ** 2
+cases = {"the same SNP": (cause, people), f"SNP 50 (r2 = {r2[49]:.2f})": (49, people),
+         f"SNP 31 (r2 = {r2[30]:.2f})": (30, people), "the same SNP, gene in 200 people": (cause, 200)}
+stories = pd.DataFrame({name: average_stories(*case) for name, case in cases.items()}, index=["H0", "H1", "H2", "H3", "H4"]).T
+print(stories.round(2).to_string())
+
+fig, ax = plt.subplots(figsize=(10, 3.4))
+left = np.zeros(len(stories))
+for story, colour, label in [("H0", "light", "H0 nothing"), ("H1", "grey", "H1 only the disease"), ("H2", "purple", "H2 only the gene"), ("H3", "orange", "H3 two SNPs"), ("H4", "green", "H4 the same SNP")]:
+    ax.barh(stories.index, stories[story], left=left, color=plots.PALETTE[colour], label=label)
+    left += stories[story].to_numpy()
+ax.invert_yaxis()
+ax.set(xlabel="average probability", title="the gene is changed by ...")
+ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+course.show(fig, "same_snp")
 
 # %% [markdown]
-# **What you see.** SNPs that tag more of their neighbours have larger
-# $\chi^2$: the slope. The intercept is near 1 (no confounding), and the slope
-# recovers a heritability near 0.3 (noisily, with only 2,000 SNPs). Genomic
-# inflation $\lambda_{GC}$ (Applied 24) would be above 1 here too; LDSC tells
-# polygenicity (slope) from confounding (intercept).
+# **What you see.**
 #
+# - The same SNP, and a clearly different one (SNP 50): the method gives the right answer.
+# - SNP 31 is a *different* cause, but it is nearly always inherited together with SNP 30. The method says "the same SNP" with almost 90%. From these data nobody can tell them apart. So "the same SNP" means "the same SNP or a very close friend".
+# - The gene measured in only 200 people: $H_1$, "only the disease", gets most of the weight. That is not evidence against the gene. The study of the gene was too small.
+#
+# Two more limits. The method again assumes one cause for each trait; Wallace (2021) recommends to combine it with SuSiE when there are more. And the same SNP for both does not prove that the gene causes the disease. The SNP can change two things that have nothing to do with each other.
 
 # %% [markdown]
-# ### Example 3: Heritability from an LDSC slope
+# ## 3. Many weak signals: real, or a bias?
 #
-# **Goal.** $M = 10^6$ SNPs, $N = 10^5$ people, slope 0.03. Compute
-# $\hat h^2$ (eq. (43.6)).
+# In Module 24 the inflation factor $\lambda$ was 1 if nothing was wrong. But if thousands of SNPs have tiny real effects (a **polygenic** trait), $\lambda$ is also above 1. How can we tell this from a bias, such as mixed populations?
+#
+# The trick (Bulik-Sullivan et al. 2015): a SNP with many friends in LD also picks up *their* effects. Its **LD score** is $\ell_j = \sum_k r_{jk}^2$, the sum of the squared [correlations](../../../docs/terms/correlation.md) with all SNPs around it. Then (eq. (43.5)):
+#
+# $$\mathbb E[\chi^2_j] = \frac{N h^2}{M}\,\ell_j + 1 + N a$$
+#
+# where $\chi^2_j = z_j^2$ is the [test statistic](../../../docs/terms/test-statistic.md) of SNP $j$, $N$ the number of people, $M$ the number of SNPs, $h^2$ the **[heritability](../../../docs/terms/heritability.md)** (the part of the variance of the trait that the SNPs explain), and $a$ the bias. Real effects make a **slope**. A bias lifts all SNPs in the same way: it moves the **intercept**. From the slope we get (eq. (43.6)):
+#
+# $$\hat h^2 = \frac{M}{N} \times \text{slope}$$
+#
+# We make two studies with 3000 people from two populations. Trait 1 is polygenic with $h^2 = 0.3$. Trait 2 has no genes at all, but it is higher in one population, for example because of the food.
 
 # %%
-M_, N_, slope_ = 1e6, 1e5, 0.03
-print(f"h2 = {M_ / N_ * slope_:.2f}")
+people, blocks, size = 3000, 100, 20
+population = np.repeat([0, 1], people // 2)
+parts = []
+for rho in rng.uniform(0, 0.97, blocks):                                                # each block has its own strength of LD
+    shift = rng.normal(0, 0.12, size)                                                   # SNPs differ in frequency between the populations
+    parts.append(np.vstack([genotypes(people // 2, size, rho, -shift / 2), genotypes(people // 2, size, rho, shift / 2)]))
+ld_score = np.concatenate([np.sum(np.corrcoef(part.T) ** 2, axis=0) for part in parts])
+big = np.hstack(parts)
+big = (big - big.mean(axis=0)) / big.std(axis=0)
+m = big.shape[1]
+
+repeats = 100
+polygenic = big @ rng.normal(0, np.sqrt(0.3 / m), (m, repeats)) + rng.normal(0, np.sqrt(0.7), (people, repeats))
+biased = 0.5 * population[:, None] + rng.normal(size=(people, repeats))
+
+def chi_squares(traits):
+    effect, se = scan(big, traits)
+    return (effect / se) ** 2
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+rows = {}
+groups = np.array_split(np.argsort(ld_score), 20)
+for ax, (name, traits) in zip(axes, {"1: polygenic": polygenic, "2: two populations": biased}.items()):
+    chi2 = chi_squares(traits)
+    slope, intercept = np.polyfit(ld_score, chi2, 1)
+    rows[name] = {"lambda": np.mean(np.median(chi2, axis=0)) / stats.chi2.ppf(0.5, 1), "intercept": intercept.mean(), "heritability": m / people * slope.mean()}
+    ax.scatter([ld_score[group].mean() for group in groups], [chi2[group].mean() for group in groups], color=plots.PALETTE["blue"], s=30)
+    ax.plot([0, ld_score.max()], intercept.mean() + slope.mean() * np.array([0, ld_score.max()]), color=plots.PALETTE["red"])
+    ax.axhline(1, color="black", ls=":")
+    ax.set(title=f"trait {name}", xlabel="LD score")
+axes[0].set_ylabel("average chi-square")
+course.show(fig, "ld_score")
+print(pd.DataFrame(rows).T.round(2).to_string())
 
 # %% [markdown]
-# **What you see.** 0.30.
+# **What you see.** Both traits have nearly the same $\lambda$, about 1.8. With $\lambda$ alone we could not tell them apart. The LD score can:
 #
-# **Why.** The slope is the per-LD-score increase in $\chi^2$, which
-# scales with $Nh^2/M$.
+# - Trait 1: the line goes up, and the intercept is close to 1. The heritability comes out a little below the true 0.3.
+# - Trait 2: the line is flat, and the intercept is about 1.8. No heritability, only bias.
 #
-
-# %% [markdown]
-# ## 5. Mendelian randomisation with invalid instruments
+# In real GWAS with many people, Bulik-Sullivan et al. (2015) found that most of the inflation comes from polygenic traits, not from bias.
 #
-# IVW (eq. (24.9)) assumes every instrument is valid. MR-Egger (eq. (43.7))
-# fits $\hat\beta_j = \beta_0 + \beta\hat\gamma_j + \epsilon_j$ (weighted by
-# $1/\sigma_j^2$), where $\hat\gamma_j$ is instrument $j$'s effect on the
-# exposure, $\hat\beta_j$ its effect on the outcome, $\beta$ the causal effect
-# and the intercept $\beta_0$ the average direct (pleiotropic) effect. The
-# weighted median of the ratios $\hat\beta_j/\hat\gamma_j$ is consistent if at
-# least half the weight comes from valid instruments.
+# ### Example 3: Heritability from a slope
 #
-# **What this cell does.** 30 instruments, true causal effect 0.3; 10 of them
-# also affect the outcome directly (positive pleiotropy). Compares IVW,
-# MR-Egger and the weighted median. **Output:** a figure.
+# **Goal.** One million SNPs, 100,000 people, slope 0.03. What is the heritability?
 
 # %%
-J = 30; gam = rng.uniform(0.05, 0.2, J); se_y = np.full(J, 0.01)
-pleio = np.where(np.arange(J) < 10, rng.uniform(0.02, 0.05, J), 0.0)
-bY = 0.3 * gam + pleio + rng.normal(0, se_y); gX = gam + rng.normal(0, 0.005, J)
-w_ = 1 / se_y ** 2
-ivw = np.sum(w_ * gX * bY) / np.sum(w_ * gX ** 2)
-egger = sm.WLS(bY, sm.add_constant(gX), weights=w_).fit()
-ratio = bY / gX; wr = gX ** 2 / se_y ** 2; o_ = np.argsort(ratio); cw = np.cumsum(wr[o_]) / wr.sum()
-wmed = ratio[o_][np.searchsorted(cw, 0.5)]
-fig, ax = plt.subplots(figsize=(6.5, 4))
-ax.scatter(gX, bY, c=np.where(pleio > 0, COLORS["red"], COLORS["blue"]), s=25)
-xs = np.linspace(0, 0.21, 10)
-ax.plot(xs, 0.3 * xs, "k--", label="truth 0.30"); ax.plot(xs, ivw * xs, color=COLORS["orange"], label=f"IVW {ivw:.2f}")
-ax.plot(xs, egger.params[0] + egger.params[1] * xs, color=COLORS["green"], label=f"MR-Egger {egger.params[1]:.2f} (intercept p = {egger.pvalues[0]:.1e})")
-ax.plot(xs, wmed * xs, color=COLORS["purple"], label=f"weighted median {wmed:.2f}")
-ax.set_xlabel("instrument effect on exposure"); ax.set_ylabel("instrument effect on outcome"); ax.legend(fontsize=7)
-ax.set_title("Red instruments are pleiotropic")
-show(fig, "mendelian_randomisation")
+print(f"{1e6 / 1e5 * 0.03:.2f}")
 
 # %% [markdown]
-# **What you see.** IVW is pulled upward by the pleiotropic instruments.
-# MR-Egger's intercept flags the directional pleiotropy and its slope moves
-# towards the truth (with a wide interval); the weighted median, relying on the
-# valid majority, is closest. Report all of them and compare.
-#
+# **What you see.** 0.30. The SNPs explain 30% of the differences between the people in this study. It does not say that 30% of the trait of one person is genetic, and it can differ in another population.
 
 # %% [markdown]
-# ## 6. The winner's curse
+# ## 4. Does X cause Y, if some SNPs break the rules?
 #
-# An effect estimated in the same data that declared it significant is
-# [biased](../../../docs/terms/bias.md) away from 0 (eq. (43.8)):
+# In Example 5 of Module 24, SNPs for cholesterol worked like a natural experiment: people get them at random. The usual estimate (IVW) needs that all SNPs act on the disease *only through* cholesterol. A SNP with a second path (**pleiotropy**) breaks the rule.
 #
-# $$\mathbb E[\hat\beta\mid|\hat\beta|>c] \approx \beta + s\frac{\phi(c/s - \beta/s)}{1-\Phi(c/s-\beta/s)}$$
+# Two estimates are more careful:
 #
-# where $\beta$ is the true effect, $s$ the standard error, $c$ the
-# significance threshold on the effect scale and $\phi$, $\Phi$ the standard
-# normal density and cdf (the formula ignores the negligible lower tail).
+# - **MR-Egger** (Bowden et al. 2015) adds an intercept (eq. (43.7)): $\hat\beta_j = \beta_0 + \beta\,\hat\gamma_j + \epsilon_j$, where $\hat\gamma_j$ is the effect of SNP $j$ on X, $\hat\beta_j$ its effect on Y, $\beta$ the causal effect, and $\beta_0$ the average of the second paths. It can handle bad SNPs, if the second path has nothing to do with the strength $\hat\gamma_j$.
+# - **Weighted median** (Bowden et al. 2016): each SNP gives its own answer $\hat\beta_j/\hat\gamma_j$, and we take the middle one. It is right as long as the good SNPs have more than half of the weight.
 #
-# **What this cell does.** 100,000 replicate estimates of a true effect 0.05
-# with SE 0.02; keeps those passing $|z| > 3$ and compares their mean with the
-# truth and the formula. **Output:** a figure.
+# We test all three in four worlds. The true effect is 0.3, with 30 SNPs and 1000 studies in each world.
 
 # %%
-beta_t, se_, c_ = 0.05, 0.02, 3 * 0.02
-est = rng.normal(beta_t, se_, 100000); sel = np.abs(est) > c_
-a_ = c_ / se_ - beta_t / se_; formula = beta_t + se_ * st.norm.pdf(a_) / st.norm.sf(a_)
-fig, ax = plt.subplots(figsize=(6.5, 3.6))
-b_ = np.linspace(-0.04, 0.14, 73)
-ax.hist(est[~sel], b_, color=COLORS["grey"], label="not significant"); ax.hist(est[sel], b_, color=COLORS["red"], label="significant (|z| > 3)")
-for v, ls, lab in [(beta_t, "-", "truth 0.050"), (est[sel].mean(), "--", f"mean if significant {est[sel].mean():.3f}"), (formula, ":", f"(43.8) {formula:.3f}")]:
-    ax.axvline(v, color="black", ls=ls, label=lab)
-ax.set_xlabel("estimated effect"); ax.set_ylabel("replicates"); ax.legend(fontsize=7); ax.set_title(f"Only {sel.mean():.0%} pass, and they overestimate")
-show(fig, "winners_curse")
+def three_answers(bad, linked=False, snps=30, se=0.01):
+    """`bad`: part of the SNPs with a second path; `linked`: the second path is larger for strong SNPs."""
+    on_x = rng.uniform(0.05, 0.2, snps)
+    second_path = np.where(np.arange(snps) < bad * snps, 0.25 * on_x if linked else rng.uniform(0.01, 0.05, snps), 0)
+    on_y = 0.3 * on_x + second_path + rng.normal(0, se, snps)
+    on_x = on_x + rng.normal(0, 0.003, snps)                                            # we see only an estimate
+    ratio, weight = on_y / on_x, on_x ** 2
+    order = np.argsort(ratio)
+    middle = np.searchsorted(np.cumsum(weight[order]), weight.sum() / 2)
+    return np.sum(on_x * on_y) / np.sum(weight), np.polyfit(on_x, on_y, 1)[0], ratio[order][middle]
+
+worlds = {"all SNPs good": (0, False), "30% bad": (0.3, False), "70% bad": (0.7, False), "70% bad, strong SNPs more": (0.7, True)}
+answers = {name: np.array([three_answers(*world) for _ in range(1000)]) for name, world in worlds.items()}
+fig, axes = plt.subplots(1, 4, figsize=(15, 3.8), sharey=True)
+for ax, (name, values) in zip(axes, answers.items()):
+    boxes = ax.boxplot(values, showfliers=False, patch_artist=True, medianprops={"color": "black"}, tick_labels=["IVW", "Egger", "median"])
+    for box, colour in zip(boxes["boxes"], ("orange", "green", "purple")):
+        box.set_facecolor(plots.PALETTE[colour])
+    ax.axhline(0.3, color="black", ls="--")
+    ax.set_title(name)
+axes[0].set_ylabel("estimate (truth 0.3)")
+course.show(fig, "bad_snps")
+print(pd.DataFrame({name: values.mean(axis=0) for name, values in answers.items()}, index=["IVW", "Egger", "median"]).T.round(2).to_string())
 
 # %% [markdown]
-# **What you see.** Only the estimates that happened to come out large pass
-# the threshold; their average is well above the truth, as (43.8) predicts.
-# A replication powered on the discovery estimate will be underpowered.
+# **What you see.**
 #
+# - All SNPs good: all three are right. IVW is the most exact, Egger the least.
+# - 30% bad: IVW is too high. The median is much closer, but not perfect. Egger is right on average, but its box is wide: a single study can be far off.
+# - 70% bad: now the median fails too. Egger still works, because the second path has nothing to do with the strength of the SNP.
+# - 70% bad, and strong SNPs have a stronger second path: all three are wrong, and they nearly *agree*. Agreement is a good sign, not a proof.
+#
+# **In real life.** Bowden et al. (2016) looked at "good" cholesterol (HDL) and heart disease. The usual estimate said that HDL protects. The median and MR-Egger said: no effect, and this fits the experiments. So always report several estimates. If they agree, good. If not, say so. Module 56 shows how to find single bad SNPs.
+
+# %% [markdown]
+# ## 5. The winner's curse
+#
+# In a GWAS we report only SNPs that pass a strict threshold. A SNP with a middle-sized effect passes only if chance made its estimate larger. So the reported effects are too large (Zhong and Prentice 2008). The average after selection is (eq. (43.8)):
+#
+# $$\mathbb E[\hat\beta \mid \hat\beta > c] = \beta + s\,\frac{\varphi(c/s-\beta/s)}{1-\Phi(c/s-\beta/s)}$$
+#
+# where $\beta$ is the true effect, $s$ the standard error, $c$ the smallest estimate that is significant, and $\varphi$ and $\Phi$ are the density and the distribution function of the [standard normal](../../../docs/terms/standard-normal-and-z-score.md). The fraction is the average of a normal curve after its lower part is cut off.
+
+# %%
+c = stats.norm.isf(5e-8 / 2)                                                            # 5.45 standard errors
+def after_selection(z):
+    return z + stats.norm.pdf(c - z) / stats.norm.sf(c - z)
+
+estimates = rng.normal(4, 1, 1_000_000)                                                 # true effect: 4 standard errors
+reported = estimates[estimates > c]
+z = np.linspace(2, 9, 100)
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+bins = np.linspace(0, 8.5, 86)
+axes[0].hist(estimates, bins, color=plots.PALETTE["grey"], label="all studies")
+axes[0].hist(reported, bins, color=plots.PALETTE["red"], label="significant")
+axes[0].axvline(4, color="black", label="truth")
+axes[0].set(xlabel="estimate / standard error", ylabel="studies", title="one SNP, a million studies")
+axes[0].legend()
+axes[1].plot(z, after_selection(z) / z, color=plots.PALETTE["red"], lw=2.5)
+axes[1].axhline(1, color="black", ls="--")
+axes[1].set(xlabel="true effect / standard error", ylabel="reported / true effect", title="how much too large? eq. (43.8)")
+course.show(fig, "winners_curse")
+print(f"significant: {np.mean(estimates > c):.1%}; their average {reported.mean():.2f}, formula {after_selection(4):.2f}, truth 4")
+
+# %% [markdown]
+# **What you see.** Only a few studies find this SNP, and all of them report an effect that is too large, by almost one half. For very strong SNPs (right side of the right figure) the problem is gone.
+#
+# ### Example 4: Planning the next study
+#
+# **Goal.** We believe the reported effect and plan a new study with 80% [power](../../../docs/terms/power.md). What power do we really have?
+
+# %%
+needed = stats.norm.isf(0.025) + stats.norm.isf(0.2)                                    # 80% power needs a true effect of 2.8 standard errors
+real = 4 * needed / after_selection(4)                                                  # we plan for the reported effect, the truth is smaller
+print(f"real power {stats.norm.sf(stats.norm.isf(0.025) - real):.0%}")
+
+# %% [markdown]
+# **What you see.** Only about 48%, not 80%. The new study fails in half of the cases although the SNP is real.
+#
+# Palmer and Pe'er (2017) looked at 39 real studies that reported their sample sizes well. After the correction for the winner's curse, 458 of 707 places should replicate. 457 did.
+
+# %% [markdown]
+# ## 6. What to do when
+#
+# | Situation | Do this |
+# |---|---|
+# | a tower of hits | report the credible set, not only the best SNP |
+# | more than one cause is possible | SuSiE or FINEMAP, with LD from the same population |
+# | "the gene next to it" | colocalise with the expression of *all* genes near it |
+# | $\lambda$ above 1 | LD score regression: look at the intercept |
+# | "X causes Y" from SNPs | IVW, Egger and median together; Module 56 for single bad SNPs |
+# | planning a replication | shrink the effect first |
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Report credible sets with PIPs, not a lead SNP; check the
-#    single-causal-variant assumption.
-# 2. Overlapping signals are not shared causes; colocalise.
-# 3. LDSC separates polygenicity (slope) from confounding (intercept).
-# 4. With possibly invalid instruments, compare IVW, MR-Egger and median
-#    [estimators](../../../docs/terms/estimator.md).
-# 5. Discovery effect sizes are inflated; shrink them before planning
-#    replication.
+# 1. A GWAS finds places. The best SNP is often not the cause.
+# 2. Two towers in one place can have two causes.
+# 3. Real weak effects make a slope with the LD score; bias moves the intercept.
+# 4. No estimate from natural experiments is safe in all worlds. Compare several.
+# 5. The effect that made you notice a SNP is usually too large.
 #
-# **Next:** [Module 56](56_instruments_mediation_heritability.ipynb).
+# ## Sources
+#
+# - Benner C, et al. (2016). FINEMAP: efficient variable selection using summary data from genome-wide association studies. *Bioinformatics* 32(10):1493-1501. [doi](https://doi.org/10.1093/bioinformatics/btw018)
+# - Bowden J, Davey Smith G, Burgess S (2015). Mendelian randomization with invalid instruments: effect estimation and bias detection through Egger regression. *International Journal of Epidemiology* 44(2):512-525. [doi](https://doi.org/10.1093/ije/dyv080)
+# - Bowden J, Davey Smith G, Haycock PC, Burgess S (2016). Consistent estimation in Mendelian randomization with some invalid instruments using a weighted median estimator. *Genetic Epidemiology* 40(4):304-314. [doi](https://doi.org/10.1002/gepi.21965)
+# - Bulik-Sullivan BK, et al. (2015). LD Score regression distinguishes confounding from polygenicity in genome-wide association studies. *Nature Genetics* 47(3):291-295. [doi](https://doi.org/10.1038/ng.3211)
+# - Claussnitzer M, et al. (2015). FTO obesity variant circuitry and adipocyte browning in humans. *New England Journal of Medicine* 373(10):895-907. [doi](https://doi.org/10.1056/NEJMoa1502214)
+# - Giambartolomei C, et al. (2014). Bayesian test for colocalisation between pairs of genetic association studies using summary statistics. *PLoS Genetics* 10(5):e1004383. [doi](https://doi.org/10.1371/journal.pgen.1004383)
+# - Maller JB, et al. (2012). Bayesian refinement of association signals for 14 loci in 3 common diseases. *Nature Genetics* 44(12):1294-1301. [doi](https://doi.org/10.1038/ng.2435)
+# - Palmer C, Pe'er I (2017). Statistical correction of the Winner's Curse explains replication variability in quantitative trait genome-wide association studies. *PLoS Genetics* 13(7):e1006916. [doi](https://doi.org/10.1371/journal.pgen.1006916)
+# - Schaid DJ, Chen W, Larson NB (2018). From genome-wide associations to candidate causal variants by statistical fine-mapping. *Nature Reviews Genetics* 19(8):491-504. [doi](https://doi.org/10.1038/s41576-018-0016-z)
+# - Smemo S, et al. (2014). Obesity-associated variants within FTO form long-range functional connections with IRX3. *Nature* 507(7492):371-375. [doi](https://doi.org/10.1038/nature13138)
+# - Wakefield J (2009). Bayes factors for genome-wide association studies: comparison with P-values. *Genetic Epidemiology* 33(1):79-86. [doi](https://doi.org/10.1002/gepi.20359)
+# - Wallace C (2021). A more accurate method for colocalisation analysis allowing for multiple causal variants. *PLoS Genetics* 17(9):e1009440. [doi](https://doi.org/10.1371/journal.pgen.1009440)
+# - Wang G, Sarkar A, Carbonetto P, Stephens M (2020). A simple new approach to variable selection in regression, with application to genetic fine mapping. *Journal of the Royal Statistical Society B* 82(5):1273-1300. [doi](https://doi.org/10.1111/rssb.12388)
+# - Zhong H, Prentice RL (2008). Bias-reduced estimators and confidence intervals for odds ratios in genome-wide association studies. *Biostatistics* 9(4):621-634. [doi](https://doi.org/10.1093/biostatistics/kxn001)
+#
+# **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.ipynb).
