@@ -1,6 +1,6 @@
 # A weekly plan
 
-The 72 notebooks take about 102 hours in total: 22 weeks at about 5 hours a
+The 72 notebooks take about 103 hours in total: 22 weeks at about 5 hours a
 week. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 
@@ -26,7 +26,7 @@ are estimates, so move at your own pace.
 | 18 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
 | 19 | 59, 57, 25, 26, 27 | 6 | Clock signal, tool output, proteomics, microbiome, spatial data |
 | 20 | 29, 30, C2, 41 | 5 | Pathways, networks, RNA-seq from start to end, pseudotime |
-| 21 | 42, 43, 56, 44 | 4 | Mixtures and integration, fine-mapping, instruments and mediation, power for omics |
+| 21 | 42, 43, 56, 44 | 5 | Mixtures and integration, fine-mapping, instruments and mediation, power for omics |
 | 22 | 45, 46, C5 | 2 | Cause over time, model interpretation, real data |
 
 ## Look back every week

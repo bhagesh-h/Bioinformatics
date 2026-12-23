@@ -4,7 +4,8 @@
 
 ## The question
 
-Given a fixed budget, how many donors, how many cells per donor, and how deep?
+Given a fixed budget, how many donors, how many cells per donor, and how deep? Studies with low
+power find little, and what they find is often overestimated.[^button]
 
 ## Key equations
 
@@ -35,7 +36,21 @@ $$\Pr(\text{cell type observed}) = 1 - (1 - q)^m \tag{44.3}$$
 
 for a type at frequency $q$, and the expression detection probability rising
 with $r$ then saturating. Shallow sequencing of many cells usually beats deep
-sequencing of few, because (44.3) and the $1/(nm)$ term both improve.[^scpower]
+sequencing of few, because (44.3) and the $1/(nm)$ term both improve.[^scpower] For many purposes
+about one read per cell and gene is best,[^zhang] and for genetic studies more people with few
+reads per cell beat few people with many reads.[^mandric]
+
+One cell of a type is not enough for an analysis. For at least 10 cells use the [binomial](../terms/binomial-distribution.md)
+distribution; SCOPIT calculates it for several types at once.[^scopit]
+
+**How many genes?** With thousands of tests, power becomes the part of the changed genes that is
+found. In an experiment with 48 replicates per group, most tools found only 20% to 40% of the
+changed genes when they used three replicates. The authors recommend at least six, and twelve for
+small changes.[^schurch]
+
+**The noise must come from somewhere.** A [standard deviation](../terms/standard-deviation.md) from a small pilot is very uncertain,
+and a study planned with it often has less power than wanted. Plan with an upper confidence limit
+of the standard deviation instead.[^browne]
 
 **The [estimand](../terms/estimand.md) decides the design.** Power for differential expression
 **between donors** is governed by $n$; power to *find* a rare cell type is
@@ -51,6 +66,7 @@ design optimal for one can be poor for another.
 3. Compute (44.3) before assuming a rare type will appear.
 4. Simulate the actual analysis pipeline under the proposed design, rather than
    using a closed-form power formula that does not match it.
+5. Do not trust the noise of a small pilot. Use public data or an upper limit.
 
 ## Why this topic matters
 
@@ -60,7 +76,13 @@ design optimal for one can be poor for another.
 
 ## Sources
 
-[^scpower]: Schmid KT, et al. (2021). scPower accelerates and optimizes the design of multi-sample single cell transcriptomic studies. *Nature Communications* 12:6625.
+[^scpower]: Schmid KT, et al. (2021). scPower accelerates and optimizes the design of multi-sample single cell transcriptomic studies. *Nature Communications* 12:6625. [doi](https://doi.org/10.1038/s41467-021-26779-7)
+[^button]: Button KS, et al. (2013). Power failure: why small sample size undermines the reliability of neuroscience. *Nature Reviews Neuroscience* 14(5):365-376. [doi](https://doi.org/10.1038/nrn3475)
+[^zhang]: Zhang MJ, Ntranos V, Tse D (2020). Determining sequencing depth in a single-cell RNA-seq experiment. *Nature Communications* 11:774. [doi](https://doi.org/10.1038/s41467-020-14482-y)
+[^mandric]: Mandric I, et al. (2020). Optimized design of single-cell RNA sequencing experiments for cell-type-specific eQTL analysis. *Nature Communications* 11:5504. [doi](https://doi.org/10.1038/s41467-020-19365-w)
+[^scopit]: Davis A, Gao R, Navin NE (2019). SCOPIT: sample size calculations for single-cell sequencing experiments. *BMC Bioinformatics* 20:566. [doi](https://doi.org/10.1186/s12859-019-3167-9)
+[^schurch]: Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
+[^browne]: Browne RH (1995). On the use of a pilot sample for sample size determination. *Statistics in Medicine* 14(17):1933-1940. [doi](https://doi.org/10.1002/sim.4780141709)
 
 <!-- BEGIN crossref:nav -->
 ---
