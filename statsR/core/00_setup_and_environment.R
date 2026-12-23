@@ -51,11 +51,12 @@ results_folder <- course$setup("00_setup_and_environment")
 
 #' ## 1. Record the environment
 #'
-#' A result is only as reproducible as the software that made it. Default
-#' settings for [multiple testing](../../../docs/terms/multiple-testing.md), optimisers and random-number algorithms have
-#' all changed between package versions, so the same script can give a
-#' different answer next year. The first habit is to record what produced
-#' each result.
+#' A result is only as reproducible as the software that made it. For example,
+#' R 3.6.0 changed how `sample()` picks its values, so the same seed gives
+#' other numbers than in older versions ([R news](https://cran.r-project.org/doc/manuals/r-release/NEWS.3.html)). The first habit is to record
+#' what produced each result: "archive the exact versions of all external
+#' programs used" is rule 3 of Sandve et al. (2013), and rule 6 is to note the
+#' random seeds.
 #'
 #' `package_versions` looks up the installed version of each package and
 #' marks the missing ones. It goes into a library file for reproducibility
@@ -309,5 +310,9 @@ course$show_plot("problem1_seeds", function() {
 #'    parallel work.
 #' 3. Figures are shown inline and saved under `results/r/<module>/`.
 #' 4. A heatmap shows a whole matrix at once; it is now `plots$heatmap`.
+#'
+#' ## Sources
+#'
+#' - Sandve GK, Nekrutenko A, Taylor J, Hovig E (2013). Ten simple rules for reproducible computational research. *PLoS Computational Biology* 9(10):e1003285. [doi](https://doi.org/10.1371/journal.pcbi.1003285)
 #'
 #' **Next:** [Module 01](01_study_design_and_estimands.nb.html).

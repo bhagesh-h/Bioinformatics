@@ -163,6 +163,15 @@ Learn to translate a biological question into a population, sampling process, [e
 [^sc1]: Crowell HL, et al. (2020). muscat detects subpopulation-specific state transitions from multi-sample multi-condition scRNA-seq data. *Nature Communications* 11:6077.
 [^sc2]: Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692.
 
+- Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+- Holland PW (1986). Statistics and causal inference. *Journal of the American Statistical Association* 81(396):945-960. [doi](https://doi.org/10.1080/01621459.1986.10478354)
+- Hurlbert SH (1984). Pseudoreplication and the design of ecological field experiments. *Ecological Monographs* 54(2):187-211. [doi](https://doi.org/10.2307/1942661)
+- Killip S, Mahfoud Z, Pearce K (2004). What is an intracluster correlation coefficient? Crucial concepts for primary care researchers. *Annals of Family Medicine* 2(3):204-208. [doi](https://doi.org/10.1370/afm.141)
+- Leek JT, et al. (2010). Tackling the widespread and critical impact of batch effects in high-throughput data. *Nature Reviews Genetics* 11:733-739. [doi](https://doi.org/10.1038/nrg2825)
+- Lundberg I, Johnson R, Stewart BM (2021). What is your estimand? Defining the target quantity connects statistical evidence to theory. *American Sociological Review* 86(3):532-565. [doi](https://doi.org/10.1177/00031224211004187)
+- Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692. [doi](https://doi.org/10.1038/s41467-021-25960-2)
+- Zimmerman KD, Espeland MA, Langefeld CD (2021). A practical solution to pseudoreplication bias in single-cell studies. *Nature Communications* 12:738. [doi](https://doi.org/10.1038/s41467-021-21038-1)
+
 <!-- BEGIN crossref:nav -->
 ---
 

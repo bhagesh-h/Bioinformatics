@@ -71,6 +71,15 @@ interpretable, and results change with the settings and the seed.
 
 **What goes wrong without it:** Reading distances off UMAP plots.
 
+## Sources
+
+- Alexandrov LB, et al. (2013). Signatures of mutational processes in human cancer. *Nature* 500:415-421. [doi](https://doi.org/10.1038/nature12477)
+- Chari T, Pachter L (2023). The specious art of single-cell genomics. *PLoS Computational Biology* 19(8):e1011288. [doi](https://doi.org/10.1371/journal.pcbi.1011288)
+- Friedman JH (2001). Greedy function approximation: a gradient boosting machine. *Annals of Statistics* 29(5):1189-1232. [doi](https://doi.org/10.1214/aos/1013203451)
+- Kobak D, Berens P (2019). The art of using t-SNE for single-cell transcriptomics. *Nature Communications* 10:5416. [doi](https://doi.org/10.1038/s41467-019-13056-x)
+- Lee DD, Seung HS (1999). Learning the parts of objects by non-negative matrix factorization. *Nature* 401:788-791. [doi](https://doi.org/10.1038/44565)
+- Strobl C, Boulesteix AL, Zeileis A, Hothorn T (2007). Bias in random forest variable importance measures: illustrations, sources and a solution. *BMC Bioinformatics* 8:25. [doi](https://doi.org/10.1186/1471-2105-8-25)
+
 <!-- BEGIN crossref:nav -->
 ---
 

@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 7, equations (7.1)-(7.10)
 #' ([Topic 7](../../../docs/topics/topic-7-t-tests-rank-tests-and-permutation-tests.md))
 #' **Assumes:** `06`.
-#' **Reading order:** step 15 of 74, about 75 minutes.
+#' **Reading order:** step 15 of 74, about 90 minutes.
 #'
 #' **Next:** [Module 08 Multiple testing and selective inference](08_multiple_testing.nb.html).
 #'
@@ -136,7 +136,7 @@ course$show_plot("welch_calibration", function() {
 #' **What you see.** When the small group is the noisier one, the pooled
 #' t-test and Mann-Whitney reject far more than 5%; Welch stays at 5%. Welch
 #' costs almost nothing when the variances are equal, so use it by default
-#' (R already does).
+#' (Ruxton 2006; Delacre et al. 2017; R already does).
 #'
 
 #' ## 2. A t-test is a linear model
@@ -167,9 +167,10 @@ course$show_table(data.frame(method = c("regression slope", "pooled t-test"),
 #'
 #' The t-tests compare means. The rank test most people reach for when data
 #' look [skewed](../../../docs/terms/skewness.md), Mann-Whitney (also called the Wilcoxon rank-sum test, R's
-#' `stats::wilcox.test`), is often described as comparing medians. It does
-#' not. Rank all $N = n_1 + n_2$ values together, and let $R_1$ be the sum of
-#' group 1's ranks (eqs. (7.6)-(7.7)):
+#' `stats::wilcox.test`), is often described as comparing medians. It does not
+#' (Divine et al. 2018; Fay and Proschan 2010 list what it does compare). Rank
+#' all $N = n_1 + n_2$ values together, and let $R_1$ be the sum of group 1's
+#' ranks (eqs. (7.6)-(7.7)):
 #'
 #' $$U_1 = R_1 - \frac{n_1(n_1+1)}{2}, \qquad \frac{U_1}{n_1 n_2} = \widehat{\Pr}(Y_1 > Y_2) + \tfrac{1}{2}\widehat{\Pr}(Y_1 = Y_2) = \widehat{\mathrm{AUC}}$$
 #'
@@ -264,18 +265,18 @@ course$show_plot("sign_flip", function() {
 #' because there are only 256 sign patterns. The t-test assumes the
 #' differences are normal; the sign-flip test assumes only that each sign is
 #' equally likely under $H_0$. (The observed pattern is one of the $2^n$, so
-#' the +1 of Module 04 is built in.)
-#' Permutation is exact only when the permuted units are exchangeable under
-#' $H_0$: never shuffle cells across donors.
+#' the +1 of Module 04 is built in.) Permutation is exact only when the
+#' permuted units are exchangeable under $H_0$ (Winkler et al. 2014): never
+#' shuffle cells across donors.
 #'
 
 #' ## 5. More than two groups: Kruskal-Wallis
 #'
 #' Experiments often have three or more groups: several doses, several cell
-#' lines. ANOVA (Topic 12) extends the t-test; **Kruskal-Wallis** extends the
-#' rank test. Rank all $N$ values together; if the groups do not differ, each
-#' group's average rank should be near the overall average $(N+1)/2$ (eq.
-#' (7.8)):
+#' lines. ANOVA (Topic 12) extends the t-test; **Kruskal-Wallis** (Kruskal and
+#' Wallis 1952) extends the rank test. Rank all $N$ values together; if the
+#' groups do not differ, each group's average rank should be near the overall
+#' average $(N+1)/2$ (eq. (7.8)):
 #'
 #' $$H = \frac{12}{N(N+1)}\sum_{j=1}^{k}\frac{R_j^2}{n_j} - 3(N+1) \ \sim\ \chi^2_{k-1} \text{ under } H_0$$
 #'
@@ -338,7 +339,10 @@ course$show_plot("kruskal_wallis", function() {
 #'
 #' $$X^2 = \sum_{\text{cells}} \frac{(O - E)^2}{E}, \quad E = \frac{(\text{row total})(\text{column total})}{n}, \qquad X^2 \sim \chi^2_1 \text{ under } H_0$$
 #'
-#' It is an approximation and needs every $E$ to be about 5 or more.
+#' It is an approximation. The usual advice is that every $E$ should be 5 or
+#' more, but the 5 was chosen arbitrarily. Campbell (2007) compared seven
+#' tests and recommends a small change, $X^2 (n - 1)/n$ (the "N-1" test), when
+#' every $E$ is at least 1, and Fisher's test below that.
 #'
 #' **Fisher's exact test** needs no approximation. Fix the row and column
 #' totals; then the top-left count follows the
@@ -412,11 +416,13 @@ course$show_plot("fisher_exact", function() {
 #' `suppressWarnings` hides R's warning that the chi-squared approximation may
 #' be poor here, which is exactly the point being made.
 #'
-#' **What you see.** Our functions match R. Two expected counts are below 5,
-#' so the chi-squared approximation is shaky here, and its p-value is smaller
-#' than Fisher's exact one. The bar chart is the whole of Fisher's test: every
-#' possible number of treated responders given the totals, and the red bars
-#' are the tables at least as unlikely as the observed 7.
+#' **What you see.** Our functions match R. Two expected counts are 4.5, just
+#' below the usual 5, and the chi-squared p-value is smaller than Fisher's
+#' exact one. Fisher's test never exceeds its 5% error rate, but it can miss
+#' real effects in small tables; Campbell's N-1 test sits between the two. The
+#' bar chart is the whole of Fisher's test: every possible number of treated
+#' responders given the totals, and the red bars are the tables at least as
+#' unlikely as the observed 7.
 #'
 #' [Module 08](08_multiple_testing.nb.html) asks what happens when you run one
 #' of these tests on 20,000 genes at once.
@@ -453,12 +459,14 @@ fisher_tiny <- fisher_exact_2x2(tiny)
 cat(sprintf("smallest expected count %.2f;  chi-squared p %.4f;  Fisher p %.4f\n",
             min(chi_tiny$expected), chi_tiny$p, fisher_tiny$p))
 
-#' **What you see.** An expected count below 2, and a chi-squared p
-#' much smaller than Fisher's: the approximation overstates the evidence.
+#' **What you see.** The smallest expected count is 1.2, and the chi-squared p
+#' is much smaller than Fisher's.
 #'
-#' **Why.** With expected counts this small the chi-squared
-#' distribution is a poor approximation; Fisher's test uses the exact
-#' hypergeometric probabilities and stays valid at any size.
+#' **Why.** With expected counts this small the chi-squared distribution is
+#' only a rough approximation; Fisher's test uses the exact hypergeometric
+#' probabilities and stays valid at any size. Campbell's N-1 version gives
+#' 0.016 here, between the two. With so few people the choice of test changes
+#' the p-value a lot, so choose the test before you see the data.
 #'
 
 #' ## What to take away
@@ -470,8 +478,18 @@ cat(sprintf("smallest expected count %.2f;  chi-squared p %.4f;  Fisher p %.4f\n
 #'    larger values ($P(Y_1 > Y_2)$), not medians.
 #' 4. Permutation tests are exact under exchangeability; shuffle within the
 #'    design.
-#' 5. For yes/no outcomes, use Fisher's exact test when counts are small; it
-#'    rests on the hypergeometric distribution, which enrichment analysis
-#'    reuses.
+#' 5. For yes/no outcomes, Fisher's exact test is valid at any count and the
+#'    choice when expected counts are tiny; it rests on the hypergeometric
+#'    distribution, which enrichment analysis reuses.
+#'
+#' ## Sources
+#'
+#' - Campbell I (2007). Chi-squared and Fisher-Irwin tests of two-by-two tables with small sample recommendations. *Statistics in Medicine* 26(19):3661-3675. [doi](https://doi.org/10.1002/sim.2832)
+#' - Delacre M, Lakens D, Leys C (2017). Why psychologists should by default use Welch's t-test instead of Student's t-test. *International Review of Social Psychology* 30(1):92-101. [doi](https://doi.org/10.5334/irsp.82)
+#' - Divine GW, Norton HJ, Baron AE, Juarez-Colunga E (2018). The Wilcoxon-Mann-Whitney procedure fails as a test of medians. *The American Statistician* 72(3):278-286. [doi](https://doi.org/10.1080/00031305.2017.1305291)
+#' - Fay MP, Proschan MA (2010). Wilcoxon-Mann-Whitney or t-test? On assumptions for hypothesis tests and multiple interpretations of decision rules. *Statistics Surveys* 4:1-39. [doi](https://doi.org/10.1214/09-SS051)
+#' - Kruskal WH, Wallis WA (1952). Use of ranks in one-criterion variance analysis. *Journal of the American Statistical Association* 47(260):583-621. [doi](https://doi.org/10.1080/01621459.1952.10483441)
+#' - Ruxton GD (2006). The unequal variance t-test is an underused alternative to Student's t-test and the Mann-Whitney U test. *Behavioral Ecology* 17(4):688-690. [doi](https://doi.org/10.1093/beheco/ark016)
+#' - Winkler AM, et al. (2014). Permutation inference for the general linear model. *NeuroImage* 92:381-397. [doi](https://doi.org/10.1016/j.neuroimage.2014.01.060)
 #'
 #' **Next:** [Module 08](08_multiple_testing.nb.html).

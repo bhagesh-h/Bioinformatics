@@ -188,6 +188,12 @@ Learn the probability distributions underlying common bioinformatics models. Foc
 - Recognize when variance exceeds the mean and a Poisson model is inadequate.
 - Understand what assumptions produce a reported standard error.
 
+## Sources
+
+- Phipson B, Smyth GK (2010). Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn. *Statistical Applications in Genetics and Molecular Biology* 9:39. [doi](https://doi.org/10.2202/1544-6115.1585)
+- Robinson MD, Smyth GK (2007). Moderated statistical tests for assessing differences in tag abundance. *Bioinformatics* 23(21):2881-2887. [doi](https://doi.org/10.1093/bioinformatics/btm453)
+- Shevtsova I (2011). On the absolute constants in the Berry-Esseen type inequalities for identically distributed summands. *arXiv* 1111.6554. [doi](https://doi.org/10.48550/arXiv.1111.6554)
+
 <!-- BEGIN crossref:nav -->
 ---
 

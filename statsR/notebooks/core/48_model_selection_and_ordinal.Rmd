@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 48, equations (48.1)-(48.5)
 ([Topic 48](../../../docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md))
 **Assumes:** `11`, `13`.
-**Reading order:** step 23 of 74, about 75 minutes.
+**Reading order:** step 23 of 74, about 90 minutes.
 
 **Next:** [Module 14 Mixed, multilevel, and repeated-measures models](14_mixed_models.nb.html).
 
@@ -112,24 +112,25 @@ alone but behaves like the error on new data.
 
 ## 2. AIC and BIC: the fit, plus a charge for each parameter
 
-Both scores start from the maximised log-likelihood $\hat\ell$ (Module 04)
-and add a penalty for the number of parameters $k$ (eqs. (48.1)-(48.2)):
+Both scores (Akaike 1974; Schwarz 1978) start from the maximised
+log-likelihood $\hat\ell$ (Module 04) and add a penalty for the number of
+parameters $k$ (eqs. (48.1)-(48.2)):
 
 $$\text{AIC} = -2\hat\ell + 2k, \qquad \text{AIC}_c = \text{AIC} + \frac{2k(k+1)}{n - k - 1}, \qquad \text{BIC} = -2\hat\ell + k \log n$$
 
 where $n$ is the number of observations. Lower is better. AIC$_c$ is AIC
-with a correction for small samples; it matters when $n/k$ is below about
-40, and it turns into AIC as $n$ grows. For a [linear model](../../../docs/terms/linear-regression.md) with normal
-errors the maximised log-likelihood is
+with a correction for small samples (Hurvich and Tsai 1989); it matters
+when $n/k$ is below about 40, and it turns into AIC as $n$ grows. For a
+[linear model](../../../docs/terms/linear-regression.md) with normal errors the maximised log-likelihood is
 $\hat\ell = -\tfrac{n}{2}\left[\log\!\left(2\pi\,\mathrm{RSS}/n\right) + 1\right]$,
 and $k$ counts the coefficients plus one for the noise variance. AIC aims
-at the best predictions; it is close to what leave-one-out
-cross-validation would say. BIC's charge grows with $\log n$ (it is larger
-than AIC's 2 once $n \ge 8$), so it picks smaller models; it aims at the
-true model, if one of the candidates is true.
+at the best predictions; in large samples it chooses like cross-validation
+(Stone 1977). BIC's charge grows with $\log n$ (it is larger than AIC's 2
+once $n \ge 8$), so it picks smaller models; it aims at the true model, if
+one of the candidates is true (Vrieze 2012).
 
 To compare several models, turn AIC differences into **Akaike weights**
-(eq. (48.3)):
+(Burnham and Anderson 2004) (eq. (48.3)):
 
 $$w_m = \frac{\exp(-\Delta_m / 2)}{\sum_{m'} \exp(-\Delta_{m'} / 2)}, \qquad \Delta_m = \text{AIC}_m - \min_{m'} \text{AIC}_{m'}$$
 
@@ -231,19 +232,20 @@ essentially no support ($e^{-10/2} \approx 0.007$ relative to the best).
 | Which small model is the true one (if one is)? | BIC |
 | How well does the chosen model do on new data? | Cross-validation or a held-out set (Module 31), never the same data used to choose |
 
-Two warnings. A [p-value](../../../docs/terms/p-value.md) from a model chosen by AIC or by stepwise
-selection is too small, because the same data chose the model and then
-tested it (selective inference, Topic 8). And the AIC formula assumes the
-model was fitted by [maximum likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to the same observations: you
-cannot compare the AIC of a model for $y$ with one for $\log y$.
+Two warnings. A [p-value](../../../docs/terms/p-value.md) from a model chosen by AIC or by stepwise selection
+is too small, because the same data chose the model and then tested it
+(selective inference, Topic 8; Heinze et al. 2018). And the AIC formula
+assumes the model was fitted by [maximum likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to the same
+observations: you cannot compare the AIC of a model for $y$ with one for
+$\log y$.
 
 ## 4. Ordered outcomes: the proportional-odds model
 
-Two hundred patients, a lipid marker, and a plaque grade: 0 none, 1 thin,
-2 moderate, 3 thick. Picture a hidden continuous "plaque burden" that
-grows with the marker; the grade records which of four ranges it fell in.
-The **proportional-odds model** describes the chance of being at or below
-each grade (eq. (48.4)):
+Two hundred patients, a lipid marker, and a plaque grade: 0 none, 1 thin, 2
+moderate, 3 thick. Picture a hidden continuous "plaque burden" that grows
+with the marker; the grade records which of four ranges it fell in. The
+**proportional-odds model** (McCullagh 1980) describes the chance of being
+at or below each grade (eq. (48.4)):
 
 $$\log\frac{P(Y \le j \mid x)}{P(Y > j \mid x)} = \theta_j - x\beta, \qquad j = 0, 1, \dots, K - 2$$
 
@@ -394,7 +396,8 @@ one unit of $x$ adds $\beta$ to it at every cut point: that is the
 
 The model assumes the same $\beta$ at every cut point. To check, fit an
 ordinary logistic regression (Module 13) for each cut on its own: "grade
-above none", "above thin", "above moderate" (eq. (48.5)):
+above none", "above thin", "above moderate" (Brant 1990 turns this
+comparison into a test) (eq. (48.5)):
 
 $$\log\frac{P(Y > j \mid x)}{P(Y \le j \mid x)} = \alpha_j + x\beta_j, \qquad j = 0, 1, \dots, K - 2$$
 
@@ -439,5 +442,17 @@ the slopes that is large compared with these intervals.
 4. For ordered categories use the proportional-odds model: one odds ratio
    for "a higher category", and thresholds for the cut points.
 5. Check the assumption by fitting one logistic regression per cut point.
+
+## Sources
+
+- Akaike H (1974). A new look at the statistical model identification. *IEEE Transactions on Automatic Control* 19(6):716-723. [doi](https://doi.org/10.1109/TAC.1974.1100705)
+- Brant R (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. *Biometrics* 46(4):1171-1178. [doi](https://doi.org/10.2307/2532457)
+- Burnham KP, Anderson DR (2004). Multimodel inference: understanding AIC and BIC in model selection. *Sociological Methods and Research* 33(2):261-304. [doi](https://doi.org/10.1177/0049124104268644)
+- Heinze G, Wallisch C, Dunkler D (2018). Variable selection - a review and recommendations for the practicing statistician. *Biometrical Journal* 60(3):431-449. [doi](https://doi.org/10.1002/bimj.201700067)
+- Hurvich CM, Tsai CL (1989). Regression and time series model selection in small samples. *Biometrika* 76(2):297-307. [doi](https://doi.org/10.1093/biomet/76.2.297)
+- McCullagh P (1980). Regression models for ordinal data. *Journal of the Royal Statistical Society B* 42(2):109-127. [doi](https://doi.org/10.1111/j.2517-6161.1980.tb01109.x)
+- Schwarz G (1978). Estimating the dimension of a model. *Annals of Statistics* 6(2):461-464. [doi](https://doi.org/10.1214/aos/1176344136)
+- Stone M (1977). An asymptotic equivalence of choice of model by cross-validation and Akaike's criterion. *Journal of the Royal Statistical Society B* 39(1):44-47. [doi](https://doi.org/10.1111/j.2517-6161.1977.tb01603.x)
+- Vrieze SI (2012). Model selection and psychological theory: a discussion of the differences between the Akaike information criterion (AIC) and the Bayesian information criterion (BIC). *Psychological Methods* 17(2):228-243. [doi](https://doi.org/10.1037/a0027127)
 
 **Next:** [Module 14 Mixed, multilevel, and repeated-measures models](14_mixed_models.nb.html).

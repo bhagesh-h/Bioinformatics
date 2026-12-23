@@ -197,6 +197,17 @@ Learn ANOVA as linear modelling of categorical predictors rather than as a separ
 - Interpret main effects only after checking interactions.
 - Avoid automatic all-pairs testing when only a few biological comparisons matter.
 
+## Sources
+
+- Collins LM, Dziak JJ, Li R (2009). Design of experiments with multiple independent variables: a resource management perspective on complete and reduced factorial designs. *Psychological Methods* 14(3):202-224. [doi](https://doi.org/10.1037/a0015826)
+- Gelman A, Stern H (2006). The difference between "significant" and "not significant" is not itself statistically significant. *The American Statistician* 60(4):328-331. [doi](https://doi.org/10.1198/000313006X152649)
+- Guenole A, et al. (2013). Dissection of DNA damage responses using multiconditional genetic interaction maps. *Molecular Cell* 49(2):346-358. [doi](https://doi.org/10.1016/j.molcel.2012.11.023)
+- Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A (2019). Moving beyond P values: data analysis with estimation graphics. *Nature Methods* 16(7):565-566. [doi](https://doi.org/10.1038/s41592-019-0470-3)
+- Lakens D (2013). Calculating and reporting effect sizes to facilitate cumulative science: a practical primer for t-tests and ANOVAs. *Frontiers in Psychology* 4:863. [doi](https://doi.org/10.3389/fpsyg.2013.00863)
+- Mani R, St Onge RP, Hartman JL, Giaever G, Roth FP (2008). Defining genetic interaction. *PNAS* 105(9):3461-3466. [doi](https://doi.org/10.1073/pnas.0712255105)
+- Nieuwenhuis S, Forstmann BU, Wagenmakers EJ (2011). Erroneous analyses of interactions in neuroscience: a problem of significance. *Nature Neuroscience* 14(9):1105-1107. [doi](https://doi.org/10.1038/nn.2886)
+- Schad DJ, Vasishth S, Hohenstein S, Kliegl R (2020). How to capitalize on a priori contrasts in linear (mixed) models: a tutorial. *Journal of Memory and Language* 110:104038. [doi](https://doi.org/10.1016/j.jml.2019.104038)
+
 <!-- BEGIN crossref:nav -->
 ---
 

@@ -229,6 +229,15 @@ Treat effect estimation as the primary scientific task and hypothesis tests as o
 [^7]: [ASA President's Task Force Statement on Statistical Significance ...](https://magazine.amstat.org/blog/2021/08/01/task-force-statement-p-value/)
 [^8]: [Moving to a World Beyond "p < 0.05" - Taylor & Francis](https://www.tandfonline.com/doi/full/10.1080/00031305.2019.1583913) - Published in The American Statistician (Vol. 73, No. sup1, 2019)
 
+- Altman DG, Bland JM (1995). Absence of evidence is not evidence of absence. *BMJ* 311:485. [doi](https://doi.org/10.1136/bmj.311.7003.485)
+- Efron B, Tibshirani R (1986). Bootstrap methods for standard errors, confidence intervals, and other measures of statistical accuracy. *Statistical Science* 1(1):54-75. [doi](https://doi.org/10.1214/ss/1177013815)
+- Field CA, Welsh AH (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society B* 69(3):369-390. [doi](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
+- Hedges LV (1981). Distribution theory for Glass's estimator of effect size and related estimators. *Journal of Educational Statistics* 6(2):107-128. [doi](https://doi.org/10.3102/10769986006002107)
+- Lakens D (2017). Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. *Social Psychological and Personality Science* 8(4):355-362. [doi](https://doi.org/10.1177/1948550617697177)
+- Long JS, Ervin LH (2000). Using heteroscedasticity consistent standard errors in the linear regression model. *The American Statistician* 54(3):217-224. [doi](https://doi.org/10.1080/00031305.2000.10474549)
+- Schuirmann DJ (1987). A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability. *Journal of Pharmacokinetics and Biopharmaceutics* 15(6):657-680. [doi](https://doi.org/10.1007/BF01068419)
+- White H (1980). A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity. *Econometrica* 48(4):817-838. [doi](https://doi.org/10.2307/1912934)
+
 <!-- BEGIN crossref:nav -->
 ---
 

@@ -162,6 +162,15 @@ Learn how biological measurement technologies create different statistical objec
 [^4]: [SummarizedExperiment for Coordinating Experimental Assays, Samples, and Regions of Interest](https://www.bioconductor.org/packages/release/bioc/vignettes/SummarizedExperiment/inst/doc/SummarizedExperiment.html)
 [^5]: [MultiAssayExperiment: Quick Start Guide](https://www.bioconductor.org/packages/devel/bioc/vignettes/MultiAssayExperiment/inst/doc/QuickStartMultiAssay.html)
 
+- Ahlmann-Eltze C, Huber W (2023). Comparison of transformations for single-cell RNA-seq data. *Nature Methods* 20(5):665-672. [doi](https://doi.org/10.1038/s41592-023-01814-1)
+- Du P, et al. (2010). Comparison of Beta-value and M-value methods for quantifying methylation levels by microarray analysis. *BMC Bioinformatics* 11:587. [doi](https://doi.org/10.1186/1471-2105-11-587)
+- Gloor GB, Macklaim JM, Pawlowsky-Glahn V, Egozcue JJ (2017). Microbiome datasets are compositional: and this is not optional. *Frontiers in Microbiology* 8:2224. [doi](https://doi.org/10.3389/fmicb.2017.02224)
+- Lovell D, et al. (2015). Proportionality: a valid alternative to correlation for relative data. *PLoS Computational Biology* 11(3):e1004075. [doi](https://doi.org/10.1371/journal.pcbi.1004075)
+- Nowicka M, et al. (2019). CyTOF workflow: differential discovery in high-throughput high-dimensional cytometry datasets. *F1000Research* 6:748. [doi](https://doi.org/10.12688/f1000research.11622.3)
+- Toker L, Feng M, Pavlidis P (2016). Whose sample is it anyway? Widespread misannotation of samples in transcriptomics studies. *F1000Research* 5:2103. [doi](https://doi.org/10.12688/f1000research.9471.2)
+- Westra HJ, et al. (2011). MixupMapper: correcting sample mix-ups in genome-wide datasets increases power to detect small genetic effects. *Bioinformatics* 27(15):2104-2111. [doi](https://doi.org/10.1093/bioinformatics/btr323)
+- Wickham H (2014). Tidy data. *Journal of Statistical Software* 59(10):1-23. [doi](https://doi.org/10.18637/jss.v059.i10)
+
 <!-- BEGIN crossref:nav -->
 ---
 

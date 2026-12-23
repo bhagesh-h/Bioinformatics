@@ -532,9 +532,9 @@ course$show_plot("sampling_distributions", function() {
 #' more alike than cells from different mice, so they are not independent
 #' copies of the experiment. The unit that varies independently, the one the
 #' treatment was given to, is the mouse. Counting the 160 cells as 160
-#' [independent observations](../../../docs/terms/independence-of-observations.md) is called
-#' [pseudoreplication](../../../docs/terms/pseudoreplication.md), and it is one
-#' of the most common errors in published biology.
+#' [independent observations](../../../docs/terms/independence-of-observations.md) is called [pseudoreplication](../../../docs/terms/pseudoreplication.md), and it is common. In
+#' a random sample of animal experiments that treated the parents and measured
+#' the offspring, 46% made this error (Lazic et al. 2018).
 #'
 #' A **SuperPlot** (Lord et al. 2020) makes the problem visible. It shows
 #' every cell as a small dot, coloured by the mouse it came from, and puts
@@ -760,13 +760,16 @@ cat(sprintf("truth mu = %.3f\n", mu))
 #' **What you see.** Both columns settle down as $n$ grows, but the
 #' biased column settles on the wrong number, about 1.3 g too heavy.
 #'
-#' **Why.** The random column closes in on $\mu$. The biased column
-#' closes in just as tightly, on the wrong number. More data makes a biased
-#' estimate *more precisely wrong*, which gives you more confidence in a false
-#' answer. Sample size fixes **noise**; it does nothing about **bias**. How
-#' you choose units matters more than how many you choose. That is why
-#' [randomisation](../../../docs/terms/randomisation.md) is the most valuable
-#' single step in an experiment (Topic 1).
+#' **Why.** The random column closes in on $\mu$. The biased column closes in
+#' just as tightly, on the wrong number. More data makes a biased estimate
+#' *more precisely wrong*, which gives you more confidence in a false answer.
+#' This has happened: in 2021 a survey with about 250,000 answers per week put
+#' COVID-19 vaccination in US adults 17 percentage points too high, while a
+#' carefully chosen panel of about 1,000 people per week gave reliable
+#' estimates (Bradley et al. 2021). Sample size fixes **noise**; it does
+#' nothing about **bias**. How you choose units matters more than how many you
+#' choose. That is why [randomisation](../../../docs/terms/randomisation.md) is the most valuable single step in an
+#' experiment (Topic 1).
 #'
 
 #' ### Example 3: The median and a typo
@@ -826,8 +829,8 @@ course$show_table(data.frame(
 #' ## What to take away
 #'
 #' 1. A **unit** is the thing that varies independently. Counting sub-samples
-#'    as units (pseudoreplication) is one of the most common errors in
-#'    biology; a SuperPlot shows it at a glance.
+#'    as units (pseudoreplication) is a common error in biology; a SuperPlot
+#'    shows it at a glance.
 #' 2. **Greek letters are the truth** ($\mu$, $\sigma$); Latin letters are
 #'    your estimates ($\bar y$, $s$).
 #' 3. A sample mean is **unbiased but noisy**: every experiment gives a
@@ -840,6 +843,12 @@ course$show_table(data.frame(
 #'    hold one row per unit; a loop repeats steps; functions from packages are
 #'    written `package::function`. And when you repeat the same steps, it is
 #'    time for a function of your own.
+#'
+#' ## Sources
+#'
+#' - Bradley VC, et al. (2021). Unrepresentative big surveys significantly overestimated US vaccine uptake. *Nature* 600:695-700. [doi](https://doi.org/10.1038/s41586-021-04198-4)
+#' - Lazic SE, Clarke-Williams CJ, Munafo MR (2018). What exactly is 'N' in cell culture and animal experiments? *PLoS Biology* 16(4):e2005282. [doi](https://doi.org/10.1371/journal.pbio.2005282)
+#' - Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK (2020). SuperPlots: communicating reproducibility and variability in cell biology. *Journal of Cell Biology* 219(6):e202001064. [doi](https://doi.org/10.1083/jcb.202001064)
 #'
 #' **Next:** [F2 Probability basics](F2_probability_basics.nb.html) writes our
 #' first functions and uses them to turn "how often" into numbers you can

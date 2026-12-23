@@ -77,7 +77,11 @@ rng = np.random.default_rng(11)
 #
 # where colnames and rownames are the column and row names. If someone sorts
 # the sample table without reordering the assay, every label attaches to the
-# wrong sample and the code still runs. First, the accident itself.
+# wrong sample and the code still runs. Mix-ups are not rare: checking the
+# recorded sex against sex-specific genes, Toker et al. (2016) found
+# mislabelled samples in 46% of the human expression data sets they studied,
+# and Westra et al. (2011) found on average 3% of samples with the wrong
+# expression data. First, the accident itself.
 #
 # | Python | Meaning |
 # |---|---|
@@ -248,11 +252,12 @@ print(rebuilt, "; S2 is", rebuilt.samples.loc["S2", "condition"])
 # %% [markdown]
 # ## 2. Wide and long tables
 #
-# The assay is a **wide** table: one row per gene, one column per sample.
-# Many analyses and almost every plot want a **long** table instead: one row
-# per *measurement*, with columns saying which gene, which sample, and the
-# value, plus any sample information copied alongside. The SuperPlot of
-# Module 01 needed exactly that shape. Both hold the same numbers.
+# The assay is a **wide** table: one row per gene, one column per sample. Many
+# analyses and almost every plot want a **long** table instead: one row per
+# *measurement*, with columns saying which gene, which sample, and the value,
+# plus any sample information copied alongside. The SuperPlot of Module 01
+# needed exactly that shape. Both hold the same numbers. (Wickham 2014 calls
+# the layout with one row per observation "tidy data".)
 #
 # `pd.melt` turns wide into long; `pivot` turns long back into wide. After
 # melting, `merge` copies the sample table's columns onto every row of the
@@ -412,7 +417,10 @@ course.show(fig, "log_variance")
 # down (it assumes the transform is nearly straight over the spread of the
 # data), and the variance depends strongly on $c$: a small $c$ spreads the
 # zeros far below the ones. The choice of $c$ is a modelling decision, which
-# is one reason count models (Topic 20) are preferred for testing.
+# is one reason count models (Topic 20) are preferred for testing. For other
+# steps the log does well: in a benchmark on single-cell data, a log with a
+# pseudocount followed by PCA did as well as or better than more complex
+# transformations (Ahlmann-Eltze and Huber 2023).
 
 # %% [markdown]
 # ### Example 2: What the pseudocount does to zeros
@@ -488,7 +496,7 @@ course.show(fig, "beta_vs_m")
 # %% [markdown]
 # **What you see.** On the beta scale the SD is a hump; on the M scale it is
 # flat. Linear models assume a constant variance, so **model on M, report on
-# beta** (Topic 23).
+# beta** (Du et al. 2010; Topic 23).
 
 # %% [markdown]
 # ## 6. arcsinh for cytometry
@@ -499,7 +507,8 @@ course.show(fig, "beta_vs_m")
 #
 # $$y \mapsto \operatorname{arcsinh}\!\left(\frac{y}{c}\right) = \ln\!\left(\frac{y}{c} + \sqrt{\frac{y^2}{c^2} + 1}\right)$$
 #
-# where $c$ is the cofactor (5 for mass cytometry, 150 for flow).
+# where $c$ is the cofactor (5 is usual for mass cytometry, and 150 has been
+# suggested for flow; Nowicka et al. 2019).
 
 # %%
 # Saved in the course library as biostat/transforms.py
@@ -568,10 +577,11 @@ course.show(fig, "closure")
 print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].sum(), 6))
 
 # %% [markdown]
-# **What you see.** Independent counts give correlations near 0; the same
-# data as shares show negative correlations everywhere, and the covariances of
-# each part sum to 0 exactly. Correlation networks built on relative
-# abundances are therefore misleading (Topics 10 and 26).
+# **What you see.** Independent counts give correlations near 0; the same data
+# as shares show negative correlations everywhere, and the covariances of each
+# part sum to 0 exactly. Correlation networks built on relative abundances are
+# therefore misleading (Lovell et al. 2015; Gloor et al. 2017; Topics 10 and
+# 26).
 #
 # With the data laid out and on a sensible scale,
 # [Module 03](03_exploratory_data_analysis.ipynb) looks at them: the plots
@@ -588,5 +598,16 @@ print("covariances of type 1 with every type (sum):", round(np.cov(shares.T)[0].
 # 4. $\log_2(y + c)$: low counts stay noisy and $c$ matters (eq. (2.3)).
 # 5. Model methylation on M, report on beta; use arcsinh for cytometry.
 # 6. Shares that sum to 1 manufacture negative correlations (eq. (2.7)).
+#
+# ## Sources
+#
+# - Ahlmann-Eltze C, Huber W (2023). Comparison of transformations for single-cell RNA-seq data. *Nature Methods* 20(5):665-672. [doi](https://doi.org/10.1038/s41592-023-01814-1)
+# - Du P, et al. (2010). Comparison of Beta-value and M-value methods for quantifying methylation levels by microarray analysis. *BMC Bioinformatics* 11:587. [doi](https://doi.org/10.1186/1471-2105-11-587)
+# - Gloor GB, Macklaim JM, Pawlowsky-Glahn V, Egozcue JJ (2017). Microbiome datasets are compositional: and this is not optional. *Frontiers in Microbiology* 8:2224. [doi](https://doi.org/10.3389/fmicb.2017.02224)
+# - Lovell D, et al. (2015). Proportionality: a valid alternative to correlation for relative data. *PLoS Computational Biology* 11(3):e1004075. [doi](https://doi.org/10.1371/journal.pcbi.1004075)
+# - Nowicka M, et al. (2019). CyTOF workflow: differential discovery in high-throughput high-dimensional cytometry datasets. *F1000Research* 6:748. [doi](https://doi.org/10.12688/f1000research.11622.3)
+# - Toker L, Feng M, Pavlidis P (2016). Whose sample is it anyway? Widespread misannotation of samples in transcriptomics studies. *F1000Research* 5:2103. [doi](https://doi.org/10.12688/f1000research.9471.2)
+# - Westra HJ, et al. (2011). MixupMapper: correcting sample mix-ups in genome-wide datasets increases power to detect small genetic effects. *Bioinformatics* 27(15):2104-2111. [doi](https://doi.org/10.1093/bioinformatics/btr323)
+# - Wickham H (2014). Tidy data. *Journal of Statistical Software* 59(10):1-23. [doi](https://doi.org/10.18637/jss.v059.i10)
 #
 # **Next:** [Module 03](03_exploratory_data_analysis.ipynb).

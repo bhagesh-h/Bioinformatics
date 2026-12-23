@@ -178,6 +178,19 @@ Learn correlation as a scale-specific summary of association, not evidence of ca
 - Avoid calling high correlation proof of assay agreement, mechanism, or causality.
 - Decide whether adjustment for [covariates](../terms/covariate.md) answers the intended question.
 
+## Sources
+
+- Bakdash JZ, Marusich LR (2017). Repeated measures correlation. *Frontiers in Psychology* 8:456. [doi](https://doi.org/10.3389/fpsyg.2017.00456)
+- Bonett DG, Wright TA (2000). Sample size requirements for estimating Pearson, Kendall and Spearman correlations. *Psychometrika* 65(1):23-28. [doi](https://doi.org/10.1007/BF02294183)
+- de la Fuente A, Bing N, Hoeschele I, Mendes P (2004). Discovery of meaningful associations in genomic data using partial correlation coefficients. *Bioinformatics* 20(18):3565-3574. [doi](https://doi.org/10.1093/bioinformatics/bth445)
+- Giavarina D (2015). Understanding Bland Altman analysis. *Biochemia Medica* 25(2):141-151. [doi](https://doi.org/10.11613/BM.2015.015)
+- Kievit RA, Frankenhuis WE, Waldorp LJ, Borsboom D (2013). Simpson's paradox in psychological science: a practical guide. *Frontiers in Psychology* 4:513. [doi](https://doi.org/10.3389/fpsyg.2013.00513)
+- Langfelder P, Horvath S (2012). Fast R functions for robust correlations and hierarchical clustering. *Journal of Statistical Software* 46(11):1-17. [doi](https://doi.org/10.18637/jss.v046.i11)
+- Lin LI (1989). A concordance correlation coefficient to evaluate reproducibility. *Biometrics* 45(1):255-268. [doi](https://doi.org/10.2307/2532051)
+- Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+- Schafer J, Strimmer K (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. *Statistical Applications in Genetics and Molecular Biology* 4(1):32. [doi](https://doi.org/10.2202/1544-6115.1175)
+- Schober P, Boer C, Schwarte LA (2018). Correlation coefficients: appropriate use and interpretation. *Anesthesia and Analgesia* 126(5):1763-1768. [doi](https://doi.org/10.1213/ANE.0000000000002864)
+
 <!-- BEGIN crossref:nav -->
 ---
 

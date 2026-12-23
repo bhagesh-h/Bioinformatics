@@ -490,9 +490,11 @@ course.show(fig, "pseudoreplication")
 # %% [markdown]
 # **What you see.** The blue histogram (independent data) is narrow; the red
 # one (clustered data) is about three times wider. The arrow fits blue, not
-# red. This is [pseudoreplication](../../../docs/terms/pseudoreplication.md) in
-# numbers. In case study C1 it
-# makes a p-value many orders of magnitude too small.
+# red. This is [pseudoreplication](../../../docs/terms/pseudoreplication.md) in numbers. Data like these are common: 53%
+# of 314 neuroscience papers had several observations from one animal, and
+# ignoring that can raise the false-positive rate from 5% to as much as 80%
+# (Aarts et al. 2014). In case study C1 it makes a p-value many orders of
+# magnitude too small.
 
 # %% [markdown]
 # ## 7. Conditional probability: $P(A \mid B)$ is not $P(B \mid A)$
@@ -588,7 +590,8 @@ course.show(fig, "screening")
 # %% [markdown]
 # `~` means "not": `~people["diseased"]` is True for the healthy.
 #
-# This asymmetry is also the classic p-value mistake (F5). A p-value is
+# This asymmetry is also the classic p-value mistake (F5; Colquhoun 2014
+# explains it with the same screening test). A p-value is
 # $P(\text{data this extreme} \mid \text{no effect})$, but people read it as
 # $P(\text{no effect} \mid \text{data this extreme})$. Those two can be as
 # different as 0.99 and 0.17.
@@ -812,8 +815,8 @@ course.show_table(pd.DataFrame(rows))
 # ### Example 3: Does the 68-95 rule survive skew?
 #
 # Gene expression and concentrations are usually right-skewed: most values are
-# modest and a few are huge. Here is such a variable, drawn with our histogram
-# function.
+# modest and a few are huge (Limpert et al. 2001 describe this shape across
+# the sciences). Here is such a variable, drawn with our histogram function.
 
 # %%
 skewed = rng.lognormal(np.log(100), 0.9, 200_000)
@@ -869,6 +872,12 @@ course.show_table(pd.DataFrame(rows))
 # 7. In Python: a function has a name, arguments, a docstring and a `return`.
 #    Write one whenever you are about to repeat yourself. The ones worth
 #    keeping go into the course library.
+#
+# ## Sources
+#
+# - Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+# - Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
+# - Limpert E, Stahel WA, Abbt M (2001). Log-normal distributions across the sciences: keys and clues. *BioScience* 51(5):341-352. [doi](https://doi.org/10.1641/0006-3568%282001%29051%5B0341:LNDATS%5D2.0.CO%3B2)
 #
 # **Next:** [F3 Distributions](F3_distributions.ipynb) writes whole shapes of
 # variation as formulas, and introduces **classes**: a way to keep a formula

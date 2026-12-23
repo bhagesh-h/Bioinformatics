@@ -55,7 +55,9 @@ set.seed(6)
 
 #' ## 1. p-values are uniform under the null, if every assumption holds
 #'
-#' A p-value is a probability computed under a model (eqs. (6.1)-(6.2)):
+#' A p-value is a probability computed under a model, and it changes from
+#' sample to sample like any other statistic (Murdoch et al. 2008) (eqs.
+#' (6.1)-(6.2)):
 #'
 #' $$p = \Pr\big(T \ge t_{\text{obs}} \mid H_0 \text{ and all model assumptions}\big), \qquad p \mid H_0 \sim \mathrm{Uniform}(0,1)$$
 #'
@@ -100,11 +102,10 @@ course$show_plot("four_histograms", function() {
 #' the value of its last line each time.
 #'
 #' **What you see.** A: flat. B: flat plus a spike near 0 (signal). C: too few
-#' small p-values; ignoring the pairing overstates the
-#' [variance](../../../docs/terms/variance.md), so the test is conservative and
-#' loses [power](../../../docs/terms/power.md). D: too many small p-values everywhere; the test is
-#' anti-conservative ([pseudoreplication](../../../docs/terms/pseudoreplication.md)).
-#' The shape of the histogram diagnoses the analysis.
+#' small p-values; ignoring the pairing overstates the [variance](../../../docs/terms/variance.md), so the test
+#' is conservative and loses [power](../../../docs/terms/power.md). D: too many small p-values everywhere; the
+#' test is anti-conservative ([pseudoreplication](../../../docs/terms/pseudoreplication.md)). The shape of the histogram
+#' diagnoses the analysis (Breheny et al. 2018).
 #'
 
 #' ### Example 1: Diagnose a histogram
@@ -157,15 +158,15 @@ course$show_plot("ppv", function() {
 }, width = 7, height = 3.8)
 
 #' **What you see.** With plausible [priors](../../../docs/terms/prior-and-posterior.md) and low power, significance is weak
-#' evidence. Power (Module 09) and multiplicity (Module 08) are not
-#' bureaucracy.
+#' evidence (Ioannidis 2005; Colquhoun 2014). Power (Module 09) and
+#' multiplicity (Module 08) are not bureaucracy.
 #'
 
 #' ## 3. Type S and Type M errors: the winner's curse
 #'
 #' Low power does a second kind of damage. Among the results that do reach
-#' significance, the estimates are [biased](../../../docs/terms/bias.md). Two error rates describe it (eq.
-#' (6.5)):
+#' significance, the estimates are [biased](../../../docs/terms/bias.md). Two error rates describe it (Gelman
+#' and Carlin 2014) (eq. (6.5)):
 #'
 #' $$\text{Type S} = \Pr\big(\operatorname{sign}(\hat\theta) \ne \operatorname{sign}(\theta) \mid |\hat\theta| > c\big), \qquad \text{Type M} = \frac{\mathbb{E}\big[|\hat\theta| \;\big|\; |\hat\theta| > c\big]}{|\theta|}$$
 #'
@@ -203,8 +204,9 @@ course$show_plot("type_m", function() {
 
 #' **What you see.** With a true effect of 0.25 SE the power is about 6%, and
 #' the significant estimates are about 9 times too large, with a quarter of
-#' them pointing the wrong way. Published effects from small studies shrink on
-#' replication for this reason alone.
+#' them pointing the wrong way. This is one reason why fields with small
+#' studies have exaggerated effects and results that do not replicate (Button
+#' et al. 2013).
 #'
 
 #' ## 4. One-sided vs two-sided
@@ -270,11 +272,12 @@ course$show_plot("one_two_sided", function() {
 #'
 #' where $p_k$ is the one-sided p-value of study $k$, $K$ the number of
 #' studies, $\chi^2_{2K}$ the [chi-squared distribution](../../../docs/terms/chi-square-distribution.md) with $2K$ degrees of
-#' freedom, $\Phi^{-1}$ the normal [quantile](../../../docs/terms/quantile.md)
-#' function and $n_k$ the study size. Fisher's method adds up $-\log p$;
-#' Stouffer's turns each p back into a [z-score](../../../docs/terms/standard-normal-and-z-score.md) and adds those, weighted by
-#' study size. Both go into the library; Topic 30 combines omics layers with
-#' them.
+#' freedom, $\Phi^{-1}$ the normal [quantile](../../../docs/terms/quantile.md) function and $n_k$ the study size.
+#' Fisher's method adds up $-\log p$; Stouffer's turns each p back into a
+#' [z-score](../../../docs/terms/standard-normal-and-z-score.md) and adds those, weighted by study size. When all studies test the
+#' same hypothesis, the weighted Stouffer method has more power than Fisher's
+#' (Whitlock 2005). Both go into the library; Topic 30 combines omics layers
+#' with them.
 
 #+ combination_functions
 # Saved in the course library as biostat/testing.R
@@ -358,5 +361,16 @@ cat(sprintf("power %.3f;  null share among significant: simulated %.3f, eq. (6.4
 #' 4. Sidedness is a design decision.
 #' 5. Combined p-values test a global null only; read single p-values on a
 #'    log scale, as bits of surprise.
+#'
+#' ## Sources
+#'
+#' - Breheny P, Stromberg A, Lambert J (2018). p-value histograms: inference and diagnostics. *High-Throughput* 7(3):23. [doi](https://doi.org/10.3390/ht7030023)
+#' - Button KS, et al. (2013). Power failure: why small sample size undermines the reliability of neuroscience. *Nature Reviews Neuroscience* 14(5):365-376. [doi](https://doi.org/10.1038/nrn3475)
+#' - Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
+#' - Gelman A, Carlin J (2014). Beyond power calculations: assessing Type S (sign) and Type M (magnitude) errors. *Perspectives on Psychological Science* 9(6):641-651. [doi](https://doi.org/10.1177/1745691614551642)
+#' - Greenland S (2019). Valid P-values behave exactly as they should: some misleading criticisms of P-values and their resolution with S-values. *The American Statistician* 73(sup1):106-114. [doi](https://doi.org/10.1080/00031305.2018.1529625)
+#' - Ioannidis JPA (2005). Why most published research findings are false. *PLoS Medicine* 2(8):e124. [doi](https://doi.org/10.1371/journal.pmed.0020124)
+#' - Murdoch DJ, Tsai YL, Adcock J (2008). P-values are random variables. *The American Statistician* 62(3):242-245. [doi](https://doi.org/10.1198/000313008X332421)
+#' - Whitlock MC (2005). Combining probability from independent tests: the weighted Z-method is superior to Fisher's approach. *Journal of Evolutionary Biology* 18(5):1368-1373. [doi](https://doi.org/10.1111/j.1420-9101.2005.00917.x)
 #'
 #' **Next:** [Module 07](07_ttests_ranks_permutation.nb.html).

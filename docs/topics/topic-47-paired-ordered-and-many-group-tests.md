@@ -84,7 +84,8 @@ scores 0, 1, 2 it is the allelic trend test of genetic association.
   exact form below that.
 - Friedman and Dunn: independent blocks (Friedman) or independent values
   (Dunn); both lose a little [power](../terms/power.md) to ties.
-- Chi-squared: expected counts of about 5 or more in most cells.
+- Chi-squared: the usual advice is an expected count of 5 or more in most
+  cells. The 5 is a convention; for $2 \times 2$ tables see Topic 7.
 
 ## Decision rules
 
@@ -104,6 +105,15 @@ scores 0, 1, 2 it is the allelic trend test of genetic association.
 **The decision it supports:** Signed-rank, McNemar, Friedman, Dunn, trend tests.
 
 **What goes wrong without it:** Unpaired tests on paired data; binned outcomes.
+
+## Sources
+
+- Armitage P (1955). Tests for linear trends in proportions and frequencies. *Biometrics* 11(3):375-386. [doi](https://doi.org/10.2307/3001775)
+- Dinno A (2015). Nonparametric pairwise multiple comparisons in independent groups using Dunn's test. *The Stata Journal* 15(1):292-300. [doi](https://doi.org/10.1177/1536867X1501500117)
+- Dunn OJ (1964). Multiple comparisons using rank sums. *Technometrics* 6(3):241-252. [doi](https://doi.org/10.1080/00401706.1964.10490181)
+- Fagerland MW, Lydersen S, Laake P (2013). The McNemar test for binary matched-pairs data: mid-p and asymptotic are better than exact conditional. *BMC Medical Research Methodology* 13:91. [doi](https://doi.org/10.1186/1471-2288-13-91)
+- Royston P, Altman DG, Sauerbrei W (2006). Dichotomizing continuous predictors in multiple regression: a bad idea. *Statistics in Medicine* 25(1):127-141. [doi](https://doi.org/10.1002/sim.2331)
+- Sasieni PD (1997). From genotypes to genes: doubling the sample size. *Biometrics* 53(4):1253-1261. [doi](https://doi.org/10.2307/2533494)
 
 <!-- BEGIN crossref:nav -->
 ---

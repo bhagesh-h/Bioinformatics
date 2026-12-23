@@ -81,6 +81,18 @@ trend in them beyond their uncertainty means the assumption fails.
 
 **What goes wrong without it:** Picking the best-fitting model; binning ordered grades.
 
+## Sources
+
+- Akaike H (1974). A new look at the statistical model identification. *IEEE Transactions on Automatic Control* 19(6):716-723. [doi](https://doi.org/10.1109/TAC.1974.1100705)
+- Brant R (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. *Biometrics* 46(4):1171-1178. [doi](https://doi.org/10.2307/2532457)
+- Burnham KP, Anderson DR (2004). Multimodel inference: understanding AIC and BIC in model selection. *Sociological Methods and Research* 33(2):261-304. [doi](https://doi.org/10.1177/0049124104268644)
+- Heinze G, Wallisch C, Dunkler D (2018). Variable selection - a review and recommendations for the practicing statistician. *Biometrical Journal* 60(3):431-449. [doi](https://doi.org/10.1002/bimj.201700067)
+- Hurvich CM, Tsai CL (1989). Regression and time series model selection in small samples. *Biometrika* 76(2):297-307. [doi](https://doi.org/10.1093/biomet/76.2.297)
+- McCullagh P (1980). Regression models for ordinal data. *Journal of the Royal Statistical Society B* 42(2):109-127. [doi](https://doi.org/10.1111/j.2517-6161.1980.tb01109.x)
+- Schwarz G (1978). Estimating the dimension of a model. *Annals of Statistics* 6(2):461-464. [doi](https://doi.org/10.1214/aos/1176344136)
+- Stone M (1977). An asymptotic equivalence of choice of model by cross-validation and Akaike's criterion. *Journal of the Royal Statistical Society B* 39(1):44-47. [doi](https://doi.org/10.1111/j.2517-6161.1977.tb01603.x)
+- Vrieze SI (2012). Model selection and psychological theory: a discussion of the differences between the Akaike information criterion (AIC) and the Bayesian information criterion (BIC). *Psychological Methods* 17(2):228-243. [doi](https://doi.org/10.1037/a0027127)
+
 <!-- BEGIN crossref:nav -->
 ---
 

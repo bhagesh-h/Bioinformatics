@@ -164,6 +164,15 @@ Learn power as a property of a proposed design, model, [effect size](../terms/ef
 - Identify the parameter assumptions driving a power result.
 - Separate precision goals from binary significance goals.
 
+## Sources
+
+- Cohen J (1992). A power primer. *Psychological Bulletin* 112(1):155-159. [doi](https://doi.org/10.1037/0033-2909.112.1.155)
+- Hoenig JM, Heisey DM (2001). The abuse of power: the pervasive fallacy of power calculations for data analysis. *The American Statistician* 55(1):19-24. [doi](https://doi.org/10.1198/000313001300339897)
+- Lehr R (1992). Sixteen S-squared over D-squared: a relation for crude sample size estimates. *Statistics in Medicine* 11(8):1099-1102. [doi](https://doi.org/10.1002/sim.4780110811)
+- Liu Y, Zhou J, White KP (2014). RNA-seq differential expression studies: more sequence or more replication? *Bioinformatics* 30(3):301-304. [doi](https://doi.org/10.1093/bioinformatics/btt688)
+- Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD (2015). Beyond bar and line graphs: time for a new data presentation paradigm. *PLoS Biology* 13(4):e1002128. [doi](https://doi.org/10.1371/journal.pbio.1002128)
+
 <!-- BEGIN crossref:nav -->
 ---
 

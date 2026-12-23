@@ -29,7 +29,7 @@
 # possible. The core modules use three more pieces of maths all the time:
 #
 # - **logs and exponentials**, because biology multiplies ([fold changes](../../../docs/terms/fold-change-and-log-fold-change.md),
-#   growth, doubling);
+#   growth, doubling; Limpert et al. 2001);
 # - **slopes (derivatives)**, because "the best [estimate](../../../docs/terms/estimate.md)" is usually the top
 #   of a curve, where the slope is zero;
 # - **vectors and matrices**, because a [model](../../../docs/terms/model.md) for many [samples](../../../docs/terms/sample.md) is written as
@@ -231,12 +231,13 @@ course.show(fig, "one_gene")
 
 # %% [markdown]
 # `np.linalg.solve(A, b)` solves $\mathbf A\mathbf x = \mathbf b$, here the
-# least-squares equations. **What you see.** The hand-made t-test agrees
-# with scipy, and the linear model's two numbers are exactly the control
-# mean and the difference in means. The red bar shows the difference with
-# its 95% interval, placed on top of the control mean. Every core module
-# builds on this: Module 07 extends the t-test, Module 11 the linear model,
-# Module 20 does this for 20,000 genes at once.
+# least-squares equations. **What you see.** The hand-made t-test agrees with
+# scipy, and the linear model's two numbers are exactly the control mean and
+# the difference in means. The red bar shows the difference with its 95%
+# interval, placed on top of the control mean. Every core module builds on
+# this: Module 07 extends the t-test, Module 11 the linear model, Module 20
+# does this for 20,000 genes at once. (Law et al. 2020 show how to write
+# $\mathbf X$ for many gene expression designs.)
 
 # %% [markdown]
 # ## What to take away
@@ -249,5 +250,10 @@ course.show(fig, "one_gene")
 #    written as $\mathbf X\boldsymbol\beta$.
 # 4. A t-test of two groups is a linear model with an intercept and a 0/1
 #    column.
+#
+# ## Sources
+#
+# - Law CW, et al. (2020). A guide to creating design matrices for gene expression experiments. *F1000Research* 9:1444. [doi](https://doi.org/10.12688/f1000research.27893.1)
+# - Limpert E, Stahel WA, Abbt M (2001). Log-normal distributions across the sciences: keys and clues. *BioScience* 51(5):341-352. [doi](https://doi.org/10.1641/0006-3568%282001%29051%5B0341:LNDATS%5D2.0.CO%3B2)
 #
 # **Next:** [Module 00 setup](../core/00_setup_and_environment.ipynb), then Topic 1.

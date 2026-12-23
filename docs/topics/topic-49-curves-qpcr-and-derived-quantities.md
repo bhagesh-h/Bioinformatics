@@ -70,7 +70,9 @@ first stage; a [bootstrap](../terms/bootstrap.md) that refits both stages does n
 3. qPCR: average technical wells, test $\Delta C_t$ across biological
    samples, and use efficiency-corrected ratios when $E$ is far from 1.
 4. Propagate input errors into derived variables, and beware formulas used
-   outside their range (Friedewald above TG 400 mg/dL).
+   outside their range. Friedewald LDL is meant for TG below 400 mg/dL, and
+   low LDL values are already unreliable from TG of about 150 mg/dL (Martin
+   et al. 2013).
 5. For predicted variables in a second model, expect a [shrunken](../terms/shrinkage-and-empirical-bayes.md) slope and
    bootstrap both stages for the SE.
 
@@ -79,6 +81,19 @@ first stage; a [bootstrap](../terms/bootstrap.md) that refits both stages does n
 **The decision it supports:** 4PL dose-response, delta-delta Ct, error propagation.
 
 **What goes wrong without it:** Well-level [pseudoreplication](../terms/pseudoreplication.md); ignored efficiency.
+
+## Sources
+
+- Bustin SA, et al. (2009). The MIQE guidelines: minimum information for publication of quantitative real-time PCR experiments. *Clinical Chemistry* 55(4):611-622. [doi](https://doi.org/10.1373/clinchem.2008.112797)
+- Friedewald WT, Levy RI, Fredrickson DS (1972). Estimation of the concentration of low-density lipoprotein cholesterol in plasma, without use of the preparative ultracentrifuge. *Clinical Chemistry* 18(6):499-502. [doi](https://doi.org/10.1093/clinchem/18.6.499)
+- Livak KJ, Schmittgen TD (2001). Analysis of relative gene expression data using real-time quantitative PCR and the 2(-Delta Delta C(T)) method. *Methods* 25(4):402-408. [doi](https://doi.org/10.1006/meth.2001.1262)
+- Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+- Martin SS, et al. (2013). Comparison of a novel method vs the Friedewald equation for estimating low-density lipoprotein cholesterol levels from the standard lipid profile. *JAMA* 310(19):2061-2068. [doi](https://doi.org/10.1001/jama.2013.280532)
+- Matthews DR, et al. (1985). Homeostasis model assessment: insulin resistance and beta-cell function from fasting plasma glucose and insulin concentrations in man. *Diabetologia* 28(7):412-419. [doi](https://doi.org/10.1007/BF00280883)
+- Pfaffl MW (2001). A new mathematical model for relative quantification in real-time RT-PCR. *Nucleic Acids Research* 29(9):e45. [doi](https://doi.org/10.1093/nar/29.9.e45)
+- Ritz C, Baty F, Streibig JC, Gerhard D (2015). Dose-response analysis using R. *PLoS ONE* 10(12):e0146021. [doi](https://doi.org/10.1371/journal.pone.0146021)
+- Sebaugh JL (2011). Guidelines for accurate EC50/IC50 estimation. *Pharmaceutical Statistics* 10(2):128-134. [doi](https://doi.org/10.1002/pst.426)
+- Szpiro AA, Sheppard L, Lumley T (2011). Efficient measurement error correction with spatially misaligned data. *Biostatistics* 12(4):610-623. [doi](https://doi.org/10.1093/biostatistics/kxq083)
 
 <!-- BEGIN crossref:nav -->
 ---

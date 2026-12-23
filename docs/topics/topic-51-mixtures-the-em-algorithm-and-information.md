@@ -64,15 +64,27 @@ estimates are [biased](../terms/bias.md) upwards; compare with permuted data.
 1. For a marker with several humps, fit a mixture and report
    responsibilities rather than hard gates; pick $K$ with BIC.
 2. Run EM from several starts and sort components by a parameter.
-3. Use mutual information (with a [permutation](../terms/permutation-test.md) null) when dependence may be
-   non-linear; use [correlation](../terms/correlation.md) when you want the strength of a straight-line
-   trend.
+3. Use mutual information (with a [permutation](../terms/permutation-test.md) null) when dependence may
+   rise and fall; use [correlation](../terms/correlation.md) for a trend in one direction. For gene
+   networks a robust correlation did as well or better on eight data sets
+   (Song et al. 2012).
 
 ## Why this topic matters
 
 **The decision it supports:** EM for hidden groups; entropy, KL, mutual information.
 
 **What goes wrong without it:** Hard gates; missed non-linear dependence.
+
+## Sources
+
+- Dempster AP, Laird NM, Rubin DB (1977). Maximum likelihood from incomplete data via the EM algorithm. *Journal of the Royal Statistical Society B* 39(1):1-22. [doi](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)
+- Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+- Jenkinson G, Pujadas E, Goutsias J, Feinberg AP (2017). Potential energy landscapes identify the information-theoretic nature of the epigenome. *Nature Genetics* 49(5):719-729. [doi](https://doi.org/10.1038/ng.3811)
+- Lo K, Brinkman RR, Gottardo R (2008). Automated gating of flow cytometry data via robust model-based clustering. *Cytometry Part A* 73(4):321-332. [doi](https://doi.org/10.1002/cyto.a.20531)
+- Margolin AA, et al. (2006). ARACNE: an algorithm for the reconstruction of gene regulatory networks in a mammalian cellular context. *BMC Bioinformatics* 7(Suppl 1):S7. [doi](https://doi.org/10.1186/1471-2105-7-S1-S7)
+- Song L, Langfelder P, Horvath S (2012). Comparison of co-expression measures: mutual information, correlation, and model based indices. *BMC Bioinformatics* 13:328. [doi](https://doi.org/10.1186/1471-2105-13-328)
+- Stephens M (2000). Dealing with label switching in mixture models. *Journal of the Royal Statistical Society B* 62(4):795-809. [doi](https://doi.org/10.1111/1467-9868.00265)
+- Steuer R, Kurths J, Daub CO, Weise J, Selbig J (2002). The mutual information: detecting and evaluating dependencies between variables. *Bioinformatics* 18(Suppl 2):S231-S240. [doi](https://doi.org/10.1093/bioinformatics/18.suppl_2.S231)
 
 <!-- BEGIN crossref:nav -->
 ---

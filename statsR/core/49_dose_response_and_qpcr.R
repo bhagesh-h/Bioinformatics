@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 49, equations (49.1)-(49.6)
 #' ([Topic 49](../../../docs/topics/topic-49-curves-qpcr-and-derived-quantities.md))
 #' **Assumes:** `05`, `11`, `13`, `14`.
-#' **Reading order:** step 25 of 74, about 90 minutes.
+#' **Reading order:** step 25 of 74, about 105 minutes.
 #'
 #' **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.nb.html).
 #'
@@ -65,7 +65,8 @@ set.seed(49)
 #'
 #' Cells are treated with 8 doses of a drug, from 0.01 to 100 uM, in 3
 #' replicate wells each, and viability is measured. The standard model is the
-#' **four-parameter logistic** (4PL), also called the Hill curve (eq. (49.1)):
+#' **four-parameter logistic** (4PL), also called the Hill curve (Ritz et al.
+#' 2015) (eq. (49.1)):
 #'
 #' $$y = \text{bottom} + \frac{\text{top} - \text{bottom}}{1 + \left(x / EC_{50}\right)^{h}}$$
 #'
@@ -154,11 +155,13 @@ course$show_plot("dose_response", function() {
 }, width = 7, height = 4)
 
 #' `stats::nls` is R's nonlinear least squares; it takes the model as a
-#' formula and a list of starting values (here our answer, so it checks it). **What you see.** Our Gauss-Newton
-#' loop and `nls` agree to three decimals. The $EC_{50}$ interval is narrow
-#' because the doses span the whole fall of the curve. If all doses sat on
-#' the top plateau, the data would say almost nothing about $EC_{50}$, and
-#' the fit would struggle: dose range is part of the design.
+#' formula and a list of starting values (here our answer, so it checks it).
+#' **What you see.** Our Gauss-Newton loop and `nls` agree to three decimals.
+#' The $EC_{50}$ interval is narrow because the doses span the whole fall of
+#' the curve. If all doses sat on the top plateau, the data would say almost
+#' nothing about $EC_{50}$, and the fit would struggle: dose range is part of
+#' the design. Sebaugh (2011) asks for at least two doses beyond the bend at
+#' each end of the curve.
 #'
 
 #' ## 2. Comparing two drugs: replicate the experiment, not the well
@@ -222,12 +225,14 @@ course$show_plot("two_drugs", function() {
 #' -3.32$.
 #'
 #' To compare a target gene between treated and control samples, subtract a
-#' reference gene's $C_t$ in each sample, then compare groups (eq. (49.4)):
+#' reference gene's $C_t$ in each sample, then compare groups (Livak and
+#' Schmittgen 2001; eq. (49.4)):
 #'
 #' $$\Delta C_t = C_t^{\text{target}} - C_t^{\text{ref}}, \qquad \Delta\Delta C_t = \overline{\Delta C_t}_{\text{treated}} - \overline{\Delta C_t}_{\text{control}}, \qquad \text{fold change} = 2^{-\Delta\Delta C_t}$$
 #'
 #' The [fold change](../../../docs/terms/fold-change-and-log-fold-change.md) assumes both genes double perfectly. With measured
-#' efficiencies $E_t$ (target) and $E_r$ (reference) the **Pfaffl ratio** is
+#' efficiencies $E_t$ (target) and $E_r$ (reference) the **Pfaffl ratio**
+#' (Pfaffl 2001) is
 #'
 #' $$\text{ratio} = \frac{(1 + E_t)^{\Delta C_t^{\text{target}}(\text{control} - \text{treated})}}{(1 + E_r)^{\Delta C_t^{\text{ref}}(\text{control} - \text{treated})}}$$
 #'
@@ -316,12 +321,13 @@ course$show_plot("qpcr", function() {
 #' each other, while mice differ much more. The correct analysis has 4 + 4
 #' samples; analysing 12 + 12 wells as if independent gives the same fold
 #' change but a far narrower interval and a much smaller p-value, which are
-#' false. A lower $\Delta C_t$ means more target, which is why the fold change
-#' is $2^{-\Delta\Delta C_t}$. Correcting for the real efficiency changes the
-#' fold change: with $E = 0.92$ each cycle is worth less than a doubling, so
-#' the Pfaffl ratio is smaller than $2^{-\Delta\Delta C_t}$. Both still carry
-#' the sampling noise of 4 mice per group, which is why neither lands exactly
-#' on the true fold change of 3.
+#' false. (The MIQE guidelines, Bustin et al. 2009, list what a qPCR paper
+#' must report, so that readers can judge such choices.) A lower $\Delta C_t$
+#' means more target, which is why the fold change is $2^{-\Delta\Delta C_t}$.
+#' Correcting for the real efficiency changes the fold change: with $E = 0.92$
+#' each cycle is worth less than a doubling, so the Pfaffl ratio is smaller
+#' than $2^{-\Delta\Delta C_t}$. Both still carry the sampling noise of 4 mice
+#' per group, which is why neither lands exactly on the true fold change of 3.
 #'
 
 #' ### Example 1: Efficiency from a slope
@@ -347,10 +353,14 @@ cat(sprintf("efficiency %.3f;  fold change assuming doubling %.2f, with the real
 #' Clinical studies often analyse quantities computed from other
 #' measurements. Two common ones:
 #'
-#' - **Friedewald LDL** (mg/dL): $\text{LDL} = \text{TC} - \text{HDL} - \text{TG}/5$,
-#'   from total cholesterol, HDL cholesterol and triglycerides. TG/5 estimates
-#'   VLDL cholesterol, which works poorly at high TG (above about 400 mg/dL).
-#' - **HOMA-IR**: glucose (mmol/L) $\times$ insulin (uU/mL) $/ 22.5$.
+#' - **Friedewald LDL** (mg/dL):
+#'   $\text{LDL} = \text{TC} - \text{HDL} - \text{TG}/5$, from total
+#'   cholesterol, HDL cholesterol and triglycerides. TG/5 estimates VLDL
+#'   cholesterol (Friedewald et al. 1972). The formula is meant for TG below
+#'   400 mg/dL, and the fixed 5 is already a poor fit at lower TG (Martin et
+#'   al. 2013).
+#' - **HOMA-IR**: glucose (mmol/L) $\times$ insulin (uU/mL) $/ 22.5$ (Matthews
+#'   et al. 1985 introduced the HOMA model).
 #'
 #' Each input has measurement error. The delta method (eq. (5.10)) says how
 #' much reaches the result (eq. (49.5)):
@@ -387,12 +397,14 @@ course$show_table(do.call(rbind, lapply(cases, function(case) {
 })), digits = 3)
 
 #' **What you see.** The delta method and the simulation agree. LDL's SD is
-#' larger than that of HDL or TG/5 alone, because the variances add.
-#' HOMA-IR's relative error is about $\sqrt{0.027^2 + 0.10^2} \approx 0.10$,
-#' driven almost entirely by insulin, the noisier input. Separately, a formula
-#' with a fixed ratio such as TG/5 carries a *[bias](../../../docs/terms/bias.md)* where its assumption
-#' fails (high TG), which no amount of repeat measurement removes; for LDL,
-#' guidelines switch method above TG of about 400 mg/dL.
+#' larger than that of HDL or TG/5 alone, because the variances add. HOMA-IR's
+#' relative error is about $\sqrt{0.027^2 + 0.10^2} \approx 0.10$, driven
+#' almost entirely by insulin, the noisier input. Separately, a formula with a
+#' fixed ratio such as TG/5 carries a *[bias](../../../docs/terms/bias.md)* where its assumption fails (high
+#' TG), which no amount of repeat measurement removes; in 1.35 million lipid
+#' profiles the true ratio varied a lot, and when Friedewald LDL was below 70
+#' mg/dL, direct measurement agreed in only 40% of samples with TG of 200 to
+#' 399 mg/dL (Martin et al. 2013).
 #'
 
 #' ### Example 2: The error of LDL relative to its size
@@ -420,20 +432,22 @@ for (values in list(c(200, 50, 150), c(150, 70, 150))) {
 #'
 #' Some studies predict a quantity they did not measure, then use the
 #' prediction in a second model. GrimAge, for example, predicts plasma
-#' proteins from methylation and then uses the predictions in a survival
-#' model. The second model treats the predictions as if they were measured
-#' exactly. Two things go wrong (eq. (49.6)):
+#' proteins from methylation and then uses the predictions in a survival model
+#' (Lu et al. 2019). The second model treats the predictions as if they were
+#' measured exactly. Two things go wrong (eq. (49.6)):
 #'
 #' $$\mathbb E[\hat\beta_{\text{surrogate}}] \approx \beta \cdot \frac{\operatorname{Cov}(P, \hat S)}{\operatorname{Var}(\hat S)}$$
 #'
-#' where $P$ is the true protein, $\hat S$ its prediction and $\beta$ the
-#' true effect of $P$ on the outcome. If the stage-one weights were fitted on
-#' a small training set, $\hat S$ carries extra noise from those weights,
-#' $\operatorname{Var}(\hat S)$ grows faster than its [covariance](../../../docs/terms/covariance.md) with $P$,
-#' and the slope shrinks toward zero (the regression dilution of Topic 37).
+#' where $P$ is the true protein, $\hat S$ its prediction and $\beta$ the true
+#' effect of $P$ on the outcome. If the stage-one weights were fitted on a
+#' small training set, $\hat S$ carries extra noise from those weights,
+#' $\operatorname{Var}(\hat S)$ grows faster than its [covariance](../../../docs/terms/covariance.md) with $P$, and
+#' the slope shrinks toward zero (the regression dilution of Topic 37).
 #' Second, the naive standard error ignores that the weights themselves were
-#' estimated. A **two-stage bootstrap** resamples both cohorts and refits
-#' both stages, so the standard error includes both sources.
+#' estimated. A **two-stage bootstrap** resamples both cohorts and refits both
+#' stages, so the standard error includes both sources. Szpiro et al. (2011)
+#' study the same problem for predicted air pollution, and also use a
+#' bootstrap.
 
 #+ fig_generated_regressor
 two_stage <- function(train_cpgs, train_protein, main_cpgs, main_outcome) {
@@ -495,5 +509,18 @@ course$show_plot("generated_regressor", function() {
 #'    sums, squared CVs for products.
 #' 6. A predicted variable used as a predictor gives a shrunken slope and a
 #'    too-small naive SE; bootstrap both stages.
+#'
+#' ## Sources
+#'
+#' - Bustin SA, et al. (2009). The MIQE guidelines: minimum information for publication of quantitative real-time PCR experiments. *Clinical Chemistry* 55(4):611-622. [doi](https://doi.org/10.1373/clinchem.2008.112797)
+#' - Friedewald WT, Levy RI, Fredrickson DS (1972). Estimation of the concentration of low-density lipoprotein cholesterol in plasma, without use of the preparative ultracentrifuge. *Clinical Chemistry* 18(6):499-502. [doi](https://doi.org/10.1093/clinchem/18.6.499)
+#' - Livak KJ, Schmittgen TD (2001). Analysis of relative gene expression data using real-time quantitative PCR and the 2(-Delta Delta C(T)) method. *Methods* 25(4):402-408. [doi](https://doi.org/10.1006/meth.2001.1262)
+#' - Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+#' - Martin SS, et al. (2013). Comparison of a novel method vs the Friedewald equation for estimating low-density lipoprotein cholesterol levels from the standard lipid profile. *JAMA* 310(19):2061-2068. [doi](https://doi.org/10.1001/jama.2013.280532)
+#' - Matthews DR, et al. (1985). Homeostasis model assessment: insulin resistance and beta-cell function from fasting plasma glucose and insulin concentrations in man. *Diabetologia* 28(7):412-419. [doi](https://doi.org/10.1007/BF00280883)
+#' - Pfaffl MW (2001). A new mathematical model for relative quantification in real-time RT-PCR. *Nucleic Acids Research* 29(9):e45. [doi](https://doi.org/10.1093/nar/29.9.e45)
+#' - Ritz C, Baty F, Streibig JC, Gerhard D (2015). Dose-response analysis using R. *PLoS ONE* 10(12):e0146021. [doi](https://doi.org/10.1371/journal.pone.0146021)
+#' - Sebaugh JL (2011). Guidelines for accurate EC50/IC50 estimation. *Pharmaceutical Statistics* 10(2):128-134. [doi](https://doi.org/10.1002/pst.426)
+#' - Szpiro AA, Sheppard L, Lumley T (2011). Efficient measurement error correction with spatially misaligned data. *Biostatistics* 12(4):610-623. [doi](https://doi.org/10.1093/biostatistics/kxq083)
 #'
 #' **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.nb.html).

@@ -221,6 +221,18 @@ Extend regression to outcomes whose variance and range make Gaussian models unsu
 - Interpret odds ratios, rate ratios, and predicted probabilities correctly.
 - Detect overdispersion and choose a negative-binomial or quasi-likelihood approach when needed.
 
+## Sources
+
+- Firth D (1993). Bias reduction of maximum likelihood estimates. *Biometrika* 80(1):27-38. [doi](https://doi.org/10.1093/biomet/80.1.27)
+- Greenland S, Pearl J, Robins JM (1999). Confounding and collapsibility in causal inference. *Statistical Science* 14(1):29-46. [doi](https://doi.org/10.1214/ss/1009211805)
+- Hauck WW, Donner A (1977). Wald's test as applied to hypotheses in logit analysis. *Journal of the American Statistical Association* 72(360a):851-853. [doi](https://doi.org/10.1080/01621459.1977.10479969)
+- Heinze G, Schemper M (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine* 21(16):2409-2419. [doi](https://doi.org/10.1002/sim.1047)
+- Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+- Nelder JA, Wedderburn RWM (1972). Generalized linear models. *Journal of the Royal Statistical Society A* 135(3):370-384. [doi](https://doi.org/10.2307/2344614)
+- Norton EC, Dowd BE (2018). Log odds and the interpretation of logit models. *Health Services Research* 53(2):859-878. [doi](https://doi.org/10.1111/1475-6773.12712)
+- Townes FW, Hicks SC, Aryee MJ, Irizarry RA (2019). Feature selection and dimension reduction for single-cell RNA-Seq based on a multinomial model. *Genome Biology* 20:295. [doi](https://doi.org/10.1186/s13059-019-1861-6)
+- Zhang J, Yu KF (1998). What's the relative risk? A method of correcting the odds ratio in cohort studies of common outcomes. *JAMA* 280(19):1690-1691. [doi](https://doi.org/10.1001/jama.280.19.1690)
+
 <!-- BEGIN crossref:nav -->
 ---
 

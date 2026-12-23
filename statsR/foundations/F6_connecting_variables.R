@@ -382,10 +382,11 @@ course$show_plot("four_roles", function() {
 #'
 #' **What you see.** Confounder: only the adjusted model is right. Mediator:
 #' the adjusted model shows only the direct part (0.5) and hides half the
-#' effect. Collider: $x$ has no effect at all, but adjusting creates a
-#' strongly negative one. Precision variable: both are right, and the adjusted
-#' SE is much smaller. Which variables to adjust for is decided by the
-#' **causal diagram**, not by the data (Topic 32).
+#' effect (overadjustment bias, Schisterman et al. 2009). Collider: $x$ has no
+#' effect at all, but adjusting creates a strongly negative one. Precision
+#' variable: both are right, and the adjusted SE is much smaller. Which
+#' variables to adjust for is decided by the **causal diagram**, not by the
+#' data (Greenland et al. 1999; Topic 32).
 #'
 
 #' ## 5. Why randomisation beats any analysis
@@ -522,9 +523,10 @@ cat(sprintf("ignoring batch: slope %+.2f;  within batch: slope %+.2f\n",
 
 #' **What you see.** About +1.2 without batch and about -0.8 with it.
 #'
-#' **Why.** The sign flips. Which answer is right depends on the
-#' question and on whether batch is a confounder: if batch drives both $x$ and
-#' $y$, the within-batch slope is the one to report (Topic 19).
+#' **Why.** The sign flips. Which answer is right depends on the question and
+#' on whether batch is a confounder: if batch drives both $x$ and $y$, the
+#' within-batch slope is the one to report (Topic 19). Kievit et al. (2013)
+#' give a practical guide to spotting this.
 #'
 
 #' ### Example 3: Build a collider
@@ -546,10 +548,13 @@ cat(sprintf("kept samples: r = %+.2f  (%d kept)\n", stats::cor(xs[keep], ys[keep
 #' **What you see.** About 0 in all samples and clearly negative in the
 #' kept ones.
 #'
-#' **Why.** Among the kept samples, a low $x$ must be made up for by a
-#' high $y$ to pass the filter, so a negative association appears from
-#' nothing. Selecting on (or adjusting for) a common effect creates bias
-#' (Topic 32).
+#' **Why.** Among the kept samples, a low $x$ must be made up for by a high
+#' $y$ to pass the filter, so a negative association appears from nothing.
+#' Selecting on (or adjusting for) a common effect creates bias (Cole et al.
+#' 2010; Topic 32). It can happen without anyone noticing: the people tested
+#' for COVID-19 in UK Biobank were a highly selected group, which can create
+#' false associations between the things that led to a test (Griffith et al.
+#' 2020).
 #'
 
 #' ## What to take away
@@ -565,6 +570,14 @@ cat(sprintf("kept samples: r = %+.2f  (%d kept)\n", stats::cor(xs[keep], ys[keep
 #' 6. In R: `stats::lm` hands back an object with a class label, and functions
 #'    such as `stats::coef` and `summary` read it, the same idea as our own
 #'    objects.
+#'
+#' ## Sources
+#'
+#' - Cole SR, et al. (2010). Illustrating bias due to conditioning on a collider. *International Journal of Epidemiology* 39(2):417-420. [doi](https://doi.org/10.1093/ije/dyp334)
+#' - Greenland S, Pearl J, Robins JM (1999). Causal diagrams for epidemiologic research. *Epidemiology* 10(1):37-48. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9888278/)
+#' - Griffith GJ, et al. (2020). Collider bias undermines our understanding of COVID-19 disease risk and severity. *Nature Communications* 11:5749. [doi](https://doi.org/10.1038/s41467-020-19478-2)
+#' - Kievit RA, Frankenhuis WE, Waldorp LJ, Borsboom D (2013). Simpson's paradox in psychological science: a practical guide. *Frontiers in Psychology* 4:513. [doi](https://doi.org/10.3389/fpsyg.2013.00513)
+#' - Schisterman EF, Cole SR, Platt RW (2009). Overadjustment bias and unnecessary adjustment in epidemiologic studies. *Epidemiology* 20(4):488-495. [doi](https://doi.org/10.1097/EDE.0b013e3181a819a1)
 #'
 #' You have finished the foundations: variables, [probability](../../../docs/terms/probability.md), distributions,
 #' standard errors, intervals and p-values, and models. In code you have met

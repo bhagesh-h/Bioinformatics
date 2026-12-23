@@ -179,6 +179,15 @@ Learn what a test statistic and p-value do-and do not-say. A p-value measures in
 [^9]: [Exploring the proper use of p-values and confidence intervals ...](https://pmc.ncbi.nlm.nih.gov/articles/PMC12834938/) - Misinterpretation of null-hypothesis tests (p-values) and confidence intervals has been a longstandi...
 [^6]: [The ASA Statement on p-Values: Context, Process, and Purpose](https://www.tandfonline.com/doi/full/10.1080/00031305.2016.1154108) - Published in The American Statistician (Vol. 70, No. 2, 2016)
 
+- Breheny P, Stromberg A, Lambert J (2018). p-value histograms: inference and diagnostics. *High-Throughput* 7(3):23. [doi](https://doi.org/10.3390/ht7030023)
+- Button KS, et al. (2013). Power failure: why small sample size undermines the reliability of neuroscience. *Nature Reviews Neuroscience* 14(5):365-376. [doi](https://doi.org/10.1038/nrn3475)
+- Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
+- Gelman A, Carlin J (2014). Beyond power calculations: assessing Type S (sign) and Type M (magnitude) errors. *Perspectives on Psychological Science* 9(6):641-651. [doi](https://doi.org/10.1177/1745691614551642)
+- Greenland S (2019). Valid P-values behave exactly as they should: some misleading criticisms of P-values and their resolution with S-values. *The American Statistician* 73(sup1):106-114. [doi](https://doi.org/10.1080/00031305.2018.1529625)
+- Ioannidis JPA (2005). Why most published research findings are false. *PLoS Medicine* 2(8):e124. [doi](https://doi.org/10.1371/journal.pmed.0020124)
+- Murdoch DJ, Tsai YL, Adcock J (2008). P-values are random variables. *The American Statistician* 62(3):242-245. [doi](https://doi.org/10.1198/000313008X332421)
+- Whitlock MC (2005). Combining probability from independent tests: the weighted Z-method is superior to Fisher's approach. *Journal of Evolutionary Biology* 18(5):1368-1373. [doi](https://doi.org/10.1111/j.1420-9101.2005.00917.x)
+
 <!-- BEGIN crossref:nav -->
 ---
 

@@ -65,6 +65,11 @@ sample" is not the reassurance it sounds like: if those cells all came from
 three patients, your $n$ is three. §0.6 proves this with a formula, eq. (0.32),
 once the tools to do so exist.
 
+## Sources
+
+- Bradley VC, et al. (2021). Unrepresentative big surveys significantly overestimated US vaccine uptake. *Nature* 600:695-700. [doi](https://doi.org/10.1038/s41586-021-04198-4)
+- Lazic SE, Clarke-Williams CJ, Munafo MR (2018). What exactly is 'N' in cell culture and animal experiments? *PLoS Biology* 16(4):e2005282. [doi](https://doi.org/10.1371/journal.pbio.2005282)
+
 <!-- BEGIN crossref:nav -->
 ---
 

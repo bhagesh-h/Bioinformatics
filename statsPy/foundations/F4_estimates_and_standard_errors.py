@@ -309,10 +309,11 @@ course.show(fig, "sampling_distribution")
 # %% [markdown]
 # ## 4. SD, SE and confidence interval: three different error bars
 #
-# The SE and the SD are easy to confuse, and papers confuse them all the
-# time. The **SD** describes how much individual observations vary. The
-# **SE** describes how precisely you know the mean. Their estimates from one
-# sample are (eqs. (0.12)-(0.13) and (0.29)):
+# The SE and the SD are easy to confuse. In four anaesthesia journals, 23% of
+# the articles from 2001 gave the SE where they should have given the SD
+# (Nagele 2003). The **SD** describes how much individual observations vary.
+# The **SE** describes how precisely you know the mean. Their estimates from
+# one sample are (eqs. (0.12)-(0.13) and (0.29)):
 #
 # $$s = \sqrt{\frac{1}{n - 1}\sum_{i=1}^{n}(y_i - \bar y)^2}, \qquad \widehat{\mathrm{SE}}(\bar y) = \frac{s}{\sqrt n}$$
 #
@@ -392,7 +393,7 @@ course.show(fig, "error_bars")
 # they describe the precision of the *mean*, which is why they make
 # differences look more convincing. The 95% CI bars are about 2.26 SE on each
 # side and answer "how precisely do we know each mean?". A caption must say
-# which bar is shown, or the figure cannot be read.
+# which bar is shown, or the figure cannot be read (Cumming et al. 2007).
 #
 # The SD and the SE also behave differently as the sample grows. The loop
 # below runs 4,000 experiments at each $n$ and records the average SD of the
@@ -528,13 +529,13 @@ ax.legend()
 course.show(fig, "clt")
 
 # %% [markdown]
-# **What you see.** Every column heads towards 0 as $n$ grows (the very
-# skewed column jumps about, because one enormous draw can dominate a whole
-# average): flat, skewed and 0/1 data all give bell-shaped averages. That is why methods built
-# on the normal work far more often than the data look normal. They need the
-# *estimate* to be normal, not the data. But the
-# [log-normal](../../../docs/terms/log-normal-distribution.md) column is still
-# skewed at $n = 30$: "$n = 30$ is enough" is folklore.
+# **What you see.** Every column heads towards 0 as $n$ grows (the very skewed
+# column jumps about, because one enormous draw can dominate a whole average):
+# flat, skewed and 0/1 data all give bell-shaped averages. That is why methods
+# built on the normal work far more often than the data look normal. They need
+# the *estimate* to be normal, not the data (Lumley et al. 2002 show this for
+# very skewed health data). But the [log-normal](../../../docs/terms/log-normal-distribution.md) column is still skewed at
+# $n = 30$: "$n = 30$ is enough" is folklore.
 
 # %% [markdown]
 # ## 7. Precision is expensive
@@ -641,10 +642,10 @@ course.show_table(pd.DataFrame(rows))
 # %% [markdown]
 # ### Example 3: A standard error with no formula: the bootstrap
 #
-# $s/\sqrt n$ is the SE of a *mean*. The [median](../../../docs/terms/median.md)
-# has no simple formula. The **bootstrap** estimates any SE by resampling
-# your own data *with replacement* many times and taking the SD of the
-# statistic across the resamples.
+# $s/\sqrt n$ is the SE of a *mean*. The [median](../../../docs/terms/median.md) has no simple formula. The
+# **bootstrap** estimates any SE by resampling your own data *with
+# replacement* many times and taking the SD of the statistic across the
+# resamples (Efron and Tibshirani 1986).
 #
 # The function below takes the statistic as an argument. In Python a
 # function is a value like any other, so you can pass `np.mean` or
@@ -722,5 +723,13 @@ course.show_table(pd.DataFrame({
 # 7. In Python: a module is a file of definitions, a package a folder of
 #    modules; `import` finds them through `sys.path`, and the prefix before
 #    the dot always tells you where a tool lives.
+#
+# ## Sources
+#
+# - Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. *Journal of Cell Biology* 177(1):7-11. [doi](https://doi.org/10.1083/jcb.200611141)
+# - Efron B, Tibshirani R (1986). Bootstrap methods for standard errors, confidence intervals, and other measures of statistical accuracy. *Statistical Science* 1(1):54-75. [doi](https://doi.org/10.1214/ss/1177013815)
+# - Lumley T, Diehr P, Emerson S, Chen L (2002). The importance of the normality assumption in large public health data sets. *Annual Review of Public Health* 23:151-169. [doi](https://doi.org/10.1146/annurev.publhealth.23.100901.140546)
+# - Nagele P (2003). Misuse of standard error of the mean (SEM) when reporting variability of a sample. A critical evaluation of four anaesthesia journals. *British Journal of Anaesthesia* 90(4):514-516. [doi](https://doi.org/10.1093/bja/aeg087)
+# - Weissgerber TL, Milic NM, Winham SJ, Garovic VD (2015). Beyond bar and line graphs: time for a new data presentation paradigm. *PLoS Biology* 13(4):e1002128. [doi](https://doi.org/10.1371/journal.pbio.1002128)
 #
 # **Next:** [F5 Confidence intervals and p-values](F5_confidence_intervals_and_pvalues.ipynb).

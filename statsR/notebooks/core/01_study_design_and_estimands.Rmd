@@ -226,7 +226,8 @@ where $\rho$ is the intraclass correlation (the share of the variance that
 lies between donors), DE the design effect, the factor by which clustering
 inflates the variance over the naive formula ($\sqrt{\mathrm{DE}}$ for the
 SE), and $n_{\text{eff}}$ the number of independent values the $nm$
-measurements are worth. Three more `design` functions:
+measurements are worth (Killip et al. 2004 explain all three with a worked
+study). Three more `design` functions:
 
 ```{r design_effect}
 # Saved in the course library as biostat/design.R
@@ -359,8 +360,10 @@ course$show_plot("false_positives", function() {
 
 **What you see.** The donor-level test keeps its 5%. The per-cell test
 rejects in most null studies: it is not "slightly liberal", it is broken.
-This is the mechanism behind the false discoveries of naive single-cell
-differential expression (Topic 21).
+This is pseudoreplication (Hurlbert 1984), and Aarts et al. (2014) report
+false-positive rates of up to 80% from it. This is the mechanism behind the
+false discoveries of naive single-cell differential expression (Squair et
+al. 2021; Zimmerman et al. 2021; Topic 21).
 
 ### Example 1: How many cells, how many donors?
 
@@ -391,12 +394,12 @@ Topic 44).
 Getting $n$ right protects the standard error. A second decision protects
 the estimate itself: being clear about *what* you are estimating. An
 **estimand** is the quantity the study is meant to estimate, written down
-before any data exist.
+before any data exist (Lundberg et al. 2021).
 
 For a treatment, the natural estimand is causal, and it is defined through
 **potential outcomes**. Each unit has two: $Y_i(1)$, its outcome if
 treated, and $Y_i(0)$, its outcome if not. We only ever see one of them
-(eqs. (1.1)-(1.3)):
+(Holland 1986) (eqs. (1.1)-(1.3)):
 
 $$Y_i = A_i Y_i(1) + (1 - A_i) Y_i(0), \qquad \tau = \mathbb{E}[Y(1) - Y(0)] = \mathbb{E}[Y \mid A=1] - \mathbb{E}[Y \mid A=0] \ \text{(if randomised)}$$
 
@@ -523,7 +526,7 @@ course$show_plot("design_matrices", function() {
 **What you see.** In the confounded design the condition and batch columns
 are identical, so the matrix has only two independent columns: rank 2 of 3.
 Crossing condition with batch restores full rank. Check this *before*
-collecting data (Topic 19).
+collecting data (Leek et al. 2010; Topic 19).
 
 [Module 02](02_data_structures_and_scales.nb.html) moves from the design to
 the data it produces: what kind of numbers they are, and what that means
@@ -572,5 +575,16 @@ The donor-level test knows it has 8.
 4. Test at the level of the unit (pseudobulk), or model it (Topic 14).
 5. Write the estimand down first. Randomisation identifies the causal
    estimand; confounded designs cannot be rescued by analysis.
+
+## Sources
+
+- Aarts E, et al. (2014). A solution to dependency: using multilevel analysis to accommodate nested data. *Nature Neuroscience* 17:491-496. [doi](https://doi.org/10.1038/nn.3648)
+- Holland PW (1986). Statistics and causal inference. *Journal of the American Statistical Association* 81(396):945-960. [doi](https://doi.org/10.1080/01621459.1986.10478354)
+- Hurlbert SH (1984). Pseudoreplication and the design of ecological field experiments. *Ecological Monographs* 54(2):187-211. [doi](https://doi.org/10.2307/1942661)
+- Killip S, Mahfoud Z, Pearce K (2004). What is an intracluster correlation coefficient? Crucial concepts for primary care researchers. *Annals of Family Medicine* 2(3):204-208. [doi](https://doi.org/10.1370/afm.141)
+- Leek JT, et al. (2010). Tackling the widespread and critical impact of batch effects in high-throughput data. *Nature Reviews Genetics* 11:733-739. [doi](https://doi.org/10.1038/nrg2825)
+- Lundberg I, Johnson R, Stewart BM (2021). What is your estimand? Defining the target quantity connects statistical evidence to theory. *American Sociological Review* 86(3):532-565. [doi](https://doi.org/10.1177/00031224211004187)
+- Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692. [doi](https://doi.org/10.1038/s41467-021-25960-2)
+- Zimmerman KD, Espeland MA, Langefeld CD (2021). A practical solution to pseudoreplication bias in single-cell studies. *Nature Communications* 12:738. [doi](https://doi.org/10.1038/s41467-021-21038-1)
 
 **Next:** [Module 02](02_data_structures_and_scales.nb.html).

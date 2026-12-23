@@ -76,8 +76,8 @@ marker <- ifelse(is_positive, stats::rnorm(2000, 3, 0.6), stats::rnorm(2000, 1, 
 #'
 #' If we knew which cell belonged to which group, fitting would be easy: a
 #' mean and an SD per group. If we knew the parameters, we could work out each
-#' cell's chance of belonging to each group. **EM** (expectation-maximisation)
-#' alternates the two (eq. (51.2)):
+#' cell's chance of belonging to each group. **EM** (expectation-maximisation;
+#' Dempster et al. 1977) alternates the two (eq. (51.2)):
 #'
 #' $$\text{E-step: } \gamma_{ik} = \frac{\pi_k\,\phi(y_i; \mu_k, \sigma_k^2)}{\sum_{l}\pi_l\,\phi(y_i; \mu_l, \sigma_l^2)}, \qquad \text{M-step: } \pi_k = \frac{1}{n}\sum_i \gamma_{ik},\quad \mu_k = \frac{\sum_i \gamma_{ik} y_i}{\sum_i \gamma_{ik}},\quad \sigma_k^2 = \frac{\sum_i \gamma_{ik}(y_i - \mu_k)^2}{\sum_i \gamma_{ik}}$$
 #'
@@ -116,12 +116,13 @@ gaussian_mixture_em <- function(y, n_components, max_steps = 500, tolerance = 1e
 }
 
 #' `sapply` builds the cells-by-components table of weighted densities.
-#' `density / total` divides each row by its own total, because R recycles
-#' the vector `total` down the columns. The last lines sort the components by
+#' `density / total` divides each row by its own total, because R recycles the
+#' vector `total` down the columns. The last lines sort the components by
 #' their means. Without that, a refit could call the "on" group component 1
-#' one time and component 2 the next: **label switching**. The labels carry
-#' no meaning of their own. R's base installation has no mixture fitter, so
-#' we compare with the truth used to simulate.
+#' one time and component 2 the next: **label switching**. The labels carry no
+#' meaning of their own. (Sorting is enough here; for Bayesian mixtures it can
+#' fail, Stephens 2000.) R's base installation has no mixture fitter, so we
+#' compare with the truth used to simulate.
 
 #+ fig_mixture_em
 mixture <- gaussian_mixture_em(marker, 2)
@@ -146,7 +147,8 @@ course$show_plot("mixture_em", function() {
 #' Calling a cell "on" when its responsibility passes 0.5 matches the true
 #' groups for most cells; the rest sit in the overlap, where no rule can be
 #' sure. The responsibility says how sure we are, which a hard gate does not.
-#' The log-likelihood rises at every step and flattens out.
+#' Lo et al. (2008) gate real flow cytometry data with a mixture model fitted
+#' by EM. The log-likelihood rises at every step and flattens out.
 #'
 #' **How many components?** The log-likelihood always rises with more
 #' components, so use BIC (Module 48), with $3K - 1$ parameters:
@@ -191,15 +193,18 @@ cat(sprintf("P(on | marker = 2.0) = %.3f\n", weighted[2] / sum(weighted)))
 #' $H = 1$ bit, the most for two outcomes.
 #'
 #' Methylation clock papers summarise a whole methylome by its **normalised
-#' Shannon entropy** (eq. (51.4)). Each [CpG](../../../docs/terms/cpg.md) $j$ has a methylation level
-#' $\beta_j$ between 0 and 1, read as the chance that a copy is methylated:
+#' Shannon entropy** (Hannum et al. 2013) (eq. (51.4)). Each [CpG](../../../docs/terms/cpg.md) $j$ has a
+#' methylation level $\beta_j$ between 0 and 1, read as the chance that a copy
+#' is methylated:
 #'
 #' $$H_{\text{methylome}} = \frac{1}{N}\sum_{j=1}^{N} \Big[-\beta_j \log_2 \beta_j - (1 - \beta_j)\log_2(1 - \beta_j)\Big]$$
 #'
-#' where $N$ is the number of CpGs. Each term is between 0 (fully
-#' methylated or unmethylated: certain) and 1 (half methylated: most
-#' uncertain). With age, sites drift toward intermediate values, and entropy
-#' rises.
+#' where $N$ is the number of CpGs. Each term is between 0 (fully methylated
+#' or unmethylated: certain) and 1 (half methylated: most uncertain). With
+#' age, sites drift toward intermediate values, and entropy rises. The link is
+#' clear but weak: Hannum et al. (2013) found a correlation of 0.21 between
+#' entropy and age in blood. (Jenkinson et al. 2017 compute entropy from
+#' sequencing reads.)
 
 #+ entropy_functions
 # Saved in the course library as biostat/mixtures.R
@@ -304,9 +309,12 @@ course$show_plot("mutual_information", function() {
 #' measures see the association. For the U shape the correlation is near 0,
 #' yet the mutual information is large and the [permutation test](../../../docs/terms/permutation-test.md) is clear: $y$
 #' depends strongly on $x$, just not linearly. With no relation, the mutual
-#' information is small and no larger than in shuffled data. Mutual
-#' information is used to build gene networks (Topic 30) for exactly this
-#' reason.
+#' information is small and no larger than in shuffled data. Some gene network
+#' tools use mutual information for this reason (Steuer et al. 2002; ARACNE,
+#' Margolin et al. 2006). It is not always worth it: in a comparison on eight
+#' expression data sets, a robust correlation did as well or better, because
+#' most gene pairs that vary together do so along a rising or falling line
+#' (Song et al. 2012).
 #'
 
 #' ## What to take away
@@ -321,5 +329,16 @@ course$show_plot("mutual_information", function() {
 #'    distributions; it is not symmetric.
 #' 5. Mutual information detects any dependence, including shapes that
 #'    correlation misses; judge it against shuffled data.
+#'
+#' ## Sources
+#'
+#' - Dempster AP, Laird NM, Rubin DB (1977). Maximum likelihood from incomplete data via the EM algorithm. *Journal of the Royal Statistical Society B* 39(1):1-22. [doi](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)
+#' - Hannum G, et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. *Molecular Cell* 49(2):359-367. [doi](https://doi.org/10.1016/j.molcel.2012.10.016)
+#' - Jenkinson G, Pujadas E, Goutsias J, Feinberg AP (2017). Potential energy landscapes identify the information-theoretic nature of the epigenome. *Nature Genetics* 49(5):719-729. [doi](https://doi.org/10.1038/ng.3811)
+#' - Lo K, Brinkman RR, Gottardo R (2008). Automated gating of flow cytometry data via robust model-based clustering. *Cytometry Part A* 73(4):321-332. [doi](https://doi.org/10.1002/cyto.a.20531)
+#' - Margolin AA, et al. (2006). ARACNE: an algorithm for the reconstruction of gene regulatory networks in a mammalian cellular context. *BMC Bioinformatics* 7(Suppl 1):S7. [doi](https://doi.org/10.1186/1471-2105-7-S1-S7)
+#' - Song L, Langfelder P, Horvath S (2012). Comparison of co-expression measures: mutual information, correlation, and model based indices. *BMC Bioinformatics* 13:328. [doi](https://doi.org/10.1186/1471-2105-13-328)
+#' - Stephens M (2000). Dealing with label switching in mixture models. *Journal of the Royal Statistical Society B* 62(4):795-809. [doi](https://doi.org/10.1111/1467-9868.00265)
+#' - Steuer R, Kurths J, Daub CO, Weise J, Selbig J (2002). The mutual information: detecting and evaluating dependencies between variables. *Bioinformatics* 18(Suppl 2):S231-S240. [doi](https://doi.org/10.1093/bioinformatics/18.suppl_2.S231)
 #'
 #' **Next:** [Module 19 Batch effects](19_batch_effects.nb.html).

@@ -64,8 +64,8 @@ set.seed(9)
 #' ## 1. Power is a rate you can simulate
 #'
 #' Take the simplest experiment: two groups of $n$ mice and a true difference
-#' of $d$ [standard deviations](../../../docs/terms/standard-deviation.md) between them ($d = 0.8$ is what Cohen called a
-#' large effect). Run it once and the [t-test](../../../docs/terms/t-test.md) either rejects $H_0$ or it does
+#' of $d$ [standard deviations](../../../docs/terms/standard-deviation.md) between them ($d = 0.8$ is what Cohen 1992 calls
+#' a large effect). Run it once and the [t-test](../../../docs/terms/t-test.md) either rejects $H_0$ or it does
 #' not. Run it thousands of times on the computer, with the effect built in,
 #' and the share of rejections is the power (eq. (9.10)):
 #'
@@ -161,8 +161,8 @@ course$show_plot("simulated_power", function() {
 #'
 #' $$n = \frac{2\big(z_{1-\alpha/2} + z_{1-\beta}\big)^2}{d^{2}} \approx \frac{16}{d^2} \text{ per group}$$
 #'
-#' where 16 is $2(1.96 + 0.84)^2$, the value for 80% power at
-#' $\alpha = 0.05$.
+#' where 16 is $2(1.96 + 0.84)^2$, the value for 80% power at $\alpha = 0.05$
+#' (Lehr 1992).
 
 #+ power_functions
 # Saved in the course library as biostat/design.R
@@ -237,11 +237,13 @@ course$show_plot("power_map", function() {
 #' `outer(effects, group_sizes, power_two_groups)` calls the function for
 #' every pair of an effect and a group size and returns the matrix.
 #'
-#' **What you see.** The typical biology experiment, 3 to 6 animals per group,
-#' sits in the left columns. With 6 per group only effects of about 2
-#' standard deviations are found reliably (88% of the time); with 3 per group
-#' even $d = 2$ is found less than half the time, and $d = 1.2$ one time in
-#' five.
+#' **What you see.** Experiments with 3 to 6 animals per group sit in the left
+#' columns. They are common: across 703 physiology papers, the smallest group
+#' in a figure had a median of 4 [independent observations](../../../docs/terms/independence-of-observations.md), and half of the
+#' papers had 3 to 6 (Weissgerber et al. 2015). With 6 per group only effects
+#' of about 2 standard deviations are found reliably (88% of the time); with 3
+#' per group even $d = 2$ is found less than half the time, and $d = 1.2$ one
+#' time in five.
 #'
 
 #' ## 3. "Observed power" adds nothing
@@ -264,8 +266,9 @@ course$show_plot("observed_power", function() {
 }, width = 6.5, height = 3.3)
 
 #' **What you see.** One p-value, one observed power: it restates the result
-#' and cannot explain a non-significant one. Plan power before the
-#' experiment, from an effect that would matter scientifically.
+#' and cannot explain a non-significant one (Hoenig and Heisey 2001). Plan
+#' power before the experiment, from an effect that would matter
+#' scientifically.
 #'
 
 #' ## 4. Pairing gains, nested measurements cost
@@ -450,11 +453,16 @@ course$show_plot("depth_vs_replicates", function() {
 
 cat("replicates for 80% power at mean count 100:", rnaseq_sample_size(100, 0.1, 1.5), "\n")
 
-#' **What you see.** Every curve levels off: once a gene has about 100
-#' reads, $1/\mu$ is small next to $\phi$ and more depth buys nothing. The
-#' ceiling is set by the replicates. With 3 per group no depth gives more than
-#' about 35% power for a 1.5-fold change; 10 per group reach about 80% for
-#' well-expressed genes, and eq. (9.9) asks for 11.
+#' **What you see.** Every curve levels off: once a gene has about 100 reads,
+#' $1/\mu$ is small next to $\phi$ and more depth buys little (in a real
+#' cell-line experiment, reads beyond 10 million per sample added little
+#' power, while replicates always helped; Liu et al. 2014). The ceiling is set
+#' by the replicates. With 3 per group no depth gives more than about 35%
+#' power for a 1.5-fold change; 10 per group reach about 80% for
+#' well-expressed genes, and eq. (9.9) asks for 11. A yeast experiment with 48
+#' replicates per condition agrees: with 3 replicates most tools found only
+#' 20% to 40% of the changed genes, and the authors advise at least 6, or 12
+#' when small changes matter (Schurch et al. 2016).
 #'
 
 #' ### Example 1: The 16/d^2 rule
@@ -569,5 +577,14 @@ cat(sprintf("%d pairs: simulated power %.2f\n", pairs, result[["power"]]))
 #'    replace donors.
 #' 5. On a budget, use eq. (9.7) for cells per donor; in RNA-seq, depth
 #'    plateaus and replicates do not.
+#'
+#' ## Sources
+#'
+#' - Cohen J (1992). A power primer. *Psychological Bulletin* 112(1):155-159. [doi](https://doi.org/10.1037/0033-2909.112.1.155)
+#' - Hoenig JM, Heisey DM (2001). The abuse of power: the pervasive fallacy of power calculations for data analysis. *The American Statistician* 55(1):19-24. [doi](https://doi.org/10.1198/000313001300339897)
+#' - Lehr R (1992). Sixteen S-squared over D-squared: a relation for crude sample size estimates. *Statistics in Medicine* 11(8):1099-1102. [doi](https://doi.org/10.1002/sim.4780110811)
+#' - Liu Y, Zhou J, White KP (2014). RNA-seq differential expression studies: more sequence or more replication? *Bioinformatics* 30(3):301-304. [doi](https://doi.org/10.1093/bioinformatics/btt688)
+#' - Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
+#' - Weissgerber TL, Milic NM, Winham SJ, Garovic VD (2015). Beyond bar and line graphs: time for a new data presentation paradigm. *PLoS Biology* 13(4):e1002128. [doi](https://doi.org/10.1371/journal.pbio.1002128)
 #'
 #' **Next:** [Module 10 Correlation and dependence](10_correlation_and_dependence.nb.html).

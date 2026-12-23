@@ -57,8 +57,8 @@ the [EM algorithm](../terms/mixture-model-and-em.md) (Baum-Welch, Topic 51).
 
 1. Before computing an SE for ordered data, look at the autocorrelation;
    use $n_{\text{eff}}$ or a model with correlated errors.
-2. Test rhythms with a cosinor (or harmonic regression), sampling at least
-   every 4 hours over at least one full period.
+2. Test rhythms with a cosinor (or harmonic regression). For genome-wide
+   studies, sample every 2 hours over two full cycles (Hughes et al. 2017).
 3. Segment ordered noisy data (copy number, chromatin states) with an HMM or
    a changepoint method rather than probe-by-probe calls.
 
@@ -67,6 +67,15 @@ the [EM algorithm](../terms/mixture-model-and-em.md) (Baum-Welch, Topic 51).
 **The decision it supports:** Autocorrelation, cosinor, HMM segmentation.
 
 **What goes wrong without it:** Too-small SEs for ordered data.
+
+## Sources
+
+- Bence JR (1995). Analysis of short time series: correcting for autocorrelation. *Ecology* 76(2):628-639. [doi](https://doi.org/10.2307/1941218)
+- Colella S, et al. (2007). QuantiSNP: an objective Bayes hidden-Markov model to detect and accurately map copy number variation using SNP genotyping data. *Nucleic Acids Research* 35(6):2013-2025. [doi](https://doi.org/10.1093/nar/gkm076)
+- Cornelissen G (2014). Cosinor-based rhythmometry. *Theoretical Biology and Medical Modelling* 11:16. [doi](https://doi.org/10.1186/1742-4682-11-16)
+- Hughes ME, et al. (2017). Guidelines for genome-scale analysis of biological rhythms. *Journal of Biological Rhythms* 32(5):380-393. [doi](https://doi.org/10.1177/0748730417728663)
+- Rabiner LR (1989). A tutorial on hidden Markov models and selected applications in speech recognition. *Proceedings of the IEEE* 77(2):257-286. [doi](https://doi.org/10.1109/5.18626)
+- Wang K, et al. (2007). PennCNV: an integrated hidden Markov model designed for high-resolution copy number variation detection in whole-genome SNP genotyping data. *Genome Research* 17(11):1665-1674. [doi](https://doi.org/10.1101/gr.6861907)
 
 <!-- BEGIN crossref:nav -->
 ---

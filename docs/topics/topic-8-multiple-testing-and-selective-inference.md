@@ -196,6 +196,14 @@ Learn to define the hypothesis family before choosing an adjustment. R provides 
 [^10]: [Adjust P-values for Multiple Comparisons](https://stat.ethz.ch/R-manual/R-patched/library/stats/html/p.adjust.html)
 [^11]: [Adjust P-values for Multiple Comparisons - R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html)
 
+- Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society B* 57(1):289-300. [doi](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+- Benjamini Y, Yekutieli D (2001). The control of the false discovery rate in multiple testing under dependency. *Annals of Statistics* 29(4):1165-1188. [doi](https://doi.org/10.1214/aos/1013699998)
+- Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
+- Cui X, Churchill GA (2003). Statistical tests for differential expression in cDNA microarray experiments. *Genome Biology* 4:210. [doi](https://doi.org/10.1186/gb-2003-4-4-210)
+- Efron B, Tibshirani R, Storey JD, Tusher V (2001). Empirical Bayes analysis of a microarray experiment. *Journal of the American Statistical Association* 96(456):1151-1160. [doi](https://doi.org/10.1198/016214501753382129)
+- Goeman JJ, Solari A (2014). Multiple hypothesis testing in genomics. *Statistics in Medicine* 33(11):1946-1978. [doi](https://doi.org/10.1002/sim.6082)
+- Storey JD, Tibshirani R (2003). Statistical significance for genomewide studies. *PNAS* 100(16):9440-9445. [doi](https://doi.org/10.1073/pnas.1530509100)
+
 <!-- BEGIN crossref:nav -->
 ---
 

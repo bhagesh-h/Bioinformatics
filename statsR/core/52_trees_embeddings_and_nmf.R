@@ -149,14 +149,15 @@ accuracy <- sapply(folds, function(held_out) {
 course$show_table(data.frame(model = rownames(accuracy), cv_accuracy = rowMeans(accuracy), row.names = NULL), digits = 3)
 cat("forest importance of each gene:", round(forest_by_hand(patients, patients[1:2, ], 200, 5)$importance, 3), "\n")
 
-#' `tree$variable.importance` is rpart's measure of how much each gene
-#' lowered the impurity in that tree; we add it up over trees. **What you
-#' see.** The forest beats the single deep tree on held-out patients. Its
-#' importance scores rank genes A and B (the first two) highest, though
-#' neither has any effect on its own: the forest found the interaction.
-#' Importance scores rank genes by how much they help this model; they do not
-#' say why, and they can be shared or split between correlated genes
-#' (Topic 46).
+#' `tree$variable.importance` is rpart's measure of how much each gene lowered
+#' the impurity in that tree; we add it up over trees. **What you see.** The
+#' forest beats the single deep tree on held-out patients. Its importance
+#' scores rank genes A and B (the first two) highest, though neither has any
+#' effect on its own: the forest found the interaction. Importance scores rank
+#' genes by how much they help this model; they do not say why, they can be
+#' shared or split between correlated genes (Topic 46), and the usual scores
+#' are unreliable when predictors differ in scale or in number of categories
+#' (Strobl et al. 2007).
 
 #' ### Example 1: Choosing a split by hand
 #'
@@ -182,7 +183,7 @@ for (gene in c(1, 3)) {
 #'
 #' Boosting builds trees one after another. Each new small tree is fitted to
 #' what the current model still gets wrong (the residuals), and only a small
-#' step of it is added (eq. (52.3)):
+#' step of it is added (Friedman 2001; eq. (52.3)):
 #'
 #' $$F_m(x) = F_{m-1}(x) + \nu\, h_m(x), \qquad h_m \text{ fitted to the residuals } y_i - F_{m-1}(x_i)$$
 #'
@@ -266,26 +267,29 @@ course$show_plot("embeddings", function() {
   graphics::mtext("Blue: tight cluster; orange: 4 times the spread; red: small and far away", outer = TRUE)
 }, width = 12, height = 7)
 
-#' `Rtsne::Rtsne(cells, perplexity = p)$Y` and `uwot::umap(cells,
-#' n_neighbors = k)` return one 2-D point per cell. **What you see.** All six
-#' panels separate the three groups, but none shows that orange is four
-#' times as spread out as blue: the methods tend to even out cluster sizes.
-#' The far-away red cluster does not look far away in proportion. And the
-#' pictures change with the setting. Use these plots to look, colour by known
-#' labels, and check clusters; measure distances, sizes and differences on
-#' the original data (Topic 18).
+#' `Rtsne::Rtsne(cells, perplexity = p)$Y` and
+#' `uwot::umap(cells, n_neighbors = k)` return one 2-D point per cell. **What
+#' you see.** All six panels separate the three groups, but none shows that
+#' orange is four times as spread out as blue: the methods tend to even out
+#' cluster sizes. The far-away red cluster does not look far away in
+#' proportion. And the pictures change with the setting. Use these plots to
+#' look, colour by known labels, and check clusters; measure distances, sizes
+#' and differences on the original data (Topic 18). Published work agrees:
+#' t-SNE shows local structure well but not the global arrangement (Kobak and
+#' Berens 2019), and squeezing hundreds of dimensions into two always distorts
+#' distances (Chari and Pachter 2023).
 #'
 #' ## 5. NMF: splitting data into additive parts
 #'
-#' Some data are sums of non-negative parts: a tumour's mutation counts are
-#' a mix of **mutational signatures** (one from tobacco, one from ageing,
-#' ...), and a bulk sample is a mix of cell types. **Non-negative matrix
-#' factorisation** writes a non-negative data matrix as a product of two
-#' non-negative matrices, $\mathbf V \approx \mathbf W\mathbf H$: here
-#' $\mathbf V$ is samples x mutation types, each row of $\mathbf H$ a
-#' signature, and $\mathbf W$ how much of each signature each sample has.
-#' Lee and Seung's **multiplicative updates** keep everything non-negative
-#' (eq. (52.4)):
+#' Some data are sums of non-negative parts: a tumour's mutation counts are a
+#' mix of **mutational signatures** (some linked to age or to known mutagens;
+#' Alexandrov et al. 2013), and a bulk sample is a mix of cell types.
+#' **Non-negative matrix factorisation** writes a non-negative data matrix as
+#' a product of two non-negative matrices,
+#' $\mathbf V \approx \mathbf W\mathbf H$: here $\mathbf V$ is samples x
+#' mutation types, each row of $\mathbf H$ a signature, and $\mathbf W$ how
+#' much of each signature each sample has. Lee and Seung's (1999)
+#' **multiplicative updates** keep everything non-negative (eq. (52.4)):
 #'
 #' $$\mathbf H \leftarrow \mathbf H \odot \frac{\mathbf W^\top\mathbf V}{\mathbf W^\top\mathbf W\mathbf H}, \qquad \mathbf W \leftarrow \mathbf W \odot \frac{\mathbf V\mathbf H^\top}{\mathbf W\mathbf H\mathbf H^\top}$$
 #'
@@ -353,5 +357,14 @@ course$show_plot("nmf", function() {
 #'    measurements, and the picture depends on the settings.
 #' 5. NMF splits non-negative data into additive parts (signatures, cell
 #'    types); PCA gives signed [contrasts](../../../docs/terms/contrast.md).
+#'
+#' ## Sources
+#'
+#' - Alexandrov LB, et al. (2013). Signatures of mutational processes in human cancer. *Nature* 500:415-421. [doi](https://doi.org/10.1038/nature12477)
+#' - Chari T, Pachter L (2023). The specious art of single-cell genomics. *PLoS Computational Biology* 19(8):e1011288. [doi](https://doi.org/10.1371/journal.pcbi.1011288)
+#' - Friedman JH (2001). Greedy function approximation: a gradient boosting machine. *Annals of Statistics* 29(5):1189-1232. [doi](https://doi.org/10.1214/aos/1013203451)
+#' - Kobak D, Berens P (2019). The art of using t-SNE for single-cell transcriptomics. *Nature Communications* 10:5416. [doi](https://doi.org/10.1038/s41467-019-13056-x)
+#' - Lee DD, Seung HS (1999). Learning the parts of objects by non-negative matrix factorization. *Nature* 401:788-791. [doi](https://doi.org/10.1038/44565)
+#' - Strobl C, Boulesteix AL, Zeileis A, Hothorn T (2007). Bias in random forest variable importance measures: illustrations, sources and a solution. *BMC Bioinformatics* 8:25. [doi](https://doi.org/10.1186/1471-2105-8-25)
 #'
 #' **Next:** [Module 32 Causal inference](32_causal_inference.nb.html).

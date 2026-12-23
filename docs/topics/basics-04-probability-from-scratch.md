@@ -69,7 +69,7 @@ $$P(A \mid B) = \frac{P(A \text{ and } B)}{P(B)} \tag{0.8}$$
 where the vertical bar $\mid$ is read "given". Dividing by $P(B)$ rescales the
 world so that the $B$ runs are the only ones that count.
 
-This is the most misread idea in applied statistics, because
+Many people mix up the two directions, but
 $P(A \mid B) \neq P(B \mid A)$. The probability that someone is wet given that
 it is raining is high. The probability that it is raining given that someone is
 wet is much lower: they might be swimming. The two are linked by
@@ -205,6 +205,10 @@ average, and larger samples are more precise (§0.6 does the calculation). When
 observations are *not* independent (cells from one mouse, repeated measures on
 one patient) the covariance is positive, it does not vanish, and every standard
 error computed as if it did is too small.
+
+## Sources
+
+- Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
 
 <!-- BEGIN crossref:nav -->
 ---

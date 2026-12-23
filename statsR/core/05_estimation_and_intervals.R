@@ -156,7 +156,7 @@ course$show_plot("p_value_function", function() {
 #'
 #' where $d$ is Cohen's d, $s_p$ the pooled SD, $\nu = n_1 + n_2 - 2$ the
 #' [degrees of freedom](../../../docs/terms/degrees-of-freedom.md), $\Gamma$ the gamma function (base R's `gamma`) and $g$
-#' Hedges' bias-corrected effect size. Both go into the library.
+#' Hedges' bias-corrected effect size (Hedges 1981). Both go into the library.
 
 #+ effect_size_functions
 # Saved in the course library as biostat/estimation.R
@@ -289,23 +289,22 @@ course$show_plot("odds_ratio", function() {
 
 #' ## 5. Bootstrap intervals, and resampling the unit
 #'
-#' Odds ratios had a formula. Many statistics do not: a median, a ratio of
-#' two medians, the slope of a robust line. F4 met the bootstrap SE; here it
-#' gives an interval. The **percentile** interval takes the
-#' [quantiles](../../../docs/terms/quantile.md) of the bootstrap estimates
-#' $\hat\theta^*$; the **basic** interval reflects them around $\hat\theta$
-#' (eq. (5.12)):
+#' Odds ratios had a formula. Many statistics do not: a median, a ratio of two
+#' medians, the slope of a robust line. F4 met the bootstrap SE; here it gives
+#' an interval (Efron and Tibshirani 1986). The **percentile** interval takes
+#' the [quantiles](../../../docs/terms/quantile.md) of the bootstrap estimates $\hat\theta^*$; the **basic**
+#' interval reflects them around $\hat\theta$ (eq. (5.12)):
 #'
 #' $$\big(\hat\theta^*_{(\alpha/2)},\ \hat\theta^*_{(1-\alpha/2)}\big) \ \text{(percentile)}, \qquad \big(2\hat\theta - \hat\theta^*_{(1-\alpha/2)},\ 2\hat\theta - \hat\theta^*_{(\alpha/2)}\big) \ \text{(basic)}$$
 #'
 #' where $\hat\theta^*_{(q)}$ is the $q$ quantile of the bootstrap estimates.
 #'
-#' The bootstrap has one rule that matters more than any formula: resample
-#' the units that were *sampled independently*. With cells inside donors that
+#' The bootstrap has one rule that matters more than any formula: resample the
+#' units that were *sampled independently*. With cells inside donors that
 #' means resampling whole donors, each with all its cells: a **cluster
-#' bootstrap** (eq. (5.13)). The library function does either: give it
-#' `units` and it resamples units; leave them out and it resamples single
-#' values.
+#' bootstrap** (Field and Welsh 2007) (eq. (5.13)). The library function does
+#' either: give it `units` and it resamples units; leave them out and it
+#' resamples single values.
 
 #+ bootstrap_function
 # Saved in the course library as biostat/estimation.R
@@ -371,17 +370,17 @@ course$show_plot("boot_unit", function() {
 #' common failure is unequal noise: if the variance of the outcome differs
 #' across observations, the usual [least-squares](../../../docs/terms/least-squares.md) SE is wrong. The **sandwich**
 #' estimator replaces the single noise variance by each observation's own
-#' squared [residual](../../../docs/terms/residual.md) (eq. (5.14)):
+#' squared [residual](../../../docs/terms/residual.md) (White 1980; eq. (5.14)):
 #'
 #' $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = (\mathbf{X}^\top\mathbf{X})^{-1}\Big(\sum_i \hat e_i^2\, \mathbf{x}_i\mathbf{x}_i^\top\Big)(\mathbf{X}^\top\mathbf{X})^{-1}$$
 #'
-#' where $\mathbf X$ is the [design matrix](../../../docs/terms/design-matrix.md),
-#' $\mathbf x_i$ its row $i$ and $\hat e_i$ the residual of observation $i$.
-#' The two outer factors are the "bread" and the middle sum the "meat". The
-#' common HC3 version divides each $\hat e_i^2$ by $(1 - h_{ii})^2$, where
-#' $h_{ii}$ is the [leverage](../../../docs/terms/leverage-and-cooks-distance.md)
-#' of point $i$ (how strongly it pulls the fit); that corrects the residuals of
-#' high-leverage points, which are too small.
+#' where $\mathbf X$ is the [design matrix](../../../docs/terms/design-matrix.md), $\mathbf x_i$ its row $i$ and
+#' $\hat e_i$ the residual of observation $i$. The two outer factors are the
+#' "bread" and the middle sum the "meat". The common HC3 version divides each
+#' $\hat e_i^2$ by $(1 - h_{ii})^2$, where $h_{ii}$ is the [leverage](../../../docs/terms/leverage-and-cooks-distance.md) of point
+#' $i$ (how strongly it pulls the fit); that corrects the residuals of
+#' high-leverage points, which are too small. Long and Ervin (2000) recommend
+#' HC3: in their simulations it worked well with samples as small as 25.
 #'
 #' The library function writes the formula out with matrices: `t(X)` is the
 #' transpose, `%*%` matrix multiplication and `solve` the inverse. (The
@@ -454,13 +453,12 @@ cat(sprintf("coverage: usual %.3f, sandwich %.3f\n", covered_usual / 2000, cover
 
 #' ## 7. Equivalence: the only valid way to claim "no meaningful difference"
 #'
-#' Sections 2 to 6 all built intervals. The last use of an interval is the
-#' one most often skipped: showing that an effect is *small*. A
-#' non-significant test cannot do it ("absence of evidence"). The
-#' **two one-sided tests** (TOST) procedure can. Choose a margin $\Delta$
-#' below which a difference does not matter, and test two
-#' [one-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) nulls
-#' (eq. (5.15)):
+#' Sections 2 to 6 all built intervals. The last use of an interval is the one
+#' most often skipped: showing that an effect is *small*. A non-significant
+#' test cannot do it ("absence of evidence", Altman and Bland 1995). The **two
+#' one-sided tests** (TOST) procedure can (Schuirmann 1987; Lakens 2017).
+#' Choose a margin $\Delta$ below which a difference does not matter, and test
+#' two [one-sided](../../../docs/terms/one-sided-and-two-sided-tests.md) nulls (eq. (5.15)):
 #'
 #' $$H_{01}: \theta \le -\Delta \quad\text{and}\quad H_{02}: \theta \ge +\Delta$$
 #'
@@ -549,5 +547,16 @@ cat(sprintf("median ratio %.2f, 95%% percentile interval (%.2f, %.2f)\n", estima
 #' 4. Ratios: compute on the log scale; the delta method gives the SE.
 #' 5. Bootstrap the **unit** that was sampled independently.
 #' 6. Sandwich SEs for unequal variances; TOST to claim equivalence.
+#'
+#' ## Sources
+#'
+#' - Altman DG, Bland JM (1995). Absence of evidence is not evidence of absence. *BMJ* 311:485. [doi](https://doi.org/10.1136/bmj.311.7003.485)
+#' - Efron B, Tibshirani R (1986). Bootstrap methods for standard errors, confidence intervals, and other measures of statistical accuracy. *Statistical Science* 1(1):54-75. [doi](https://doi.org/10.1214/ss/1177013815)
+#' - Field CA, Welsh AH (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society B* 69(3):369-390. [doi](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
+#' - Hedges LV (1981). Distribution theory for Glass's estimator of effect size and related estimators. *Journal of Educational Statistics* 6(2):107-128. [doi](https://doi.org/10.3102/10769986006002107)
+#' - Lakens D (2017). Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. *Social Psychological and Personality Science* 8(4):355-362. [doi](https://doi.org/10.1177/1948550617697177)
+#' - Long JS, Ervin LH (2000). Using heteroscedasticity consistent standard errors in the linear regression model. *The American Statistician* 54(3):217-224. [doi](https://doi.org/10.1080/00031305.2000.10474549)
+#' - Schuirmann DJ (1987). A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability. *Journal of Pharmacokinetics and Biopharmaceutics* 15(6):657-680. [doi](https://doi.org/10.1007/BF01068419)
+#' - White H (1980). A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity. *Econometrica* 48(4):817-838. [doi](https://doi.org/10.2307/1912934)
 #'
 #' **Next:** [Module 06](06_hypothesis_tests_and_pvalues.nb.html).

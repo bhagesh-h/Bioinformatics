@@ -73,11 +73,12 @@ results_folder = course.setup("00_setup_and_environment")
 # %% [markdown]
 # ## 1. Record the environment
 #
-# A result is only as reproducible as the software that made it. Default
-# settings for [multiple testing](../../../docs/terms/multiple-testing.md), optimisers and random-number algorithms have
-# all changed between package versions, so the same script can give a
-# different answer next year. The first habit is to record what produced each
-# result.
+# A result is only as reproducible as the software that made it. For example,
+# R 3.6.0 changed how `sample()` picks its values, so the same seed gives
+# other numbers than in older versions ([R news](https://cran.r-project.org/doc/manuals/r-release/NEWS.3.html)). The first habit is to record
+# what produced each result: "archive the exact versions of all external
+# programs used" is rule 3 of Sandve et al. (2013), and rule 6 is to note the
+# random seeds.
 #
 # `package_versions` asks Python for the installed version of each package
 # and marks the missing ones. It goes into a library file for reproducibility
@@ -136,8 +137,9 @@ print("identical  :", np.array_equal(first, second))
 # ### Independent streams for parallel work
 #
 # A large simulation is often split over several workers. If they share a
-# stream, their "independent" repeats can overlap. `SeedSequence(seed).spawn(4)`
-# makes four child seeds that give streams guaranteed not to overlap.
+# stream, their "independent" repeats can overlap.
+# `SeedSequence(seed).spawn(4)` makes four child seeds whose streams are, with
+# a probability extremely close to 1, independent of each other.
 #
 # To check that the four streams are unrelated we compute the
 # [correlation](../../../docs/terms/correlation.md) between every pair: a 4 x 4
@@ -326,5 +328,9 @@ course.show(fig, "problem1_seeds")
 #    parallel work.
 # 3. Figures are shown inline and saved under `results/python/<module>/`.
 # 4. A heatmap shows a whole matrix at once; it is now `plots.heatmap`.
+#
+# ## Sources
+#
+# - Sandve GK, Nekrutenko A, Taylor J, Hovig E (2013). Ten simple rules for reproducible computational research. *PLoS Computational Biology* 9(10):e1003285. [doi](https://doi.org/10.1371/journal.pcbi.1003285)
 #
 # **Next:** [Module 01](01_study_design_and_estimands.ipynb).

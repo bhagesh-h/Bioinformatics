@@ -52,8 +52,8 @@ set.seed(13)
 The most complete summary of a sample is the sample itself, sorted. The
 **empirical CDF** (ECDF) draws exactly that: for each value $t$, the
 fraction of observations at or below it. It needs no bins and no choices.
-How far can it be from the true CDF? The DKW inequality gives a bound
-(eqs. (3.1)-(3.2)):
+How far can it be from the true CDF? The DKW inequality gives a bound (with
+the best possible constant, Massart 1990) (eqs. (3.1)-(3.2)):
 
 $$\hat{F}_n(t) = \frac{1}{n}\sum_{i=1}^{n}\mathbb{1}\{y_i \le t\}, \qquad \Pr\Big(\sup_t |\hat{F}_n(t) - F(t)| > \epsilon\Big) \le 2e^{-2n\epsilon^2}$$
 
@@ -133,13 +133,14 @@ small samples. With 200 values the band is $\pm 0.10$.
 
 ## 2. Showing a whole distribution: density, violin, raincloud, ridgeline
 
-ECDFs are exact but hard to read at a glance. Most figures in biology show
-a distribution as a bar (the mean) with an error bar, and that hides
-almost everything: the number of points, the shape, a second peak. Modern
-figures show the shape itself. Most of those pictures rest on one tool,
-the **kernel density estimate** (KDE): a smooth version of a [histogram](../../../docs/terms/histogram.md).
-Put a small bell curve (the kernel $K$, here a standard normal) on every
-data point and add them up (eq. (3.8)):
+ECDFs are exact but hard to read at a glance. In 703 papers from top
+physiology journals, most figures showed continuous data as bar or line
+graphs (Weissgerber et al. 2015). A bar with an error bar hides almost
+everything: the number of points, the shape, a second peak. Modern figures
+show the shape itself. Most of those pictures rest on one tool, the
+**kernel density estimate** (KDE): a smooth version of a [histogram](../../../docs/terms/histogram.md). Put a
+small bell curve (the kernel $K$, here a standard normal) on every data
+point and add them up (eq. (3.8)):
 
 $$\hat f(t) = \frac{1}{n h}\sum_{i=1}^{n} K\!\left(\frac{t - y_i}{h}\right), \qquad h = 0.9\,\min\!\left(s, \frac{\mathrm{IQR}}{1.34}\right) n^{-1/5}$$
 
@@ -307,11 +308,12 @@ distributions.
 
 ## 3. Robust spread and the single-cell QC rule
 
-Looking at distributions also means finding the values that do not
-belong: damaged cells, failed libraries, typing errors. A threshold of
-"mean $\pm$ 3 SD" sounds natural, but the outliers themselves move the
-mean and inflate the SD. The **median absolute deviation** (MAD) avoids
-that, and it is the rule used in single-cell QC (eqs. (3.3)-(3.5)):
+Looking at distributions also means finding the values that do not belong:
+damaged cells, failed libraries, typing errors. A threshold of "mean $\pm$
+3 SD" sounds natural, but the outliers themselves move the mean and inflate
+the SD. The **median absolute deviation** (MAD) avoids that, and it is a
+common rule in single-cell QC (Lun et al. 2016 remove cells more than 3
+MADs below the median) (eqs. (3.3)-(3.5)):
 
 $$\mathrm{MAD} = \operatorname{median}_i |y_i - \operatorname{median}(y)|, \qquad \hat\sigma_{\mathrm{MAD}} = 1.4826 \times \mathrm{MAD}, \qquad \text{flag } i \text{ if } |y_i - \operatorname{median}(y)| > k\,\hat\sigma_{\mathrm{MAD}}$$
 
@@ -454,9 +456,8 @@ course$show_plot("mean_variance", function() {
 
 **What you see.** Counts follow the NB curve (the variance grows like the
 mean squared); log intensities scatter around a constant variance. This
-plot tells you which
-[likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to
-use; edgeR and DESeq2 fit exactly this curve (Topic 20).
+plot tells you which [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md) to use; edgeR and DESeq2 are built on this
+curve (Robinson et al. 2010; Love et al. 2014; Topic 20).
 
 ### Example 2: Read the dispersion off the mean-variance plot
 
@@ -509,10 +510,16 @@ course$show_plot("normality_pretest", function() {
 ```
 
 **What you see.** With 5 or 10 values the test rarely notices clear skew,
-which is when the [t-test](../../../docs/terms/t-test.md) would be most
-affected; with 200 it flags skew so mild that the t-test does not care.
-Choose the method from knowledge of the measurement (Section 4), not from
-a pretest.
+which is when the [t-test](../../../docs/terms/t-test.md) would be most affected; with 200 it flags skew so
+mild that the t-test does not care. Choose the method from knowledge of the
+measurement (Section 4), not from a pretest.
+
+Rochon et al. (2012) studied the habit itself. With exponential data and
+$n = 30$, a t-test run only after a passed normality test was wrong 11% to
+17% of the time instead of 5%; the t-test without the pretest was wrong
+4.7% of the time. Averaged over both branches (t-test or rank test), the
+two-step routine stayed close to 5%. So the pretest gains nothing here, and
+it distorts the test you end up reporting.
 
 ## 6. The standard QC battery
 
@@ -609,8 +616,8 @@ control: a test for one outlying value, a test that two distributions
 differ, and a screen for outlying samples. Each answers a narrow question,
 and each can mislead when its assumptions fail.
 
-**Grubbs' test** asks whether the most extreme value of a sample is too
-far from the rest for a [normal distribution](../../../docs/terms/normal-distribution.md) (eq. (3.9)):
+**Grubbs' test** (Grubbs 1969) asks whether the most extreme value of a
+sample is too far from the rest for a [normal distribution](../../../docs/terms/normal-distribution.md) (eq. (3.9)):
 
 $$G = \frac{\max_i |x_i - \bar x|}{s}, \qquad G_{\text{crit}} = \frac{n - 1}{\sqrt n}\sqrt{\frac{t^2}{n - 2 + t^2}}, \quad t = t_{\alpha/(2n),\, n-2}$$
 
@@ -712,5 +719,16 @@ why the screen points to samples to look at, not samples to drop.
 5. Do not pretest normality; choose methods from the measurement process.
 6. Always plot library sizes, correlations and PCA by every
    [covariate](../../../docs/terms/covariate.md).
+
+## Sources
+
+- Allen M, et al. (2019). Raincloud plots: a multi-platform tool for robust data visualization. *Wellcome Open Research* 4:63. [doi](https://doi.org/10.12688/wellcomeopenres.15191.2)
+- Grubbs FE (1969). Procedures for detecting outlying observations in samples. *Technometrics* 11(1):1-21. [doi](https://doi.org/10.1080/00401706.1969.10490657)
+- Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+- Lun ATL, McCarthy DJ, Marioni JC (2016). A step-by-step workflow for low-level analysis of single-cell RNA-seq data with Bioconductor. *F1000Research* 5:2122. [doi](https://doi.org/10.12688/f1000research.9501.2)
+- Massart P (1990). The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality. *Annals of Probability* 18(3):1269-1283. [doi](https://doi.org/10.1214/aop/1176990746)
+- Robinson MD, McCarthy DJ, Smyth GK (2010). edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. *Bioinformatics* 26(1):139-140. [doi](https://doi.org/10.1093/bioinformatics/btp616)
+- Rochon J, Gondan M, Kieser M (2012). To test or not to test: preliminary assessment of normality when comparing two independent samples. *BMC Medical Research Methodology* 12:81. [doi](https://doi.org/10.1186/1471-2288-12-81)
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD (2015). Beyond bar and line graphs: time for a new data presentation paradigm. *PLoS Biology* 13(4):e1002128. [doi](https://doi.org/10.1371/journal.pbio.1002128)
 
 **Next:** [Module 04](04_probability_and_sampling.nb.html).

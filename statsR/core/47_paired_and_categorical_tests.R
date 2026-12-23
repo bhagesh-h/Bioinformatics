@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 47, equations (47.1)-(47.7)
 #' ([Topic 47](../../../docs/topics/topic-47-paired-ordered-and-many-group-tests.md))
 #' **Assumes:** `07`, `08`.
-#' **Reading order:** step 17 of 74, about 90 minutes.
+#' **Reading order:** step 17 of 74, about 105 minutes.
 #'
 #' **Next:** [Module 09 Power, sample size, and design](09_power_and_sample_size.nb.html).
 #'
@@ -222,7 +222,9 @@ for (agreements in 15:30) {
 #' $$X^2_{\text{McNemar}} = \frac{(b - c)^2}{b + c} \ \sim\ \chi^2_1, \qquad \text{exact: } b \sim \text{Binomial}\!\left(b + c, \tfrac12\right)$$
 #'
 #' where $b$ and $c$ are the two off-diagonal counts. The exact version is a
-#' sign test on the discordant patients.
+#' sign test on the discordant patients. It is cautious: Fagerland et al.
+#' (2013) compared the versions and prefer the "mid-p" form of the exact test,
+#' or the simple formula above.
 
 #+ mcnemar_function
 # Saved in the course library as biostat/testing.R
@@ -362,9 +364,9 @@ cat(sprintf("Kruskal-Wallis on donor-centred values: p = %.4f\n",
 #' ## 5. Which groups differ? Dunn's test after Kruskal-Wallis
 #'
 #' Kruskal-Wallis says "at least one group differs". The usual next question,
-#' which ones, is answered by **[Dunn's test](../../../docs/terms/dunns-test.md)**. It compares the mean ranks of
-#' two groups, using the ranks from the joint ranking of all groups
-#' (eq. (47.5)):
+#' which ones, is answered by **[Dunn's test](../../../docs/terms/dunns-test.md)** (Dunn 1964; Dinno 2015). It
+#' compares the mean ranks of two groups, using the ranks from the joint
+#' ranking of all groups (eq. (47.5)):
 #'
 #' $$z_{ij} = \frac{\bar R_i - \bar R_j}{\sqrt{\dfrac{N(N+1)}{12}\left(\dfrac{1}{n_i} + \dfrac{1}{n_j}\right)}}$$
 #'
@@ -457,11 +459,12 @@ cat(sprintf("chi-squared, any pattern: X2 = %.2f on %d df, p = %.4f (stats::chis
 #' ## 7. Ordered columns: the trend test
 #'
 #' The general test asks whether the three genotype columns differ in *any*
-#' way. But the columns have an order: 0, 1 or 2 copies of the risk [allele](../../../docs/terms/allele.md).
-#' If risk grows with the number of copies, a test that looks only for a
-#' steady trend has more power, because it spends its single degree of
-#' freedom on that one pattern. This is the **Cochran-Armitage trend test**,
-#' the standard "allelic trend" test of genetic association (eq. (47.7)):
+#' way. But the columns have an order: 0, 1 or 2 copies of the risk [allele](../../../docs/terms/allele.md). If
+#' risk grows with the number of copies, a test that looks only for a steady
+#' trend has more power, because it spends its single degree of freedom on
+#' that one pattern. This is the **Cochran-Armitage trend test**, the standard
+#' "allelic trend" test of genetic association (Armitage 1955; Sasieni 1997)
+#' (eq. (47.7)):
 #'
 #' $$Z = \frac{\sum_j t_j\,(r_j - n_j \bar p)}{\sqrt{\bar p(1 - \bar p)\left[\sum_j n_j t_j^2 - \big(\sum_j n_j t_j\big)^2 / N\right]}} \ \sim\ N(0, 1)$$
 #'
@@ -517,12 +520,13 @@ course$show_plot("trend", function() {
 #'
 #' Papers often turn a measurement into categories (plaque thickness "none",
 #' "thin", "moderate", "thick") and then compare another variable across the
-#' categories with Kruskal-Wallis. This throws away two things: the exact
-#' values inside each bin, and the order of the bins (Kruskal-Wallis would
-#' give the same answer if the bins were shuffled). A simulation: 80 people,
-#' a lipid marker that truly rises a little with plaque thickness. We compare
-#' the power of (a) Kruskal-Wallis across quartile bins of thickness, and (b)
-#' [Spearman's](../../../docs/terms/rank-correlation.md) rank correlation on the original values (Module 10).
+#' categories with Kruskal-Wallis. This costs power (Royston et al. 2006),
+#' because it throws away two things: the exact values inside each bin, and
+#' the order of the bins (Kruskal-Wallis would give the same answer if the
+#' bins were shuffled). A simulation: 80 people, a lipid marker that truly
+#' rises a little with plaque thickness. We compare the power of (a)
+#' Kruskal-Wallis across quartile bins of thickness, and (b) [Spearman's](../../../docs/terms/rank-correlation.md) rank
+#' [correlation](../../../docs/terms/correlation.md) on the original values (Module 10).
 
 #+ fig_binning
 binning_power <- function(n_people, slope, n_simulations) {
@@ -567,5 +571,14 @@ course$show_plot("binning", function() {
 #' 4. Chi-squared works for any table with $(r-1)(c-1)$ degrees of freedom;
 #'    if the columns have an order, the trend test has more power.
 #' 5. Do not cut a measurement into bins; keep the values and their order.
+#'
+#' ## Sources
+#'
+#' - Armitage P (1955). Tests for linear trends in proportions and frequencies. *Biometrics* 11(3):375-386. [doi](https://doi.org/10.2307/3001775)
+#' - Dinno A (2015). Nonparametric pairwise multiple comparisons in independent groups using Dunn's test. *The Stata Journal* 15(1):292-300. [doi](https://doi.org/10.1177/1536867X1501500117)
+#' - Dunn OJ (1964). Multiple comparisons using rank sums. *Technometrics* 6(3):241-252. [doi](https://doi.org/10.1080/00401706.1964.10490181)
+#' - Fagerland MW, Lydersen S, Laake P (2013). The McNemar test for binary matched-pairs data: mid-p and asymptotic are better than exact conditional. *BMC Medical Research Methodology* 13:91. [doi](https://doi.org/10.1186/1471-2288-13-91)
+#' - Royston P, Altman DG, Sauerbrei W (2006). Dichotomizing continuous predictors in multiple regression: a bad idea. *Statistics in Medicine* 25(1):127-141. [doi](https://doi.org/10.1002/sim.2331)
+#' - Sasieni PD (1997). From genotypes to genes: doubling the sample size. *Biometrics* 53(4):1253-1261. [doi](https://doi.org/10.2307/2533494)
 #'
 #' **Next:** [Module 09 Power, sample size, and design](09_power_and_sample_size.nb.html).

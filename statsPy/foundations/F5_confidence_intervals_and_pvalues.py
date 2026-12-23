@@ -26,14 +26,13 @@
 # ## Where we are
 #
 # F4 ended with a number that says how precise an [estimate](../../../docs/terms/estimate.md) is, the standard
-# error. A standard error on its own is hard to act on. Papers turn it into two
-# things: a **[confidence interval](../../../docs/terms/confidence-interval.md)**,
-# the range of values the data are compatible with, and a
-# **[p-value](../../../docs/terms/p-value.md)**, how surprising the data would be
-# if nothing were going on. They are the most reported and the most misread
-# numbers in science. Both describe a **procedure** repeated many times, not
-# your particular result. This notebook builds both from scratch and checks
-# them by simulation.
+# error. A standard error on its own is hard to act on. Papers turn it into
+# two things: a **[confidence interval](../../../docs/terms/confidence-interval.md)**, the range of values the data are
+# compatible with, and a **[p-value](../../../docs/terms/p-value.md)**, how surprising the data would be if
+# nothing were going on. They are reported everywhere and often misread:
+# Greenland et al. (2016) list 25 common misinterpretations. Both describe a
+# **procedure** repeated many times, not your particular result. This notebook
+# builds both from scratch and checks them by simulation.
 #
 # On the code side, we write a small class for intervals using a shortcut
 # called a **dataclass**, and add a permutation test to the library.
@@ -290,8 +289,8 @@ course.show(fig, "width")
 # **What you see.** The precise study rules out anything bigger than about
 # 0.4: an informative result ("the effect, if any, is small"). The noisy study
 # is compatible with 0, with 2 and with 5: absence of evidence, not evidence
-# of absence. Writing both as "no significant difference" throws away what
-# tells them apart.
+# of absence (Altman and Bland 1995). Writing both as "no significant
+# difference" throws away what tells them apart.
 
 # %% [markdown]
 # ## 4. What a p-value is
@@ -427,10 +426,10 @@ course.show(fig, "p_kinds")
 # Having several methods to choose from creates a temptation. A one-sided
 # p-value is half the two-sided one when the effect goes the predicted way,
 # and it is legitimate only if declared in advance. Trying several analyses
-# and reporting the smallest p inflates the false-positive rate. The loop
-# below makes 5,000 experiments with **no** effect and analyses each one four
-# ways (two-sided t, each one-sided t, Mann-Whitney); `alternative="less"`
-# asks scipy for a one-sided test.
+# and reporting the smallest p inflates the false-positive rate (Simmons et
+# al. 2011). The loop below makes 5,000 experiments with **no** effect and
+# analyses each one four ways (two-sided t, each one-sided t, Mann-Whitney);
+# `alternative="less"` asks scipy for a one-sided test.
 
 # %%
 honest = 0
@@ -514,9 +513,8 @@ course.show(fig, "errors")
 # **What you see.** The type I rate equals $\alpha$ by construction, and
 # lowering $\alpha$ also lowers power. With 14 null tests the chance of at
 # least one false positive already passes 50%; with 20,000 genes it is
-# certain. That is why genomics controls the
-# [false discovery rate](../../../docs/terms/false-discovery-rate.md) instead
-# (Topic 8). And 0.05 is a convention, not a law.
+# certain. That is why genomics controls the [false discovery rate](../../../docs/terms/false-discovery-rate.md) instead
+# (Benjamini and Hochberg 1995; Topic 8). And 0.05 is a convention, not a law.
 #
 # F6, the last foundation, moves from one [variable](../../../docs/terms/variable.md) to the relationship
 # between two.
@@ -594,7 +592,8 @@ print(f"fraction of significant results that are null: "
 # **Why.** $p < 0.05$ controls $P(\text{significant} \mid H_0)$, not
 # $P(H_0 \mid \text{significant})$. With low prior plausibility and modest
 # power, nearly half of significant findings are false: the screening-test
-# result of F2 again, with the same function doing the work.
+# result of F2 again, with the same function doing the work. Ioannidis (2005)
+# and Colquhoun (2014) make this argument in full.
 
 # %% [markdown]
 # ### Example 3: Optional stopping
@@ -625,10 +624,10 @@ print(f"false positive rate with optional stopping: {stopped_significant / 2000:
 # %% [markdown]
 # **What you see.** Far more than 5% (around 20 to 25%).
 #
-# **Why.** Each look is another chance to cross 0.05 by luck; 20
-# looks push the error rate to about 20%, and unlimited looks guarantee
-# significance eventually. Fix the sample size in advance, or use a design
-# built for interim looks.
+# **Why.** Each look is another chance to cross 0.05 by luck; 20 looks push
+# the error rate to 20% or more (Armitage et al. 1969 worked out the numbers),
+# and unlimited looks guarantee significance eventually. Fix the sample size
+# in advance, or use a design built for interim looks.
 
 # %% [markdown]
 # ## What to take away
@@ -643,5 +642,16 @@ print(f"false positive rate with optional stopping: {stopped_significant / 2000:
 # 7. In Python: a dataclass is a quick class for data that belong together;
 #    library functions from earlier notebooks (`two_group_pvalues`,
 #    `screening_test`) answer new questions with one call.
+#
+# ## Sources
+#
+# - Altman DG, Bland JM (1995). Absence of evidence is not evidence of absence. *BMJ* 311:485. [doi](https://doi.org/10.1136/bmj.311.7003.485)
+# - Armitage P, McPherson CK, Rowe BC (1969). Repeated significance tests on accumulating data. *Journal of the Royal Statistical Society A* 132(2):235-244. [doi](https://doi.org/10.2307/2343787)
+# - Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society B* 57(1):289-300. [doi](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+# - Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
+# - Greenland S, et al. (2016). Statistical tests, P values, confidence intervals, and power: a guide to misinterpretations. *European Journal of Epidemiology* 31:337-350. [doi](https://doi.org/10.1007/s10654-016-0149-3)
+# - Ioannidis JPA (2005). Why most published research findings are false. *PLoS Medicine* 2(8):e124. [doi](https://doi.org/10.1371/journal.pmed.0020124)
+# - Phipson B, Smyth GK (2010). Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn. *Statistical Applications in Genetics and Molecular Biology* 9:39. [doi](https://doi.org/10.2202/1544-6115.1585)
+# - Simmons JP, Nelson LD, Simonsohn U (2011). False-positive psychology: undisclosed flexibility in data collection and analysis allows presenting anything as significant. *Psychological Science* 22(11):1359-1366. [doi](https://doi.org/10.1177/0956797611417632)
 #
 # **Next:** [F6 Connecting variables](F6_connecting_variables.ipynb).

@@ -70,8 +70,11 @@ $$g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} - 3. \tag{3.7}$$
 
 Under normality $\operatorname{Var}(g_1) \approx 6/n$, so with $n = 10$ the
 [standard error](../terms/standard-error.md) of skewness is about $0.77$ - a sample skewness of 1.0 is
-entirely unremarkable noise. Do not "test for normality and then choose a test";
-the test has no [power](../terms/power.md) when you need it and excessive power when you do not.
+entirely unremarkable noise. Do not "test for normality and then choose a test".
+With few samples the normality test has little [power](../terms/power.md), and with many it flags
+departures that do not matter. The habit also distorts the test you report:
+with exponential data and $n = 30$, a [t-test](../terms/t-test.md) run only after a passed normality
+test was wrong 11% to 17% of the time instead of 5% (Rochon et al. 2012).
 
 **Kernel density estimate.** A [histogram](../terms/histogram.md) depends on where the bins start; a
 kernel density estimate does not. Put a small bell (the kernel $K$, usually
@@ -162,6 +165,17 @@ Use graphical and numerical summaries to understand distributions, dependence, m
 - Decide whether an unusual sample is erroneous, biologically extreme, or influential but valid.
 - Choose transformations based on measurement behaviour rather than visual preference.
 - Separate exploratory findings from confirmatory claims.
+
+## Sources
+
+- Allen M, et al. (2019). Raincloud plots: a multi-platform tool for robust data visualization. *Wellcome Open Research* 4:63. [doi](https://doi.org/10.12688/wellcomeopenres.15191.2)
+- Grubbs FE (1969). Procedures for detecting outlying observations in samples. *Technometrics* 11(1):1-21. [doi](https://doi.org/10.1080/00401706.1969.10490657)
+- Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+- Lun ATL, McCarthy DJ, Marioni JC (2016). A step-by-step workflow for low-level analysis of single-cell RNA-seq data with Bioconductor. *F1000Research* 5:2122. [doi](https://doi.org/10.12688/f1000research.9501.2)
+- Massart P (1990). The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality. *Annals of Probability* 18(3):1269-1283. [doi](https://doi.org/10.1214/aop/1176990746)
+- Robinson MD, McCarthy DJ, Smyth GK (2010). edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. *Bioinformatics* 26(1):139-140. [doi](https://doi.org/10.1093/bioinformatics/btp616)
+- Rochon J, Gondan M, Kieser M (2012). To test or not to test: preliminary assessment of normality when comparing two independent samples. *BMC Medical Research Methodology* 12:81. [doi](https://doi.org/10.1186/1471-2288-12-81)
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD (2015). Beyond bar and line graphs: time for a new data presentation paradigm. *PLoS Biology* 13(4):e1002128. [doi](https://doi.org/10.1371/journal.pbio.1002128)
 
 <!-- BEGIN crossref:nav -->
 ---

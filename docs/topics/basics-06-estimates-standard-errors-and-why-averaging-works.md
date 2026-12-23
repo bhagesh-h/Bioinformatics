@@ -146,6 +146,13 @@ small by a factor of $\sqrt{6.7} = 2.6$.
 You get an SE that is too small, a confidence interval that is too narrow, and a
 [p-value](../terms/p-value.md) that is too small. Topic 1 develops this fully.
 
+## Sources
+
+- Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. *Journal of Cell Biology* 177(1):7-11. [doi](https://doi.org/10.1083/jcb.200611141)
+- Efron B, Tibshirani R (1986). Bootstrap methods for standard errors, confidence intervals, and other measures of statistical accuracy. *Statistical Science* 1(1):54-75. [doi](https://doi.org/10.1214/ss/1177013815)
+- Lumley T, Diehr P, Emerson S, Chen L (2002). The importance of the normality assumption in large public health data sets. *Annual Review of Public Health* 23:151-169. [doi](https://doi.org/10.1146/annurev.publhealth.23.100901.140546)
+- Nagele P (2003). Misuse of standard error of the mean (SEM) when reporting variability of a sample. A critical evaluation of four anaesthesia journals. *British Journal of Anaesthesia* 90(4):514-516. [doi](https://doi.org/10.1093/bja/aeg087)
+
 <!-- BEGIN crossref:nav -->
 ---
 

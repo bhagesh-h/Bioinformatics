@@ -71,6 +71,16 @@ case is an equivalence test (Topic 6).
 
 **What goes wrong without it:** Single-arm "effects"; equal-weight pooling.
 
+## Sources
+
+- Barnett AG, van der Pols JC, Dobson AJ (2005). Regression to the mean: what it is and how to deal with it. *International Journal of Epidemiology* 34(1):215-220. [doi](https://doi.org/10.1093/ije/dyh299)
+- Bland JM, Altman DG (2015). Best (but oft forgotten) practices: testing for treatment effects in randomized trials by separate analyses of changes from baseline in each group is a misleading approach. *American Journal of Clinical Nutrition* 102(5):991-994. [doi](https://doi.org/10.3945/ajcn.115.119768)
+- DerSimonian R, Laird N (1986). Meta-analysis in clinical trials. *Controlled Clinical Trials* 7(3):177-188. [doi](https://doi.org/10.1016/0197-2456%2886%2990046-2)
+- Jaeschke R, Singer J, Guyatt GH (1989). Measurement of health status. Ascertaining the minimal clinically important difference. *Controlled Clinical Trials* 10(4):407-415. [doi](https://doi.org/10.1016/0197-2456%2889%2990005-6)
+- Li J, Ji L (2005). Adjusting multiple testing in multilocus analyses using the eigenvalues of a correlation matrix. *Heredity* 95(3):221-227. [doi](https://doi.org/10.1038/sj.hdy.6800717)
+- Sehgal R, et al. (2026). Responsiveness of epigenetic aging biomarkers to longevity interventions in humans. *Nature Medicine* 32(9):3477-3490. [doi](https://doi.org/10.1038/s41591-026-04562-9)
+- Van Breukelen GJP (2006). ANCOVA versus change from baseline had more power in randomized studies and more bias in nonrandomized studies. *Journal of Clinical Epidemiology* 59(9):920-925. [doi](https://doi.org/10.1016/j.jclinepi.2006.02.007)
+
 <!-- BEGIN crossref:nav -->
 ---
 

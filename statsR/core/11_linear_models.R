@@ -100,9 +100,10 @@ cat("X has", nrow(X), "rows and", ncol(X), "columns; first rows:\n")
 print(round(X[1:3, ], 2))
 cat("beta-hat (intercept, age, sex):", round(beta, 4), "\n")
 
-#' **What you see.** $\mathbf X$ has 60 rows and 3 columns. The estimates are
-#' close to the truth we built in (5, 0.04 and 0.8), but not equal to it:
-#' the noise moves them a little.
+#' **What you see.** $\mathbf X$ has 60 rows and 3 columns. (Law et al. 2020
+#' show the design matrix for many common experiments.) The estimates are
+#' close to the truth we built in (5, 0.04 and 0.8), but not equal to it: the
+#' noise moves them a little.
 #'
 #' Everything else a linear model reports follows from the same few
 #' matrices, so the library function returns a **model object** (a list, as
@@ -357,9 +358,9 @@ course$show_plot("ci_vs_pi", function() {
 #'
 #' $$h_{ii} = \mathbf{x}_i^\top(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{x}_i, \qquad r_i = \frac{e_i}{\hat\sigma\sqrt{1-h_{ii}}}$$
 #'
-#' where $h_{ii}$ is the $i$-th diagonal entry of the hat matrix and $e_i$
-#' the residual. **Cook's distance** combines the two into one influence
-#' number (eq. (11.11)):
+#' where $h_{ii}$ is the $i$-th diagonal entry of the hat matrix and $e_i$ the
+#' residual. **Cook's distance** combines the two into one influence number
+#' (Cook 1977) (eq. (11.11)):
 #'
 #' $$D_i = \frac{r_i^2}{p}\cdot\frac{h_{ii}}{1-h_{ii}}$$
 #'
@@ -431,8 +432,8 @@ print(round(variance_inflation(X), 1))
 #' ## 6. Curves with a linear model: splines
 #'
 #' A linear model is linear in the *coefficients*, not in $x$. Give it a set
-#' of fixed curves of $x$ as its predictors and it can follow any smooth
-#' shape (eq. (11.13)):
+#' of fixed curves of $x$ as its predictors and it can follow any smooth shape
+#' (Perperoglou et al. 2019 review the kinds of splines) (eq. (11.13)):
 #'
 #' $$\mathbb{E}[y \mid x] = \beta_0 + \sum_{k=1}^{K}\beta_k B_k(x)$$
 #'
@@ -534,11 +535,12 @@ print(round(variance_inflation(cbind(intercept = 1, weight = weight, lean = lean
 
 #' **What you see.** VIFs above 20 for both columns.
 #'
-#' **Why.** Lean mass is 0.8 times weight (SD 2.4) plus noise of SD
-#' 0.5, so weight explains about 96% of its variance: $R^2 \approx 0.96$ and
-#' $\mathrm{VIF} \approx 1/(1 - 0.96) \approx 24$ (above 5 is a warning,
-#' above 10 serious). Put both in a model and neither coefficient is well
-#' determined; use one, or a combination such as their ratio.
+#' **Why.** Lean mass is 0.8 times weight (SD 2.4) plus noise of SD 0.5, so
+#' weight explains about 96% of its variance: $R^2 \approx 0.96$ and
+#' $\mathrm{VIF} \approx 1/(1 - 0.96) \approx 24$ (a VIF above 5 to 10 is the
+#' usual sign of trouble; Kim 2019). Put both in a model and neither
+#' coefficient is well determined; use one, or a combination such as their
+#' ratio.
 #'
 
 #' ## What to take away
@@ -553,5 +555,12 @@ print(round(variance_inflation(cbind(intercept = 1, weight = weight, lean = lean
 #'    new observation.
 #' 5. Check residuals, leverage, Cook's distance and VIFs; splines give curves
 #'    without leaving the linear model.
+#'
+#' ## Sources
+#'
+#' - Cook RD (1977). Detection of influential observation in linear regression. *Technometrics* 19(1):15-18. [doi](https://doi.org/10.1080/00401706.1977.10489493)
+#' - Kim JH (2019). Multicollinearity and misleading statistical results. *Korean Journal of Anesthesiology* 72(6):558-569. [doi](https://doi.org/10.4097/kja.19087)
+#' - Law CW, et al. (2020). A guide to creating design matrices for gene expression experiments. *F1000Research* 9:1444. [doi](https://doi.org/10.12688/f1000research.27893.1)
+#' - Perperoglou A, Sauerbrei W, Abrahamowicz M, Schmid M (2019). A review of spline function procedures in R. *BMC Medical Research Methodology* 19:46. [doi](https://doi.org/10.1186/s12874-019-0666-3)
 #'
 #' **Next:** [Module 12 ANOVA and contrasts](12_anova_and_contrasts.nb.html).

@@ -216,11 +216,10 @@ course.show(fig, "total_variance")
 #
 # $$\sqrt{n}\,\frac{\bar{Y}_n - \mu}{\sigma} \stackrel{d}{\to} \mathcal{N}(0,1), \qquad \sup_t \Big|\Pr\Big(\tfrac{\sqrt n(\bar Y_n - \mu)}{\sigma} \le t\Big) - \Phi(t)\Big| \le \frac{C\,\mathbb{E}|Y - \mu|^3}{\sigma^3\sqrt{n}}$$
 #
-# where $\Phi$ is the
-# [standard normal](../../../docs/terms/standard-normal-and-z-score.md) CDF and
-# $C < 0.4748$ (the Berry-Esseen bound). The largest gap between the real CDF
-# of a standardised mean and $\Phi$ shrinks like $1/\sqrt n$, and it is larger
-# for more [skewed](../../../docs/terms/skewness.md) data ($\mathbb{E}|Y - \mu|^3$ grows with skew).
+# where $\Phi$ is the [standard normal](../../../docs/terms/standard-normal-and-z-score.md) CDF and $C < 0.4748$ (the Berry-Esseen
+# bound; Shevtsova 2011). The largest gap between the real CDF of a
+# standardised mean and $\Phi$ shrinks like $1/\sqrt n$, and it is larger for
+# more [skewed](../../../docs/terms/skewness.md) data ($\mathbb{E}|Y - \mu|^3$ grows with skew).
 #
 # The function below measures that largest gap from simulated averages,
 # using the ECDF from Module 03.
@@ -257,10 +256,10 @@ course.show(fig, "berry_esseen")
 # %% [markdown]
 # ## 4. The negative binomial as a gamma-Poisson mixture
 #
-# The third pattern: counts that vary more than a Poisson allows. F3 built the
-# `NegativeBinomial` class by drawing a gamma-distributed rate for each sample
-# and then a Poisson count. Now we can see why that gives the NB variance
-# (eqs. (4.7)-(4.9)):
+# The third pattern: counts that vary more than a Poisson allows (for gene
+# counts see Robinson and Smyth 2007). F3 built the `NegativeBinomial` class
+# by drawing a gamma-distributed rate for each sample and then a Poisson
+# count. Now we can see why that gives the NB variance (eqs. (4.7)-(4.9)):
 #
 # $$\Pr(Y = y) = \frac{\lambda^y e^{-\lambda}}{y!}, \qquad Y \mid \Lambda \sim \text{Poisson}(\Lambda),\ \Lambda \sim \text{Gamma}(1/\phi,\ \mu\phi) \ \Rightarrow\ \mathbb{E}[Y] = \mu,\ \operatorname{Var}(Y) = \mu + \phi\mu^2$$
 #
@@ -446,14 +445,14 @@ ax.set_title("The +1 keeps the test valid")
 course.show(fig, "plus_one")
 
 # %% [markdown]
-# **What you see.** With the +1 the error rate is about 5% (in theory
-# exactly 5/101 = 0.0495; the simulation adds a little noise); without it,
-# about 6% (6/101). Under the null the observed arrangement is just one of $B + 1$
+# **What you see.** With the +1 the error rate is about 5% (in theory exactly
+# 5/101 = 0.0495; the simulation adds a little noise); without it, about 6%
+# (6/101). Under the null the observed arrangement is just one of $B + 1$
 # equally likely ones, so its rank among them is [uniform](../../../docs/terms/uniform-distribution.md): the +1 version
 # rejects when at most 4 of the 100 shuffles are as extreme (5 of 101
 # arrangements), the naive version also when 5 are (6 of 101). The naive
 # formula is anti-conservative, and it can return $p = 0$, which no finite
-# number of shuffles can justify.
+# number of shuffles can justify (Phipson and Smyth 2010).
 #
 # [Module 05](05_estimation_and_intervals.ipynb) builds on Section 5: once a
 # model gives an estimate and an SE, how do we report an effect and its
@@ -472,5 +471,11 @@ course.show(fig, "plus_one")
 # 5. The maximum of the log-likelihood is the estimate; its curvature gives
 #    the SE.
 # 6. Permutation p-values need the +1.
+#
+# ## Sources
+#
+# - Phipson B, Smyth GK (2010). Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn. *Statistical Applications in Genetics and Molecular Biology* 9:39. [doi](https://doi.org/10.2202/1544-6115.1585)
+# - Robinson MD, Smyth GK (2007). Moderated statistical tests for assessing differences in tag abundance. *Bioinformatics* 23(21):2881-2887. [doi](https://doi.org/10.1093/bioinformatics/btm453)
+# - Shevtsova I (2011). On the absolute constants in the Berry-Esseen type inequalities for identically distributed summands. *arXiv* 1111.6554. [doi](https://doi.org/10.48550/arXiv.1111.6554)
 #
 # **Next:** [Module 05](05_estimation_and_intervals.ipynb).

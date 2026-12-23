@@ -216,6 +216,13 @@ Treat linear regression as the common language connecting [t-tests](../terms/t-t
 - Diagnose a design matrix before fitting thousands of feature-wise models.
 - Select contrasts that directly represent the biological hypothesis.
 
+## Sources
+
+- Cook RD (1977). Detection of influential observation in linear regression. *Technometrics* 19(1):15-18. [doi](https://doi.org/10.1080/00401706.1977.10489493)
+- Kim JH (2019). Multicollinearity and misleading statistical results. *Korean Journal of Anesthesiology* 72(6):558-569. [doi](https://doi.org/10.4097/kja.19087)
+- Law CW, et al. (2020). A guide to creating design matrices for gene expression experiments. *F1000Research* 9:1444. [doi](https://doi.org/10.12688/f1000research.27893.1)
+- Perperoglou A, Sauerbrei W, Abrahamowicz M, Schmid M (2019). A review of spline function procedures in R. *BMC Medical Research Methodology* 19:46. [doi](https://doi.org/10.1186/s12874-019-0666-3)
+
 <!-- BEGIN crossref:nav -->
 ---
 

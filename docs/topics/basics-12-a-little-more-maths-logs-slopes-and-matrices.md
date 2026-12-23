@@ -37,6 +37,11 @@ $\boldsymbol\varepsilon$ is the noise, and $\hat{\boldsymbol\beta}$ holds the
 first group's [mean](../terms/mean.md) and the difference in means: the two-sample [t-test](../terms/t-test.md) is
 this [model](../terms/model.md)'s test of the second [coefficient](../terms/coefficient.md) (Topics 7 and 11).
 
+## Sources
+
+- Law CW, et al. (2020). A guide to creating design matrices for gene expression experiments. *F1000Research* 9:1444. [doi](https://doi.org/10.12688/f1000research.27893.1)
+- Limpert E, Stahel WA, Abbt M (2001). Log-normal distributions across the sciences: keys and clues. *BioScience* 51(5):341-352. [doi](https://doi.org/10.1641/0006-3568%282001%29051%5B0341:LNDATS%5D2.0.CO%3B2)
+
 <!-- BEGIN crossref:nav -->
 ---
 

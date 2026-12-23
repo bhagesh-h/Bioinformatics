@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 55, equations (55.1)-(55.5)
 #' ([Topic 55](../../../docs/topics/topic-55-statistics-for-intervention-studies.md))
 #' **Assumes:** `07`, `08`, `11`, `37`, `38`.
-#' **Reading order:** step 45 of 74, about 45 minutes.
+#' **Reading order:** step 45 of 74, about 60 minutes.
 #'
 #' **Next:** [Module 39 Conformal prediction and distribution-free uncertainty](39_conformal_prediction.nb.html).
 #'
@@ -17,10 +17,11 @@
 #'
 #' "Does this diet, drug or exercise programme slow biological aging?" Many
 #' recent studies measure a biomarker (often an aging clock) before and after
-#' an intervention. A large review of 51 such studies and more than 100 clocks
-#' (Sehgal et al. 2026) shows the statistical choices that decide whether a
-#' reported effect means anything. Module 37 showed [regression to the mean](../../../docs/terms/regression-to-the-mean.md);
-#' this module puts it to work with the other choices:
+#' an intervention. A large review of 51 such studies with 16 clocks and 94
+#' other methylation biomarkers (Sehgal et al. 2026) shows the statistical
+#' choices that decide whether a reported effect means anything. Module 37
+#' showed [regression to the mean](../../../docs/terms/regression-to-the-mean.md); this module puts it to work with the other
+#' choices:
 #'
 #' - with no control group, a fall after treatment may be no effect at all;
 #' - with a control group, analyse the follow-up adjusted for baseline;
@@ -82,11 +83,11 @@ course$show_plot("regression_to_mean", function() {
   graphics::abline(0, 1, lty = 2)
 }, width = 6.5, height = 4.2)
 
-#' **What you see.** The enrolled group (red) "improves" by more than a
-#' year, with a tiny [p-value](../../../docs/terms/p-value.md), after an inert supplement. This is regression
-#' to the mean, plus any trend over time, and a single-arm study cannot
-#' separate it from a real effect. A [randomised](../../../docs/terms/randomisation.md) control group, enrolled the
-#' same way, would show the same fall.
+#' **What you see.** The enrolled group (red) "improves" by more than a year,
+#' with a tiny [p-value](../../../docs/terms/p-value.md), after an inert supplement. This is regression to the
+#' mean, plus any trend over time, and a single-arm study cannot separate it
+#' from a real effect (Barnett et al. 2005). A [randomised](../../../docs/terms/randomisation.md) control group,
+#' enrolled the same way, would show the same fall.
 #'
 #' ## 2. With a control group: change score or ANCOVA?
 #'
@@ -101,9 +102,9 @@ course$show_plot("regression_to_mean", function() {
 #' where $\tau$ is the treatment effect and $\beta$ is estimated from the
 #' data. The change score is the special case $\beta = 1$. When baseline and
 #' follow-up are not perfectly correlated, $\hat\beta < 1$ fits better, so
-#' ANCOVA has a smaller [standard error](../../../docs/terms/standard-error.md) and more [power](../../../docs/terms/power.md), and it remains
-#' unbiased under randomisation. We compare the two over 2,000 simulated
-#' trials.
+#' ANCOVA has a smaller [standard error](../../../docs/terms/standard-error.md) and more [power](../../../docs/terms/power.md), and it remains unbiased
+#' under randomisation (Van Breukelen 2006). We compare the two over 2,000
+#' simulated trials.
 
 #+ ancova
 one_trial <- function(n, effect) {
@@ -128,7 +129,8 @@ course$show_table(data.frame(analysis = c("change score", "ANCOVA"),
 #' ANCOVA's estimates vary less, so it detects the effect more often with the
 #' same patients. Use ANCOVA for randomised pre/post trials; never compare
 #' "significant change in the treated arm" with "no significant change in the
-#' control arm" (Module 12: the difference must be tested directly).
+#' control arm" (Module 12: the difference must be tested directly; Bland and
+#' Altman 2015).
 #'
 #' ## 3. One scale for many biomarkers
 #'
@@ -196,12 +198,13 @@ cat(sprintf("per-clock threshold: Bonferroni 0.05/20 = %.4f;  0.05/M_e = %.4f;  
 #'
 #' ## 5. Combining studies: weights, not votes
 #'
-#' The review asked whether interventions, across 51 studies, lowered
-#' clocks on average. One quick answer is a one-sample t-test of the study
-#' effects against 0, treating every study as one equal observation. That
-#' ignores that a study of 400 people is far more precise than one of 12.
-#' The **random-effects meta-analysis** of Module 38 weights each study by
-#' its precision, allowing for real differences between studies (eq. (55.4)):
+#' The review asked whether interventions, across 51 studies, lowered clocks
+#' on average. One quick answer is a one-sample t-test of the study effects
+#' against 0, treating every study as one equal observation. That ignores that
+#' a study of 400 people is far more precise than one of 12. The
+#' **random-effects meta-analysis** of Module 38 weights each study by its
+#' precision, allowing for real differences between studies (DerSimonian and
+#' Laird 1986) (eq. (55.4)):
 #'
 #' $$\hat\mu = \frac{\sum_s w_s \hat\theta_s}{\sum_s w_s}, \qquad w_s = \frac{1}{\text{SE}_s^2 + \hat\tau^2}, \qquad \hat\tau^2 = \max\!\Big(0, \frac{Q - (S - 1)}{\sum_s v_s^{-1} - \sum_s v_s^{-2} / \sum_s v_s^{-1}}\Big)$$
 #'
@@ -251,15 +254,15 @@ course$show_plot("funnel", function() {
 #' A large trial can find a change of 0.1 years in a clock with a tiny
 #' p-value. Whether that matters needs a **minimal clinically important
 #' difference** (MCID): the smallest change that would matter to a patient or
-#' predict a real outcome. With an MCID, read the [confidence interval](../../../docs/terms/confidence-interval.md) against
-#' it (eq. (55.5)):
+#' predict a real outcome (Jaeschke et al. 1989). With an MCID, read the
+#' [confidence interval](../../../docs/terms/confidence-interval.md) against it (eq. (55.5)):
 #'
 #' $$\text{meaningful benefit shown if } \text{upper limit of the CI} < -\text{MCID}; \qquad \text{no meaningful effect shown if the CI lies inside } (-\text{MCID}, \text{MCID})$$
 #'
 #' where the CI is for the treatment effect (negative is benefit). The second
 #' case is the equivalence test of Module 06. No accepted MCID exists yet for
-#' aging clocks, so "significant" clock changes cannot yet be read as health
-#' benefit.
+#' aging clocks (Sehgal et al. 2026 name this as a key barrier), so
+#' "significant" clock changes cannot yet be read as health benefit.
 
 #+ mcid
 mcid <- 1
@@ -291,5 +294,15 @@ for (k in seq_len(nrow(trials))) {
 #'    t-test; look at the funnel plot.
 #' 6. Judge effects against a minimal clinically important difference, not
 #'    only against zero.
+#'
+#' ## Sources
+#'
+#' - Barnett AG, van der Pols JC, Dobson AJ (2005). Regression to the mean: what it is and how to deal with it. *International Journal of Epidemiology* 34(1):215-220. [doi](https://doi.org/10.1093/ije/dyh299)
+#' - Bland JM, Altman DG (2015). Best (but oft forgotten) practices: testing for treatment effects in randomized trials by separate analyses of changes from baseline in each group is a misleading approach. *American Journal of Clinical Nutrition* 102(5):991-994. [doi](https://doi.org/10.3945/ajcn.115.119768)
+#' - DerSimonian R, Laird N (1986). Meta-analysis in clinical trials. *Controlled Clinical Trials* 7(3):177-188. [doi](https://doi.org/10.1016/0197-2456%2886%2990046-2)
+#' - Jaeschke R, Singer J, Guyatt GH (1989). Measurement of health status. Ascertaining the minimal clinically important difference. *Controlled Clinical Trials* 10(4):407-415. [doi](https://doi.org/10.1016/0197-2456%2889%2990005-6)
+#' - Li J, Ji L (2005). Adjusting multiple testing in multilocus analyses using the eigenvalues of a correlation matrix. *Heredity* 95(3):221-227. [doi](https://doi.org/10.1038/sj.hdy.6800717)
+#' - Sehgal R, et al. (2026). Responsiveness of epigenetic aging biomarkers to longevity interventions in humans. *Nature Medicine* 32(9):3477-3490. [doi](https://doi.org/10.1038/s41591-026-04562-9)
+#' - Van Breukelen GJP (2006). ANCOVA versus change from baseline had more power in randomized studies and more bias in nonrandomized studies. *Journal of Clinical Epidemiology* 59(9):920-925. [doi](https://doi.org/10.1016/j.jclinepi.2006.02.007)
 #'
 #' **Next:** [Module 39 Conformal prediction and distribution-free uncertainty](39_conformal_prediction.nb.html).

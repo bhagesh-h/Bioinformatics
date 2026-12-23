@@ -1,6 +1,6 @@
 # A weekly plan
 
-The 74 notebooks take about 108 hours in total: 23 weeks at about 5 hours a
+The 74 notebooks take about 109 hours in total: 23 weeks at about 5 hours a
 week, plus four weeks to look back. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 
@@ -11,16 +11,16 @@ are estimates, so move at your own pace.
 | 3 | F5, F6, F7, 00 | 5 | Intervals and p-values, connecting variables, the maths bridge, setup |
 | 4 | 01, 02 | 3.5 | Study design, data types |
 | 5 | 03, 04, 05 | 5 | Looking at data, probability models, estimation |
-| 6 | 06, 07, 08, 47 | 5 | p-values, t-tests and rank tests, many tests at once |
+| 6 | 06, 07, 08, 47 | 6 | p-values, t-tests and rank tests, many tests at once |
 | 7 | 09, 10, 11 | 5 | Power, correlation, linear models |
 | 8 | 12, 13, 48 | 5 | ANOVA, count and yes/no outcomes, choosing a model |
-| 9 | 14, 49, 50 | 4.5 | Repeated measures, curves, time series |
+| 9 | 14, 49, 50 | 5 | Repeated measures, curves, time series |
 | 10 | 15, 16 | 4 | Missing data, matrices |
 | 11 | 17, 18 | 4 | PCA, distances and clusters |
 | 12 | 51, 19, C1, 28a | 6 | Mixtures, batch effects, a design audit, survival |
 | 13 | 31, 52, 32 | 5 | Prediction, trees, cause and effect |
 | 14 | 33, 34, C3, C4, 36 | 6 | Bayes and shrinkage, checking an analysis, two case studies, modern multiple testing |
-| 15 | 37, 38, 55, 39 | 4.5 | Noisy measurements, combining studies, intervention studies, prediction intervals |
+| 15 | 37, 38, 55, 39 | 5 | Noisy measurements, combining studies, intervention studies, prediction intervals |
 | 16 | 40, 20, 21, 22 | 5 | Simulation studies, RNA-seq, single cells, cytometry |
 | 17 | 23, 58, 24 | 5 | Methylation, peaks, GWAS |
 | 18 | 53, 28b, 54 | 4.5 | EWAS, survival biomarkers, aging clocks |

@@ -131,8 +131,10 @@ count $O$ with the count $E$ expected if rows and columns were unrelated:
 
 $$X^2 = \sum_{\text{cells}} \frac{(O - E)^2}{E}, \qquad E = \frac{(\text{row total})(\text{column total})}{n}, \qquad X^2 \sim \chi^2_1 \text{ under } H_0 \tag{7.9}$$
 
-It is an approximation and needs every $E$ to be about 5 or more. Fisher's
-exact test needs none: with the row and column totals fixed, the top-left count
+It is an approximation. The usual advice is that every $E$ should be 5 or more,
+but the 5 was chosen arbitrarily. For $2 \times 2$ tables Campbell (2007)
+recommends the "N-1" version, $X^2 (n - 1)/n$, whenever every $E$ is at least 1,
+and Fisher's test below that. Fisher's exact test needs no minimum: with the row and column totals fixed, the top-left count
 follows the [hypergeometric distribution](../terms/hypergeometric-distribution.md)
 (drawing without replacement):
 
@@ -153,8 +155,8 @@ one. The same distribution drives gene-set over-representation tests (29.1).
 | Tiny $n$, randomised design | Permutation (4.12) |
 | Many features, small $n$ | Moderated t / [empirical Bayes](../terms/shrinkage-and-empirical-bayes.md) (Topic 33) |
 | Three or more groups, rank-based estimand | Kruskal-Wallis (7.8) |
-| Yes/no outcome in two groups, all expected counts about 5 or more | Chi-squared (7.9) |
-| Yes/no outcome, small counts | Fisher's exact test (7.10) |
+| Yes/no outcome in two groups, every expected count at least 1 | Chi-squared (7.9), times $(n-1)/n$ when counts are small |
+| Yes/no outcome, an expected count below 1 | Fisher's exact test (7.10) |
 
 ## Decision rules
 
@@ -194,6 +196,16 @@ Use simple group comparisons to learn the connection between design, estimand, a
 - Choose paired or independent analysis from the design, not from a normality test.
 - Decide whether the scientific estimand is a mean difference, distributional shift, or rank-based probability.
 - Use Welch, transformation, robust methods, or permutation based on the inferential target and assumptions.
+
+## Sources
+
+- Campbell I (2007). Chi-squared and Fisher-Irwin tests of two-by-two tables with small sample recommendations. *Statistics in Medicine* 26(19):3661-3675. [doi](https://doi.org/10.1002/sim.2832)
+- Delacre M, Lakens D, Leys C (2017). Why psychologists should by default use Welch's t-test instead of Student's t-test. *International Review of Social Psychology* 30(1):92-101. [doi](https://doi.org/10.5334/irsp.82)
+- Divine GW, Norton HJ, Baron AE, Juarez-Colunga E (2018). The Wilcoxon-Mann-Whitney procedure fails as a test of medians. *The American Statistician* 72(3):278-286. [doi](https://doi.org/10.1080/00031305.2017.1305291)
+- Fay MP, Proschan MA (2010). Wilcoxon-Mann-Whitney or t-test? On assumptions for hypothesis tests and multiple interpretations of decision rules. *Statistics Surveys* 4:1-39. [doi](https://doi.org/10.1214/09-SS051)
+- Kruskal WH, Wallis WA (1952). Use of ranks in one-criterion variance analysis. *Journal of the American Statistical Association* 47(260):583-621. [doi](https://doi.org/10.1080/01621459.1952.10483441)
+- Ruxton GD (2006). The unequal variance t-test is an underused alternative to Student's t-test and the Mann-Whitney U test. *Behavioral Ecology* 17(4):688-690. [doi](https://doi.org/10.1093/beheco/ark016)
+- Winkler AM, et al. (2014). Permutation inference for the general linear model. *NeuroImage* 92:381-397. [doi](https://doi.org/10.1016/j.neuroimage.2014.01.060)
 
 <!-- BEGIN crossref:nav -->
 ---

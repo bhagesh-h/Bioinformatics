@@ -155,6 +155,14 @@ on the design, not on the arithmetic.
   from observational data rests on an assumption that is not checkable from the
   data (Topic 32).
 
+## Sources
+
+- Cole SR, et al. (2010). Illustrating bias due to conditioning on a collider. *International Journal of Epidemiology* 39(2):417-420. [doi](https://doi.org/10.1093/ije/dyp334)
+- Greenland S, Pearl J, Robins JM (1999). Causal diagrams for epidemiologic research. *Epidemiology* 10(1):37-48. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9888278/)
+- Griffith GJ, et al. (2020). Collider bias undermines our understanding of COVID-19 disease risk and severity. *Nature Communications* 11:5749. [doi](https://doi.org/10.1038/s41467-020-19478-2)
+- Kievit RA, Frankenhuis WE, Waldorp LJ, Borsboom D (2013). Simpson's paradox in psychological science: a practical guide. *Frontiers in Psychology* 4:513. [doi](https://doi.org/10.3389/fpsyg.2013.00513)
+- Schisterman EF, Cole SR, Platt RW (2009). Overadjustment bias and unnecessary adjustment in epidemiologic studies. *Epidemiology* 20(4):488-495. [doi](https://doi.org/10.1097/EDE.0b013e3181a819a1)
+
 <!-- BEGIN crossref:nav -->
 ---
 

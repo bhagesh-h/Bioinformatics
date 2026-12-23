@@ -130,13 +130,13 @@ course.show(fig, "variance_functions")
 #
 # $$z_i = \eta_i + (y_i - \mu_i)\,g'(\mu_i), \qquad w_i = \frac{1}{g'(\mu_i)^2 V(\mu_i)}, \qquad \boldsymbol\beta^{(t+1)} = (\mathbf{X}^\top\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{W}\mathbf{z}$$
 #
-# where $\eta_i = \mathbf x_i^\top\boldsymbol\beta$ and $\mu_i = g^{-1}(\eta_i)$
-# come from the current coefficients, $g'$ is the slope of the link,
-# $\mathbf W$ the diagonal matrix of the weights, $\mathbf z$ the vector of
-# working responses and $t$ the step. Values with a large variance get small
-# weights. This is **iteratively reweighted least squares** (IRLS). At
-# convergence the standard errors come from the same matrix as in Module 11
-# (eq. (13.5)):
+# where $\eta_i = \mathbf x_i^\top\boldsymbol\beta$ and
+# $\mu_i = g^{-1}(\eta_i)$ come from the current coefficients, $g'$ is the
+# slope of the link, $\mathbf W$ the diagonal matrix of the weights,
+# $\mathbf z$ the vector of working responses and $t$ the step. Values with a
+# large variance get small weights. This is **iteratively reweighted least
+# squares** (IRLS; Nelder and Wedderburn 1972). At convergence the standard
+# errors come from the same matrix as in Module 11 (eq. (13.5)):
 #
 # $$\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}) = a(\varphi)(\mathbf{X}^\top\mathbf{W}\mathbf{X})^{-1}$$
 #
@@ -340,12 +340,13 @@ course.show(fig, "logistic")
 # %% [markdown]
 # **What you see.** Each grey dot is a patient (responders at 1,
 # non-responders at 0, jittered); the S-curve is the fitted probability. The
-# odds ratio is about 3.3 per unit of marker: each unit multiplies the
-# *odds* of responding by 3.3, not the probability. Odds ratios and risk
-# ratios agree only when the outcome is rare (Example 2). Odds ratios have
-# a second surprise: adding a [covariate](../../../docs/terms/covariate.md) changes them even when that
+# odds ratio is about 3.3 per unit of marker: each unit multiplies the *odds*
+# of responding by 3.3, not the probability. Odds ratios and risk ratios agree
+# only when the outcome is rare (Example 2; Zhang and Yu 1998). Odds ratios
+# have a second surprise: adding a [covariate](../../../docs/terms/covariate.md) changes them even when that
 # covariate is unrelated to the marker (they are "non-collapsible"), so a
-# shift in an odds ratio is not by itself a sign of [confounding](../../../docs/terms/confounder.md).
+# shift in an odds ratio is not by itself a sign of [confounding](../../../docs/terms/confounder.md) (Greenland et
+# al. 1999; Norton and Dowd 2018).
 #
 # **When a predictor separates the outcomes perfectly**, for instance every
 # patient with a marker above 0 responded and none below, the [likelihood](../../../docs/terms/likelihood-and-maximum-likelihood.md)
@@ -367,8 +368,9 @@ print(f"its standard error: {runaway.se[1]:.3g}")
 # $$\ell^{*}(\boldsymbol\beta) = \ell(\boldsymbol\beta) + \tfrac12\log\big|\mathcal{I}(\boldsymbol\beta)\big|$$
 #
 # where $\ell$ is the log-likelihood and $\mathcal I$ the Fisher information
-# (Topic 4). Separation is common with small samples and strong markers;
-# Firth regression (R package `logistf`) is the standard remedy.
+# (Topic 4). Separation is common with small samples and strong markers; Firth
+# regression (R package `logistf`) is the usual remedy (Firth 1993; Heinze and
+# Schemper 2002).
 
 # %% [markdown]
 # ### Example 2: Odds ratio versus risk ratio
@@ -473,16 +475,16 @@ ax.legend(fontsize=8)
 course.show(fig, "overdispersion")
 
 # %% [markdown]
-# **What you see.** The Pearson dispersion of the Poisson fit is about 50,
-# not 1: with a mean of 100, $\phi = 0.5$ adds $0.5 \times 100^2 = 5{,}000$ to a
+# **What you see.** The Pearson dispersion of the Poisson fit is about 50, not
+# 1: with a mean of 100, $\phi = 0.5$ adds $0.5 \times 100^2 = 5{,}000$ to a
 # Poisson variance of 100. The Poisson model therefore understates every
 # variance about fiftyfold, its standard errors about $\sqrt{50} \approx 7$
 # times, and calls most null experiments significant. Two repairs work.
-# **Quasi-Poisson** keeps the Poisson fit and multiplies every standard
-# error by $\sqrt{\hat\varphi}$. The **negative binomial**, with the right
-# $\phi$, is a real likelihood whose variance grows like the data's. Both
-# hold the false positive rate near 5%. In practice $\phi$ is estimated
-# from the data, gene by gene with [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md) (Module 20).
+# **Quasi-Poisson** keeps the Poisson fit and multiplies every standard error
+# by $\sqrt{\hat\varphi}$. The **negative binomial**, with the right $\phi$,
+# is a real likelihood whose variance grows like the data's. Both hold the
+# false positive rate near 5%. In practice $\phi$ is estimated from the data,
+# gene by gene with [shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md) (Love et al. 2014; Module 20).
 #
 # Some count data also have *more zeros* than even the negative binomial
 # expects, because a separate process switches some samples off. A
@@ -491,9 +493,9 @@ course.show(fig, "overdispersion")
 #
 # $$\Pr(Y=0) = \pi + (1-\pi)f(0;\mu), \qquad \Pr(Y=y) = (1-\pi)f(y;\mu),\ y>0$$
 #
-# where $f$ is the Poisson or negative binomial. For [UMI](../../../docs/terms/umi.md) single-cell data
-# the negative binomial alone usually explains the zeros (Topic 42), so
-# check before reaching for it.
+# where $f$ is the Poisson or negative binomial. For [UMI](../../../docs/terms/umi.md) single-cell data the
+# negative binomial alone usually explains the zeros (Townes et al. 2019;
+# Topic 42), so check before reaching for it.
 
 # %% [markdown]
 # ## 6. Testing a term, and the deviance
@@ -549,17 +551,16 @@ ax.set_xlabel("ratio (1 = no effect)")
 course.show(fig, "ratio_forest")
 
 # %% [markdown]
-# **What you see.** All three reject the null overwhelmingly, but their
-# sizes differ: Wald 82, score 100, LRT 112. For a strong effect like this
-# one (odds ratio 3.3) the Wald test understates the evidence, because the
-# standard error grows with the effect; near separation it can lose [power](../../../docs/terms/power.md)
-# entirely (the Hauck-Donner effect). For small effects the three nearly
-# coincide; when they disagree, trust the LRT. The drop in
-# deviance from adding the marker is exactly the LRT statistic. The forest
-# plot gathers the module's ratios: on a log scale an effect and its
-# inverse (2 and 0.5) sit the same distance from 1, which is why ratios are
-# always plotted that way. The offset model's interval sits on 1, the
-# others well away from it.
+# **What you see.** All three reject the null overwhelmingly, but their sizes
+# differ: Wald 82, score 100, LRT 112. For a strong effect like this one (odds
+# ratio 3.3) the Wald test understates the evidence, because the standard
+# error grows with the effect; near separation it can lose [power](../../../docs/terms/power.md) entirely (the
+# Hauck-Donner effect; Hauck and Donner 1977). For small effects the three
+# nearly coincide; when they disagree, trust the LRT. The drop in deviance
+# from adding the marker is exactly the LRT statistic. The forest plot gathers
+# the module's ratios: on a log scale an effect and its inverse (2 and 0.5)
+# sit the same distance from 1, which is why ratios are always plotted that
+# way. The offset model's interval sits on 1, the others well away from it.
 
 # %% [markdown]
 # ### Example 3: Does the offset matter for a real difference?
@@ -592,5 +593,17 @@ print("rate ratio B/A:", fit_real.ratio_intervals()[1])
 # 5. Check overdispersion; biological counts need the negative binomial.
 # 6. Prefer the likelihood-ratio test; the deviance is the GLM's residual
 #    sum of squares.
+#
+# ## Sources
+#
+# - Firth D (1993). Bias reduction of maximum likelihood estimates. *Biometrika* 80(1):27-38. [doi](https://doi.org/10.1093/biomet/80.1.27)
+# - Greenland S, Pearl J, Robins JM (1999). Confounding and collapsibility in causal inference. *Statistical Science* 14(1):29-46. [doi](https://doi.org/10.1214/ss/1009211805)
+# - Hauck WW, Donner A (1977). Wald's test as applied to hypotheses in logit analysis. *Journal of the American Statistical Association* 72(360a):851-853. [doi](https://doi.org/10.1080/01621459.1977.10479969)
+# - Heinze G, Schemper M (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine* 21(16):2409-2419. [doi](https://doi.org/10.1002/sim.1047)
+# - Love MI, Huber W, Anders S (2014). Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biology* 15:550. [doi](https://doi.org/10.1186/s13059-014-0550-8)
+# - Nelder JA, Wedderburn RWM (1972). Generalized linear models. *Journal of the Royal Statistical Society A* 135(3):370-384. [doi](https://doi.org/10.2307/2344614)
+# - Norton EC, Dowd BE (2018). Log odds and the interpretation of logit models. *Health Services Research* 53(2):859-878. [doi](https://doi.org/10.1111/1475-6773.12712)
+# - Townes FW, Hicks SC, Aryee MJ, Irizarry RA (2019). Feature selection and dimension reduction for single-cell RNA-Seq based on a multinomial model. *Genome Biology* 20:295. [doi](https://doi.org/10.1186/s13059-019-1861-6)
+# - Zhang J, Yu KF (1998). What's the relative risk? A method of correcting the odds ratio in cohort studies of common outcomes. *JAMA* 280(19):1690-1691. [doi](https://doi.org/10.1001/jama.280.19.1690)
 #
 # **Next:** [Module 48 Choosing a model, and ordered outcomes](48_model_selection_and_ordinal.ipynb).

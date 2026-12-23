@@ -83,6 +83,11 @@ interval tells you which you have. **This is the single strongest practical
 argument for reporting intervals rather than [p-values](../terms/p-value.md)**, and it is why "no
 significant difference" should never be written as "no difference".
 
+## Sources
+
+- Cumming G, Fidler F, Vaux DL (2007). Error bars in experimental biology. *Journal of Cell Biology* 177(1):7-11. [doi](https://doi.org/10.1083/jcb.200611141)
+- Greenland S, et al. (2016). Statistical tests, P values, confidence intervals, and power: a guide to misinterpretations. *European Journal of Epidemiology* 31:337-350. [doi](https://doi.org/10.1007/s10654-016-0149-3)
+
 <!-- BEGIN crossref:nav -->
 ---
 

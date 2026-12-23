@@ -86,7 +86,9 @@ rng = np.random.default_rng(50)
 # $$n_{\text{eff}} = n\,\frac{1 - \rho}{1 + \rho}$$
 #
 # With $\rho = 0.7$, 100 hourly readings carry the information of about 18
-# independent ones. A t-interval that uses $n = 100$ is far too narrow.
+# independent ones. A t-interval that uses $n = 100$ is far too narrow. (In
+# short real series $\rho$ itself is estimated too low, so correct it for [bias](../../../docs/terms/bias.md)
+# first; Bence 1995.)
 
 # %%
 # Saved in the course library as biostat/timeseries.py
@@ -158,7 +160,8 @@ print(f"n_eff = {n * (1 - rho) / (1 + rho):.1f}")
 # ## 2. Daily rhythms: cosinor regression
 #
 # Clock genes rise and fall over 24 hours. A **cosinor** model fits a cosine
-# wave, and the trick is that it is an ordinary linear model (eq. (50.3)):
+# wave, and the trick is that it is an ordinary linear model (Cornelissen
+# 2014) (eq. (50.3)):
 #
 # $$y_t = M + \beta_1 \cos\!\left(\frac{2\pi t}{24}\right) + \beta_2 \sin\!\left(\frac{2\pi t}{24}\right) + \varepsilon_t, \qquad A = \sqrt{\beta_1^2 + \beta_2^2}, \qquad \phi = \tfrac{24}{2\pi}\operatorname{atan2}(\beta_2, \beta_1)$$
 #
@@ -210,12 +213,12 @@ ax.set_title("Cosinor fit: dashed lines mark the fitted peak")
 course.show(fig, "cosinor")
 
 # %% [markdown]
-# **What you see.** For the clock gene the fit recovers an amplitude near
-# 1.5 and a peak near hour 8, with a tiny [p-value](../../../docs/terms/p-value.md); for the flat gene the
-# amplitude is small and the test finds no rhythm. Sampling at least every
-# 4 hours over at least one full cycle is what makes the two columns
-# separable; sampling only at, say, hours 0 and 12 would leave the peak time
-# undetermined.
+# **What you see.** For the clock gene the fit recovers an amplitude near 1.5
+# and a peak near hour 8, with a tiny [p-value](../../../docs/terms/p-value.md); for the flat gene the amplitude
+# is small and the test finds no rhythm. The sampling times must separate the
+# two columns: sampling only at, say, hours 0 and 12 would leave the peak time
+# undetermined. For genome-wide studies the guidelines ask for more than we
+# used here: a sample every 2 hours over two full cycles (Hughes et al. 2017).
 
 # %% [markdown]
 # ## 3. Markov chains
@@ -255,14 +258,14 @@ print("average stretch length in each state:", dict(zip(states, np.round(1 / (1 
 # %% [markdown]
 # ## 4. Hidden states: an HMM for copy number
 #
-# We never see the copy-number state directly. Each probe gives a noisy
-# log2 ratio whose mean depends on the hidden state: about -1 for a loss, 0
-# for normal, 0.58 for a gain (one extra copy, $\log_2 3/2$). This is a
-# **hidden Markov model**: a Markov chain of hidden states, and a
-# distribution of each observation given its state. The **Viterbi
-# algorithm** finds the single most likely path of states. It walks along the
-# probes, keeping for each state the best log probability of any path that
-# ends there (eq. (50.5)):
+# We never see the copy-number state directly. Each probe gives a noisy log2
+# ratio whose mean depends on the hidden state: about -1 for a loss, 0 for
+# normal, 0.58 for a gain (one extra copy, $\log_2 3/2$). This is a **hidden
+# Markov model** (Rabiner 1989): a Markov chain of hidden states, and a
+# distribution of each observation given its state. The **Viterbi algorithm**
+# finds the single most likely path of states. It walks along the probes,
+# keeping for each state the best log probability of any path that ends there
+# (eq. (50.5)):
 #
 # $$V_t(j) = \log f(y_t \mid j) + \max_i \big[V_{t-1}(i) + \log P_{ij}\big]$$
 #
@@ -319,15 +322,15 @@ ax.legend(fontsize=8, ncol=3)
 course.show(fig, "hmm_segments")
 
 # %% [markdown]
-# `best[:, None] + log_transition` adds the best score of each previous
-# state to the log probability of each move, giving a table of all moves;
-# `np.argmax(..., axis=0)` picks the best previous state for each current
-# one. **What you see.** Each probe alone is noisy: calling it by its
-# nearest mean gets many wrong. The HMM uses the fact that states come in
-# long stretches, and its path follows the true segments closely. This is
-# the idea behind copy-number callers and many segmentation tools. Here the
-# transition matrix, means and noise were known; real tools estimate them
-# from the data (with the [EM algorithm](../../../docs/terms/mixture-model-and-em.md) of Module 51).
+# `best[:, None] + log_transition` adds the best score of each previous state
+# to the log probability of each move, giving a table of all moves;
+# `np.argmax(..., axis=0)` picks the best previous state for each current one.
+# **What you see.** Each probe alone is noisy: calling it by its nearest mean
+# gets many wrong. The HMM uses the fact that states come in long stretches,
+# and its path follows the true segments closely. This is the idea behind
+# copy-number callers such as QuantiSNP (Colella et al. 2007) and PennCNV
+# (Wang et al. 2007). Here the transition matrix, means and noise were known;
+# real tools estimate them from the data (with the [EM algorithm](../../../docs/terms/mixture-model-and-em.md) of Module 51).
 
 # %% [markdown]
 # ## What to take away
@@ -341,5 +344,14 @@ course.show(fig, "hmm_segments")
 #    distribution is the eigenvector with eigenvalue 1.
 # 4. A hidden Markov model segments noisy ordered data, such as copy number,
 #    by borrowing strength from neighbours; Viterbi finds the best path.
+#
+# ## Sources
+#
+# - Bence JR (1995). Analysis of short time series: correcting for autocorrelation. *Ecology* 76(2):628-639. [doi](https://doi.org/10.2307/1941218)
+# - Colella S, et al. (2007). QuantiSNP: an objective Bayes hidden-Markov model to detect and accurately map copy number variation using SNP genotyping data. *Nucleic Acids Research* 35(6):2013-2025. [doi](https://doi.org/10.1093/nar/gkm076)
+# - Cornelissen G (2014). Cosinor-based rhythmometry. *Theoretical Biology and Medical Modelling* 11:16. [doi](https://doi.org/10.1186/1742-4682-11-16)
+# - Hughes ME, et al. (2017). Guidelines for genome-scale analysis of biological rhythms. *Journal of Biological Rhythms* 32(5):380-393. [doi](https://doi.org/10.1177/0748730417728663)
+# - Rabiner LR (1989). A tutorial on hidden Markov models and selected applications in speech recognition. *Proceedings of the IEEE* 77(2):257-286. [doi](https://doi.org/10.1109/5.18626)
+# - Wang K, et al. (2007). PennCNV: an integrated hidden Markov model designed for high-resolution copy number variation detection in whole-genome SNP genotyping data. *Genome Research* 17(11):1665-1674. [doi](https://doi.org/10.1101/gr.6861907)
 #
 # **Next:** [Module 15 Missing data and censoring](15_missing_data_and_censoring.ipynb).

@@ -167,14 +167,14 @@ cat(sprintf("Spearman:      ours %.4f, stats::cor %.4f\n", spearman(curve_data[[
             stats::cor(curve_data[[1]], curve_data[[2]], method = "spearman")))
 
 #' **What you see.** On the rising curve Spearman is almost 1 while $r$ is
-#' lower: the relationship is perfectly ordered but not straight. The
-#' U-shape gives about 0 on all three, so zero correlation does not mean no
+#' lower: the relationship is perfectly ordered but not straight. The U-shape
+#' gives about 0 on all three, so zero correlation does not mean no
 #' relationship. The single extreme point creates a large $r$ out of pure
 #' noise; the rank correlations barely notice it. Kendall's $\tau$ runs on a
 #' smaller scale than the other two: for a straight-line relationship it is
-#' about $(2/\pi)\arcsin(r)$, so $r = 0.95$ goes with $\tau \approx 0.8$.
-#' Plot the data before quoting any correlation. Our functions match
-#' `stats::cor`.
+#' about $(2/\pi)\arcsin(r)$, so $r = 0.95$ goes with $\tau \approx 0.8$. Plot
+#' the data before quoting any correlation (Schober et al. 2018). Our
+#' functions match `stats::cor`.
 #'
 
 #' ## 3. How sure are we about $r$?
@@ -268,8 +268,9 @@ for (n in c(10, 100)) {
 #'
 #' $$r_{ij \cdot \text{rest}} = \frac{-\Omega_{ij}}{\sqrt{\Omega_{ii}\Omega_{jj}}}$$
 #'
-#' A zero there means no direct link between $i$ and $j$ once everything
-#' else is held fixed. Gene networks (Topic 30) are built on this.
+#' A zero there means no direct link between $i$ and $j$ once everything else
+#' is held fixed. Gene networks (Topic 30) are built on this (de la Fuente et
+#' al. 2004).
 
 #+ partial_functions
 # Saved in the course library as biostat/association.R
@@ -342,8 +343,9 @@ cat(sprintf("correlation of the residuals %.4f; partial r %.4f\n", pearson(left_
 #' Eight people, each measured ten times. Within each person $y$ falls when
 #' $x$ rises, but people with high $x$ on average also have high $y$. Pooling
 #' all 80 points mixes the two and gives a *positive* correlation: Simpson's
-#' paradox. The repeated-measures correlation (eq. (10.7)) uses only the
-#' variation within each person:
+#' paradox (Kievit et al. 2013). The repeated-measures correlation (eq.
+#' (10.7)) uses only the variation within each person (Bakdash and Marusich
+#' 2017):
 #'
 #' $$r_{rm} = \operatorname{sign}(\hat\beta)\sqrt{\frac{SS_{\text{model}}}{SS_{\text{model}} + SS_{\text{error}}}} \quad \text{from } \ y \sim x + \text{factor(subject)}$$
 #'
@@ -395,10 +397,10 @@ course$show_plot("repeated_measures", function() {
 #' ## 6. Correlation is not agreement
 #'
 #' A new assay is compared with the reference on 80 samples. It reads 30%
-#' higher across the board, yet $r$ is almost 1, because $r$ only asks
-#' whether the points lie on *some* straight line, not on the line $y = x$.
-#' Agreement needs its own tools. The Bland-Altman limits of agreement
-#' (eq. (10.8)) and Lin's concordance correlation (eq. (10.9)):
+#' higher across the board, yet $r$ is almost 1, because $r$ only asks whether
+#' the points lie on *some* straight line, not on the line $y = x$. Agreement
+#' needs its own tools (Lin 1989; Giavarina 2015). The Bland-Altman limits of
+#' agreement (eq. (10.8)) and Lin's concordance correlation (eq. (10.9)):
 #'
 #' $$\mathrm{LoA} = \bar d \pm 1.96\, s_d, \qquad \rho_c = \frac{2\sigma_{XY}}{\sigma_X^2 + \sigma_Y^2 + (\mu_X - \mu_Y)^2}$$
 #'
@@ -562,7 +564,8 @@ course$show_plot("coexpression_clustered", function() {
 #' **Too few samples for the genes.** When there are more genes than samples
 #' the sample correlation matrix is noisy, and it cannot even be inverted
 #' (some [eigenvalues](../../../docs/terms/eigenvalue-and-singular-value.md) are exactly 0), so the partial correlations of section 4
-#' are out of reach. Shrinking it toward a simple target helps (eq. (10.10)):
+#' are out of reach. Shrinking it toward a simple target helps (Schafer and
+#' Strimmer 2005) (eq. (10.10)):
 #'
 #' $$\hat{\boldsymbol\Sigma}_{\text{shrunk}} = (1-\lambda)\mathbf{S} + \lambda \mathbf{T}$$
 #'
@@ -619,10 +622,10 @@ course$show_plot("shrinkage", function() {
 #'
 #' $$z = \frac{\operatorname{atanh}(r_1) - \operatorname{atanh}(r_2)}{\sqrt{\dfrac{c}{n_1 - 3} + \dfrac{c}{n_2 - 3}}}$$
 #'
-#' where $r_1, r_2$ are the two correlations from independent groups of
-#' sizes $n_1, n_2$, and $c = 1$ for Pearson's $r$. For Spearman's
-#' correlation the variance is a little larger; a common correction uses
-#' $c = 1.06$ (Fieller, Hartley and Pearson).
+#' where $r_1, r_2$ are the two correlations from independent groups of sizes
+#' $n_1, n_2$, and $c = 1$ for Pearson's $r$. For Spearman's correlation the
+#' variance is a little larger; a common correction uses $c = 1.06$ (Fieller,
+#' Hartley and Pearson), and Bonett and Wright (2000) propose a better one.
 
 #+ compare_correlations_function
 # Saved in the course library as biostat/association.R
@@ -662,10 +665,11 @@ for (group in list(list("women", women_x, women_y), list("men", men_x, men_y))) 
 #' To ask whether the *effect* differs, compare slopes (an [interaction](../../../docs/terms/interaction.md) in a
 #' [linear model](../../../docs/terms/linear-regression.md), Module 12), not correlations.
 #'
-#' **A robust correlation.** Pearson's $r$ can be dragged by a single
-#' extreme sample. Spearman's correlation uses ranks. The **biweight
-#' midcorrelation** (bicor), used by WGCNA and in GrimAge, keeps the values
-#' but down-weights points far from the median (eq. (10.12)):
+#' **A robust correlation.** Pearson's $r$ can be dragged by a single extreme
+#' sample. Spearman's correlation uses ranks. The **biweight midcorrelation**
+#' (bicor), used in the WGCNA package (Langfelder and Horvath 2012) and by the
+#' GrimAge authors (Lu et al. 2019), keeps the values but down-weights points
+#' far from the median (eq. (10.12)):
 #'
 #' $$u_i = \frac{x_i - \operatorname{med}(x)}{9\,\operatorname{MAD}(x)}, \quad w_i = (1 - u_i^2)^2\,\mathbb 1(|u_i| < 1), \quad \tilde x_i = (x_i - \operatorname{med}(x))\,w_i, \qquad \text{bicor} = \frac{\sum_i \tilde x_i \tilde y_i}{\sqrt{\sum_i \tilde x_i^2 \sum_i \tilde y_i^2}}$$
 #'
@@ -716,5 +720,18 @@ course$show_table(data.frame(
 #'    to judge agreement: use Bland-Altman and Lin's CCC.
 #' 5. With many genes, cluster the correlation heatmap to see modules, and
 #'    shrink the matrix when genes outnumber samples.
+#'
+#' ## Sources
+#'
+#' - Bakdash JZ, Marusich LR (2017). Repeated measures correlation. *Frontiers in Psychology* 8:456. [doi](https://doi.org/10.3389/fpsyg.2017.00456)
+#' - Bonett DG, Wright TA (2000). Sample size requirements for estimating Pearson, Kendall and Spearman correlations. *Psychometrika* 65(1):23-28. [doi](https://doi.org/10.1007/BF02294183)
+#' - de la Fuente A, Bing N, Hoeschele I, Mendes P (2004). Discovery of meaningful associations in genomic data using partial correlation coefficients. *Bioinformatics* 20(18):3565-3574. [doi](https://doi.org/10.1093/bioinformatics/bth445)
+#' - Giavarina D (2015). Understanding Bland Altman analysis. *Biochemia Medica* 25(2):141-151. [doi](https://doi.org/10.11613/BM.2015.015)
+#' - Kievit RA, Frankenhuis WE, Waldorp LJ, Borsboom D (2013). Simpson's paradox in psychological science: a practical guide. *Frontiers in Psychology* 4:513. [doi](https://doi.org/10.3389/fpsyg.2013.00513)
+#' - Langfelder P, Horvath S (2012). Fast R functions for robust correlations and hierarchical clustering. *Journal of Statistical Software* 46(11):1-17. [doi](https://doi.org/10.18637/jss.v046.i11)
+#' - Lin LI (1989). A concordance correlation coefficient to evaluate reproducibility. *Biometrics* 45(1):255-268. [doi](https://doi.org/10.2307/2532051)
+#' - Lu AT, et al. (2019). DNA methylation GrimAge strongly predicts lifespan and healthspan. *Aging* 11(2):303-327. [doi](https://doi.org/10.18632/aging.101684)
+#' - Schafer J, Strimmer K (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. *Statistical Applications in Genetics and Molecular Biology* 4(1):32. [doi](https://doi.org/10.2202/1544-6115.1175)
+#' - Schober P, Boer C, Schwarte LA (2018). Correlation coefficients: appropriate use and interpretation. *Anesthesia and Analgesia* 126(5):1763-1768. [doi](https://doi.org/10.1213/ANE.0000000000002864)
 #'
 #' **Next:** [Module 11 Linear models](11_linear_models.nb.html).

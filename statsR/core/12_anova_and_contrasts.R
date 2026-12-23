@@ -145,9 +145,10 @@ course$show_table(model$table(), digits = 3)
 #' $$\omega^2 = \frac{\mathrm{SS}_{\text{between}} - (k-1)\mathrm{MS}_{\text{within}}} {\mathrm{SS}_{\text{total}} + \mathrm{MS}_{\text{within}}}$$
 #'
 #' where $\mathrm{MS}_{\text{within}} = \mathrm{SS}_{\text{within}}/(N-k)$.
-#' The simpler $\eta^2 = \mathrm{SS}_{\text{between}}/\mathrm{SS}_{\text{total}}$
-#' is [biased](../../../docs/terms/bias.md) upward, because group means differ a little even when the true
-#' means do not; $\omega^2$ subtracts that chance part.
+#' The simpler
+#' $\eta^2 = \mathrm{SS}_{\text{between}}/\mathrm{SS}_{\text{total}}$ is
+#' [biased](../../../docs/terms/bias.md) upward, because group means differ a little even when the true means
+#' do not; $\omega^2$ subtracts most of that chance part (Lakens 2013).
 
 #+ anova_function
 # Saved in the course library as biostat/models.R
@@ -218,9 +219,9 @@ cat(sprintf("t^2 = %.4f;  F = %.4f\n", t_value^2, one_way_anova(response[keep], 
 
 #' ## 3. One precise question: contrasts
 #'
-#' A significant $F$ says *some* means differ, not which or how. A
-#' **contrast** asks one question as a weighted sum of the group means, with
-#' weights that add up to 0 (eq. (12.3)):
+#' A significant $F$ says *some* means differ, not which or how (Schad et al.
+#' 2020). A **contrast** asks one question as a weighted sum of the group
+#' means, with weights that add up to 0 (eq. (12.3)):
 #'
 #' $$L = \sum_{j=1}^{k} c_j \mu_j, \quad \sum_j c_j = 0; \qquad \hat{L} = \sum_j c_j \bar{y}_j, \quad \widehat{\operatorname{Var}}(\hat L) = \hat\sigma^2\sum_j \frac{c_j^2}{n_j}$$
 #'
@@ -361,10 +362,10 @@ cat(sprintf("from the sum coding: %.3f; from the means: %.3f\n", high_effect,
 #' drug effect in the other. In the design matrix it is simply the product
 #' of the knockout column and the drug column.
 #'
-#' Crossing the factors is also efficient: every mouse informs both main
-#' effects, so each is estimated from all $N$ animals (eq. (12.5a)), where
-#' testing one factor at a time would need twice as many for the same
-#' precision:
+#' Crossing the factors is also efficient (Collins et al. 2009): every mouse
+#' informs both main effects, so each is estimated from all $N$ animals (eq.
+#' (12.5a)), where testing one factor at a time would need twice as many for
+#' the same precision:
 #'
 #' $$\operatorname{Var}\big(\hat\alpha_{\text{factorial}}\big) = \sigma^2\Big(\frac{1}{N/2} + \frac{1}{N/2}\Big) = \frac{4\sigma^2}{N}$$
 
@@ -473,7 +474,9 @@ cat(sprintf("differential interaction %.2f, z = %.1f, p = %.5f\n", eps_drug - ep
 #'
 #' **Why.** "Interaction" means "not what the reference model predicts", so
 #' its size, and even its sign, depend on the scale of the reference model.
-#' Say which scale the score is on before comparing scores across screens.
+#' Say which scale the score is on before comparing scores across screens. The
+#' choice matters in real data: Mani et al. (2008) compared four definitions
+#' in yeast and found that they can lead to different conclusions.
 #'
 
 #' ## 5. All pairs at once: Tukey's intervals and an estimation plot
@@ -533,11 +536,10 @@ course$show_plot("tukey", function() {
 #' once.
 #'
 #' A table of p-values hides the sizes of the differences. An **estimation
-#' plot** (Cumming 2012; Ho et al. 2019) shows the data and the differences
-#' together: every mouse on top, and below, each group's difference from
-#' control with its 95% interval and the [bootstrap](../../../docs/terms/bootstrap.md) distribution it comes
-#' from (Module 05), drawn as a half violin with the library's kernel density
-#' (Module 03).
+#' plot** (Ho et al. 2019) shows the data and the differences together: every
+#' mouse on top, and below, each group's difference from control with its 95%
+#' interval and the [bootstrap](../../../docs/terms/bootstrap.md) distribution it comes from (Module 05), drawn as
+#' a half violin with the library's kernel density (Module 03).
 
 #+ group_colours_alias
 GROUP_COLOURS <- plots$GROUP_COLOURS    # the library's group colours, so the function below can use them by name
@@ -617,8 +619,10 @@ course$show_plot("estimation_plot", function() {
 #' A common sentence in papers: "the drug lowered the marker in men
 #' ($p = 0.01$) but not in women ($p = 0.2$), so the effect is sex-specific".
 #' That conclusion does not follow: the difference between "significant" and
-#' "not significant" is not itself significant (Gelman and Stern 2006). To ask
-#' whether the effects differ, test the difference directly (eq. (12.8)):
+#' "not significant" is not itself significant (Gelman and Stern 2006). The
+#' error is common: of 157 neuroscience articles that made such a comparison,
+#' 79 did it the wrong way (Nieuwenhuis et al. 2011). To ask whether the
+#' effects differ, test the difference directly (eq. (12.8)):
 #'
 #' $$z = \frac{\hat\beta_{\text{men}} - \hat\beta_{\text{women}}}{\sqrt{\text{SE}_{\text{men}}^2 + \text{SE}_{\text{women}}^2}}$$
 #'
@@ -666,5 +670,16 @@ cat(sprintf("same true effect in both sexes: significant in exactly one sex in %
 #'    estimation plot rather than a table of p-values.
 #' 6. "Significant in one group, not in the other" is not evidence of a
 #'    difference; test the difference (the interaction) directly.
+#'
+#' ## Sources
+#'
+#' - Collins LM, Dziak JJ, Li R (2009). Design of experiments with multiple independent variables: a resource management perspective on complete and reduced factorial designs. *Psychological Methods* 14(3):202-224. [doi](https://doi.org/10.1037/a0015826)
+#' - Gelman A, Stern H (2006). The difference between "significant" and "not significant" is not itself statistically significant. *The American Statistician* 60(4):328-331. [doi](https://doi.org/10.1198/000313006X152649)
+#' - Guenole A, et al. (2013). Dissection of DNA damage responses using multiconditional genetic interaction maps. *Molecular Cell* 49(2):346-358. [doi](https://doi.org/10.1016/j.molcel.2012.11.023)
+#' - Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A (2019). Moving beyond P values: data analysis with estimation graphics. *Nature Methods* 16(7):565-566. [doi](https://doi.org/10.1038/s41592-019-0470-3)
+#' - Lakens D (2013). Calculating and reporting effect sizes to facilitate cumulative science: a practical primer for t-tests and ANOVAs. *Frontiers in Psychology* 4:863. [doi](https://doi.org/10.3389/fpsyg.2013.00863)
+#' - Mani R, St Onge RP, Hartman JL, Giaever G, Roth FP (2008). Defining genetic interaction. *PNAS* 105(9):3461-3466. [doi](https://doi.org/10.1073/pnas.0712255105)
+#' - Nieuwenhuis S, Forstmann BU, Wagenmakers EJ (2011). Erroneous analyses of interactions in neuroscience: a problem of significance. *Nature Neuroscience* 14(9):1105-1107. [doi](https://doi.org/10.1038/nn.2886)
+#' - Schad DJ, Vasishth S, Hohenstein S, Kliegl R (2020). How to capitalize on a priori contrasts in linear (mixed) models: a tutorial. *Journal of Memory and Language* 110:104038. [doi](https://doi.org/10.1016/j.jml.2019.104038)
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).

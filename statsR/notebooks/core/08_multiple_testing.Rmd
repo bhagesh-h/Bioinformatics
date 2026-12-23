@@ -117,16 +117,17 @@ The FWER is the chance of *any* false positive; the FDR is the expected
 *share* of false positives on the list. Bonferroni controls the FWER by
 rejecting $p_g \le \alpha/G$ (eq. (8.3)); Holm does the same more
 efficiently, comparing the $j$-th smallest p-value with $\alpha/(G-j+1)$
-(eq. (8.4)). Benjamini-Hochberg (BH) controls the FDR: find the largest
-$j$ with $p_{(j)} \le j\alpha/G$ and reject the $j$ smallest (eqs.
-(8.5)-(8.7)):
+(eq. (8.4)). Benjamini-Hochberg (BH; Benjamini and Hochberg 1995) controls
+the FDR: find the largest $j$ with $p_{(j)} \le j\alpha/G$ and reject the
+$j$ smallest (eqs. (8.5)-(8.7)):
 
 $$k = \max\Big\{ j : p_{(j)} \le \frac{j}{G}\alpha \Big\}, \qquad \tilde{p}_{(j)} = \min_{m \ge j}\min\Big( \frac{G}{m} p_{(m)},\ 1 \Big)$$
 
 where $p_{(j)}$ is the $j$-th smallest p-value and $\tilde p$ the
 BH-adjusted p-value: reject a gene when $\tilde p \le \alpha$. BY divides
-the BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to allow any
-dependence between tests.
+the BH line by $H_G = \sum_{m=1}^G 1/m$ (eq. (8.8)) to allow any dependence
+between tests. BH itself is proven for independent tests and for a common
+kind of positive dependence (Benjamini and Yekutieli 2001).
 
 The adjusted p-values are computed on the sorted p-values and put back in
 the original order. `order(p)` gives the positions that sort `p`, and a
@@ -212,10 +213,10 @@ course$show_plot("bh", function() {
 ```
 
 **What you see.** No correction: hundreds of false positives. Bonferroni
-and Holm: almost no false positives but low
-[power](../../../docs/terms/power.md), because they guard against *any*
-error. BH: the false share stays below 5% while keeping far more power. BY
-is safer and weaker. For discovery screens, control the FDR.
+and Holm: almost no false positives but low [power](../../../docs/terms/power.md), because they guard
+against *any* error. BH: the false share stays below 5% while keeping far
+more power. BY is safer and weaker. For discovery screens, control the FDR
+(Goeman and Solari 2014 explain when to use which).
 
 ### Example 1: Bonferroni by hand
 
@@ -236,11 +237,11 @@ which 8 samples per group reach only for the largest effects.
 
 A list of significant genes hides two things a reader needs: how big each
 effect is, and how close each gene came to the threshold. The **volcano
-plot** shows both. Each gene is a point: its effect (here the difference in
-means; in RNA-seq the [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md)) on the x-axis, and $-\log_{10} p$
-on the y-axis (Module 06), so small p-values sit high. Significant genes
-with large effects fly out at the top left and right, like ash from a
-volcano.
+plot** shows both (Cui and Churchill 2003). Each gene is a point: its
+effect (here the difference in means; in RNA-seq the [log2 fold change](../../../docs/terms/fold-change-and-log-fold-change.md)) on
+the x-axis, and $-\log_{10} p$ on the y-axis (Module 06), so small p-values
+sit high. Significant genes with large effects fly out at the top left and
+right, like ash from a volcano.
 
 Two details make a volcano honest. The significance line should come from
 the multiple-testing procedure, not from $p = 0.05$: with BH, a gene is
@@ -317,8 +318,8 @@ and how near the edge the weakest hits are.
 BH is slightly conservative: it controls the FDR at $\pi_0\alpha$, where
 $\pi_0$ is the fraction of genes that are truly null (eq. (8.6)), and it
 assumes the worst case $\pi_0 = 1$. If many genes change, we can estimate
-$\pi_0$ from the flat part of the p-value [histogram](../../../docs/terms/histogram.md), where only nulls
-live, and gain power (eqs. (8.9)-(8.10)):
+$\pi_0$ from the flat part of the p-value [histogram](../../../docs/terms/histogram.md), where only nulls live,
+and gain power (Storey and Tibshirani 2003) (eqs. (8.9)-(8.10)):
 
 $$\hat\pi_0(\lambda) = \frac{\#\{p_g > \lambda\}}{G(1-\lambda)}, \qquad \hat{q}(p_{(j)}) = \min_{t \ge p_{(j)}} \frac{\hat\pi_0 \, G \, t}{\#\{p_m \le t\}}$$
 
@@ -368,7 +369,8 @@ many genes truly change.
 
 The FDR is an *average* over the list. The genes at the top of a volcano
 are almost certainly real; those just above the line are not. The **local
-fdr** is the probability that one particular gene is null (eq. (8.11)):
+fdr** is the probability that one particular gene is null (Efron et al.
+2001) (eq. (8.11)):
 
 $$\mathrm{fdr}(z) = \frac{\pi_0 f_0(z)}{f(z)}, \qquad f = \pi_0 f_0 + (1 - \pi_0) f_1$$
 
@@ -449,11 +451,11 @@ course$show_plot("filtering", function() {
 }, width = 11, height = 3.4)
 ```
 
-**What you see.** Filtering on expression keeps the null p-values
-[uniform](../../../docs/terms/uniform-distribution.md) (5% below 0.05) and
-adds discoveries. Filtering on the observed difference keeps exactly the
-null genes that happened to have small p-values (far more than 5% below
-0.05), which breaks the FDR guarantee.
+**What you see.** Filtering on expression keeps the null p-values [uniform](../../../docs/terms/uniform-distribution.md)
+(5% below 0.05) and adds discoveries. Filtering on the observed difference
+keeps exactly the null genes that happened to have small p-values (far more
+than 5% below 0.05), which breaks the FDR guarantee (Bourgon et al. 2010
+show both the gain and the danger).
 
 [Module 09](09_power_and_sample_size.nb.html) asks the question that comes
 before all of this: how many samples does a study need to find anything?
@@ -491,5 +493,15 @@ globally. State which you did.
 5. Genes near the threshold are much more likely false than the FDR
    suggests.
 6. Filter only on statistics independent of the null p-values.
+
+## Sources
+
+- Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society B* 57(1):289-300. [doi](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+- Benjamini Y, Yekutieli D (2001). The control of the false discovery rate in multiple testing under dependency. *Annals of Statistics* 29(4):1165-1188. [doi](https://doi.org/10.1214/aos/1013699998)
+- Bourgon R, Gentleman R, Huber W (2010). Independent filtering increases detection power for high-throughput experiments. *PNAS* 107(21):9546-9551. [doi](https://doi.org/10.1073/pnas.0914005107)
+- Cui X, Churchill GA (2003). Statistical tests for differential expression in cDNA microarray experiments. *Genome Biology* 4:210. [doi](https://doi.org/10.1186/gb-2003-4-4-210)
+- Efron B, Tibshirani R, Storey JD, Tusher V (2001). Empirical Bayes analysis of a microarray experiment. *Journal of the American Statistical Association* 96(456):1151-1160. [doi](https://doi.org/10.1198/016214501753382129)
+- Goeman JJ, Solari A (2014). Multiple hypothesis testing in genomics. *Statistics in Medicine* 33(11):1946-1978. [doi](https://doi.org/10.1002/sim.6082)
+- Storey JD, Tibshirani R (2003). Statistical significance for genomewide studies. *PNAS* 100(16):9440-9445. [doi](https://doi.org/10.1073/pnas.1530509100)
 
 **Next:** [Module 47 Paired, ordered and many-group tests](47_paired_and_categorical_tests.nb.html).

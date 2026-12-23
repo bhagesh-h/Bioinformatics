@@ -184,6 +184,17 @@ The protection against all four is the same: **decide the analysis before
 seeing the [outcome](../terms/outcome.md)**, and report everything you tried. Topics 8 and 34 make this
 concrete, and module `34` shows what a pre-specified analysis plan looks like.
 
+## Sources
+
+- Altman DG, Bland JM (1995). Absence of evidence is not evidence of absence. *BMJ* 311:485. [doi](https://doi.org/10.1136/bmj.311.7003.485)
+- Armitage P, McPherson CK, Rowe BC (1969). Repeated significance tests on accumulating data. *Journal of the Royal Statistical Society A* 132(2):235-244. [doi](https://doi.org/10.2307/2343787)
+- Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society B* 57(1):289-300. [doi](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+- Colquhoun D (2014). An investigation of the false discovery rate and the misinterpretation of p-values. *Royal Society Open Science* 1(3):140216. [doi](https://doi.org/10.1098/rsos.140216)
+- Greenland S, et al. (2016). Statistical tests, P values, confidence intervals, and power: a guide to misinterpretations. *European Journal of Epidemiology* 31:337-350. [doi](https://doi.org/10.1007/s10654-016-0149-3)
+- Ioannidis JPA (2005). Why most published research findings are false. *PLoS Medicine* 2(8):e124. [doi](https://doi.org/10.1371/journal.pmed.0020124)
+- Phipson B, Smyth GK (2010). Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn. *Statistical Applications in Genetics and Molecular Biology* 9:39. [doi](https://doi.org/10.2202/1544-6115.1585)
+- Simmons JP, Nelson LD, Simonsohn U (2011). False-positive psychology: undisclosed flexibility in data collection and analysis allows presenting anything as significant. *Psychological Science* 22(11):1359-1366. [doi](https://doi.org/10.1177/0956797611417632)
+
 <!-- BEGIN crossref:nav -->
 ---
 
