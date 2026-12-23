@@ -45,18 +45,19 @@ $$\log \mathbb{E}[K_{gk}] = \log s_k + \mathbf{x}_{i(k)}^\top\boldsymbol\beta_g 
 \qquad u_i \sim \mathcal{N}(0,\sigma_{u,g}^2), \tag{21.2}$$
 
 where $K_{gk}$ is the count of gene $g$ in cell $k$, $s_k$ that cell's size
-factor, $i(k)$ the donor cell $k$ came from, $\mathbf{x}_{i(k)}$ the donor's
-[covariates](../terms/covariate.md) (condition), and $u_i$ a [random intercept](../terms/fixed-and-random-effects.md) for donor $i$ with
-variance $\sigma_{u,g}^2$: the donor effect $b_i$ of (1.4) on the log scale.
+factor, $i(k)$ the sample cell $k$ came from, $\mathbf{x}_{i(k)}$ the sample's
+[covariates](../terms/covariate.md) (condition, donor), and $u_i$ a [random intercept](../terms/fixed-and-random-effects.md) for sample $i$ with
+variance $\sigma_{u,g}^2$: the shift that all cells of one sample share.
 
-This is a [Poisson](../terms/poisson-distribution.md)/NB GLMM with a donor random intercept. This retains
+This is a [Poisson](../terms/poisson-distribution.md)/NB GLMM with a random intercept. This retains
 within-donor information (useful with very unbalanced cell numbers or
 cell-level covariates) at much higher computational cost and with convergence
 issues across 20,000 genes. For most two-condition designs, (21.1) and (21.2)
 give similar answers, and (21.1) is easier to defend and audit. Which one is
 better is still argued: Zimmerman et al. (2021) found pseudobulk too cautious,
 while Murphy and Skene (2022) reran the comparison with a balanced score and
-found pseudobulk best.[^zimmerman][^murphy] With few donors, take mixed-model
+found pseudobulk best.[^zimmerman][^murphy] In a comparison of 18 methods, pseudobulk
+methods were the best overall, and both families were better than tests on cells.[^sc4] With few donors, take mixed-model
 p-values from a $t$ distribution with few [degrees of freedom](../terms/degrees-of-freedom.md), not from the
 normal.[^luke]
 
@@ -72,7 +73,7 @@ abundance (a change in how common a cell type is).
 
 Only DS and DA are condition-level claims requiring replication; marker-gene DE
 between clusters defined on the same data is **circular** (Topic 18) and its
-[p-values](../terms/p-value.md) are not valid.
+[p-values](../terms/p-value.md) are not valid.[^zhang]
 
 **Differential abundance is [compositional](../terms/compositional-data.md).** Cell-type proportions per sample sum
 to 1, so (2.7) applies: a genuine expansion of one population forces apparent
@@ -86,7 +87,8 @@ its [expected value](../terms/expected-value.md), $\phi_c$ the NB [dispersion](.
 $\boldsymbol\beta_c$ the [log fold changes](../terms/fold-change-and-log-fold-change.md) in abundance. The offset
 $\log(\text{total cells}_i)$ turns the model into one for proportions.
 
-Alternatively, use a compositional method (Topic 26). Never run a [t-test](../terms/t-test.md) on raw proportions
+Alternatively, use a compositional method (Topic 26), for example scCODA for cell
+types.[^buettner] Never run a [t-test](../terms/t-test.md) on raw proportions
 and report all significant populations as independently changed.
 
 **[Normalisation](../terms/normalisation.md) is task-specific.** Log-normalised or SCTransform values are for
@@ -148,7 +150,7 @@ Separate cell-level exploration from sample-level inference. For multi-sample co
 
 **`muscData::Kang18_8vs8()`**, GEO
 [GSE96583](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE96583),
-Kang *et al.* 2018, *Nature Biotechnology*
+Kang *et al.* 2018[^kang]
 
 10x PBMCs from **8 lupus patients before and after IFN-beta stimulation**. The
 8-vs-8 patient structure with thousands of cells per patient is precisely the
@@ -165,20 +167,23 @@ visible here as implausibly small p-values.
 
 ## Sources
 
-[^sc1]: Crowell HL, et al. (2020). muscat detects subpopulation-specific state transitions from multi-sample multi-condition scRNA-seq data. *Nature Communications* 11:6077.
-[^sc2]: Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692.
+[^sc1]: Crowell HL, et al. (2020). muscat detects subpopulation-specific state transitions from multi-sample multi-condition scRNA-seq data. *Nature Communications* 11:6077. [doi](https://doi.org/10.1038/s41467-020-19894-4)
 [^sc3]: Bioconductor. *Differential state analysis with muscat.* https://bioconductor.org/packages/muscat
-[^sc4]: Junttila S, Smolander J, Elo LL (2022). Benchmarking methods for detecting differential states between conditions from multi-subject single-cell RNA-seq data. *Briefings in Bioinformatics* 23(5):bbac286.
 [^22]: [edgeR: differential analysis of sequence read count data User's Guide](https://bioconductor.org/packages//release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
 [^23]: [Differential state analysis with muscat](https://bioconductor.org/packages/release/bioc/vignettes/muscat/inst/doc/analysis.html)
 [^24]: [Confronting false discoveries in single-cell differential expression](https://www.nature.com/articles/s41467-021-25960-2) - Differential expression analysis of single-cell transcriptomics allows scientists to dissect cell-ty...
 [^25]: [Benchmarking methods for detecting differential states ... - PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC9487674/) - Single-cell RNA-sequencing (scRNA-seq) enables researchers to quantify transcriptomes of thousands o...
 [^26]: [[PDF] muscat: Multi-sample multi-group scRNA-seq data analysis tools](https://www.bioconductor.org/packages/devel/bioc/manuals/muscat/man/muscat.pdf)
 [^27]: [Single-cell differential expression analysis between conditions within nested settings](https://www.biorxiv.org/content/10.1101/2024.08.01.606200v1.full.pdf)
+[^robinson]: Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
+[^sc2]: Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692. [doi](https://doi.org/10.1038/s41467-021-25960-2)
+[^sc4]: Junttila S, Smolander J, Elo LL (2022). Benchmarking methods for detecting differential states between conditions from multi-subject single-cell RNA-seq data. *Briefings in Bioinformatics* 23(5):bbac286. [doi](https://doi.org/10.1093/bib/bbac286)
 [^zimmerman]: Zimmerman KD, Espeland MA, Langefeld CD (2021). A practical solution to pseudoreplication bias in single-cell studies. *Nature Communications* 12:738. [doi](https://doi.org/10.1038/s41467-021-21038-1)
 [^murphy]: Murphy AE, Skene NG (2022). A balanced measure shows superior performance of pseudobulk methods in single-cell RNA-sequencing analysis. *Nature Communications* 13:7851. [doi](https://doi.org/10.1038/s41467-022-35519-4)
 [^luke]: Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
-[^robinson]: Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
+[^zhang]: Zhang JM, Kamath GM, Tse DN (2019). Valid post-clustering differential analysis for single-cell RNA-seq. *Cell Systems* 9(4):383-392. [doi](https://doi.org/10.1016/j.cels.2019.07.012)
+[^buettner]: Buettner M, Ostner J, Mueller CL, Theis FJ, Schubert B (2021). scCODA is a Bayesian model for compositional single-cell data analysis. *Nature Communications* 12:6876. [doi](https://doi.org/10.1038/s41467-021-27150-6)
+[^kang]: Kang HM, et al. (2018). Multiplexed droplet single-cell RNA-sequencing using natural genetic variation. *Nature Biotechnology* 36(1):89-94. [doi](https://doi.org/10.1038/nbt.4042)
 
 <!-- BEGIN crossref:nav -->
 ---

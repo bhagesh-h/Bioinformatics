@@ -16,486 +16,337 @@
 #
 # **Curriculum link:** Topic 21, equations (21.1)-(21.4)
 # ([Topic 21](../../../docs/topics/topic-21-single-cell-rna-seq-replicated-inference.md))
-# **Core modules used:** 01 (pseudoreplication), 14 ([mixed models](../../../docs/terms/mixed-model.md)), 18 (double dipping), 20 (bulk RNA-seq)
+# **Core modules used:** 01 ([pseudoreplication](../../../docs/terms/pseudoreplication.md)), 14 ([mixed models](../../../docs/terms/mixed-model.md)), 18 (double dipping), 20 (bulk RNA-seq).
 #
-# **Reading order:** step 49 of 72, about 75 minutes.
+# **Reading order:** step 49 of 72, about 60 minutes.
 # **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.ipynb).
-#
 
 # %% [markdown]
-# ## Dataset card
+# ## Where we are
 #
-# | | |
-# |---|---|
-# | **Real analogue** | Kang et al. 2018 (GSE96583): 8 lupus donors, PBMCs, with and without interferon-beta |
-# | **Design** | Paired: each donor gives a control and a stimulated sample |
-# | **Unit of inference** | the **[donor](../../../docs/terms/donor.md)** (8), not the cell (thousands) |
-# | **Here** | Simulated with the same hierarchy: donor, sample, cell type, cell |
+# **Looking back.** Module 01 started with a trap: ten cells from one mouse are not ten mice. Module 20 compared eight bulk samples, and each sample was one column of counts.
 #
-# **The biological question.** Which genes change with stimulation within
-# CD14 monocytes, and does the monocyte population itself expand?
-#
+# In single-cell RNA-seq, one sample is not one column but hundreds of cells, each with its own counts. Kang et al. (2018) measured blood cells of eight lupus patients, with and without interferon-beta. This gives thousands of
+# cells, and a test on thousands of cells looks very strong. **But what is $n$?** It is still eight. We copy this design and see what happens if we forget it.
 
 # %% [markdown]
 # ## What you will learn
 #
 # | Statistics | Python |
 # |---|---|
-# | [pseudoreplication](../../../docs/terms/pseudoreplication.md) among cells, eq. (1.8) | simulating nested data: donor, sample, cell |
-# | [pseudobulk](../../../docs/terms/pseudobulk.md) aggregation, eq. (21.1) | summing counts by group |
-# | mixed model alternative, eq. (21.2) | `statsmodels` `mixedlm` |
-# | DE vs DS vs DA, eq. (21.3); [compositional](../../../docs/terms/compositional-data.md) abundance, eq. (21.4) | [Poisson](../../../docs/terms/poisson-distribution.md) [GLM](../../../docs/terms/generalised-linear-model.md) with an [offset](../../../docs/terms/offset.md) |
-# | minimum cells per pseudobulk | subsampling |
-#
-# **Where this fits.** Single-cell data repeat the counts of Applied 20 but
-# add a hierarchy: many cells within each donor. This is the pseudoreplication
-# of Module 01 and the mixed models of Module 14 in their commonest modern
-# form.
-#
+# | why cells of one patient are alike | simulating patients, samples and cells |
+# | what a test on cells reports, eq. (1.8) | one test per gene |
+# | [pseudobulk](../../../docs/terms/pseudobulk.md), eq. (21.1) | adding up rows by sample |
+# | the mixed model, eq. (21.2) | one mixed model per gene |
+# | more cells or more patients? | [power](../../../docs/terms/power.md) by simulation |
+# | does a cell type become more common? eqs. (21.3)-(21.4) | a count model with an [offset](../../../docs/terms/offset.md) |
 
 # %% [markdown]
 # ## 0. Setup
-#
-# **What this cell does.** Finds the repository folder, loads the shared
-# helpers in `statsPy/course.py` (numpy as `np`, pandas as `pd`, matplotlib as
-# `plt`, scipy.stats as `st`, the plotting helper `show` and the checker
-# `check`), creates this module's results folder
-# for saved figures, and fixes the random seed so every number below is
-# reproducible. **Output:** nothing printed.
 
 # %%
-import sys, pathlib
-ROOT = next(p for p in (pathlib.Path.cwd(), *pathlib.Path.cwd().parents)
-            if (p / "LICENSE").exists())
-sys.path.insert(0, str(ROOT / "statsPy")); from course import *
-import statsmodels.api as sm
-import statsmodels.formula.api as smf
-import warnings
-from statsmodels.tools.sm_exceptions import ModelWarning
-warnings.simplefilter("ignore", ModelWarning)   # boundary fits (sample variance near 0) are expected here
+import sys
+import pathlib
 
-OUT = setup("21_single_cell_pseudobulk")
+course_root = pathlib.Path.cwd()
+while not (course_root / "LICENSE").exists() and course_root != course_root.parent:
+    course_root = course_root.parent
+sys.path.insert(0, str(course_root / "statsPy"))
+
+import numpy as np                       # numpy: arrays, random numbers
+import pandas as pd                      # pandas: tables
+import matplotlib.pyplot as plt          # matplotlib: figures
+from scipy import stats                  # scipy: distributions and tests
+import statsmodels.api as sm             # statsmodels: count models
+import course                            # course helpers: course.show(), course.show_table()
+from biostat import models, plots, rnaseq              # course library
+
+course.setup("21_single_cell_pseudobulk")
 rng = np.random.default_rng(21)
 
 # %% [markdown]
-# ## 1. Simulating donors, samples, cell types and cells
+# ## 1. The experiment
 #
-# Each cell's count for gene $g$ is Poisson around
-# $s_k \exp(\text{baseline}_{gc} + u_{g,\text{donor}} + v_{g,\text{sample}} + \beta_{gc}\cdot\text{stim})$
-# times a gamma cell-to-cell factor (which makes it [negative binomial](../../../docs/terms/negative-binomial-distribution.md)), where
-# $s_k$ is the cell's [size factor](../../../docs/terms/size-factor.md), $c$ its cell type, $u$ a donor effect (SD
-# 0.3), $v$ a sample effect (SD 0.2, a donor-by-condition deviation) and
-# $\beta_{gc}$ the stimulation effect: a doubling for 30 genes in CD14 monocytes
-# only (3 genes in every 100). Stimulation also doubles the number of monocytes.
+# There are 8 patients with 2 samples each: control and stimulated. We look at monocytes, one type of blood cell, and at 1,000 genes. The stimulation doubles the first 30 genes. It also doubles the *number* of monocytes; we come back to this in
+# section 6.
 #
-# **What this cell does.** Builds 16 samples (8 donors x 2 conditions), about
-# 7,000 cells and 1,000 genes. **Output:** a figure of cells per sample and type.
+# Each patient has its own expression level for each gene, and each sample a small extra shift, for example from handling. All cells of a sample share both. This is why cells of one sample are alike.
 
 # %%
-nd, G = 8, 1000; types = ["CD14 mono", "T cell", "B cell"]
-samp_donor = np.repeat(np.arange(nd), 2); samp_cond = np.tile([0, 1], nd)   # sample i: donor, condition
-base = rng.normal(-1, 1.2, (3, G))                  # log mean count per cell, per type and gene
-u = rng.normal(0, 0.3, (nd, 3, G)); v = rng.normal(0, 0.2, (16, 3, G))
-beta = np.zeros((3, G)); beta[0, :30] = np.log(2)   # 30 genes double, in monocytes only
-de = np.arange(G) < 30
-N_i = np.round(400 * np.exp(rng.normal(0, 0.3, nd)))[samp_donor]
-props = np.array([0.3, 0.5, 0.2])
-Kl, sl, il, cl = [], [], [], []
+patients, genes = 8, 1000
+patient, stimulated = np.repeat(np.arange(patients), 2), np.tile([0, 1], patients)     # one entry per sample
+changed = np.arange(genes) < 30
+
+per_patient = 400 * np.exp(rng.normal(0, 0.3, patients))[patient]
+cell_types = ["monocytes", "T cells", "B cells"]
+numbers = np.column_stack([rng.poisson(per_patient * share * (1 + stimulated * (name == "monocytes"))) for name, share in zip(cell_types, [0.3, 0.5, 0.2])])
+
+level = rng.normal(-1, 1.2, genes) + rng.normal(0, 0.3, (patients, genes))[patient] + rng.normal(0, 0.2, (16, genes)) + np.log(2) * np.outer(stimulated, changed)
+sample = np.repeat(np.arange(16), numbers[:, 0])                                       # the sample of each monocyte
+depth = np.exp(rng.normal(0, 0.3, len(sample)))
+cells = rng.poisson(depth[:, None] * np.exp(level[sample]) * rng.gamma(5, 1 / 5, (len(sample), genes)))
+print(f"{len(sample)} monocytes from {patients} patients, {genes} genes")
+
+logged = np.log1p(cells / (cells.sum(axis=1, keepdims=True) / cells.sum(axis=1).mean()))
+typical = np.flatnonzero(~changed)[np.argmax(logged[:, ~changed].mean(axis=0) > 1)]
+
+fig, ax = plt.subplots(figsize=(10, 4))
 for i in range(16):
-    for c in range(3):
-        m = rng.poisson(N_i[i] * props[c] * (2.0 if (c == 0 and samp_cond[i]) else 1.0))
-        s = np.exp(rng.normal(0, 0.3, m))
-        lam = s[:, None] * np.exp(base[c] + u[samp_donor[i], c] + v[i, c] + beta[c] * samp_cond[i]) * rng.gamma(5, 1 / 5, (m, G))
-        Kl.append(rng.poisson(lam)); sl.append(s); il.append(np.full(m, i)); cl.append(np.full(m, c))
-Kc, sc, samp, ctype = np.vstack(Kl), np.concatenate(sl), np.concatenate(il), np.concatenate(cl)
-ncell = np.array([[np.sum((samp == i) & (ctype == c)) for c in range(3)] for i in range(16)])
-fig, ax = plt.subplots(figsize=(8, 3.6))
-bottom = np.zeros(16)
-for c, col in zip(range(3), ["orange", "blue", "green"]):
-    ax.bar(range(16), ncell[:, c], bottom=bottom, color=COLORS[col], label=types[c]); bottom += ncell[:, c]
-ax.set_xticks(range(16), [f"D{d + 1}{'S' if t else 'C'}" for d, t in zip(samp_donor, samp_cond)], fontsize=8)
-ax.set_ylabel("cells"); ax.legend(fontsize=8, ncol=3); ax.set_title(f"{len(sc)} cells, but only {nd} donors (C control, S stimulated)")
-show(fig, "cells_per_sample")
+    values = logged[sample == i, typical]
+    colour = plots.PALETTE["red" if stimulated[i] else "blue"]
+    ax.scatter(i + rng.uniform(-0.3, 0.3, len(values)), values, s=4, color=colour, alpha=0.35)
+    ax.hlines(values.mean(), i - 0.38, i + 0.38, color="black", lw=2.5)
+ax.set_xticks(range(16), [f"P{p + 1}\n{'stim' if t else 'ctrl'}" for p, t in zip(patient, stimulated)], fontsize=9)
+ax.set_ylabel("log expression in one cell")
+ax.set_title("One gene that the stimulation does not change (black: mean of the sample)")
+course.show(fig, "one_gene")
 
 # %% [markdown]
-# **What you see.** Thousands of cells, and monocytes (orange) roughly double
-# in stimulated samples. But there are only 8 donors: the replication that
-# matters for a claim about stimulation.
-#
+# **What you see.** Each point is one cell. The black lines, the sample means, go up and down from patient to patient. This gene does not react to the stimulation at all.
 
 # %% [markdown]
-# ### Example 1: How much does pseudoreplication inflate t?
+# ## 2. The wrong test: every cell counts
 #
-# **Goal.** With $m = 2000$ cells per donor and intraclass correlation
-# $\rho = 0.02$, compute the inflation factor $\sqrt{1+(m-1)\rho}$ and what a
-# true $t = 0.5$ becomes.
+# We compare all stimulated cells with all control cells, gene by gene, with a [t-test](../../../docs/terms/t-test.md). We look only at the 970 genes that do *not* change. A correct test calls 5% of them significant at $p < 0.05$.
 
 # %%
-m1, rho1 = 2000, 0.02
-infl = np.sqrt(1 + (m1 - 1) * rho1)
-print(f"inflation {infl:.2f};  t = 0.5 becomes {0.5 * infl:.1f}")
+in_stimulated = stimulated[sample] == 1
+p_cells = stats.ttest_ind(logged[in_stimulated], logged[~in_stimulated], equal_var=False).pvalue
+print(f"test on cells: {np.mean(p_cells[~changed] < 0.05):.0%} of the unchanged genes are 'significant'")
 
 # %% [markdown]
-# **What you see.** 6.40; $t$ reported as 3.2.
+# **What you see.** About 3 in 10 instead of 1 in 20.
 #
-# **Why.** A tiny [correlation](../../../docs/terms/correlation.md) among thousands of cells is enough to
-# turn noise into "significance".
-#
+# **Why.** The test sees more than 2,000 values and thinks that the means are known very exactly. But the shift of a sample is one single random event, and it moves hundreds of cells together. If $m$ cells per sample have the [correlation](../../../docs/terms/correlation.md) $\rho$ within a sample (the intraclass
+# correlation, Module 14), then the [test statistic](../../../docs/terms/test-statistic.md) is too large by about the factor $\sqrt{1+(m-1)\rho}$ (eq. (1.8)).
 
 # %% [markdown]
-# ## 2. The naive per-cell test
+# ### Example 1: A tiny correlation, a big error
 #
-# Cells from the same sample share $u$ and $v$, so they are not independent.
-# Treating $N$ cells as independent inflates the [test statistic](../../../docs/terms/test-statistic.md) by about
-# $\sqrt{1+(m-1)\rho}$ (eq. (1.8)), where $m$ is cells per sample and $\rho$ the
-# [intraclass correlation](../../../docs/terms/intraclass-correlation.md).
-#
-# **What this cell does.** For CD14 monocytes, log-normalises each cell
-# ($\log(1 + K/s)$) and runs a Welch [t-test](../../../docs/terms/t-test.md) per gene across all cells,
-# stimulated versus control, as if the cells were independent.
-# **Output:** the false positive rate among the 970 unchanged genes.
+# **Goal.** 2,000 cells per patient, and a correlation of only 0.02 between cells of one patient. An honest t statistic would be 0.5. What does the test on cells report?
 
 # %%
-mono = ctype == 0
-Y = np.log1p(Kc[mono] / sc[mono, None])
-cond_cell = samp_cond[samp[mono]]
-p_naive = st.ttest_ind(Y[cond_cell == 1], Y[cond_cell == 0], axis=0, equal_var=False).pvalue
-print(f"{mono.sum()} monocytes; false positive rate among unchanged genes: {np.mean(p_naive[~de] < 0.05):.2f}")
+factor = np.sqrt(1 + (2000 - 1) * 0.02)
+print(f"factor {factor:.1f}, reported t {0.5 * factor:.1f}")
 
 # %% [markdown]
-# **What you see.** Far more than 5% of genes with no stimulation effect are
-# "significant": sample-to-sample variation is mistaken for a stimulation
-# effect because each sample contributes hundreds of correlated cells.
+# **What you see.** 3.2, which looks "highly significant".
 #
+# **Why.** More cells do not fix this. They make it worse.
 
 # %% [markdown]
-# **What this cell does.** Plots one unchanged gene in every monocyte, grouped
-# by sample (control samples blue, stimulated red), with each sample's mean as
-# a black bar. **Output:** a figure.
+# ## 3. The simple cure: pseudobulk
+#
+# Add up the counts of all monocytes of one sample (eq. (21.1)):
+#
+# $$K^{\text{pb}}_{gi} = \sum_{k\,\in\,\text{cells of sample } i} K_{gk}$$
+#
+# where $K_{gk}$ is the count of gene $g$ in cell $k$. The result is a table with one column per sample, like in bulk RNA-seq. So we can use everything from Module 20, with the patient in the design.
 
 # %%
-g_null = 40                                                   # a gene with no stimulation effect
-fig, ax = plt.subplots(figsize=(8, 3.6))
-for i in range(16):
-    v = Y[samp[mono] == i, g_null]
-    ax.scatter(np.full(len(v), i) + rng.uniform(-0.3, 0.3, len(v)), v, s=2, alpha=0.3,
-               color=COLORS["red"] if samp_cond[i] else COLORS["blue"])
-    ax.hlines(v.mean(), i - 0.35, i + 0.35, color="black", lw=2)
-ax.set_xlabel("sample (blue control, red stimulated)"); ax.set_ylabel("log-normalised expression")
-ax.set_title("Cells of one sample share that sample's level")
-show(fig, "cells_within_samples")
+pseudobulk = np.array([cells[sample == i].sum(axis=0) for i in range(16)]).T            # genes x samples
+design = np.column_stack([np.ones(16), stimulated] + [patient == p for p in range(1, patients)]).astype(float)
+keep = (pseudobulk >= 10).sum(axis=1) >= 8
+p_bulk = rnaseq.differential_expression(pseudobulk[keep], design).p.to_numpy()
+print(f"pseudobulk: {np.mean(p_bulk[~changed[keep]] < 0.05):.0%} of the unchanged genes are 'significant'")
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 3.8), sharey=True)
+for ax, p, name, colour in [(axes[0], p_cells[~changed], "test on cells", "red"), (axes[1], p_bulk[~changed[keep]], "pseudobulk", "blue")]:
+    ax.hist(p, np.linspace(0, 1, 21), color=plots.PALETTE[colour], edgecolor="white")
+    ax.axhline(len(p) / 20, color="black", ls="--", label="expected without any effect")
+    ax.set_title(name)
+    ax.set_xlabel("p-value of the unchanged genes")
+    ax.legend()
+axes[0].set_ylabel("genes")
+course.show(fig, "cells_or_pseudobulk")
 
 # %% [markdown]
-# **What you see.** The sample means (bars) differ from sample to sample even
-# within one condition. A per-cell test treats hundreds of cells per sample as
-# independent evidence, so these sample-level shifts look like a stimulation
-# effect.
+# **What you see.** The [p-values](../../../docs/terms/p-value.md) from the test on cells pile up near 0, although nothing happens in these genes. With pseudobulk they are about flat, as they should be.
 #
+# This is not a problem of our simulation. Squair et al. (2021) showed on real data that widely used methods can report hundreds of genes when there is no biological difference. What decides is whether a method takes the variation between replicates into account.
 
 # %% [markdown]
-# ## 3. Pseudobulk: sum the counts per sample and cell type
+# ### Example 2: Pseudobulk by hand
 #
-# Eq. (21.1): $K^{\text{pb}}_{gci} = \sum_{k \in \text{cells}(c,i)} K_{gk}$,
-# the sum over all cells $k$ of type $c$ in sample $i$. The pseudobulk matrix
-# has one column per sample, and the bulk methods of Applied 20 apply with $n$ =
-# number of samples.
-#
-# Samples have different numbers of cells, so each needs a size factor. We use
-# the median-of-ratios factor of Applied 20 (Anders and Huber 2010), not the
-# total count; the next part shows why. Then, for brevity, we run a paired
-# t-test on the 8 within-donor log2 differences. In practice use DESeq2, edgeR
-# or limma with donor in the design.
-#
-# **What this cell does.** Builds the monocyte pseudobulk (16 x 1,000), tests,
-# and compares the [p-value](../../../docs/terms/p-value.md) [histograms](../../../docs/terms/histogram.md) of unchanged genes. **Output:** a figure.
+# **Goal.** Five cells, two genes, two samples. Add up the counts per sample. Why the sum and not the mean?
 
 # %%
-PB = np.array([Kc[mono & (samp == i)].sum(0) for i in range(16)])        # (21.1): 16 samples x G genes
-def median_of_ratios(counts):
-    """Size factor per sample (row): median ratio to the gene's geometric mean."""
-    logs = np.log(counts[:, (counts > 0).all(axis=0)])
-    return np.exp(np.median(logs - logs.mean(axis=0), axis=1))
-def total_count(counts):
-    """Size factor per sample from the total count, scaled to geometric mean 1."""
-    logs = np.log(counts.sum(axis=1))
-    return np.exp(logs - logs.mean())
-def paired_test(counts, size):
-    """Paired t-test per gene on the within-donor log2 differences."""
-    y = np.log2(counts / size[:, None] + 0.5)
-    diff = y[samp_cond == 1] - y[samp_cond == 0]                          # one difference per donor
-    return st.ttest_1samp(diff, 0, axis=0).pvalue
-p_pb = paired_test(PB, median_of_ratios(PB))
-fig, axs = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
-for ax, pv, t, col in [(axs[0], p_naive, "per cell (N cells)", "red"), (axs[1], p_pb, "pseudobulk (8 donors)", "blue")]:
-    ax.hist(pv[~de], bins=20, range=(0, 1), color=COLORS[col])
-    ax.set_title(f"{t}: {np.mean(pv[~de] < 0.05):.0%} of null genes p < 0.05"); ax.set_xlabel("p-value (unchanged genes)")
-axs[0].set_ylabel("genes")
-show(fig, "naive_vs_pseudobulk")
+table = pd.DataFrame({"sample": ["A", "A", "B", "B", "B"], "gene 1": [1, 2, 0, 5, 1], "gene 2": [4, 3, 1, 2, 0]})
+print(table.groupby("sample").sum())
 
 # %% [markdown]
-# **What you see.** Per-cell p-values of unchanged genes pile up near 0: about
-# 3 in 10 are below 0.05. The pseudobulk p-values are roughly flat, and about
-# 1 in 20 is below 0.05, as it should be. Real data behave the same way:
-# methods that ignore the variation between biological replicates can report
-# hundreds of changed genes when nothing changed (Squair et al. 2021). Summing
-# the counts keeps them counts, so the count models of Applied 20 still apply.
+# **What you see.** A: 3 and 7. B: 6 and 3.
 #
+# **Why the sum?** It is still a count, so the count model fits. And it remembers how much data there was: a sum from 500 cells is large and precise, a sum from 5 cells is small and noisy. A mean hides this.
 
 # %% [markdown]
-# ### Example 2: Build a pseudobulk by hand
+# ## 4. The other cure: a mixed model
 #
-# **Goal.** Five cells with counts for two genes belong to samples
-# A, A, B, B, B. Sum the counts per sample (eq. (21.1)).
+# We can keep the single cells if the model knows about the samples. This is the [random intercept](../../../docs/terms/fixed-and-random-effects.md) of Module 14 (eq. (21.2)):
+#
+# $$\log \mathbb{E}[K_{gk}] = \log s_k + \text{patient} + \beta_g\,\text{stimulated} + u_{i(k)}, \qquad u_i \sim \mathcal{N}(0, \sigma_u^2)$$
+#
+# where $s_k$ is the [size factor](../../../docs/terms/size-factor.md) of cell $k$, $i(k)$ its sample, and $u_i$ the random shift of sample $i$. We fit the simpler version for log values, for the 30 changed genes and 200 others. The p-value needs a reference distribution: the [normal distribution](../../../docs/terms/normal-distribution.md), or the [t distribution](../../../docs/terms/t-distribution.md) with $8-1=7$ degrees
+# of freedom, because there are only eight patients. We use our function from Module 14. General programs sometimes fail for genes in which the samples hardly differ, so always look at their warnings.
 
 # %%
-cells_k = np.array([[1, 4], [2, 3], [0, 1], [5, 2], [1, 0]]); lab_k = np.array(["A", "A", "B", "B", "B"])
-for s_ in ("A", "B"):
-    print(s_, cells_k[lab_k == s_].sum(axis=0))
+chosen = np.flatnonzero(keep & (np.arange(genes) < 230))
+fits = [models.random_intercept_model(design[sample], logged[:, g], sample) for g in chosen]     # Module 14; column 1 is the stimulation
+
+p_all_bulk = np.full(genes, np.nan)
+p_all_bulk[keep] = p_bulk
+methods = {"test on cells": p_cells[chosen], "mixed model, normal": np.array([fit["p_normal"][1] for fit in fits]),
+           "mixed model, t with 7 df": np.array([fit["p"][1] for fit in fits]), "pseudobulk": p_all_bulk[chosen]}
+rates = pd.DataFrame({name: {"changed genes found": np.mean(p[changed[chosen]] < 0.05), "false alarms": np.mean(p[~changed[chosen]] < 0.05)} for name, p in methods.items()}).T
+course.show_table(rates, digits=2)
+
+fig, ax = plt.subplots(figsize=(8.5, 3.6))
+for i, (column, colour) in enumerate([("changed genes found", "green"), ("false alarms", "red")]):
+    ax.barh(np.arange(4) + 0.4 * i - 0.2, rates[column], 0.4, color=plots.PALETTE[colour], label=column)
+ax.axvline(0.05, color="black", ls="--", label="5%")
+ax.set_yticks(range(4), rates.index)
+ax.invert_yaxis()
+ax.set_xlim(0, 1.6)
+ax.set_xlabel("share of genes with p < 0.05")
+ax.legend(loc="center right")
+course.show(fig, "four_tests")
 
 # %% [markdown]
-# **What you see.** A: (3, 7); B: (6, 3).
+# **What you see.** The test on cells finds the changed genes and many others. The three honest methods find the changed genes too, with far fewer false alarms. (With 200 unchanged genes, a false alarm rate is only known to about 1.5 points.)
 #
-# **Why.** Each sample now has one count per gene, and the analysis
-# has as many observations as samples. `np.add.at` or `pandas.groupby(...).sum()` does this for whole matrices.
+# The mixed model with the normal distribution gives more false alarms than with the t distribution. Luke (2017) found this in simulations: with few groups, use [degrees of freedom](../../../docs/terms/degrees-of-freedom.md) from Satterthwaite or Kenward-Roger. In R, the package `lmerTest` gives them.
 #
+# **Which one should you take?** Junttila et al. (2022) compared 18 methods. Pseudobulk methods were the best overall, and both pseudobulk and mixed models were better than tests on cells. Zimmerman et al. (2021) preferred mixed models, because pseudobulk was too
+# careful in their study. Murphy and Skene (2022) repeated the comparison with a balanced measure and found pseudobulk better. For most studies pseudobulk is a safe and fast choice.
 
 # %% [markdown]
-# ### Why not divide by the total count?
+# ## 5. More cells or more patients?
 #
-# Take four genes with 100 true molecules each. After treatment gene A rises
-# to 500 and genes B, C, D stay at 100. Both samples are sequenced to 400
-# reads. Untreated: 100 reads per gene. Treated: A gets
-# $400 \times 500/800 = 250$ reads, and B, C, D get 50 each.
-#
-# - **Total count.** Both totals are 400, so nothing is corrected. B, C and D
-#   look halved, although they did not change.
-# - **Median of ratios.** The treated/untreated ratios are 2.5, 0.5, 0.5, 0.5.
-#   Their median is 0.5, so the treated counts are divided by 0.5: B, C, D go
-#   back to 100 and A becomes 500. All four are right.
-#
-# Robinson and Oshlack (2010) described this problem: genes that rise use up
-# reads, and fewer are left for the others.
-#
-# **What this cell does.** Simulates pseudobulk counts for 8 donors and 1,000
-# genes, 40 times each, when 0%, 3%, 10% or 20% of the genes double. Counts
-# the unchanged genes with p < 0.05 under each size factor. **Output:** a
-# figure and a table.
+# Sequencing more cells is easy. Finding more patients is hard. What does each one bring? We simulate whole experiments in which 10% of the genes change by a factor of 1.5, and count how many of these genes we find with pseudobulk.
 
 # %%
-shares = [0, 0.03, 0.10, 0.20]
-def false_positive_rates(share, repeats=40, genes=1000):
-    n_changed = int(share * genes); found = []
-    for _ in range(repeats):
-        effect = np.zeros(genes); effect[:n_changed] = np.log(2)
-        log_mu = (rng.normal(4, 1.2, genes) + rng.normal(0, 0.3, (nd, genes))[samp_donor]
-                  + rng.normal(0, 0.2, (16, genes)) + np.outer(samp_cond, effect))
-        counts = rng.poisson(rng.uniform(0.6, 1.5, 16)[:, None] * np.exp(log_mu))
-        found.append([np.mean(paired_test(counts, size(counts))[n_changed:] < 0.05)
-                      for size in (total_count, median_of_ratios)])
-    return np.mean(found, axis=0)
-by_share = pd.DataFrame([false_positive_rates(s) for s in shares], columns=["total count", "median of ratios"],
-                        index=[f"{s:.0%} of genes change" for s in shares])
-fig, ax = plt.subplots(figsize=(6.5, 3.6))
-for name, col in [("total count", "red"), ("median of ratios", "blue")]:
-    ax.plot(shares, by_share[name], "o-", color=COLORS[col], label=name)
-ax.axhline(0.05, ls="--", color="black", label="promised 5%"); ax.set_xticks(shares, [f"{s:.0%}" for s in shares])
-ax.set_xlabel("share of genes that double"); ax.set_ylabel("false positive rate"); ax.legend(fontsize=8)
-ax.set_title("The more genes rise, the more the total count misleads")
-show(fig, "composition_bias")
-show_table(by_share)
+def share_found(n_patients, n_cells):
+    person, treated = np.repeat(np.arange(n_patients), 2), np.tile([0, 1], n_patients)
+    effect = np.where(np.arange(genes) < 100, np.log(1.5) * rng.choice([-1, 1], genes), 0)
+    mean = np.exp(rng.normal(-1, 1.2, genes) + rng.normal(0, 0.3, (n_patients, genes))[person] + rng.normal(0, 0.2, (2 * n_patients, genes)) + np.outer(treated, effect))
+    counts = rng.poisson(n_cells * mean).T
+    kept = (counts >= 10).sum(axis=1) >= n_patients
+    x = np.column_stack([np.ones(2 * n_patients), treated] + [person == p for p in range(1, n_patients)]).astype(float)
+    return np.sum(rnaseq.differential_expression(counts[kept], x).p_adjusted.to_numpy()[(effect != 0)[kept]] < 0.05) / 100
+
+cell_numbers = [10, 30, 100, 300, 1000]
+found = pd.DataFrame({f"{n} patients": [np.mean([share_found(n, m) for _ in range(8)]) for m in cell_numbers] for n in (4, 8, 16)}, index=[f"{m} cells per sample" for m in cell_numbers])
+course.show_table(found, digits=2)
+
+fig, ax = plt.subplots(figsize=(8, 4))
+for name, colour in zip(found.columns, ["grey", "orange", "blue"]):
+    ax.plot(cell_numbers, found[name], "o-", color=plots.PALETTE[colour], label=name)
+ax.set_xscale("log")
+ax.set_xticks(cell_numbers, cell_numbers)
+ax.set_ylim(0, 1)
+ax.set_xlabel("cells per sample")
+ax.set_ylabel("share of the changed genes found")
+ax.legend()
+course.show(fig, "cells_or_patients")
 
 # %% [markdown]
-# **What you see.** With few changed genes both size factors give about 5%.
-# When 1 gene in 10 doubles, the total count gives about 10% false positives
-# and the median of ratios about 7%. When 1 gene in 5 doubles, the rates are
-# about 24% and 15%. The median of ratios is better, not perfect: it assumes
-# that most genes do not change, and errors in [normalisation](../../../docs/terms/normalisation.md) turn into false
-# positives when that fails (Evans et al. 2018).
-#
+# **What you see.** More cells help a lot at the beginning: with 10 cells per sample we find almost nothing. Later each step brings less, because the differences between patients remain. More patients help everywhere. 16 patients with 100 cells per sample find
+# about as many genes as 8 patients with 1,000 cells per sample. That is one fifth of the cells.
 
 # %% [markdown]
-# ## 4. Three analyses, side by side
+# ## 6. Is a cell type more common?
 #
-# The mixed-model alternative (eq. (21.2)) keeps the cells and models the
-# hierarchy: $\log\mathbb E[K_{gk}] = \log s_k + \mathbf x_{i(k)}^\top\boldsymbol\beta_g + u_{i(k)}$
-# with a [random intercept](../../../docs/terms/fixed-and-random-effects.md) $u_i \sim \mathcal N(0, \sigma_u^2)$ per sample $i(k)$
-# (the sample cell $k$ came from). For speed we fit its [Gaussian](../../../docs/terms/normal-distribution.md) version on the
-# log-normalised values: fixed effects for stimulation and donor, random
-# intercept for sample.
+# There are three different questions in such a study (eq. (21.3)):
 #
-# The model gives an estimate and its SE. Their ratio $t$ needs a reference
-# distribution. `lme4` leaves the choice to you and `statsmodels` uses the
-# normal, but the SE rests on only 8 donors. The paired comparison has
-# $8 - 1 = 7$ [degrees of freedom](../../../docs/terms/degrees-of-freedom.md), so we compute the p-value both ways: from the
-# normal and from a $t$ distribution with 7 degrees of freedom.
+# - **Marker genes:** which genes differ between monocytes and T cells?
+# - **Differential state:** which genes change *inside* monocytes after stimulation? This was the question so far.
+# - **Differential abundance:** are there more monocytes after stimulation?
 #
-# **What this cell does.** Fits the mixed model for the 30 changed genes and
-# 200 unchanged genes, and compares the false positive rate and [power](../../../docs/terms/power.md) of the
-# approaches on those genes. **Output:** a figure and a table.
+# For the last question the data is one number per sample: the cells of this type, $Y_{i}$. We model it with the total number of cells as offset (eq. (21.4)):
+#
+# $$\log \mathbb{E}[Y_i] = \log(\text{all cells in sample } i) + \text{patient} + \beta\,\text{stimulated}$$
+#
+# So $\beta$ is a change in the *share* of the cell type. We compare this with the same model without the offset, which describes the *number* of cells.
 
 # %%
-genes_sub = np.r_[0:30, 100:300]                                         # 30 changed, 200 unchanged
-cd = pd.DataFrame({"cond": cond_cell, "donor": samp_donor[samp[mono]], "sample": samp[mono]})
-t_mm = []
-for g in genes_sub:
-    cd["y"] = Y[:, g]
-    fit = smf.mixedlm("y ~ cond + C(donor)", cd, groups=cd["sample"]).fit(reml=True)
-    t_mm.append(abs(fit.tvalues["cond"]))
-pvals = {"per cell": p_naive[genes_sub],
-         "mixed model, normal": 2 * st.norm.sf(t_mm),
-         "mixed model, t with 7 df": 2 * st.t.sf(t_mm, nd - 1),
-         "pseudobulk (21.1)": p_pb[genes_sub]}
-de_sub = de[genes_sub]
-rates = pd.DataFrame({"false positive rate": [np.mean(p[~de_sub] < 0.05) for p in pvals.values()],
-                      "power": [np.mean(p[de_sub] < 0.05) for p in pvals.values()]}, index=list(pvals))
-fig, ax = plt.subplots(figsize=(8, 3.8))
-xp = np.arange(len(rates))
-ax.bar(xp - 0.2, rates["false positive rate"], 0.4, color=COLORS["red"], label="false positive rate (200 unchanged genes)")
-ax.bar(xp + 0.2, rates["power"], 0.4, color=COLORS["green"], label="power (30 changed genes)")
-ax.axhline(0.05, ls="--", color="black"); ax.set_xticks(xp, rates.index, fontsize=8); ax.set_ylim(0, 1.2); ax.legend(fontsize=8, loc="upper right", ncol=2)
-ax.set_title("Treat the sample as the unit, and the false positives drop")
-show(fig, "three_methods")
-show_table(rates)
+total = numbers.sum(axis=1)
+rows = []
+for j, name in enumerate(cell_types):
+    for kind, offset in [("share", np.log(total)), ("number", None)]:
+        fit = sm.GLM(numbers[:, j], design, family=sm.families.Poisson(), offset=offset).fit(scale="X2")
+        rows.append({"cell type": name, "measure": kind, "log2 change": fit.params[1] / np.log(2), "error": fit.bse[1] / np.log(2)})
+abundance = pd.DataFrame(rows)
+course.show_table(abundance.pivot(index="cell type", columns="measure", values="log2 change").loc[cell_types], digits=2)
 
-# %% [markdown]
-# **What you see.** The per-cell test finds almost every changed gene, but it
-# also calls about 3 in 10 unchanged genes. The other methods find most of the
-# changed genes with far fewer false calls. (With 200 unchanged genes, each
-# false positive rate is itself uncertain by about 1.5 percentage points.)
-#
-# The mixed model with normal p-values gives more false positives than the
-# same model with $t$ p-values. This is a known problem of small samples:
-# Luke (2017) found that normal p-values reject too often and that the
-# Kenward-Roger (Kenward and Roger 1997) or Satterthwaite degrees of freedom
-# bring the rate close to 5%. In R the `lmerTest` package computes them.
-#
-# Which method is best is still argued. Zimmerman et al. (2021) found
-# pseudobulk too cautious next to mixed models. Murphy and Skene (2022) reran
-# that comparison, counting missed genes as well as false ones, and found
-# pseudobulk best. Both agree that treating cells as replicates is wrong.
-#
-
-# %% [markdown]
-# ## 5. Differential abundance is compositional
-#
-# Eq. (21.3) separates three questions: marker genes between clusters (DE),
-# changes within a cell type across conditions (DS, sections 2-4), and changes
-# in how common a cell type is (DA). Cell-type proportions sum to 1, so if
-# monocytes expand, the others must shrink as proportions. Model the counts
-# with the total as an offset (eq. (21.4)):
-#
-# $$Y_{ci} \sim \mathrm{NB}(\mu_{ci},\phi_c),\qquad \log\mu_{ci} = \log(\text{total cells}_i) + \mathbf x_i^\top\boldsymbol\beta_c$$
-#
-# where $Y_{ci}$ is the number of cells of type $c$ in sample $i$ and
-# $\boldsymbol\beta_c$ the [log fold changes](../../../docs/terms/fold-change-and-log-fold-change.md) in **proportion**. We fit a
-# quasi-Poisson GLM ([variance](../../../docs/terms/variance.md) proportional to the mean) with donor in the
-# design, with and without the offset.
-#
-# **What this cell does.** Plots the average composition per condition and the
-# estimated log2 fold changes, as proportions (with offset) and as absolute
-# counts (without). **Output:** a two-panel figure.
-
-# %%
-tot = ncell.sum(1)
-Xda = np.column_stack([np.ones(16), samp_cond] + [(samp_donor == d).astype(float) for d in range(1, nd)])
-est = {}
-for lab, off in [("proportion (offset, 21.4)", np.log(tot)), ("absolute count (no offset)", None)]:
-    est[lab] = []
-    for c in range(3):
-        f = sm.GLM(ncell[:, c], Xda, family=sm.families.Poisson(), offset=off).fit(scale="X2")   # quasi-Poisson
-        est[lab].append((f.params[1] / np.log(2), 1.96 * f.bse[1] / np.log(2)))
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.8))
-prop = ncell / tot[:, None]
-mp = np.array([prop[samp_cond == k].mean(0) for k in (0, 1)])
+fig, axes = plt.subplots(1, 2, figsize=(13, 3.8))
 left = np.zeros(2)
-for c, col in zip(range(3), ["orange", "blue", "green"]):
-    ax1.barh([1, 0], mp[:, c], left=left, color=COLORS[col], label=types[c]); left += mp[:, c]
-ax1.set_yticks([1, 0], ["control", "stimulated"]); ax1.set_xlabel("average proportion of cells"); ax1.legend(fontsize=8, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0))
-for j, (lab, col) in enumerate(zip(est, ["purple", "grey"])):
-    e = np.array(est[lab])
-    ax2.errorbar(np.arange(3) + (j - 0.5) * 0.25, e[:, 0], yerr=e[:, 1], fmt="o", color=COLORS[col], capsize=3, label=lab)
-ax2.axhline(0, color="black", lw=0.8); ax2.set_xticks(range(3), types); ax2.set_ylabel("log2 fold change, stimulated vs control")
-ax2.legend(fontsize=8); ax2.set_title("Only monocytes changed in number")
-show(fig, "abundance")
+for j, colour in enumerate(["orange", "blue", "green"]):
+    average = [numbers[stimulated == t, j].mean() for t in (0, 1)]
+    axes[0].barh(["control", "stimulated"], average, left=left, color=plots.PALETTE[colour], label=cell_types[j])
+    left = left + average
+axes[0].invert_yaxis()
+axes[0].set_xlabel("cells per sample (average)")
+axes[0].legend(fontsize=9, loc="upper right")
+for kind, colour, shift in [("share", "purple", -0.1), ("number", "grey", 0.1)]:
+    part = abundance[abundance.measure == kind]
+    axes[1].errorbar(np.arange(3) + shift, part["log2 change"], yerr=2 * part["error"], fmt="o", capsize=4, color=plots.PALETTE[colour], label=f"change in {kind}")
+axes[1].axhline(0, color="black", ls="--")
+axes[1].set_xticks(range(3), cell_types)
+axes[1].set_ylabel("log2 change")
+axes[1].legend()
+course.show(fig, "abundance")
 
 # %% [markdown]
-# **What you see.** As proportions (purple), monocytes go up and T and B cells
-# go down. As absolute counts (grey), only monocytes changed; T and B cells did
-# not. Proportions cannot tell "monocytes expanded" from "everything else
-# shrank": state which quantity you mean, and never report every population
-# with a significant proportion change as independently affected.
+# **What you see.** The number of monocytes doubles, and the numbers of T and B cells stay about the same. But the *shares* of T and B cells go down. They must, because all shares together are 100%.
 #
+# A single-cell experiment usually measures only shares: the machine loads a fixed number of cells. Then the data cannot tell "more monocytes" from "fewer of all others". This is the problem of **[compositional data](../../../docs/terms/compositional-data.md)** (Module 26). Buettner et al. (2021) built a method for cell types that takes it into account (scCODA).
 
 # %% [markdown]
-# ### Example 3: Proportions move even when counts do not
+# ### Example 3: A share can fall without any loss
 #
-# **Goal.** A sample has 500 T cells, 200 B cells and 300 monocytes. After
-# stimulation monocytes double to 600 and nothing else changes. Compute the T
-# cell proportion before and after.
+# **Goal.** A sample has 500 T cells, 200 B cells and 300 monocytes. The monocytes double. What happens to the share of the T cells?
 
 # %%
-before = np.array([500, 200, 300]); after = np.array([500, 200, 600])
-print(f"T cell proportion: before {before[0] / before.sum():.3f}, after {after[0] / after.sum():.3f}")
+print(f"before {500 / (500 + 200 + 300):.0%}, after {500 / (500 + 200 + 600):.0%}")
 
 # %% [markdown]
-# **What you see.** 0.500 before, 0.385 after.
+# **What you see.** From 50% to 38%.
 #
-# **Why.** The T cell proportion dropped by almost a quarter although
-# not a single T cell was lost: closure (eq. (2.7)).
-#
+# **Why.** Not one T cell was lost. Only the total became larger.
 
 # %% [markdown]
-# ## 6. How many cells does a pseudobulk need?
+# ## 7. What to do when
 #
-# **What this cell does.** Takes the monocytes of one control sample,
-# subsamples $m$ cells 300 times for several $m$, and records the pseudobulk
-# log-CPM of a moderately expressed gene. **Output:** a figure of its SD
-# against $m$.
-
-# %%
-i0 = 0; cells0 = np.flatnonzero(mono & (samp == i0)); g_mid = 30 + int(np.argmin(np.abs(base[0, 30:] - 0.5)))
-ms = [3, 5, 10, 20, 50, 100]
-sds = []
-for m_ in ms:
-    vals = []
-    for _ in range(300):
-        pick = rng.choice(cells0, size=min(m_, len(cells0)), replace=False); pbk = Kc[pick].sum(0)
-        vals.append(np.log2((pbk[g_mid] + 0.5) / (pbk.sum() + 1) * 1e6))
-    sds.append(np.std(vals))
-fig, ax = plt.subplots(figsize=(6, 3.6))
-ax.plot(ms, sds, "o-", color=COLORS["blue"]); ax.axvline(10, ls="--", color=COLORS["red"], label="common rule: at least 10 cells")
-ax.set_xscale("log"); ax.set_xticks(ms, [str(m_) for m_ in ms]); ax.set_xlabel("cells in the pseudobulk")
-ax.set_ylabel("SD of log2 CPM"); ax.legend(fontsize=8); ax.set_title("Few-cell pseudobulks are very noisy")
-show(fig, "min_cells")
-
-# %% [markdown]
-# **What you see.** The noise falls steeply up to about 10-20 cells and slowly
-# after that. Drop (sample x cell type) combinations with too few cells,
-# using a rule fixed before looking at the results.
-#
+# | Situation | Do this |
+# |---|---|
+# | two conditions, several patients each | pseudobulk per cell type and sample, then DESeq2, edgeR or limma |
+# | the same patients in both conditions | put the patient into the design |
+# | some samples have very few cells of a type | leave these samples out by a rule that you fix before you see results; at least 10 cells is common |
+# | the question needs single cells (for example a value that differs from cell to cell) | mixed model with a random effect for the sample |
+# | only one patient per condition | no test between conditions is possible; describe the data and call it a pilot |
+# | p-values of marker genes for clusters | do not take them as evidence: the same data made the clusters, so the p-values are too small (Zhang et al. 2019; Module 18) |
+# | cell type abundance | count model with offset or a compositional method; say that you measure shares |
+# | planning | patients first, cells second |
 
 # %% [markdown]
 # ## What to take away
 #
-# 1. Donors are replicates; cells are measurements.
-# 2. Pseudobulk by summing counts per (sample x cell type); require a minimum
-#    number of cells; analyse with bulk tools.
-# 3. Use the median of ratios, not the total count, when many genes change.
-# 4. A mixed model is a slower alternative. With few donors take its p-values
-#    from a $t$ distribution, not the normal.
-# 5. Separate DS from DA, and treat abundance compositionally.
-# 6. Marker-gene p-values between clusters found on the same data are not
-#    evidence of anything (Module 18).
+# 1. Patients are replicates. Cells are not.
+# 2. A test on cells turns differences between patients into false discoveries.
+# 3. Pseudobulk: add up the counts per sample and cell type, then use the bulk methods.
+# 4. A mixed model also works. With few patients, use the t distribution.
+# 5. More cells help less and less. More patients always help.
+# 6. Shares of cell types cannot move alone.
 #
 # ## Sources
 #
-# - Anders S, Huber W (2010). Differential expression analysis for sequence count data. *Genome Biology* 11:R106. [doi](https://doi.org/10.1186/gb-2010-11-10-r106)
-# - Evans C, Hardin J, Stoebel DM (2018). Selecting between-sample RNA-Seq normalization methods from the perspective of their assumptions. *Briefings in Bioinformatics* 19(5):776-792. [doi](https://doi.org/10.1093/bib/bbx008)
-# - Kenward MG, Roger JH (1997). Small sample inference for fixed effects from restricted maximum likelihood. *Biometrics* 53(3):983-997. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9333350/)
+# - Buettner M, Ostner J, Mueller CL, Theis FJ, Schubert B (2021). scCODA is a Bayesian model for compositional single-cell data analysis. *Nature Communications* 12:6876. [doi](https://doi.org/10.1038/s41467-021-27150-6)
+# - Junttila S, Smolander J, Elo LL (2022). Benchmarking methods for detecting differential states between conditions from multi-subject single-cell RNA-seq data. *Briefings in Bioinformatics* 23(5):bbac286. [doi](https://doi.org/10.1093/bib/bbac286)
+# - Kang HM, et al. (2018). Multiplexed droplet single-cell RNA-sequencing using natural genetic variation. *Nature Biotechnology* 36(1):89-94. [doi](https://doi.org/10.1038/nbt.4042)
 # - Luke SG (2017). Evaluating significance in linear mixed-effects models in R. *Behavior Research Methods* 49:1494-1502. [doi](https://doi.org/10.3758/s13428-016-0809-y)
 # - Murphy AE, Skene NG (2022). A balanced measure shows superior performance of pseudobulk methods in single-cell RNA-sequencing analysis. *Nature Communications* 13:7851. [doi](https://doi.org/10.1038/s41467-022-35519-4)
-# - Robinson MD, Oshlack A (2010). A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biology* 11:R25. [doi](https://doi.org/10.1186/gb-2010-11-3-r25)
 # - Squair JW, et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications* 12:5692. [doi](https://doi.org/10.1038/s41467-021-25960-2)
+# - Zhang JM, Kamath GM, Tse DN (2019). Valid post-clustering differential analysis for single-cell RNA-seq. *Cell Systems* 9(4):383-392. [doi](https://doi.org/10.1016/j.cels.2019.07.012)
 # - Zimmerman KD, Espeland MA, Langefeld CD (2021). A practical solution to pseudoreplication bias in single-cell studies. *Nature Communications* 12:738. [doi](https://doi.org/10.1038/s41467-021-21038-1)
 #
-# **Next:** [Applied 22](22_cytometry_differential_abundance.ipynb).
+# **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.ipynb).
