@@ -71,3 +71,31 @@ def cumulative_incidence(time, kind, which=1):
     free_before = np.r_[1, any_event["survival"].to_numpy()[:-1]]
     of_this_type = np.array([np.sum((time == t) & (kind == which)) for t in any_event["time"]])
     return pd.DataFrame({"time": any_event["time"], "incidence": np.cumsum(free_before * of_this_type / any_event["at_risk"])})
+
+
+# ---- built in 28b_survival_biomarkers, section 2. A Cox model for each gene ----
+def cox_each_gene(time, seen, X, rounds=6):
+    """One Cox model per column of X (eqs. (28.9)-(28.10)); assumes no two deaths at the same time.
+
+    Returns the log hazard ratio per unit, its standard error and the p-value of each column."""
+    order = np.argsort(-np.asarray(time, float))                                        # longest time first: a running sum is then the risk set
+    X, died = np.asarray(X, float)[order], np.asarray(seen, bool)[order]
+    X = X - X.mean(axis=0)
+    beta = np.zeros(X.shape[1])
+    for _ in range(rounds):                                                             # Newton steps
+        weight = np.exp(X * beta)
+        total = np.cumsum(weight, axis=0)[died]
+        mean = np.cumsum(weight * X, axis=0)[died] / total
+        information = np.sum(np.cumsum(weight * X ** 2, axis=0)[died] / total - mean ** 2, axis=0)
+        beta = beta + np.sum(X[died] - mean, axis=0) / information
+    se = 1 / np.sqrt(information)
+    return pd.DataFrame({"log_hr": beta, "se": se, "p": 2 * stats.norm.sf(np.abs(beta / se))})
+
+
+# ---- built in 28b_survival_biomarkers, section 5. How good is a risk score? ----
+def c_index(time, seen, score):
+    """Part of the usable pairs in which the patient with the higher score died first (ties count one half)."""
+    time, seen, score = np.asarray(time, float), np.asarray(seen, bool), np.asarray(score, float)
+    usable = (time[:, None] < time[None, :]) & seen[:, None]
+    better = (score[:, None] > score[None, :]) + 0.5 * (score[:, None] == score[None, :])
+    return np.sum(usable * better) / np.sum(usable)

@@ -184,14 +184,30 @@ hazards for absolute risk prediction.
 
 *[Immortal time bias](../terms/selection-bias-and-immortal-time.md)*: classifying subjects by an exposure that can only occur
 after time zero (e.g. "responders") guarantees the exposed group survived long
-enough to be classified. Fix with time-dependent covariates or landmark
-analysis.
+enough to be classified.[^responders] The longer the immortal time, the larger the false
+benefit.[^suissa] Fix with time-dependent covariates or landmark analysis.[^dafni]
 
 *Optimal cut-point bias*: dichotomising a continuous biomarker at the
 "most significant" cut-point and reporting the resulting [p-value](../terms/p-value.md) is a
 maximally-selected statistic with a badly inflated [Type I error](../terms/type-i-error.md). Keep the
 biomarker continuous (with splines if needed), or pre-specify the cut-point and
-validate externally.
+validate externally. Cutting also costs power.[^dichotomise]
+
+**Gene lists that predict survival.** Many genes follow one hidden process, such as tumour
+growth. In breast cancer more than 90% of random lists with over 100 genes were linked to
+survival, and 28 of 47 published lists were not better than random lists of the same
+size.[^venet] So compare a list with random lists, and adjust for growth, stage and age.
+
+**The C-index** is the part of usable patient pairs in which the patient with the higher score has
+the event first (0.5 is a coin). It depends on the censoring[^uno-c] and is not made for risks at a
+fixed time, such as 10 years.[^blanche] Compute it in patients who were not used to choose genes: in
+five of seven re-analysed studies the prediction was then not better than chance.[^michiels]
+
+**Prognostic or predictive.** A prognostic marker is linked to the outcome with any treatment. A
+predictive marker changes the effect of the treatment. To show the second you need treated and
+untreated patients, best [randomised](../terms/randomisation.md), and a test of the interaction.[^ballman] The 21-gene score for
+breast cancer[^paik] was tested in this way.[^sparano] Report marker studies with the REMARK
+guideline.[^remark]
 
 ## Decision rules
 
@@ -268,6 +284,18 @@ is the point.
 [^hernan]: Hernan MA (2010). The hazards of hazard ratios. *Epidemiology* 21(1):13-15. [doi](https://doi.org/10.1097/EDE.0b013e3181c1ea43)
 [^stensrud]: Stensrud MJ, Hernan MA (2020). Why test for proportional hazards? *JAMA* 323(14):1401-1402. [doi](https://doi.org/10.1001/jama.2020.1267)
 [^austin]: Austin PC, Lee DS, Fine JP (2016). Introduction to the analysis of survival data in the presence of competing risks. *Circulation* 133(6):601-609. [doi](https://doi.org/10.1161/CIRCULATIONAHA.115.017719)
+[^responders]: Anderson JR, Cain KC, Gelber RD (1983). Analysis of survival by tumor response. *Journal of Clinical Oncology* 1(11):710-719. [doi](https://doi.org/10.1200/JCO.1983.1.11.710)
+[^suissa]: Suissa S (2008). Immortal time bias in pharmaco-epidemiology. *American Journal of Epidemiology* 167(4):492-499. [doi](https://doi.org/10.1093/aje/kwm324)
+[^dafni]: Dafni U (2011). Landmark analysis at the 25-year landmark point. *Circulation: Cardiovascular Quality and Outcomes* 4(3):363-371. [doi](https://doi.org/10.1161/CIRCOUTCOMES.110.957951)
+[^dichotomise]: Royston P, Altman DG, Sauerbrei W (2006). Dichotomizing continuous predictors in multiple regression: a bad idea. *Statistics in Medicine* 25(1):127-141. [doi](https://doi.org/10.1002/sim.2331)
+[^venet]: Venet D, Dumont JE, Detours V (2011). Most random gene expression signatures are significantly associated with breast cancer outcome. *PLoS Computational Biology* 7(10):e1002240. [doi](https://doi.org/10.1371/journal.pcbi.1002240)
+[^uno-c]: Uno H, et al. (2011). On the C-statistics for evaluating overall adequacy of risk prediction procedures with censored survival data. *Statistics in Medicine* 30(10):1105-1117. [doi](https://doi.org/10.1002/sim.4154)
+[^blanche]: Blanche P, Kattan MW, Gerds TA (2019). The c-index is not proper for the evaluation of t-year predicted risks. *Biostatistics* 20(2):347-357. [doi](https://doi.org/10.1093/biostatistics/kxy006)
+[^michiels]: Michiels S, Koscielny S, Hill C (2005). Prediction of cancer outcome with microarrays: a multiple random validation strategy. *Lancet* 365(9458):488-492. [doi](https://doi.org/10.1016/S0140-6736(05)17866-0)
+[^ballman]: Ballman KV (2015). Biomarker: predictive or prognostic? *Journal of Clinical Oncology* 33(33):3968-3971. [doi](https://doi.org/10.1200/JCO.2015.63.3651)
+[^paik]: Paik S, et al. (2004). A multigene assay to predict recurrence of tamoxifen-treated, node-negative breast cancer. *New England Journal of Medicine* 351(27):2817-2826. [doi](https://doi.org/10.1056/NEJMoa041588)
+[^sparano]: Sparano JA, et al. (2018). Adjuvant chemotherapy guided by a 21-gene expression assay in breast cancer. *New England Journal of Medicine* 379(2):111-121. [doi](https://doi.org/10.1056/NEJMoa1804710)
+[^remark]: McShane LM, et al. (2005). REporting recommendations for tumour MARKer prognostic studies (REMARK). *British Journal of Cancer* 93(4):387-391. [doi](https://doi.org/10.1038/sj.bjc.6602678)
 
 <!-- BEGIN crossref:nav -->
 ---

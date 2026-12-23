@@ -67,3 +67,34 @@ cumulative_incidence <- function(time, kind, which_kind = 1) {
   of_this_type <- sapply(any_event$time, function(t) sum(time == t & kind == which_kind))
   data.frame(time = any_event$time, incidence = cumsum(free_before * of_this_type / any_event$at_risk))
 }
+
+
+# ---- built in 28b_survival_biomarkers, section 2. A Cox model for each gene ----
+# One Cox model per column of X (eqs. (28.9)-(28.10)); assumes no two deaths at the same time.
+# Returns the log hazard ratio per unit, its standard error and the p-value of each column.
+cox_each_gene <- function(time, seen, X, rounds = 6) {
+  X <- as.matrix(X) * 1
+  order <- order(-time)                                                                  # longest time first: a running sum is then the risk set
+  died <- seen[order]
+  X <- sweep(X[order, , drop = FALSE], 2, colMeans(X))
+  running <- function(M) matrix(apply(M, 2, cumsum), nrow(M))[died, , drop = FALSE]
+  beta <- numeric(ncol(X))
+  for (round in seq_len(rounds)) {                                                       # Newton steps
+    weight <- exp(sweep(X, 2, beta, "*"))
+    total <- running(weight)
+    mean <- running(weight * X) / total
+    information <- colSums(running(weight * X^2) / total - mean^2)
+    beta <- beta + colSums(X[died, , drop = FALSE] - mean) / information
+  }
+  se <- 1 / sqrt(information)
+  data.frame(log_hr = beta, se = se, p = 2 * stats::pnorm(-abs(beta / se)))
+}
+
+
+# ---- built in 28b_survival_biomarkers, section 5. How good is a risk score? ----
+# Part of the usable pairs in which the patient with the higher score died first (ties count one half).
+c_index <- function(time, seen, score) {
+  usable <- outer(time, time, "<") & seen
+  better <- outer(score, score, ">") + 0.5 * outer(score, score, "==")
+  sum(usable * better) / sum(usable)
+}
