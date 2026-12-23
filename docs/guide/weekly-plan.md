@@ -1,6 +1,6 @@
 # A weekly plan
 
-The 72 notebooks take about 104 hours in total: 22 weeks at about 5 hours a
+The 72 notebooks take about 105 hours in total: 22 weeks at about 5 hours a
 week. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 
@@ -17,9 +17,9 @@ are estimates, so move at your own pace.
 | 9 | 14, 49, 50 | 4.5 | Repeated measures, curves, time series |
 | 10 | 15, 16 | 4 | Missing data, matrices |
 | 11 | 17, 18 | 4 | PCA, distances and clusters |
-| 12 | 51, 19, C1, 28a | 5.5 | Mixtures, batch effects, a design audit, survival |
+| 12 | 51, 19, C1, 28a | 6 | Mixtures, batch effects, a design audit, survival |
 | 13 | 31, 52, 32 | 5 | Prediction, trees, cause and effect |
-| 14 | 33, 34, C3, C4, 36 | 5.5 | Bayes and shrinkage, checking an analysis, two case studies, modern multiple testing |
+| 14 | 33, 34, C3, C4, 36 | 6 | Bayes and shrinkage, checking an analysis, two case studies, modern multiple testing |
 | 15 | 37, 38, 55, 39 | 4.5 | Noisy measurements, combining studies, intervention studies, prediction intervals |
 | 16 | 40, 20, 21, 22 | 5 | Simulation studies, RNA-seq, single cells, cytometry |
 | 17 | 23, 58, 24 | 5 | Methylation, peaks, GWAS |

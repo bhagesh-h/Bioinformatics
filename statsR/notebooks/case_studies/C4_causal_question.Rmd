@@ -7,211 +7,245 @@ output: html_notebook
 
 **Curriculum link:** Topics 11, 15, 32, 34
 ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
-**Core modules used:** 11, 32
+**Core modules used:** 11 (regression), 32 (causes), 34 (checks).
 
-**Reading order:** step 41 of 72, about 30 minutes.
+**Reading order:** step 41 of 72, about 45 minutes.
 **Next:** [Module 36 Multiple testing beyond Benjamini-Hochberg](../core/36_modern_multiple_testing.nb.html).
 
-**Where this fits.** C4 answers a causal question from observational data
-with the tools of Module 32, and ends by
-asking how strong a hidden confounder would have to be.
+## Where we are
 
-## The brief
+**Looking back.** In C3 we asked whether a model *predicts*. Now we ask whether a drug *works*. Module 32 gave us the tools: causal diagrams, adjustment, weights, the [E-value](../../../docs/terms/e-value-sensitivity-analysis.md). Here we use them all on one question, in the order in which you would use them in a real study.
 
-A registry of 4,000 patients: some received drug A, the rest did not. Does
-drug A raise the follow-up biomarker? For each patient you have baseline
-`severity`, baseline `biomarker_0`, `age`, `treated`, a post-treatment
-`toxicity` flag, and the outcome `biomarker_1`.
+**Why care?** Observational studies suggested that women who take hormones after the menopause have *fewer* heart attacks. A large [randomised](../../../docs/terms/randomisation.md) trial then found *more*. Hernan et al. (2008) analysed the data of one of the observational studies again, but this time like a trial: they compared women who *started* the therapy with women who did not. Now the results were similar to the trial. So the plan of the analysis matters as much as the data.
 
-The temptation is to regress the outcome on everything available. Which
-variables to adjust for is a **causal** decision, and one of these variables
-will make the answer worse.
+**The question.** A registry has 4,000 patients. Some got drug A, the others did not. **Does drug A raise the biomarker after three months?** For each patient we have:
 
-## Setup: the data
+| Column | Measured |
+|---|---|
+| severity, age, biomarker at the start | *before* the treatment |
+| treated or not | - |
+| side effects | *after* the treatment |
+| biomarker after three months | the outcome |
 
-**What this cell does.** Simulates the registry. Sicker patients are more
-likely to be treated and have worse outcomes ([confounding](../../../docs/terms/confounder.md) by indication);
-toxicity is caused by the drug **and** by an unmeasured frailty that also
-lowers the outcome (so toxicity is a [collider](../../../docs/terms/collider.md)). The true effect of the drug
-is +1.0. Plots severity by treatment group. **Output:** a figure.
+## What you will learn
+
+| Step | Tool |
+|---|---|
+| 1. Ask the question as if it were a trial | a short table |
+| 2. Draw what causes what | causal diagram |
+| 3. Compare the groups before the treatment | standardised difference |
+| 4. Adjust, in more than one way | regression, weights |
+| 5. Know what *not* to adjust for | side effects as a trap |
+| 6. Ask what could still be wrong | E-value, a hidden cause |
+
+## 0. Setup
+
 
 ```{r setup}
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
-
-course_setup("C4_causal_question")
-set.seed(404)
-n <- 4000
-severity <- rnorm(n); age <- rnorm(n, 60, 10); frailty <- rnorm(n)
-biomarker_0 <- 5 - 0.8 * severity + rnorm(n)
-treated <- rbinom(n, 1, plogis(-0.3 + 1.5 * severity + 0.02 * (age - 60)))
-toxicity <- rbinom(n, 1, plogis(-1.5 + 1.5 * treated + 1.5 * frailty))
-biomarker_1 <- biomarker_0 + 1.0 * treated - 1.5 * severity - 0.02 * (age - 60) - 1.0 * frailty + rnorm(n)
-d <- data.frame(severity, age, biomarker_0, treated, toxicity, biomarker_1)
-show_plot("severity_by_treatment", function() {
-  b <- seq(-4.5, 4.5, length.out = 46)
-  hist(pmin(pmax(severity[treated == 0], -4.4), 4.4), b, col = adjustcolor(COL["blue"], 0.6), border = NA, xlab = "baseline severity", ylab = "patients",
-       main = "Sicker patients get the drug", ylim = c(0, 260))
-  hist(pmin(pmax(severity[treated == 1], -4.4), 4.4), b, col = adjustcolor(COL["red"], 0.6), border = NA, add = TRUE)
-  legend("topright", c("untreated", "treated"), fill = adjustcolor(COL[c("blue", "red")], 0.6), bty = "n", cex = 0.8)
-}, width = 6, height = 3.6)
-```
-
-## Step 1: The naive answer
-
-**Goal.** Compute the difference in mean outcome, treated minus
-untreated.
-
-```{r q1}
-naive <- mean(biomarker_1[treated == 1]) - mean(biomarker_1[treated == 0])
-cat(sprintf("naive difference = %.2f\n", naive))
-```
-
-**What you see.** A negative number: the drug looks harmful, because
-treated patients were sicker. The truth is +1.0.
-
-**Why.** Confounding by indication. With 4,000 patients the wrong
-answer is precise: precision is not accuracy.
-
-## Step 2: Adjust for the confounders (and only them)
-
-**What this cell does.** Fits the outcome regression with the baseline
-confounders, and an IPTW estimate from a propensity model (Module 32).
-**Output:** a table and the largest weight.
-
-```{r q2data}
-reg <- coef(lm(biomarker_1 ~ severity + age + biomarker_0 + treated, d))["treated"]
-e_hat <- fitted(glm(treated ~ severity + age + biomarker_0, binomial, d))
-w <- treated / e_hat + (1 - treated) / (1 - e_hat)
-iptw <- mean(w * (2 * treated - 1) * biomarker_1)
-show_table(data.frame(estimate = c(reg, iptw), row.names = c("regression on baseline confounders", "IPTW (32.4)")))
-cat(sprintf("largest weight %.0f; half of the patients have a weight below %.1f\n", max(w), median(w)))
-```
-
-**Goal.** Check balance: the standardised mean difference of severity
-(Module 32, section 6) before and after weighting.
-
-```{r q2}
-smd <- function(z, wt) {
-  m1 <- weighted.mean(z[treated == 1], wt[treated == 1]); m0 <- weighted.mean(z[treated == 0], wt[treated == 0])
-  v1 <- weighted.mean((z[treated == 1] - m1)^2, wt[treated == 1]); v0 <- weighted.mean((z[treated == 0] - m0)^2, wt[treated == 0])
-  (m1 - m0) / sqrt((v1 + v0) / 2)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
 }
-cat(sprintf("SMD of severity: before %.2f, after weighting %.2f\n", smd(severity, rep(1, n)), smd(severity, w)))
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+causal <- course$library("causal")
+plots <- course$library("plots")
+
+course$setup("C4_causal_question")
+set.seed(4)
 ```
 
-**What you see.** Large before (well above 0.1), much smaller after. Austin
-and Stuart (2015) advise making this check every time; in the last year of
-their review most studies did not report it.
+## 1. The trial that we would like to do
 
-The regression is close to +1.0. The IPTW estimate can be further off,
-because a few very sick patients stayed untreated by chance (or healthy ones
-were treated) and their weights are huge.
+Before touching the data, describe the experiment that would answer the question (Module 32):
 
-**What this cell does.** Repeats the whole study 100 times and draws both
-estimates. **Output:** a figure.
+| Part | The ideal trial | Our registry |
+|---|---|---|
+| Who | patients with the disease | the same |
+| Treatment | a coin decides: drug A or not | **the doctor decides** |
+| Start | the day of the coin toss | the day of the decision |
+| Outcome | biomarker after three months | the same |
 
-```{r q2repeats}
-# regression and IPTW estimates from one new simulated registry
-one_registry <- function() {
-  sev <- rnorm(n); ag <- rnorm(n, 60, 10); b0 <- 5 - 0.8 * sev + rnorm(n)
-  trt <- rbinom(n, 1, plogis(-0.3 + 1.5 * sev + 0.02 * (ag - 60)))
-  b1 <- b0 + 1.0 * trt - 1.5 * sev - 0.02 * (ag - 60) - rnorm(n) + rnorm(n)
-  e <- fitted(glm(trt ~ sev + ag + b0, binomial))
-  c(regression = unname(coef(lm(b1 ~ sev + ag + b0 + trt))["trt"]), IPTW = mean((trt / e - (1 - trt) / (1 - e)) * b1))
+Only one row is different, but it is the important one. Doctors do not toss coins. They give the drug to the patients who need it most.
+
+## 2. Draw what causes what
+
+We write down what doctors and biologists tell us. Severity, age and the first biomarker value influence both the decision and the outcome. The drug can cause side effects. Patients who are **frail** also have more side effects, and a lower biomarker later. Frailty is not in the registry.
+
+In the drawings: $A$ is the drug, $Y$ the outcome, $S$ the severity (age and the first biomarker have the same arrows), $E$ the side effects, $F$ the frailty.
+
+
+```{r two_diagrams}
+course$show_plot("two_diagrams", function() {
+  graphics::par(mfrow = c(1, 2))
+  plots$causal_diagram(list(A = c(0, 0), Y = c(2, 0), S = c(1, 1)), list(c("S", "A"), c("S", "Y"), c("A", "Y")), highlight = "S", main = "before the treatment: adjust")
+  plots$causal_diagram(list(A = c(0, 0), Y = c(2, 0), E = c(0.5, 1), F = c(1.8, 1)), list(c("A", "E"), c("F", "E"), c("F", "Y"), c("A", "Y")), highlight = "E", main = "after the treatment: do not adjust")
+}, width = 11, height = 4)
+```
+
+**What you see.** Left: severity is a **[confounder](../../../docs/terms/confounder.md)**. It opens a second path between drug and outcome, and we must close it. Right: side effects are a **[collider](../../../docs/terms/collider.md)**. Two arrows end there. The path through it is closed, as long as we leave it alone.
+
+Now we make the registry. In our made-up world the drug really raises the biomarker by **1**. We will see which analysis finds this number.
+
+
+```{r registry}
+# One registry. The true effect of the drug is +1.
+registry <- function(n = 4000, doctors_see_frailty = 0) {
+  severity <- stats::rnorm(n)
+  age <- stats::rnorm(n, 60, 10)
+  frailty <- stats::rnorm(n)
+  before <- 5 - 0.8 * severity + stats::rnorm(n)
+  treated <- stats::rbinom(n, 1, stats::plogis(-0.3 + 1.2 * severity + 0.02 * (age - 60) + doctors_see_frailty * frailty))
+  side_effects <- stats::rbinom(n, 1, stats::plogis(-1.5 + 1.5 * treated + 1.5 * frailty))
+  after <- before + 1.0 * treated - 1.5 * severity - 0.02 * (age - 60) - 1.0 * frailty + stats::rnorm(n)
+  data.frame(severity, age, before, treated, side_effects, after)
 }
-rr <- t(replicate(100, one_registry()))
-cat(sprintf("mean and SD over 100 repeats: regression %.2f (%.2f), IPTW %.2f (%.2f)\n", mean(rr[, 1]), sd(rr[, 1]), mean(rr[, 2]), sd(rr[, 2])))
-show_plot("regression_vs_iptw", function() {
-  par(mar = c(4.5, 6, 3, 1))
-  stripchart(list(IPTW = rr[, 2], regression = rr[, 1]), method = "jitter", pch = 19, cex = 0.6, las = 1, col = adjustcolor(COL[c("orange", "blue")], 0.6),
-             xlab = "estimated effect (truth 1.0), one dot per study", main = "Same target, different precision")
-  abline(v = 1, lty = 2)
-}, width = 6.5, height = 3.2)
+
+data <- registry()
+print(cbind(round(stats::aggregate(. ~ treated, data, mean), 2), patients = as.vector(table(data$treated))), row.names = FALSE)
 ```
 
-**What you see.** Both [estimators](../../../docs/terms/estimator.md) centre on +1.0, because both rest on the
-same assumption: all confounders are measured and correctly modelled. But
-IPTW spreads several times wider. One IPTW estimate that misses 1.0 is
-therefore no surprise.
+**What you see.** At the start, the treated patients were much sicker, and their biomarker was lower. After three months their biomarker is **still lower** than in the others. Someone who compares only the last column says: "The drug is harmful."
 
-**Why.** A patient with weight 50 counts as 50 patients. Cole and Hernan
-(2008) describe the trade: cutting off extreme weights makes the estimate
-steadier but lets some confounding back in.
+## 3. Are the groups comparable? Then adjust
 
-## Step 3: What adjusting for toxicity does
+The **standardised difference** shows for each variable how far the two groups are apart, in [standard deviations](../../../docs/terms/standard-deviation.md). Values below about 0.1 are usually seen as small. We compute it before and after **weighting**. Weighting makes patients who got an unlikely treatment count more (Module 32), so that both groups look like the whole registry.
 
-**What this cell does.** Compares the estimates from four models, including
-one that also adjusts for the post-treatment toxicity flag. **Output:** a
-figure.
 
-```{r q3plot}
-est <- c("naive" = mean(biomarker_1[treated == 1]) - mean(biomarker_1[treated == 0]), "baseline confounders" = unname(reg), "IPTW" = iptw,
-         "confounders + toxicity" = unname(coef(lm(biomarker_1 ~ severity + age + biomarker_0 + treated + toxicity, d))["treated"]))
-show_plot("estimates", function() {
-  par(mar = c(4.5, 11, 3, 1))
-  barplot(rev(est), horiz = TRUE, las = 1, col = rev(COL[c("red", "blue", "blue", "orange")]), xlab = "estimated effect of drug A (truth 1.0)",
-          main = "Adjusting for a post-treatment collider biases the answer", cex.names = 0.8)
-  abline(v = c(0, 1), lty = c(1, 2))
-}, width = 6.5, height = 3.4)
+```{r overlap_and_balance}
+baseline <- c("severity", "age", "before")
+chance <- causal$propensity_scores(data$treated, data[baseline])
+weights <- causal$treatment_weights(data$treated, chance)
+balance <- data.frame(raw = sapply(baseline, function(v) causal$standardised_difference(data[[v]], data$treated)),
+                      weighted = sapply(baseline, function(v) causal$standardised_difference(data[[v]], data$treated, weights)))
+print(round(balance, 2))
+
+course$show_plot("overlap_and_balance", function() {
+  graphics::par(mfrow = c(1, 2), mar = c(4, 7, 1, 1))
+  breaks <- seq(0, 1, length.out = 41)
+  graphics::hist(chance[data$treated == 0], breaks, border = NA, col = grDevices::adjustcolor(plots$PALETTE[["blue"]], 0.6), xlab = "chance of getting the drug (propensity score)", ylab = "patients", main = "")
+  graphics::hist(chance[data$treated == 1], breaks, border = NA, col = grDevices::adjustcolor(plots$PALETTE[["red"]], 0.6), add = TRUE)
+  graphics::legend("topright", bty = "n", fill = plots$PALETTE[c("blue", "red")], border = NA, legend = c("not treated", "treated"))
+  graphics::plot(balance$raw, 1:3, xlim = range(balance, -0.15), ylim = c(0.5, 3.8), type = "n", yaxt = "n", xlab = "standardised difference", ylab = "")
+  graphics::rect(-0.1, 0, 0.1, 5, col = plots$PALETTE[["light"]], border = NA)
+  graphics::points(balance$raw, 1:3, pch = 19, col = plots$PALETTE[["red"]])
+  graphics::points(balance$weighted, 1:3, pch = 19, col = plots$PALETTE[["blue"]])
+  graphics::axis(2, 1:3, c("severity", "age", "biomarker before"), las = 1)
+  graphics::legend("topright", bty = "n", horiz = TRUE, pch = 19, col = plots$PALETTE[c("red", "blue")], legend = c("raw", "weighted"))
+}, width = 12, height = 4.2)
 ```
 
-**Goal.** How far from the truth is the model with toxicity, compared
-with the baseline-confounder model?
+**What you see.** Left: there are treated and untreated patients at nearly every chance. This **overlap** is needed: without it there is nobody to compare with. Right: raw, the severity differs by about one standard deviation. After weighting, all differences are close to zero.
 
-```{r q3}
-cat(sprintf("bias with toxicity: %+.2f;  bias without: %+.2f\n", est[["confounders + toxicity"]] - 1, est[["baseline confounders"]] - 1))
+Austin and Stuart (2015) reviewed published studies with such weights. In the most recent year, most of them did not report this check. It costs one line.
+
+## 4. Estimate the effect in more than one way
+
+The function `average_effects` (Module 32) gives the raw difference and three adjusted answers. **Standardisation** uses a model of the outcome. **Weighting** uses a model of the doctors' decision. **AIPW** uses both, and is right if at least one of the two models is right.
+
+
+```{r estimates}
+estimates <- causal$average_effects(data$after, data$treated, data[baseline], data[baseline])
+print(round(estimates, 2))
 ```
 
-**What you see.** The toxicity model is off by several tenths; the
-baseline model by less than one tenth.
+**What you see.** The raw difference is negative, the three adjusted answers are positive and close to the truth, 1. The sign was wrong! With 4,000 patients the wrong answer is also very *precise*. A large sample does not help against confounding.
 
-**Why.** Toxicity is caused by the drug and by frailty, which also
-lowers the outcome. Conditioning on toxicity makes treatment and frailty
-associated among patients with the same toxicity status (a collider,
-Module 32), so the drug's coefficient absorbs part of frailty's effect.
-Never adjust for variables measured after treatment that the treatment
-affects.
+### Example 1: Which method is steadier?
 
-## Step 4: How robust is the answer to an unmeasured confounder?
+**Goal.** One registry gives one number for each method. We make 200 registries, to see how much the methods scatter.
 
-The [E-value](../../../docs/terms/e-value-sensitivity-analysis.md) (eq. (32.8)) is for risk ratios; for a continuous outcome a
-common approximation converts the standardised effect $d$ (effect divided by
-the outcome SD) to a risk ratio $\mathrm{RR} \approx e^{0.91 d}$ (VanderWeele and
-Ding 2017).
 
-**Goal.** Compute $d$ for the baseline estimate, the approximate RR, and
-the E-value $\mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR}-1)}$.
-
-```{r q4}
-d_std <- est[["baseline confounders"]] / sd(biomarker_1)
-RR <- exp(0.91 * d_std)
-cat(sprintf("d = %.2f;  RR = %.2f;  E-value = %.2f\n", d_std, RR, RR + sqrt(RR * (RR - 1))))
+```{r four_methods}
+repeats <- t(replicate(200, { d <- registry(); causal$average_effects(d$after, d$treated, d[baseline], d[baseline]) }))
+print(round(rbind(mean = colMeans(repeats), std = apply(repeats, 2, stats::sd)), 3))
+course$show_plot("four_methods", function() {
+  graphics::par(mar = c(4, 9, 1, 1))
+  graphics::plot(NA, xlim = range(repeats, 1), ylim = c(4.5, 0.5), yaxt = "n", xlab = "estimated effect, one dot for each registry (dashed: truth)", ylab = "")
+  for (row in 1:4) graphics::points(repeats[, row], row + stats::runif(200, -0.25, 0.25), pch = 19, cex = 0.5, col = plots$PALETTE[[c("red", "blue", "orange", "green")[row]]])
+  graphics::abline(v = 1, lty = 2)
+  graphics::axis(2, 1:4, colnames(repeats), las = 1)
+}, width = 8, height = 3.8)
 ```
 
-**What you see.** $d$ is about 0.4, RR about 1.4 and the E-value about 2.2.
-An unmeasured confounder would need a risk ratio of about 2.2 with both
-treatment and outcome to explain the effect away.
+**What you see.** The raw difference is wrong in *every* registry. The three others are right on average. Weighting scatters most, because a few patients have large weights, and then much depends on them. Cole and Hernan (2008) describe the choice: cutting off large weights makes the result steadier, but lets some confounding back in.
 
-**Why.** Frailty here is unmeasured but does not confound the
-treatment decision, so the baseline analysis is valid; in a real registry you
-cannot know that, which is why the E-value is reported.
+## 5. The trap: adjust for everything
 
-## Debrief
+The registry also has side effects. "More variables are safer," says a reviewer. We add them to the adjustment.
 
-1. The naive comparison had the wrong sign (confounding by indication).
-2. Adjusting for baseline confounders recovered the true +1.0. Regression and
-   IPTW are both right on average; IPTW is less precise when some weights are
-   very large. Balance was checked by SMD.
-3. Adding a post-treatment variable (toxicity) [biased](../../../docs/terms/bias.md) the estimate.
-4. The conclusion depends on "no unmeasured confounding"; the E-value says
-   how strong a violation would need to be.
+
+```{r trap}
+drug_effect <- function(d, columns) causal$average_effects(d$after, d$treated, d[columns], d[columns])[["standardisation"]]
+
+with_trap <- replicate(200, { d <- registry(); c(drug_effect(d, baseline), drug_effect(d, c(baseline, "side_effects"))) })
+cat(sprintf("average of 200 registries: baseline only %.2f, with side effects %.2f\n", mean(with_trap[1, ]), mean(with_trap[2, ])))
+```
+
+**What you see.** With the side effects in the model, the drug looks clearly *better* than it is.
+
+**Why?** Look at patients **with** side effects. There are two reasons to have them: the drug, or being frail. Those without the drug must have another reason, so they are more often frail. The untreated patients in this group look bad because they are frail, and the drug looks good next to them. We opened a path that was closed.
+
+The rule: **do not adjust for what happens after the treatment** when you want the whole effect of the treatment.
+
+## 6. What could still be wrong?
+
+We adjusted for all that we measured. But perhaps doctors also see something that is not in the registry. We cannot test this with the data. Two things help.
+
+**First, the E-value** (VanderWeele and Ding 2017): how strong must a hidden confounder be, to explain the *whole* effect? It works with risk ratios. For a continuous outcome they give an approximation: divide the effect by the SD of the outcome to get $d$, then
+
+$$
+\text{RR} \approx e^{0.91\,d}, \qquad \text{E-value} = \text{RR} + \sqrt{\text{RR}\,(\text{RR} - 1)}
+$$
+
+We compute it for the estimate and for the end of the 95% interval that is closer to zero, as they advise.
+
+
+```{r e_value}
+estimate <- estimates[["AIPW"]]
+error <- stats::sd(repeats[, "AIPW"])
+ends <- c("estimate" = estimate, "lower end of the interval" = estimate - 1.96 * error)
+for (label in names(ends)) {
+  d <- ends[[label]] / stats::sd(data$after)
+  cat(sprintf("%s: effect %.2f, d = %.2f, RR = %.2f, E-value = %.1f\n", label, ends[[label]], d, exp(0.91 * d), causal$e_value(exp(0.91 * d))))
+}
+```
+
+**What you see.** The E-value is about 2. A hidden cause would have to double both the chance of getting the drug and the risk of a bad outcome, *in addition* to severity, age and the first biomarker. Is there such a cause? That is a question for doctors, not for statistics.
+
+**Second, try it in a simulation.** Now the doctors see that a patient is frail, and give the drug to frail patients more often. The registry does not record frailty.
+
+
+```{r hidden}
+seen <- lapply(1:200, function(i) registry(doctors_see_frailty = 0.8))
+hidden <- mean(sapply(seen, function(d) causal$average_effects(d$after, d$treated, d[baseline], d[baseline])[["AIPW"]]))
+one <- seen[[1]]
+w <- causal$treatment_weights(one$treated, causal$propensity_scores(one$treated, one[baseline]))
+cat(sprintf("average estimate with a hidden confounder: %.2f (truth 1)\n", hidden))
+cat("weighted standardised differences:\n")
+print(round(sapply(baseline, function(v) abs(causal$standardised_difference(one[[v]], one$treated, w))), 2))
+```
+
+**What you see.** The estimate is now far too small, and **the balance table still looks fine**. It can only show variables that were measured. No check of the data warns us.
+
+## 7. How to report it
+
+> *We compared patients who started drug A with patients who did not, in a registry of 4,000 patients. Before the analysis we chose severity, age and the biomarker at the start as confounders. After weighting, all standardised differences were below 0.1. The drug raised the biomarker by about 1 unit (AIPW). Three methods agreed. We did not adjust for side effects, because they come after the treatment. A hidden confounder would need a risk ratio of about 2 with both the treatment and the outcome to explain the result. Frailty was not recorded and could be such a cause.*
+
+## What to take away
+
+1. Write down the trial that you would like to do. Compare it with your data.
+2. Decide with a diagram what to adjust for, before you look at results.
+3. Adjust for causes of the treatment and the outcome. Do not adjust for what comes after the treatment.
+4. Check overlap and balance. Use more than one method.
+5. Say which hidden cause could destroy the result, and how strong it must be.
 
 ## Sources
 
 - Austin PC, Stuart EA (2015). Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. *Statistics in Medicine* 34(28):3661-3679. [doi](https://doi.org/10.1002/sim.6607)
 - Cole SR, Hernan MA (2008). Constructing inverse probability weights for marginal structural models. *American Journal of Epidemiology* 168(6):656-664. [doi](https://doi.org/10.1093/aje/kwn164)
+- Hernan MA, et al. (2008). Observational studies analyzed like randomized experiments: an application to postmenopausal hormone therapy and coronary heart disease. *Epidemiology* 19(6):766-779. [doi](https://doi.org/10.1097/EDE.0b013e3181875e61)
 - VanderWeele TJ, Ding P (2017). Sensitivity analysis in observational research: introducing the E-value. *Annals of Internal Medicine* 167(4):268-274. [doi](https://doi.org/10.7326/M16-2607)
 
 **Next:** [Module 36 Multiple testing beyond Benjamini-Hochberg](../core/36_modern_multiple_testing.nb.html).
+
