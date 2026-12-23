@@ -16,4 +16,4 @@ posterior and $p(y)$ a constant that makes the posterior integrate to 1.
 methylated reads out of 20 has posterior Beta(1 + 14, 1 + 6) = Beta(15, 7),
 with mean $15/22 = 0.68$.
 
-**Where it appears.** [Topic 33](../topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md)eq. (33.1)-(33.3); modules `33`, `43`.
+**Where it appears.** [Topic 33](../topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md) eq. (33.1)-(33.3); modules `33`, `43`.

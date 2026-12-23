@@ -14,4 +14,4 @@ slope.
 **Example.** Equal true and error variance give $\lambda = 0.5$: an observed
 slope of 0.5 corresponds to a true slope of 1.
 
-**Where it appears.** [Topic 37](../topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md)eq. (37.1)-(37.4); module `37`.
+**Where it appears.** [Topic 37](../topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md) eq. (37.1)-(37.4); module `37`.

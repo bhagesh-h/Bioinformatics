@@ -13,4 +13,4 @@ $\beta_k$ coefficients estimated like any other regression coefficients.
 **Example.** With $K = 4$ basis functions a dose-response curve can rise and
 then flatten, using 4 coefficients instead of 1.
 
-**Where it appears.** Topics [11](../topics/topic-11-linear-regression-as-the-core-framework.md), [28](../topics/topic-28-time-course-longitudinal-and-survival-data.md), [41](../topics/topic-41-trajectory-inference-and-pseudotime.md)eq. (11.13), (41.2); modules `11`, `28b`, `41`.
+**Where it appears.** Topics [11](../topics/topic-11-linear-regression-as-the-core-framework.md), [28](../topics/topic-28-time-course-longitudinal-and-survival-data.md), [41](../topics/topic-41-trajectory-inference-and-pseudotime.md) eq. (11.13), (41.2); modules `11`, `28b`, `41`.

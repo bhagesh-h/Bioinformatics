@@ -15,4 +15,4 @@ variance. The leverages sum to $p$.
 **Example.** One sample at age 85 among ages 20-60 has high leverage and, if
 its value is also unusual, a large Cook's distance: it alone creates a slope.
 
-**Where it appears.** Topics [11](../topics/topic-11-linear-regression-as-the-core-framework.md), [34](../topics/topic-34-model-diagnostics-and-sensitivity-analysis.md)eq. (11.10)-(11.11); modules `11`, `34`.
+**Where it appears.** Topics [11](../topics/topic-11-linear-regression-as-the-core-framework.md), [34](../topics/topic-34-model-diagnostics-and-sensitivity-analysis.md) eq. (11.10)-(11.11); modules `11`, `34`.

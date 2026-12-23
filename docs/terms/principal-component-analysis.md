@@ -23,4 +23,4 @@ of $\mathbf{D}$.
 |---|---|
 | `PCA(n_components=2).fit_transform(Y)` (scikit-learn) | `prcomp(Y)$x[, 1:2]` |
 
-**Where it appears.** [Topic 17](../topics/topic-17-principal-component-analysis.md)eq. (17.1); modules `17`, `19`.
+**Where it appears.** [Topic 17](../topics/topic-17-principal-component-analysis.md) eq. (17.1); modules `17`, `19`.

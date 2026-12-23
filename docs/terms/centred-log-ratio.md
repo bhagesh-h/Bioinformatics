@@ -14,4 +14,4 @@ distance is the Euclidean distance between clr vectors.
 **Example.** $(10, 20, 40)$ has $g = 20$ and clr $(-0.69, 0, 0.69)$; doubling
 every value leaves the clr unchanged.
 
-**Where it appears.** [Topic 26](../topics/topic-26-microbiome-and-compositional-data.md)eq. (26.2); module `26`.
+**Where it appears.** [Topic 26](../topics/topic-26-microbiome-and-compositional-data.md) eq. (26.2); module `26`.

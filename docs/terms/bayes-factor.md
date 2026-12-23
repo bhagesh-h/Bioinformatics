@@ -14,4 +14,4 @@ $p(\theta \mid H)$ its prior.
 under $H_1$. With a very diffuse prior under $H_1$ the same data can give
 $\mathrm{BF}_{10} < 1$ (Lindley's paradox).
 
-**Where it appears.** Topics [33](../topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md), [43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md)eq. (33.7), (43.1); modules `33`, `43`.
+**Where it appears.** Topics [33](../topics/topic-33-bayesian-reasoning-and-hierarchical-shrinkage.md), [43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md) eq. (33.7), (43.1); modules `33`, `43`.

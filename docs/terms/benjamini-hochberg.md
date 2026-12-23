@@ -19,4 +19,4 @@ independent or positively dependent tests.
 |---|---|
 | `multipletests(p, method="fdr_bh")` (statsmodels) | `p.adjust(p, "BH")` |
 
-**Where it appears.** [Topic 8](../topics/topic-8-multiple-testing-and-selective-inference.md)eq. (8.5); modules `08`, `36`.
+**Where it appears.** [Topic 8](../topics/topic-8-multiple-testing-and-selective-inference.md) eq. (8.5); modules `08`, `36`.

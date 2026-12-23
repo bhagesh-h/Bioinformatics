@@ -14,4 +14,4 @@ and $V_i$ its hypergeometric variance (eq. (28.8)).
 **Example.** If group 1 holds half of those at risk at every event time but
 has 70 of 100 events, $Z$ is large and the curves differ.
 
-**Where it appears.** [Topic 28](../topics/topic-28-time-course-longitudinal-and-survival-data.md)eq. (28.8); modules `28a`, `28b`.
+**Where it appears.** [Topic 28](../topics/topic-28-time-course-longitudinal-and-survival-data.md) eq. (28.8); modules `28a`, `28b`.

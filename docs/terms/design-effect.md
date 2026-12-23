@@ -14,4 +14,4 @@ where $m$ is the number of measurements per unit and $\rho$ the
 **Example.** $m = 100$ cells per donor, $\rho = 0.05$: DE $= 5.95$, so 1000
 cells carry the information of about 168.
 
-**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md)eq. (1.8); modules `01`, `09`, `14`.
+**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md) eq. (1.8); modules `01`, `09`, `14`.

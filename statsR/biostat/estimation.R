@@ -175,6 +175,11 @@ censored_normal <- function(values, detected, limit) {
 }
 
 
+# ---- built in 37_measurement_error_and_regression, section 2. Measure twice, then correct ----
+# Share of the variance that is real, from two measurements of the same samples.
+reliability <- function(first, second) stats::cov(first, second) / mean(c(stats::var(first), stats::var(second)))
+
+
 # ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
 # SD of f(values) when each input has an independent error with the given SD,
 # by the delta method (eq. (5.10)), with a numerical gradient.

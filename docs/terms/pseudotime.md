@@ -7,4 +7,4 @@ equal steps are not equal amounts of real time.
 **Formula.** Each cell's projection onto a curve $f$ fitted through the data:
 $\lambda_i = \arg\min_\lambda \|\mathbf{z}_i - f(\lambda)\|$.
 
-**Where it appears.** [Topic 41](../topics/topic-41-trajectory-inference-and-pseudotime.md)eq. (41.1); module `41`.
+**Where it appears.** [Topic 41](../topics/topic-41-trajectory-inference-and-pseudotime.md) eq. (41.1); module `41`.

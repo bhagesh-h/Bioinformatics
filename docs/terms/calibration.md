@@ -14,4 +14,4 @@ $b = 1$, and $b < 1$ means predictions are too extreme.
 slope 1.0 and one with slope 0.4 rank patients identically but only the first
 gives usable probabilities.
 
-**Where it appears.** [Topic 31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md)eq. (31.9)-(31.11); module `31`.
+**Where it appears.** [Topic 31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md) eq. (31.9)-(31.11); module `31`.

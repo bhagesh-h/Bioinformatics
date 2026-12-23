@@ -15,4 +15,4 @@ $\varepsilon_{ijg}$ noise.
 
 **Picture.** ![Batch effect](../figures/glossary/batch_effect.png)
 
-**Where it appears.** [Topic 19](../topics/topic-19-batch-effects-and-unwanted-variation.md)eq. (19.1); modules `19`, `42`.
+**Where it appears.** [Topic 19](../topics/topic-19-batch-effects-and-unwanted-variation.md) eq. (19.1); modules `19`, `42`.

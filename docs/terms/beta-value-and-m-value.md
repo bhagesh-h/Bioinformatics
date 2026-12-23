@@ -14,4 +14,4 @@ that stabilises the ratio when both are low.
 
 **Example.** $\beta = 0.8$ gives $M = \log_2 4 = 2$; $\beta = 0.5$ gives $M = 0$.
 
-**Where it appears.** [Topic 23](../topics/topic-23-dna-methylation-and-epigenomics.md)eq. (23.1); module `23`.
+**Where it appears.** [Topic 23](../topics/topic-23-dna-methylation-and-epigenomics.md) eq. (23.1); module `23`.

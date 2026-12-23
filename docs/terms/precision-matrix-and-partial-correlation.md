@@ -14,4 +14,4 @@ the partial correlation of variables $i$ and $j$ given all others.
 **Example.** $\boldsymbol\Theta = \begin{pmatrix}2 & -1\\-1 & 2\end{pmatrix}$
 gives a partial correlation of $1/\sqrt{4} = 0.5$.
 
-**Where it appears.** Topics [10](../topics/topic-10-correlation-and-dependence.md), [30](../topics/topic-30-networks-and-multivariate-integration.md)eq. (10.6), (30.4); modules `10`, `30`.
+**Where it appears.** Topics [10](../topics/topic-10-correlation-and-dependence.md), [30](../topics/topic-30-networks-and-multivariate-integration.md) eq. (10.6), (30.4); modules `10`, `30`.

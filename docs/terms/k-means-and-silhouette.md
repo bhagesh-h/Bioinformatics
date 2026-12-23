@@ -14,4 +14,4 @@ lies between $-1$ and 1.
 
 **Example.** $a_i = 1$, $b_i = 4$ gives $s_i = 0.75$: a well-placed sample.
 
-**Where it appears.** [Topic 18](../topics/topic-18-distances-clustering-and-embeddings.md)eq. (18.8)-(18.9); modules `18`, `22`.
+**Where it appears.** [Topic 18](../topics/topic-18-distances-clustering-and-embeddings.md) eq. (18.8)-(18.9); modules `18`, `22`.

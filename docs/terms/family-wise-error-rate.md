@@ -7,4 +7,4 @@ claims.
 **Formula.** $\mathrm{FWER} = \Pr(V \ge 1)$, where $V$ is the number of false
 positives.
 
-**Where it appears.** [Topic 8](../topics/topic-8-multiple-testing-and-selective-inference.md)eq. (8.1); module `08`.
+**Where it appears.** [Topic 8](../topics/topic-8-multiple-testing-and-selective-inference.md) eq. (8.1); module `08`.

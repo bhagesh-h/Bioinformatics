@@ -207,6 +207,40 @@ def qvalues(pvalues, lam=0.5):
     return np.minimum(storey_pi0(pvalues, lam) * bh_adjust(pvalues), 1)
 
 
+# ---- built in 36_modern_multiple_testing, section 2. Give each gene a weight ----
+def covariate_weights(pvalues, covariate, rng, n_groups=5):
+    """Weights for BH from a covariate. The weights of one half of the tests are learned from the other half."""
+    pvalues, covariate = np.asarray(pvalues), np.asarray(covariate)
+    group = np.searchsorted(np.quantile(covariate, np.arange(1, n_groups) / n_groups), covariate)
+    half = rng.integers(0, 2, len(pvalues))
+    weights = np.empty(len(pvalues))
+    for this in (0, 1):
+        learn, use = half != this, half == this
+        surplus = np.array([max(0, np.mean(pvalues[learn & (group == g)] < 0.05) - 0.05) for g in range(n_groups)])
+        promise = surplus[group[use]] + 0.1 * surplus.mean() + 1e-6       # a little for everybody
+        weights[use] = promise / promise.mean()
+    return weights
+
+
+# ---- built in 36_modern_multiple_testing, section 5. E-values: evidence as a bet ----
+def e_bh(evalues, alpha=0.05):
+    """The e-BH method: True for each discovery. The FDR holds under any dependence."""
+    evalues = np.asarray(evalues, float)
+    ordered = np.sort(evalues)[::-1]
+    enough = np.flatnonzero(ordered >= len(evalues) / (np.arange(1, len(evalues) + 1) * alpha))
+    return evalues >= ordered[enough[-1]] if len(enough) else np.zeros(len(evalues), bool)
+
+
+# ---- built in 36_modern_multiple_testing, section 6. Knockoffs: a fake twin for every feature ----
+def knockoff_threshold(W, alpha=0.1):
+    """The knockoff+ threshold, eq. (36.6). Infinite if nothing can be selected."""
+    W = np.asarray(W)
+    for t in np.sort(np.abs(W[W != 0])):
+        if (1 + np.sum(W <= -t)) / max(1, np.sum(W >= t)) <= alpha:
+            return t
+    return np.inf
+
+
 # ---- built in 47_paired_and_categorical_tests, section 1. Before and after, with ranks: the signed-rank test ----
 def signed_rank_null(n):
     """Exact null distribution of W+ for n non-zero differences without ties.

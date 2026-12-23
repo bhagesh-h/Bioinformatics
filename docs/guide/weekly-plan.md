@@ -1,6 +1,6 @@
 # A weekly plan
 
-The 72 notebooks take about 95 hours in total: 21 weeks at about 5 hours a
+The 72 notebooks take about 96 hours in total: 21 weeks at about 5 hours a
 week. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 

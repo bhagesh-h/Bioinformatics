@@ -12,4 +12,4 @@ where $j$ indexes the $J$ groups, $\bar y_j$ is group $j$'s mean, $\bar y$ the
 overall mean, and $F$ follows an [F distribution](f-distribution.md) under the
 null.
 
-**Where it appears.** [Topic 12](../topics/topic-12-anova-factorial-designs-and-contrasts.md)eq. (12.1); module `12`.
+**Where it appears.** [Topic 12](../topics/topic-12-anova-factorial-designs-and-contrasts.md) eq. (12.1); module `12`.

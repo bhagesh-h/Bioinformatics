@@ -15,7 +15,7 @@ affects both.
 **Example.** Two GWAS towers in the same region can still give high
 $\Pr(H_3)$ (distinct variants) when the lead variants are not in strong LD.
 
-**Where it appears.** [Topic 43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md)eq. (43.4); module `43`.
+**Where it appears.** [Topic 43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md) eq. (43.4); module `43`.
 
 ---
 

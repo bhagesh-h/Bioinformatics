@@ -15,4 +15,4 @@ latter.
 **Example.** Effects on exposure 0.10, 0.20, 0.15 and on outcome 0.05, 0.09,
 0.08 give $\hat\beta_{\mathrm{IVW}} = 0.48$.
 
-**Where it appears.** Topics [24](../topics/topic-24-genotypes-gwas-and-statistical-genetics.md), [43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md)eq. (24.9), (43.7); modules `24`, `43`.
+**Where it appears.** Topics [24](../topics/topic-24-genotypes-gwas-and-statistical-genetics.md), [43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md) eq. (24.9), (43.7); modules `24`, `43`.

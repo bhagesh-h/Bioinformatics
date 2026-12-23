@@ -9,303 +9,331 @@
 #' **Curriculum link:** Topic 37, equations (37.1)-(37.6)
 #' ([Topic 37](../../../docs/topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md))
 #' **Assumes:** `10`, `11`.
-#' **Reading order:** step 43 of 72, about 45 minutes.
+#' **Reading order:** step 43 of 72, about 60 minutes.
 #'
 #' **Next:** [Module 38 Meta-analysis and evidence synthesis](38_meta_analysis.nb.html).
+#'
+
+#' ## Where we are
+#'
+#' **Looking back.** Module 11 fitted a line: how much does the outcome change when the predictor grows by one? The model had an error term
+#' for the *outcome*. It took the predictor as known exactly.
+#'
+#' In the laboratory this is never true. A blood pressure, a gene count, a methylation value: measure again and you get another number. **What does
+#' this do to our results?** Many people answer: "It adds noise, so we only lose precision." We will see that this is wrong in three ways. Noise in a predictor makes effects
+#' too small. It can give an effect to a variable that has none. And it can make untreated patients seem to
+#' recover.
 #'
 
 #' ## What you will learn
 #'
 #' | Statistics | R |
 #' |---|---|
-#' | the classical error model and the reliability ratio, eq. (37.1)-(37.3) | adding noise to a simulated variable |
-#' | error in X biases the slope; error in Y does not | fitting slopes with `lm` |
-#' | correcting with replicate measurements, eq. (37.4) | [covariance](../../../docs/terms/covariance.md) of two replicates |
-#' | error in one predictor biases the others | multiple regression |
-#' | regression to the mean, eq. (37.5)-(37.6) | selecting extreme samples |
-#' | change scores versus adjusting for baseline | comparing [estimators](../../../docs/terms/estimator.md) by simulation |
-#'
-#' The story: every assay measures with error. Where the error sits (in the
-#' predictor or in the outcome) and how samples were selected decide whether it
-#' merely adds noise or creates false conclusions.
+#' | noise in the predictor and noise in the outcome, eqs. (37.1)-(37.3) | repeated studies in a loop |
+#' | reliability, and how to correct a slope, eq. (37.4) | the [covariance](../../../docs/terms/covariance.md) of two measurements |
+#' | noise in one predictor changes the others | regression with two predictors |
+#' | regression to the mean, eqs. (37.5)-(37.6) | selecting extreme values |
+#' | how to use a baseline value in a trial | comparing three analyses |
 #'
 
 #' ## 0. Setup
 #'
-#' **What this cell does.** Finds the repository folder, loads the shared
-#' helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-#' `show_plot`, `show_table` and the checker
-#' `check`), creates this module's results folder for saved figures, and fixes
-#' the random seed so every number below is reproducible. **Output:** nothing
-#' printed.
 
 #+ setup
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
 
-course_setup("37_measurement_error_and_regression")
+course$setup("37_measurement_error_and_regression")
 set.seed(37)
-slope <- function(x, y) unname(coef(lm(y ~ x))[2])
 
-#' ## 1. Error in X shrinks the slope; error in Y does not
+#' ## 1. The same noise, two different effects
 #'
-#' The classical model (eq. (37.1)): we observe $W = X + U$ with
-#' $\mathbb E[U] = 0$ and $U$ independent of $X$, where $X$ is the true value and
-#' $U$ the measurement error. Regressing $Y$ on $W$ gives (eq. (37.2)-(37.3))
+#' The true predictor is $X$. We measure (eq. (37.1))
 #'
-#' $$\mathbb E[\hat\beta_W] = \lambda\beta_X,\qquad \lambda = \frac{\sigma_X^2}{\sigma_X^2+\sigma_U^2}$$
+#' $$W = X + U$$
 #'
-#' where $\beta_X$ is the slope on the true $X$, $\sigma_X^2$ and $\sigma_U^2$
-#' the [variances](../../../docs/terms/variance.md) of $X$ and $U$, and $\lambda$ the **reliability ratio** (the
-#' share of the observed variance that is real).
+#' where $U$ is the measurement error. It is zero on average and has nothing to do with $X$. We simulate 500 samples in which the outcome $Y$ grows by
+#' exactly 1 when $X$ grows by 1. Then we add the same noise once to the predictor and once to the outcome.
 #'
-#' **What this cell does.** Simulates 500 samples with true slope 1, then fits
-#' the slope three ways: true $X$ and $Y$; noisy $W$ ($\sigma_U = 1$, so
-#' $\lambda = 0.5$); and true $X$ with extra noise in $Y$. **Output:** a
-#' three-panel figure.
 
-#+ attenuation
-n <- 500
-X <- rnorm(n); Y <- 1.0 * X + rnorm(n, 0, 0.5)
-Wx <- X + rnorm(n)                                 # error in the predictor, lambda = 0.5
-Yn <- Y + rnorm(n)                                 # error in the outcome
-show_plot("attenuation", function() {
-  par(mfrow = c(1, 3))
-  sets <- list(list(X, Y, "true X, true Y", "blue"), list(Wx, Y, "noisy X (W)", "red"), list(X, Yn, "noisy Y", "orange"))
-  for (s in sets) {
-    b <- slope(s[[1]], s[[2]])
-    plot(s[[1]], s[[2]], pch = 19, cex = 0.4, col = adjustcolor(COL[s[[4]]], 0.5), xlim = c(-4, 4), ylim = range(c(Y, Yn)),
-         xlab = "predictor", ylab = "outcome", main = sprintf("%s: slope %.2f", s[[3]], b))
-    abline(lm(s[[2]] ~ s[[1]])); abline(0, 1, lty = 2, col = COL["grey"])
+#+ two_kinds_of_noise
+X <- stats::rnorm(500)
+Y <- X + stats::rnorm(500, 0, 0.5)
+panels <- list("no noise added" = list(x = X, y = Y), "noise in the predictor" = list(x = X + stats::rnorm(500), y = Y), "noise in the outcome" = list(x = X, y = Y + stats::rnorm(500)))
+
+course$show_plot("two_kinds_of_noise", function() {
+  graphics::par(mfrow = c(1, 3))
+  for (i in 1:3) {
+    panel <- panels[[i]]
+    fit <- stats::coef(stats::lm(y ~ x, data = panel))
+    graphics::plot(panel$x, panel$y, pch = 19, cex = 0.4, col = plots$PALETTE[[c("blue", "red", "orange")[i]]], xlim = c(-4.5, 4.5), ylim = c(-4.5, 4.5), xlab = "measured predictor", ylab = "measured outcome", main = names(panels)[i])
+    graphics::abline(0, 1, lty = 2)
+    graphics::abline(fit, lwd = 2.5)
+    graphics::legend("topleft", bty = "n", lty = c(2, 1), lwd = c(1, 2.5), legend = c("truth: slope 1", sprintf("fitted: slope %.2f", fit[2])))
   }
-}, width = 11, height = 3.8)
+}, width = 13, height = 4.6)
 
-#' **What you see.** With true values the slope is about 1 (dashed line). Noise
-#' in the predictor flattens the cloud horizontally and halves the slope, as
-#' $\lambda = 0.5$ predicts. Noise in the outcome only spreads points vertically:
-#' the slope stays near 1, it is just less precise. Spend assay effort on the
-#' predictor.
+#' **What you see.** Noise in the outcome moves the points up and down. The line stays where it is. Noise in the predictor moves the points left and right. The
+#' cloud becomes wider, and the line becomes flatter. The slope is only about half of the truth.
+#'
+#' How much flatter? The **reliability** $\lambda$ (lambda) is the share of the measured [variance](../../../docs/terms/variance.md) that is real (eqs. (37.2)-(37.3)):
+#'
+#' $$\lambda = \frac{\sigma_X^2}{\sigma_X^2 + \sigma_U^2}, \qquad \text{expected slope} = \lambda \cdot \text{true slope}$$
+#'
+#' where $\sigma_X^2$ is the variance of the true values and $\sigma_U^2$ the variance of the error. Here both are 1, so $\lambda = 0.5$. This flattening is called
+#' **attenuation**.
+#'
+#' It matters in real studies. Clarke et al. (1999) used repeated blood pressure and cholesterol measurements from two large cohorts.
+#' With one baseline value, the link between these factors and disease was underestimated by about a third in the first decade, and by about a half in the second.
 #'
 
-#' ### Example 1: Correct an attenuated slope
+#' ## 2. Measure twice, then correct
 #'
-#' **Goal.** A predictor has true variance 1 and error variance 0.5. The
-#' observed slope is 0.6. Compute $\lambda$ (eq. (37.2)) and the corrected slope
-#' (eq. (37.4)).
+#' To know $\lambda$ we need a second measurement of the same samples. The real part is the same in both, the error is new. So the *covariance* of the two
+#' measurements contains only the real variance:
+#'
+#' $$\hat\lambda = \frac{\widehat{\mathrm{Cov}}(W_1, W_2)}{\widehat{\mathrm{Var}}(W_1)}, \qquad \hat\beta_{\text{corrected}} = \frac{\hat\beta_W}{\hat\lambda}$$
+#'
+#' where $W_1$ and $W_2$ are the two measurements and $\hat\beta_W$ is the slope that we got with the noisy predictor (eq. (37.4)).
+#'
+
+#+ reliability_function
+# Saved in the course library as biostat/estimation.R
+# Share of the variance that is real, from two measurements of the same samples.
+reliability <- function(first, second) stats::cov(first, second) / mean(c(stats::var(first), stats::var(second)))
+
+#' Is a bigger study a cure? We repeat the study 1,000 times, with 100 and with 1,000 samples.
+#'
+
+#+ correction
+estimation <- course$library("estimation")
+
+one_study <- function(n) {
+  x <- stats::rnorm(n)
+  y <- x + stats::rnorm(n, 0, 0.5)
+  first <- x + stats::rnorm(n)
+  second <- x + stats::rnorm(n)
+  slope <- stats::cov(first, y) / stats::var(first)
+  c("noisy predictor" = slope, corrected = slope / estimation$reliability(first, second))
+}
+
+studies <- lapply(c("100 samples" = 100, "1000 samples" = 1000), function(n) replicate(1000, one_study(n)))
+course$show_plot("correction", function() {
+  graphics::par(mfrow = c(1, 2))
+  colours <- grDevices::adjustcolor(plots$PALETTE[c("red", "green")], 0.6)
+  for (size in names(studies)) {
+    graphics::hist(studies[[size]][1, ], seq(0, 3, by = 0.02), col = colours[1], border = NA, xlim = c(0.2, 1.8), ylim = c(0, if (size == "100 samples") 190 else 480), xlab = "slope", ylab = "studies", main = size)
+    graphics::hist(studies[[size]][2, ], seq(0, 3, by = 0.02), col = colours[2], border = NA, add = TRUE)
+    graphics::abline(v = 1, lty = 2)
+    graphics::legend("topright", bty = "n", fill = colours, border = NA, legend = c("noisy predictor", "corrected"))
+  }
+}, width = 12, height = 4.2)
+course$show_table(do.call(rbind, lapply(names(studies), function(size) {
+  data.frame(average_slope = rowMeans(studies[[size]]), standard_deviation = apply(studies[[size]], 1, stats::sd), row.names = paste(size, rownames(studies[[size]]), sep = ", "))
+})), digits = 2)
+
+#' **What you see.** With more samples the uncorrected slope does not move towards 1. It becomes *more certain of the wrong value*. The corrected
+#' slope is right on average. It varies more, because $\hat\lambda$ is also an estimate.
+#'
+
+#' ### Example 1: Correct a published slope
+#'
+#' **Goal.** A study reports a slope of 0.6. A pilot study says: variance of the true values 1, variance of the error 0.5. What is
+#' the slope without measurement error?
+#'
 
 #+ example_1
-var_x <- 1; var_u <- 0.5; b_obs <- 0.6
-lam <- var_x / (var_x + var_u)
-cat(sprintf("lambda = %.3f;  corrected slope = %.2f\n", lam, b_obs / lam))
+reliability <- 1 / (1 + 0.5)
+cat(sprintf("reliability %.2f, corrected slope %.2f\n", reliability, 0.6 / reliability))
 
-#' **What you see.** $\lambda = 0.667$; corrected slope 0.9.
+#' **What you see.** 0.9.
 #'
-#' **Why.** A third of the observed variance is noise, so the slope was
-#' [shrunk](../../../docs/terms/shrinkage-and-empirical-bayes.md) by a third.
+#' **Why.** One third of the measured variance is noise, so one third of the slope was lost.
 #'
 
-#' ### Example 2: Where should the assay budget go?
+#' ### Example 2: How many replicates?
 #'
-#' **Goal.** Error variance equals true variance ($\sigma_U^2 = \sigma_X^2 = 1$).
-#' Compute the reliability of the mean of $k = 1, 2, 4$ replicates of the
-#' predictor.
+#' **Goal.** The mean of $k$ measurements has only $1/k$ of the error variance. How reliable is it for a good, a medium and a
+#' poor assay?
+#'
 
 #+ example_2
-for (k_ in c(1, 2, 4)) cat(sprintf("k = %d: reliability %.2f\n", k_, 1 / (1 + 1 / k_)))
+replicates <- c(1, 2, 4, 8)
+course$show_table(data.frame(error_variance_0.25 = 1 / (1 + 0.25 / replicates), error_variance_1 = 1 / (1 + 1 / replicates), error_variance_4 = 1 / (1 + 4 / replicates), row.names = paste("mean of", replicates)), digits = 2)
 
-#' **What you see.** 0.50, 0.67, 0.80.
+#' **What you see.** The good assay is fine with one measurement. The medium one needs four to reach 0.8. The poor one does not get there
+#' with eight.
 #'
-#' **Why.** Replicating the predictor removes bias from the slope;
-#' replicating the outcome would only have improved precision.
+#' **Why.** If the assay is your *predictor*, replicates remove [bias](../../../docs/terms/bias.md). If it is your *outcome*, they only make the result more precise, and more patients do
+#' that too. So spend replicates on the predictor.
 #'
 
-#' ## 2. Attenuation is bias, not just noise
+#' ## 3. Noise in one predictor, a false effect in another
 #'
-#' **What this cell does.** Repeats the experiment 1,000 times with $n = 100$
-#' and collects the slope on $X$, on $W$, and the corrected slope
-#' $\hat\beta_W/\hat\lambda$ of section 3 (defined here so the three can be
-#' compared on one figure). $\hat\lambda$ comes from two replicate measurements
-#' $W_1, W_2$ of each sample: $\hat\lambda = \widehat{\mathrm{Cov}}(W_1, W_2)/\widehat{\mathrm{Var}}(W_1)$,
-#' because the covariance of two replicates contains only the true variance
-#' $\sigma_X^2$. **Output:** a figure.
+#' "Measurement error only makes effects smaller." This is one of the five myths that van Smeden et al. (2020) describe. With two predictors
+#' it can be wrong.
+#'
+#' Smoking ($X_1$) damages the lung. A gene ($X_2$) is higher in smokers but does nothing to the lung. We want to know if the gene matters, so we adjust for
+#' smoking. Once we know the true smoking dose, and once we have only a questionnaire.
+#'
 
-#+ sampling
-one_study <- function(n_ = 100) {
-  x <- rnorm(n_); y <- x + rnorm(n_, 0, 0.5)
-  w1 <- x + rnorm(n_); w2 <- x + rnorm(n_)
-  lam_hat <- cov(w1, w2) / var(w1)
-  c(true = slope(x, y), noisy = slope(w1, y), corrected = slope(w1, y) / lam_hat)
+#+ two_predictors
+n <- 5000
+smoking <- stats::rnorm(n)
+gene <- 0.7 * smoking + sqrt(1 - 0.7^2) * stats::rnorm(n)
+damage <- 1 * smoking + stats::rnorm(n, 0, 0.5)                            # the gene is not in this line
+questionnaire <- smoking + stats::rnorm(n)
+
+effects <- rbind("true smoking dose" = stats::coef(stats::lm(damage ~ smoking + gene))[2:3],
+                 questionnaire = stats::coef(stats::lm(damage ~ questionnaire + gene))[2:3], truth = c(1, 0))
+course$show_table(as.data.frame(effects), digits = 2)
+
+#' **What you see.** With the questionnaire the gene gets a clear effect. It has none.
+#'
+#' **Why.** The questionnaire tells only a part of the smoking. The gene knows some of the rest, so the regression uses it. This is
+#' **[residual](../../../docs/terms/residual.md) [confounding](../../../docs/terms/confounder.md)**: adjusting for a badly measured confounder adjusts only partly (Module 32). More samples do not help.
+#'
+
+#' ## 4. Recovery without treatment
+#'
+#' We measure a biomarker in 2,000 people and invite the highest 10%. They come back a month later. Nobody was treated.
+#'
+#' If two measurements have the same mean $\mu$ and [standard deviation](../../../docs/terms/standard-deviation.md) and the [correlation](../../../docs/terms/correlation.md) $\rho$ (rho), then (eqs. (37.5)-(37.6))
+#'
+#' $$\text{expected second value} = \mu + \rho\,(y_1 - \mu), \qquad \text{expected change} = (\rho - 1)(y_1 - \mu)$$
+#'
+#' where $y_1$ is the first value. This is **regression to the mean**.
+#'
+
+#+ regression_to_the_mean
+two_visits <- function(n, correlation, mean = 100, sd = 15) {
+  first <- stats::rnorm(n)
+  second <- correlation * first + sqrt(1 - correlation^2) * stats::rnorm(n)
+  data.frame(first = mean + sd * first, second = mean + sd * second)
 }
-sims <- t(replicate(1000, one_study()))
-show_plot("attenuation_sampling", function() {
-  br <- seq(0, 2, length.out = 61); cols <- COL[c("blue", "red", "green")]
-  labs <- c("slope on true X", "slope on noisy W", "corrected W slope / lambda-hat")
-  hist(pmin(pmax(sims[, 1], 0), 2), br, col = adjustcolor(cols[1], 0.6), border = NA, ylim = c(0, 400),
-       xlab = "estimated slope (truth = 1)", ylab = "studies", main = "Error in X biases; correction removes bias, adds variance")
-  for (j in 2:3) hist(pmin(pmax(sims[, j], 0), 2), br, col = adjustcolor(cols[j], 0.6), border = NA, add = TRUE)
-  abline(v = 1, lty = 2)
-  legend("topright", sprintf("%s: mean %.2f", labs, colMeans(sims)), fill = adjustcolor(cols, 0.6), bty = "n", cex = 0.75)
-}, width = 6.5, height = 4)
 
-#' **What you see.** The noisy-$W$ slopes cluster tightly around 0.5: a precise
-#' but wrong answer, so [confidence intervals](../../../docs/terms/confidence-interval.md) for $\beta$ almost never contain 1.
-#' The corrected slopes centre on 1 but spread more: the price of removing [bias](../../../docs/terms/bias.md).
-#'
+visits <- two_visits(2000, 0.5)
+invited <- visits$first > stats::quantile(visits$first, 0.9)
+means <- colMeans(visits[invited, ])
+cat(sprintf("invited group: first visit %.1f, second visit %.1f, change %+.1f (eq. (37.6): %+.1f)\n", means[1], means[2], means[2] - means[1], (0.5 - 1) * (means[1] - 100)))
+cat(sprintf("everybody:     first visit %.1f, second visit %.1f\n", mean(visits$first), mean(visits$second)))
 
-#' ## 3. Correcting for attenuation
-#'
-#' With a reliability estimate, eq. (37.4) corrects the slope and its variance:
-#'
-#' $$\hat\beta_X = \hat\beta_W/\hat\lambda,\qquad \widehat{\operatorname{Var}}(\hat\beta_X) = \widehat{\operatorname{Var}}(\hat\beta_W)/\hat\lambda^2$$
-#'
-#' where $\hat\lambda$ is estimated from replicates (as above) or from a
-#' validation study. Averaging $k$ replicates raises reliability to
-#' $\sigma_X^2/(\sigma_X^2 + \sigma_U^2/k)$.
-#'
-#' **What this cell does.** Plots the reliability of the mean of $k$ replicates
-#' for three error levels. **Output:** a figure.
+course$show_plot("regression_to_the_mean", function() {
+  graphics::par(mfrow = c(1, 2))
+  graphics::plot(visits$first, visits$second, pch = 19, cex = 0.4, col = ifelse(invited, plots$PALETTE[["red"]], "grey80"), xlab = "first visit", ylab = "second visit")
+  graphics::abline(0, 1, lty = 2)
+  graphics::abline(50, 0.5, col = plots$PALETTE[["blue"]], lwd = 2)
+  graphics::legend("topleft", bty = "n", cex = 0.85, pch = c(19, NA, NA), lty = c(NA, 2, 1), col = c(plots$PALETTE[["red"]], "black", plots$PALETTE[["blue"]]), legend = c("invited: highest 10%", "no change", "expected second value"))
+  some <- which(invited)[1:40]
+  graphics::matplot(1:2, t(visits[some, ]), type = "l", lty = 1, col = "grey80", xlim = c(0.7, 2.3), xaxt = "n", xlab = "", ylab = "biomarker")
+  graphics::axis(1, at = 1:2, labels = c("first visit", "second visit"))
+  graphics::lines(1:2, means, type = "o", pch = 19, lwd = 3, col = plots$PALETTE[["red"]])
+  graphics::abline(h = 100, lty = 2)
+  graphics::legend("bottomleft", bty = "n", cex = 0.85, lty = c(1, 2), lwd = c(3, 1), col = c(plots$PALETTE[["red"]], "black"), legend = c("mean of the invited", "mean of everybody"))
+}, width = 12, height = 4.8)
 
-#+ reliability
-k <- 1:10
-show_plot("reliability_replicates", function() {
-  plot(NA, xlim = c(1, 10), ylim = c(0, 1.02), xlab = "replicates averaged, k", ylab = "reliability lambda", main = "Replicates buy reliability")
-  su2 <- c(0.25, 1, 4); cols <- COL[c("blue", "orange", "red")]
-  for (i in 1:3) lines(k, 1 / (1 + su2[i] / k), type = "o", pch = 19, col = cols[i])
-  legend("bottomright", sprintf("sigma_U^2 / sigma_X^2 = %s", su2), col = cols, lwd = 1, pch = 19, bty = "n", cex = 0.8)
-}, width = 6, height = 3.8)
-
-#' **What you see.** A noisy assay (red) needs many replicates to reach a
-#' reliability of 0.8; a precise one (blue) is already there with one.
+#' **What you see.** The invited people improve by about 12 points. The group as a whole does not change.
+#'
+#' **Why.** A very high first value is partly a high person and partly a high moment. The person comes back, the moment does not.
+#'
+#' Barnett et al. (2005) call this a ubiquitous phenomenon that should always be considered when a change is seen. It is stronger when the measurement is noisy. Only a **control group, chosen in the same way**, shows what the
+#' treatment adds.
 #'
 
-#' ## 4. With several predictors, error is not just shrinkage
+#' ### Example 3: Expect the drop
 #'
-#' **What this cell does.** The outcome depends only on $X_1$ (slope 1), not on
-#' $X_2$; the two are correlated ($r = 0.7$). $X_1$ is measured with error.
-#' Compares the fitted coefficients using true and noisy $X_1$. **Output:** a
-#' figure.
-
-#+ multivariable
-n4 <- 5000
-X1 <- rnorm(n4); X2 <- 0.7 * X1 + sqrt(1 - 0.49) * rnorm(n4)
-Y4 <- 1.0 * X1 + rnorm(n4, 0, 0.5)
-W1 <- X1 + rnorm(n4)
-coefs <- rbind("true X1" = coef(lm(Y4 ~ X1 + X2))[2:3], "noisy X1" = coef(lm(Y4 ~ W1 + X2))[2:3])
-colnames(coefs) <- c("coef of X1", "coef of X2")
-show_plot("multivariable_error", function() {
-  barplot(coefs, beside = TRUE, col = COL[c("blue", "red")], names.arg = c("X1 (truth 1)", "X2 (truth 0)"),
-          ylab = "coefficient", main = "Error in X1 leaks its effect into X2")
-  abline(h = 0); legend("topright", c("using true X1", "using noisy X1"), fill = COL[c("blue", "red")], bty = "n", cex = 0.8)
-}, width = 6, height = 3.6)
-show_table(coefs)
-
-#' **What you see.** With noisy $X_1$ its coefficient shrinks and $X_2$, which
-#' has no effect, picks up a clearly non-zero coefficient because it carries
-#' information about the true $X_1$. This is [residual](../../../docs/terms/residual.md) [confounding](../../../docs/terms/confounder.md): adjusting for
-#' a noisily measured confounder only partly removes it.
+#' **Goal.** The population mean is 100 and two measurements have a correlation of 0.6. A patient has 130. What do we expect next
+#' time, without treatment?
 #'
-
-#' ## 5. Regression to the mean
-#'
-#' Two measurements $Y_1, Y_2$ with mean $\mu$, equal SD and [correlation](../../../docs/terms/correlation.md) $\rho$
-#' satisfy (eq. (37.5)-(37.6))
-#'
-#' $$\mathbb E[Y_2\mid Y_1=y_1] = \mu + \rho(y_1-\mu),\qquad \mathbb E[Y_2 - Y_1 \mid Y_1 = y_1] = (\rho-1)(y_1-\mu)$$
-#'
-#' so samples selected for an extreme first value move towards $\mu$ the second
-#' time, with no treatment at all.
-#'
-#' **What this cell does.** 2,000 people with a biomarker measured twice
-#' ($\mu = 100$, SD 15, $\rho = 0.5$), no intervention. Selects the top 10% at
-#' the first visit and plots both visits. **Output:** a two-panel figure.
-
-#+ rtm
-mu <- 100; sd_ <- 15; rho <- 0.5
-z1 <- rnorm(2000); z2 <- rho * z1 + sqrt(1 - rho^2) * rnorm(2000)
-Y1 <- mu + sd_ * z1; Y2 <- mu + sd_ * z2
-top <- Y1 > quantile(Y1, 0.9)
-show_plot("regression_to_mean", function() {
-  par(mfrow = c(1, 2))
-  plot(Y1, Y2, pch = 19, cex = 0.3, col = ifelse(top, COL["red"], adjustcolor(COL["grey"], 0.4)), xlab = "visit 1", ylab = "visit 2",
-       main = "No treatment was given")
-  abline(0, 1, lty = 2); abline(mu - rho * mu, rho, col = COL["blue"], lwd = 2)
-  legend("topleft", c("selected: top 10% at visit 1", "no change", "E[Y2 | Y1] (37.5)"), col = c(COL["red"], "black", COL["blue"]),
-         pch = c(19, NA, NA), lty = c(NA, 2, 1), bty = "n", cex = 0.75)
-  plot(1:2, c(mean(Y1[top]), mean(Y2[top])), type = "o", pch = 19, lwd = 2, col = COL["red"], xlim = c(0.7, 2.3), xaxt = "n",
-       ylim = c(mu - 2, mean(Y1[top]) + 2), xlab = "", ylab = "mean of selected group",
-       main = sprintf("Selected group 'improves' by %.1f\n(37.6) predicts %.1f", mean(Y2[top]) - mean(Y1[top]), (rho - 1) * (mean(Y1[top]) - mu)))
-  axis(1, at = 1:2, labels = c("visit 1", "visit 2")); abline(h = mu, lty = 2, col = COL["grey"])
-}, width = 10, height = 4)
-
-#' **What you see.** The selected group's mean falls by about half its distance
-#' from 100, exactly as (37.6) predicts with $\rho = 0.5$. A single-arm
-#' "before and after" study in a selected group measures this, not a treatment.
-#'
-
-#' ### Example 3: Predict regression to the mean
-#'
-#' **Goal.** A biomarker has population mean 100 and test-retest
-#' correlation 0.6. A patient scores 130 at screening. Predict the expected
-#' second value and change (eq. (37.5)-(37.6)).
 
 #+ example_3
-mu2 <- 100; rho2 <- 0.6; y1 <- 130
-expected <- mu2 + rho2 * (y1 - mu2)
-cat(sprintf("expected second value %.0f;  change %.0f\n", expected, expected - y1))
+expected <- 100 + 0.6 * (130 - 100)
+cat(sprintf("expected %.0f, change %+.0f\n", expected, expected - 130))
 
-#' **What you see.** Expected 118, a change of $-12$.
+#' **What you see.** 118, so 12 points less.
 #'
-#' **Why.** A 12-point "improvement" is expected with no treatment; any
-#' claimed effect must be measured against a control group selected the same way.
+#' **Why.** A drug that "lowers the value by 12 points" in such patients has done nothing.
 #'
 
-#' ## 6. Change scores versus adjusting for baseline
+#' ## 5. How to use the first value in a trial
 #'
-#' In a [randomised](../../../docs/terms/randomisation.md) trial with a baseline measurement there are three estimators
-#' of the treatment effect: the difference in follow-up values; the difference in
-#' change scores ($Y_2 - Y_1$); and ANCOVA, the treatment coefficient in
-#' $Y_2 \sim \text{treatment} + Y_1$. All are unbiased under randomisation; they
-#' differ in precision.
+#' In a [randomised](../../../docs/terms/randomisation.md) trial we measure before and after. There are three ways to compare the groups:
 #'
-#' **What this cell does.** 1,000 trials of 60 patients ($\rho = 0.5$, true
-#' effect $-5$); compares the spread of the three estimators. **Output:** a box
-#' plot.
+#' - **after only:** compare the second values;
+#' - **change:** compare the differences, second minus first;
+#' - **adjusted** (ANCOVA): regression of the second value on group and first value.
+#'
+#' The true effect is -5. We repeat a trial with 60 patients 2,000 times, for a noisy, a medium and a stable biomarker.
+#'
 
-#+ ancova
-trial <- function(n_ = 60, effect = -5) {
-  trt <- rep(0:1, each = n_ / 2)
-  z1 <- rnorm(n_); z2 <- rho * z1 + sqrt(1 - rho^2) * rnorm(n_)
-  y1 <- mu + sd_ * z1; y2 <- mu + sd_ * z2 + effect * trt
-  c(follow = mean(y2[trt == 1]) - mean(y2[trt == 0]),
-    change = mean((y2 - y1)[trt == 1]) - mean((y2 - y1)[trt == 0]),
-    ancova = unname(coef(lm(y2 ~ trt + y1))["trt"]))
+#+ baseline
+trial <- function(correlation, n = 60) {
+  drug <- rep(0:1, each = n / 2)
+  visits <- two_visits(n, correlation)
+  after <- visits$second - 5 * drug
+  change <- after - visits$first
+  c("after only" = mean(after[drug == 1]) - mean(after[drug == 0]), change = mean(change[drug == 1]) - mean(change[drug == 0]),
+    adjusted = stats::lm.fit(cbind(1, drug, visits$first), after)$coefficients[[2]])
 }
-est <- t(replicate(1000, trial()))
-show_plot("ancova_vs_change", function() {
-  par(mar = c(4.5, 13, 3, 1))
-  boxplot(est, horizontal = TRUE, las = 1, names = sprintf(c("follow-up only (SD %.2f)", "change score (SD %.2f)", "ANCOVA (SD %.2f)"), apply(est, 2, sd)),
-          xlab = "estimated treatment effect (truth -5)", main = "All unbiased; ANCOVA is the most precise", cex.axis = 0.8)
-  abline(v = -5, lty = 2, col = COL["red"])
-}, width = 6.5, height = 3.8)
 
-#' **What you see.** All three centre on $-5$. With $\rho = 0.5$ the change
-#' score is no better than follow-up alone (subtracting a noisy baseline adds as
-#' much noise as it removes); ANCOVA uses the baseline optimally and is the most
-#' precise. In observational comparisons of groups that differ at baseline the
-#' estimators answer different questions and can disagree (Lord's paradox).
+estimates <- lapply(c("correlation 0.2" = 0.2, "correlation 0.5" = 0.5, "correlation 0.8" = 0.8), function(correlation) replicate(2000, trial(correlation)))
+averages <- as.data.frame(sapply(estimates, rowMeans))
+errors <- as.data.frame(sapply(estimates, function(values) apply(values, 1, stats::sd)))
+rownames(averages) <- paste0(rownames(averages), ": average estimate")
+rownames(errors) <- paste0(rownames(errors), ": standard error")
+course$show_table(averages, digits = 1)
+course$show_table(errors, digits = 2)
+
+course$show_plot("baseline", function() {
+  graphics::par(mfrow = c(1, 3))
+  for (name in names(estimates)) {
+    graphics::boxplot(t(estimates[[name]]), outline = FALSE, medcol = plots$PALETTE[["red"]], col = "white", ylim = c(-19, 9), ylab = "estimated effect (truth: -5)", main = name)
+    graphics::abline(h = -5, lty = 2)
+  }
+}, width = 13, height = 4.2)
+
+#' **What you see.** All three are right on average. They differ in precision. When the biomarker is noisy, the change is the worst: it adds the noise of
+#' the first value. When it is stable, "after only" is the worst: it throws information away. The adjusted analysis is the best or equal to the best each
+#' time.
+#'
+#' Vickers (2001) found the same in simulations, and percentage change was the weakest of all. This is for *randomised* trials. If the groups already differ at
+#' the start and nobody randomised them, "change" and "adjusted" can contradict each other, and neither is safe (Van Breukelen 2006).
+#'
+
+#' ## 6. What to do when
+#'
+#' | Situation | Do this |
+#' |---|---|
+#' | the predictor is an assay | measure some samples twice and report the reliability |
+#' | a small effect of a noisy predictor | do not call the effect small; correct it or say that it is attenuated |
+#' | the confounder is badly measured | expect residual confounding; measure it better |
+#' | you can afford replicates | give them to the predictor |
+#' | patients were chosen for extreme values | control group chosen in the same way |
+#' | randomised trial with a baseline | adjust for the baseline |
+#' | percentage change | avoid it as an outcome |
 #'
 
 #' ## What to take away
 #'
-#' 1. Error in a predictor biases its slope towards zero by $\lambda$; error in
-#'    the outcome only costs precision.
-#' 2. Estimate reliability from replicates and correct, accepting more variance.
-#' 3. With several predictors, error in one biases the others (residual
-#'    confounding).
-#' 4. Selecting on an extreme value guarantees regression to the mean; use a
-#'    control group.
-#' 5. In randomised trials adjust for baseline (ANCOVA) rather than analysing
-#'    change scores.
+#' 1. Noise in the outcome costs precision. Noise in a predictor makes its slope too small.
+#' 2. A larger study does not repair this. It makes the wrong answer more certain.
+#' 3. Two measurements of the same samples give the reliability and the correction.
+#' 4. Noise in one predictor can create an effect in another.
+#' 5. Extreme values move towards the mean on their own.
+#' 6. In a randomised trial, adjust for the first value.
+#'
+#' ## Sources
+#'
+#' - Barnett AG, van der Pols JC, Dobson AJ (2005). Regression to the mean: what it is and how to deal with it. *International Journal of Epidemiology* 34(1):215-220. [doi](https://doi.org/10.1093/ije/dyh299)
+#' - Clarke R, et al. (1999). Underestimation of risk associations due to regression dilution in long-term follow-up of prospective studies. *American Journal of Epidemiology* 150(4):341-353. [doi](https://doi.org/10.1093/oxfordjournals.aje.a010013)
+#' - Van Breukelen GJ (2006). ANCOVA versus change from baseline: more power in randomized studies, more bias in nonrandomized studies. *Journal of Clinical Epidemiology* 59(9):920-925. [doi](https://doi.org/10.1016/j.jclinepi.2006.02.007)
+#' - van Smeden M, Lash TL, Groenwold RHH (2020). Reflection on modern methods: five myths about measurement error in epidemiological research. *International Journal of Epidemiology* 49(1):338-347. [doi](https://doi.org/10.1093/ije/dyz251)
+#' - Vickers AJ (2001). The use of percentage change from baseline as an outcome in a controlled trial is statistically inefficient: a simulation study. *BMC Medical Research Methodology* 1:6. [doi](https://doi.org/10.1186/1471-2288-1-6)
 #'
 #' **Next:** [Module 38 Meta-analysis and evidence synthesis](38_meta_analysis.nb.html).
+#'

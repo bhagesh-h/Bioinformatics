@@ -14,7 +14,7 @@ where $\alpha$ is the target FDR; features with $W_j \ge \tau$ are selected.
 **Example.** 12 features above $t$ and 1 below $-t$ give an estimated FDP of
 $2/12 = 0.17$, too high for $\alpha = 0.1$.
 
-**Where it appears.** [Topic 36](../topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md)eq. (36.5)-(36.6); module `36`.
+**Where it appears.** [Topic 36](../topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md) eq. (36.5)-(36.6); module `36`.
 
 ---
 

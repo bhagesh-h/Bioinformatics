@@ -13,4 +13,4 @@ $\Phi^{-1}$ the standard normal quantile function.
 **Example.** A Poisson model fitted to overdispersed counts gives quantile
 residuals whose Q-Q plot fans out at both ends.
 
-**Where it appears.** [Topic 34](../topics/topic-34-model-diagnostics-and-sensitivity-analysis.md)eq. (34.1); module `34`.
+**Where it appears.** [Topic 34](../topics/topic-34-model-diagnostics-and-sensitivity-analysis.md) eq. (34.1); module `34`.

@@ -14,4 +14,4 @@ where the second statement follows from Markov's inequality.
 e-value of 20 is evidence at level 0.05. (Not the same as the E-value of a
 sensitivity analysis.)
 
-**Where it appears.** [Topic 36](../topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md)eq. (36.3)-(36.4); module `36`.
+**Where it appears.** [Topic 36](../topics/topic-36-multiple-testing-beyond-benjamini-hochberg.md) eq. (36.3)-(36.4); module `36`.

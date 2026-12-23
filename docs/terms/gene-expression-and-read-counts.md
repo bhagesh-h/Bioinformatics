@@ -11,4 +11,4 @@ $$Y_{gj} \sim \text{NB}\big(\mu_{gj} = s_j\,q_{gj},\ \phi_g\big)$$
 where $q_{gj}$ is the true expression, $s_j$ the sample's
 [size factor](size-factor.md), and $\phi_g$ the gene's [dispersion](dispersion.md).
 
-**Where it appears.** [Topic 20](../topics/topic-20-bulk-rna-seq-differential-expression.md)eq. (20.1); modules `20`, `C2`.
+**Where it appears.** [Topic 20](../topics/topic-20-bulk-rna-seq-differential-expression.md) eq. (20.1); modules `20`, `C2`.

@@ -22,4 +22,4 @@ chance. Seeing 12 is far in the tail.
 |---|---|
 | `st.hypergeom.sf(12 - 1, 20000, 150, 300)` | `phyper(12 - 1, 150, 20000 - 150, 300, lower.tail = FALSE)` |
 
-**Where it appears.** [Topic 29](../topics/topic-29-functional-enrichment-and-pathway-statistics.md)eq. (29.1); module `29`.
+**Where it appears.** [Topic 29](../topics/topic-29-functional-enrichment-and-pathway-statistics.md) eq. (29.1); module `29`.

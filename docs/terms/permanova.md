@@ -15,4 +15,4 @@ permutations.
 **Example.** Two groups with the same centre but different spread can give a
 significant PERMANOVA; a dispersion test (PERMDISP) reveals why.
 
-**Where it appears.** [Topic 26](../topics/topic-26-microbiome-and-compositional-data.md)eq. (26.6); module `26`.
+**Where it appears.** [Topic 26](../topics/topic-26-microbiome-and-compositional-data.md) eq. (26.6); module `26`.

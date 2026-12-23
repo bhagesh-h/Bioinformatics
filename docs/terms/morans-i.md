@@ -13,7 +13,7 @@ sum and $n$ the number of locations.
 **Example.** Values 1, 2, 3, 4 in a line with neighbouring weights give
 $I = 0.33$; a random arrangement gives about $-1/(n-1)$.
 
-**Where it appears.** [Topic 27](../topics/topic-27-spatial-transcriptomics-and-spatial-omics.md)eq. (27.1); module `27`.
+**Where it appears.** [Topic 27](../topics/topic-27-spatial-transcriptomics-and-spatial-omics.md) eq. (27.1); module `27`.
 
 ---
 

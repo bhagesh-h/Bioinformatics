@@ -14,7 +14,7 @@ $k$ the number of studies and $Q = \sum_i w_i(\hat\theta_i - \hat\theta_{\text{F
 **Example.** Estimates 0.2, 0.5, 0.3 with SEs 0.1, 0.2, 0.1 pool to 0.278
 (SE 0.067).
 
-**Where it appears.** [Topic 38](../topics/topic-38-meta-analysis-and-evidence-synthesis.md)eq. (38.1)-(38.6); module `38`.
+**Where it appears.** [Topic 38](../topics/topic-38-meta-analysis-and-evidence-synthesis.md) eq. (38.1)-(38.6); module `38`.
 
 ---
 

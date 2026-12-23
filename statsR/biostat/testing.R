@@ -194,6 +194,42 @@ qvalues <- function(pvalues, lam = 0.5) {
 }
 
 
+# ---- built in 36_modern_multiple_testing, section 2. Give each gene a weight ----
+# Weights for BH from a covariate. The weights of one half of the tests are learned from the other half.
+covariate_weights <- function(pvalues, covariate, n_groups = 5) {
+  group <- findInterval(covariate, stats::quantile(covariate, seq_len(n_groups - 1) / n_groups)) + 1
+  half <- sample(0:1, length(pvalues), replace = TRUE)
+  weights <- numeric(length(pvalues))
+  for (this in 0:1) {
+    learn <- half != this
+    use <- half == this
+    surplus <- sapply(seq_len(n_groups), function(g) max(0, mean(pvalues[learn & group == g] < 0.05) - 0.05))
+    promise <- surplus[group[use]] + 0.1 * mean(surplus) + 1e-6           # a little for everybody
+    weights[use] <- promise / mean(promise)
+  }
+  weights
+}
+
+
+# ---- built in 36_modern_multiple_testing, section 5. E-values: evidence as a bet ----
+# The e-BH method: TRUE for each discovery. The FDR holds under any dependence.
+e_bh <- function(evalues, alpha = 0.05) {
+  ordered <- sort(evalues, decreasing = TRUE)
+  enough <- which(ordered >= length(evalues) / (seq_along(evalues) * alpha))
+  if (length(enough)) evalues >= ordered[max(enough)] else logical(length(evalues))
+}
+
+
+# ---- built in 36_modern_multiple_testing, section 6. Knockoffs: a fake twin for every feature ----
+# The knockoff+ threshold, eq. (36.6). Infinite if nothing can be selected.
+knockoff_threshold <- function(W, alpha = 0.1) {
+  for (t in sort(abs(W[W != 0]))) {
+    if ((1 + sum(W <= -t)) / max(1, sum(W >= t)) <= alpha) return(t)
+  }
+  Inf
+}
+
+
 # ---- built in 47_paired_and_categorical_tests, section 1. Before and after, with ranks: the signed-rank test ----
 # Exact null distribution of W+ for n non-zero differences without ties:
 # the probabilities of W+ = 0, 1, ..., n(n+1)/2.

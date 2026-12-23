@@ -22,4 +22,4 @@ mouse ($n=4$, $m = 4$) gives $1 + 0.56 = 1.56$.
 
 **Picture.** ![Unit of replication](../figures/glossary/unit_of_replication.png)
 
-**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md)eq. (1.5); modules `F1`, `01`, `21`.
+**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md) eq. (1.5); modules `F1`, `01`, `21`.

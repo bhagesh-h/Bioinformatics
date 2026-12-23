@@ -14,5 +14,5 @@ rejects.
 **Example.** A type I error of 0.05 estimated from 2,000 runs has MCSE
 $\sqrt{0.05 \times 0.95/2000} = 0.0049$.
 
-**Where it appears.** [Topic 40](../topics/topic-40-designing-a-simulation-study.md)eq. (40.3)-(40.4); module `40` and
+**Where it appears.** [Topic 40](../topics/topic-40-designing-a-simulation-study.md) eq. (40.3)-(40.4); module `40` and
 every module that checks a method by simulation.

@@ -13,4 +13,4 @@ of the [mixed model](mixed-model.md).
 
 **Example.** $\sigma_b^2 = 1$, $\sigma_e^2 = 3$: ICC $= 0.25$.
 
-**Where it appears.** Topics [1](../topics/topic-1-statistical-thinking-for-biological-experiments.md), [14](../topics/topic-14-mixed-multilevel-and-repeated-measures-models.md)eq. (14.3); modules `01`, `14`.
+**Where it appears.** Topics [1](../topics/topic-1-statistical-thinking-for-biological-experiments.md), [14](../topics/topic-14-mixed-multilevel-and-repeated-measures-models.md) eq. (14.3); modules `01`, `14`.

@@ -13,4 +13,4 @@ where $\mathrm{ABF}_j$ is the approximate Bayes factor of variant $j$
 
 **Example.** PIPs 0.5, 0.3, 0.1, 0.05, 0.05 give a credible set of 4 variants.
 
-**Where it appears.** [Topic 43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md)eq. (43.1)-(43.3); module `43`.
+**Where it appears.** [Topic 43](../topics/topic-43-fine-mapping-colocalisation-and-heritability.md) eq. (43.1)-(43.3); module `43`.

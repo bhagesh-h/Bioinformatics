@@ -18,4 +18,4 @@ t-test is a one-sample t-test on the within-pair differences.
 |---|---|
 | `st.ttest_ind(a, b, equal_var=False)` | `t.test(a, b)` (Welch by default) |
 
-**Where it appears.** [Topic 7](../topics/topic-7-t-tests-rank-tests-and-permutation-tests.md)eq. (7.3); modules `07`, `40`.
+**Where it appears.** [Topic 7](../topics/topic-7-t-tests-rank-tests-and-permutation-tests.md) eq. (7.3); modules `07`, `40`.

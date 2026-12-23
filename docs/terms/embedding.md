@@ -12,4 +12,4 @@ $$\min_{\mathbf{z}}\ \sum_{i \neq j} p_{ij}\log\frac{p_{ij}}{q_{ij}}$$
 which heavily penalises putting data neighbours far apart but barely penalises
 putting distant points close, so global geometry is lost.
 
-**Where it appears.** [Topic 18](../topics/topic-18-distances-clustering-and-embeddings.md)eq. (18.14); module `18`.
+**Where it appears.** [Topic 18](../topics/topic-18-distances-clustering-and-embeddings.md) eq. (18.14); module `18`.

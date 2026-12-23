@@ -20,4 +20,4 @@ where $k$ is the *shape* (how skewed: small $k$ is very skewed), $\theta$
 |---|---|
 | `rng.gamma(2, 5, size=1000)` (shape, scale) | `rgamma(1000, shape = 2, scale = 5)` |
 
-**Where it appears.** [Topic 4](../topics/topic-4-probability-models-and-sampling-distributions.md)eq. (4.8); modules `04`, `42`.
+**Where it appears.** [Topic 4](../topics/topic-4-probability-models-and-sampling-distributions.md) eq. (4.8); modules `04`, `42`.

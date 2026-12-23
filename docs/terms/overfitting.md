@@ -11,4 +11,4 @@ where $\hat f$ is the fitted model; more flexible models trade bias for variance
 
 **Picture.** ![Overfitting](../figures/glossary/overfitting.png)
 
-**Where it appears.** [Topic 31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md)eq. (31.2); module `31`.
+**Where it appears.** [Topic 31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md) eq. (31.2); module `31`.

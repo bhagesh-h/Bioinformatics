@@ -16,4 +16,4 @@ $(\mathbf X^\top\mathbf X + \lambda\mathbf I)^{-1}\mathbf X^\top\mathbf y$.
 (which one changes between resamples) while ridge keeps both with half the
 coefficient each.
 
-**Where it appears.** Topics [23](../topics/topic-23-dna-methylation-and-epigenomics.md), [31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md)eq. (31.5)-(31.7); module `31`.
+**Where it appears.** Topics [23](../topics/topic-23-dna-methylation-and-epigenomics.md), [31](../topics/topic-31-statistical-learning-and-biomarker-prediction.md) eq. (31.5)-(31.7); module `31`.

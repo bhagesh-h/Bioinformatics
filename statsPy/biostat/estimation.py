@@ -196,6 +196,12 @@ def censored_normal(values, detected, limit):
     return {"mean": result.x[0], "sd": np.exp(result.x[1])}
 
 
+# ---- built in 37_measurement_error_and_regression, section 2. Measure twice, then correct ----
+def reliability(first, second):
+    """Share of the variance that is real, from two measurements of the same samples."""
+    return np.cov(first, second)[0, 1] / np.mean([np.var(first, ddof=1), np.var(second, ddof=1)])
+
+
 # ---- built in 49_dose_response_and_qpcr, section 4. Derived variables carry the errors of their inputs ----
 def delta_method_sd(function, values, sds, step=1e-6):
     """SD of function(values) when each input has an independent error with the

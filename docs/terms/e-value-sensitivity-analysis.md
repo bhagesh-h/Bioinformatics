@@ -13,7 +13,7 @@ $$\text{E-value} = \mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR} - 1)}$$
 **Example.** $\mathrm{RR} = 2$ gives an E-value of 3.41. (Not the same as the
 e-value of multiple testing.)
 
-**Where it appears.** [Topic 32](../topics/topic-32-causal-inference-for-observational-bioinformatics.md)eq. (32.8); modules `32`, `C4`.
+**Where it appears.** [Topic 32](../topics/topic-32-causal-inference-for-observational-bioinformatics.md) eq. (32.8); modules `32`, `C4`.
 
 ---
 

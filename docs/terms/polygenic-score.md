@@ -13,4 +13,4 @@ effect alleles person $i$ carries.
 **Example.** A score evaluated on the same people used to estimate the
 $\hat\beta_j$ looks far more predictive than on independent people.
 
-**Where it appears.** [Topic 24](../topics/topic-24-genotypes-gwas-and-statistical-genetics.md)eq. (24.8); module `24`.
+**Where it appears.** [Topic 24](../topics/topic-24-genotypes-gwas-and-statistical-genetics.md) eq. (24.8); module `24`.

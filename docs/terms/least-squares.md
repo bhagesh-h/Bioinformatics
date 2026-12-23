@@ -10,4 +10,4 @@ $$\hat{\boldsymbol\beta} = \arg\min_{\boldsymbol\beta} \sum_{i=1}^{n}\big(y_i - 
 where $\mathbf{x}_i^\top$ is row $i$ of the design matrix, $^\top$ means
 transpose, and $^{-1}$ matrix inverse.
 
-**Where it appears.** [Topic 11](../topics/topic-11-linear-regression-as-the-core-framework.md)eq. (11.2); modules `11`, `16`.
+**Where it appears.** [Topic 11](../topics/topic-11-linear-regression-as-the-core-framework.md) eq. (11.2); modules `11`, `16`.

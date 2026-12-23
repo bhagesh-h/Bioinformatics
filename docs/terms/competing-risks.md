@@ -15,4 +15,4 @@ of type $k$.
 exceed the true probability of relapsing, because it assumes the dead could
 still relapse.
 
-**Where it appears.** [Topic 28](../topics/topic-28-time-course-longitudinal-and-survival-data.md)eq. (28.13); module `28b`.
+**Where it appears.** [Topic 28](../topics/topic-28-time-course-longitudinal-and-survival-data.md) eq. (28.13); module `28b`.
