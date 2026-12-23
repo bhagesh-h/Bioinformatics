@@ -1,7 +1,8 @@
 # Real data
 
-Almost every module in this course simulates its own data. The exception is
-case study C5, which uses two real datasets. Simulating is a deliberate
+Almost every module in this course simulates its own data. The exceptions are
+case study C2, which analyses a real RNA-seq experiment, and case study C5, which
+uses two real datasets. Simulating is a deliberate
 choice, not a shortcut, and it is worth understanding before you swap in a
 real dataset.
 
@@ -20,7 +21,14 @@ data is not: real count matrices have stranger outliers, real batches are
 messier, and real metadata is incomplete in informative ways. Once a module's
 lesson has landed, re-running it on the real analogue is the best next step.
 
-The two datasets of C5 are small, public, and stored in `data/real/`. Each
+The real datasets are small, public, and stored in `data/real/`:
+
+| Files | Used in | Source |
+|---|---|---|
+| `airway_counts.csv.gz`, `airway_samples.csv` | C2 | Himes et al. 2014, GEO GSE52778, from the Bioconductor package `airway`. Genes without a single count were removed. |
+| the other files | C5 | see the case study |
+
+Each
 applied topic page has a "Real data to try" section naming the public
 dataset its module is modelled on.
 
@@ -60,11 +68,11 @@ to `data/raw/<key>/` as plain files any language can read.
 ```bash
 python3 tools/fetch_data.py --list            # what is available
 python3 tools/fetch_data.py --get airway      # one dataset
-python3 tools/fetch_data.py --get airway,kang18
+python3 tools/fetch_data.py --get airway kang18
 ```
 
 Each dataset lands as `counts.csv.gz`, `coldata.csv`, `rowdata.csv`, the
-original `object.rds`, and a `PROVENANCE.txt` recording the package version
+original `object.rds` (if the package can be loaded), and a `PROVENANCE.txt` recording the package version
 and the date of the download. Nothing is installed on the host: the script
 shells out to `learn-stats-r:1.0` and runs as your own user, so the files it
 writes are yours rather than root's.

@@ -220,8 +220,17 @@ counts <- assay(se); design <- colData(se)
 ```
 
 Because samples are paired by cell line, the correct design includes the cell
-line: `~ cell + dex`. Compare the result with and without it - that is the
-paired-design lesson from Topic 12 on real data.
+line: `~ cell + dex`.
+
+**Case study C2 analyses these data**, from the count file to the results table. The files are in
+`data/real/`, so nothing has to be downloaded. With our own method, 3,620 genes are found with the cell
+line in the design and 1,421 without it. Two surprises wait in the data:
+
+* The paper says that all four donors are men. One of them (N061011) has thousands of *XIST* reads and
+  almost no reads from the Y chromosome. Wrong labels are common in public data.[^toker]
+* The gene *ALOX15B* has no read in any untreated sample. A test that divides the estimate by its
+  [standard error](../terms/standard-error.md) misses it, although the change is clear. This is separation;[^separation] a [likelihood](../terms/likelihood-and-maximum-likelihood.md)
+  ratio test finds the gene.
 
 ## Sources
 
@@ -241,6 +250,8 @@ paired-design lesson from Topic 12 on real data.
 [^schurch]: Schurch NJ, et al. (2016). How many biological replicates are needed in an RNA-seq experiment and which differential expression tool should you use? *RNA* 22(6):839-851. [doi](https://doi.org/10.1261/rna.053959.115)
 [^li]: Li Y, Ge X, Peng F, Li W, Li JJ (2022). Exaggerated false positives by popular differential expression methods when analyzing human population samples. *Genome Biology* 23:79. [doi](https://doi.org/10.1186/s13059-022-02648-4)
 [^himes]: Himes BE, et al. (2014). RNA-Seq transcriptome profiling identifies CRISPLD2 as a glucocorticoid responsive gene that modulates cytokine function in airway smooth muscle cells. *PLoS One* 9(6):e99625. [doi](https://doi.org/10.1371/journal.pone.0099625)
+[^toker]: Toker L, Feng M, Pavlidis P (2016). Whose sample is it anyway? Widespread misannotation of samples in transcriptomics studies. *F1000Research* 5:2103. [doi](https://doi.org/10.12688/f1000research.9471.2)
+[^separation]: Heinze G, Schemper M (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine* 21(16):2409-2419. [doi](https://doi.org/10.1002/sim.1047)
 
 <!-- BEGIN crossref:nav -->
 ---

@@ -21,7 +21,7 @@
 | `docs/terms/` | One page per term: in words, a formula, an example and where it is used |
 | `docs/guide/` | These pages: how to start, study, run and rebuild the course |
 | `docs/figures/` | The figures used by the topic and term pages |
-| `data/real/` | Two small real datasets used by case study C5 |
+| `data/real/` | Small real datasets used by case studies C2 and C5 |
 | `docker/`, `env/` | The software images and their package lists |
 | `tools/` | Test runners and the generators for notebooks, the library, the web site and tables |
 

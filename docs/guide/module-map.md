@@ -113,7 +113,7 @@ step by step.
 | # | Case study | Topics combined |
 |---|---|---|
 | `C1` | `C1_design_audit` | 1, 7, 9, 14, 19 |
-| `C2` | `C2_rnaseq_end_to_end` | 8, 13, 20, 29 |
+| `C2` | `C2_rnaseq_end_to_end` | 8, 17, 19, 20 |
 | `C3` | `C3_prediction_audit` | 18, 21, 31 |
 | `C4` | `C4_causal_question` | 11, 15, 32, 34 |
 | `C5` | `C5_messy_real_data` | 2, 3, 13, 15, 31, 50 |

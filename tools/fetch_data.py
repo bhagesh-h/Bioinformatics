@@ -234,8 +234,14 @@ if (!is.null(rd)) {{
   cat(sprintf("  rowdata.csv     %d rows x %d columns\n", nrow(rd), ncol(rd)))
 }}
 if (!is.null(obj)) {{
-  saveRDS(obj, file.path(outdir, "object.rds"))
-  cat("  object.rds      original Bioconductor object\n")
+  # Optional: some objects need further packages before they can be saved.
+  saved <- try(saveRDS(obj, file.path(outdir, "object.rds")), silent = TRUE)
+  if (inherits(saved, "try-error")) {{
+    unlink(file.path(outdir, "object.rds"))
+    cat("  object.rds      not saved (a package is missing); the csv files are complete\n")
+  }} else {{
+    cat("  object.rds      original Bioconductor object\n")
+  }}
 }}
 cat("done\n")
 """
@@ -270,9 +276,13 @@ def fetch(key, force=False, dry=False):
         return True
     body = textwrap.dedent(d["r"]).strip()
     pkg = f'"{d["pkg"]}"' if d["pkg"] else "NULL"
-    script = R_TEMPLATE.format(pkg=pkg, outdir=f"/work/data/raw/{key}", body=body)
+    # The container user cannot write to the image's R library, so packages go
+    # to a folder in /tmp that disappears with the container.
+    script = ('dir.create("/tmp/rlib"); .libPaths(c("/tmp/rlib", .libPaths()))\n'
+              + R_TEMPLATE.format(pkg=pkg, outdir=f"/work/data/raw/{key}", body=body))
     cmd = ["docker", "run", "--rm",
            "--user", f"{os.getuid()}:{os.getgid()}",
+           "-e", "HOME=/tmp",
            "-v", f"{ROOT}:/work", "-w", "/work",
            R_IMAGE, "Rscript", "-e", script]
     print(f"\n[{key}] {d['module']}  ({d['size']})")

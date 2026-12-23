@@ -85,7 +85,7 @@ concentrates.
   been attached to any [unit](../terms/unit.md). Robust and widely applicable. *But you must
   shuffle within the structure of your design*: with batches or paired samples,
   free shuffling produces a null that is simply wrong (case study `C2`
-  measures this). (Topic 7)
+  swaps the labels only inside the pairs). (Topic 7)
 * **Rank-based**: replaces values by their ranks, then tests. Immune to
   [outliers](../terms/outlier.md) and to monotone transformations. Examples: Wilcoxon,
   [Mann-Whitney](../terms/mann-whitney-test.md). Answers a slightly different
