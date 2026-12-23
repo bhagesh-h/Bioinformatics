@@ -78,3 +78,10 @@ def net_benefit(risk, y, threshold):
     treated = np.asarray(risk) >= threshold
     y = np.asarray(y)
     return np.mean(treated & (y == 1)) - np.mean(treated & (y == 0)) * threshold / (1 - threshold)
+
+
+# ---- built in 39_conformal_prediction, section 1. A wrong model with an honest interval ----
+def conformal_threshold(scores, alpha=0.1):
+    """The ceil((n + 1)(1 - alpha))-th smallest score (eq. (39.2)); infinite if there are too few scores."""
+    rank = int(np.ceil(round((len(scores) + 1) * (1 - alpha), 9)))
+    return np.inf if rank > len(scores) else np.sort(scores)[rank - 1]

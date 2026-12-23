@@ -9,9 +9,9 @@
 | case studies | 5 |
 | notebooks in each language | 72 |
 | topic pages (Part 0, Topics 1-59, appendices) | 74 |
-| numbered equations | 503 |
+| numbered equations | 505 |
 | term pages | 248 |
-| course library files per language | 26 |
+| course library files per language | 27 |
 <!-- END crossref:facts -->
 
 | Path | What it is |

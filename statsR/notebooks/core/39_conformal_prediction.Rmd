@@ -5,311 +5,409 @@ output: html_notebook
 
 # Module 39: Conformal prediction and distribution-free uncertainty
 
-**Curriculum link:** Topic 39, equations (39.1)-(39.5a)
+**Curriculum link:** Topic 39, equations (39.1)-(39.6)
 ([Topic 39](../../../docs/topics/topic-39-conformal-prediction-and-distribution-free-uncertainty.md))
 **Assumes:** `31`.
-**Reading order:** step 46 of 72, about 45 minutes.
+**Reading order:** step 46 of 72, about 90 minutes.
 
 **Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.nb.html).
+
+## Where we are
+
+**Looking back.** Module 31 trained models that predict and measured how good they are *on average*. Module 11 put an interval around a prediction. But that interval was right
+only if the model was right: a straight line, and the same noise everywhere.
+
+A doctor has one patient and one prediction, for example 5.2. **How far can the truth be from 5.2?** We want an answer that holds even if the model is wrong. This sounds impossible.
+It needs only one simple idea: look at how wrong the model was for other patients that it had never seen.
 
 ## What you will learn
 
 | Statistics | R |
 |---|---|
-| split conformal [prediction intervals](../../../docs/terms/prediction-interval.md), eq. (39.1)-(39.3) | [residual](../../../docs/terms/residual.md) scores and an order statistic |
-| why the $\lceil (n+1)(1-\alpha)\rceil$ correction matters | simulation of coverage |
-| marginal versus conditional coverage | coverage within bins |
-| conformalised [quantile](../../../docs/terms/quantile.md) regression, eq. (39.4) | nearest-neighbour quantiles |
-| prediction sets for classification, eq. (39.5) | class probabilities and sets |
-| exchangeability, eq. (39.5a), and what breaks it | [covariate](../../../docs/terms/covariate.md) shift |
-
-The story: any model, even a wrong one, can be wrapped to give prediction
-intervals with a guaranteed coverage, using only a held-out calibration set.
-The guarantee is real but narrow: it is on average over cases, and only if
-new cases resemble the calibration cases.
+| an interval around any model, eqs. (39.1)-(39.3) | sorting the errors |
+| why the rank is $(n+1)(1-\alpha)$ | repeated calibration in a loop |
+| what the promise does not say | coverage in groups |
+| intervals that follow the noise, eq. (39.4) | [quantiles](../../../docs/terms/quantile.md) of the nearest neighbours |
+| sets of possible labels, eq. (39.5) | tables of TRUE and FALSE |
+| new patients that differ from the old ones, eqs. (39.5a)-(39.6) | weighted quantiles |
 
 ## 0. Setup
 
-**What this cell does.** Finds the repository folder, loads the shared
-helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-`show_plot`, `show_table` and the checker
-`check`), creates this module's results folder for saved figures, and fixes
-the random seed so every number below is reproducible. **Output:** nothing
-printed.
 
 ```{r setup}
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+plots <- course$library("plots")                  # course library
 
-course_setup("39_conformal_prediction")
+course$setup("39_conformal_prediction")
 set.seed(39)
 ```
 
-## 1. Split conformal on a deliberately wrong model
+## 1. A wrong model with an honest interval
 
-Split the data: fit any model $\hat f$ on a training set; on a separate
-**calibration** set of size $n$ compute scores (eq. (39.1))
-$s_i = |y_i - \hat f(x_i)|$; take (eq. (39.2))
+We predict the response $y$ of a patient from a marker $x$. The true relation is a curve, and the noise grows with $x$. We fit a straight line. This model is wrong, and we do it on purpose.
 
-$$\hat q = \text{the } \big\lceil (n+1)(1-\alpha)\big\rceil\text{-th smallest of } \{s_i\}$$
+**Split conformal prediction** needs three steps:
 
-and predict $\hat f(x_{\text{new}}) \pm \hat q$. Then (eq. (39.3))
-$\Pr\big(y_{\text{new}} \in \hat C(x_{\text{new}})\big) \ge 1-\alpha$,
-where $1-\alpha$ is the target coverage (0.9 here) and $\lceil\cdot\rceil$
-rounds up. The only assumption is **exchangeability** (eq. (39.5a)): the
-calibration cases and the new case are like draws from the same
-distribution, so the new score is equally likely to take any rank.
+1. Train the model $\hat f$ on one group of patients.
+2. Take a second group of $n$ patients, the **calibration set**. For each one compute how wrong the model is (eq. (39.1)). This number is the **score**:
 
-**What this cell does.** Generates a curved relationship whose noise grows
-with $x$, fits a straight line (a wrong model on purpose), calibrates on 500
-cases and checks coverage on 2,000 new ones. **Output:** a figure.
+$$s_i = |y_i - \hat f(x_i)|$$
 
-```{r split}
-gen <- function(n, lo = 0, hi = 3) { x <- runif(n, lo, hi); list(x = x, y = 2 * sin(2 * x) + x + rnorm(n, 0, 0.2 + 0.4 * x)) }
-conformal_q <- function(scores, alpha) {          # the ceil((n+1)(1-alpha))-th smallest score (39.2)
-  n_ <- length(scores); k <- ceiling((n_ + 1) * (1 - alpha))
-  if (k > n_) Inf else sort(scores)[k]
+3. Sort the scores and take the one with this rank (eq. (39.2)):
+
+$$\hat q = \text{the } \lceil (n+1)(1-\alpha) \rceil\text{-th smallest score}$$
+
+where $1-\alpha$ is the coverage that we want, here 0.9, and $\lceil\ \rceil$ means "round up". The interval for a new patient is $\hat f(x) \pm \hat q$.
+
+
+```{r conformal_threshold}
+# Saved in the course library as biostat/prediction.R
+# The ceil((n + 1)(1 - alpha))-th smallest score (eq. (39.2)); infinite if there are too few scores.
+conformal_threshold <- function(scores, alpha = 0.1) {
+  rank <- ceiling(round((length(scores) + 1) * (1 - alpha), 9))
+  if (rank > length(scores)) Inf else sort(scores)[rank]
 }
-tr <- gen(500); cal <- gen(500); te <- gen(2000)
-fit <- lm(y ~ x, data = tr); f <- function(x) predict(fit, data.frame(x = x))   # the (wrong) model
-q <- conformal_q(abs(cal$y - f(cal$x)), 0.1)                                    # (39.1)-(39.2)
-covered <- abs(te$y - f(te$x)) <= q
-show_plot("split_conformal", function() {
-  xs <- seq(0, 3, length.out = 100)
-  plot(te$x, te$y, pch = 19, cex = 0.3, col = ifelse(covered, adjustcolor(COL["grey"], 0.6), COL["red"]), xlab = "x", ylab = "y",
-       main = sprintf("Test coverage %.3f (red = outside)", mean(covered)))
-  polygon(c(xs, rev(xs)), c(f(xs) - q, rev(f(xs) + q)), col = adjustcolor(COL["blue"], 0.15), border = NA)
-  lines(xs, f(xs), col = COL["blue"], lwd = 2)
-  legend("topleft", c("linear fit (wrong model)", sprintf("conformal 90%% band (q = %.2f)", q)), col = c(COL["blue"], adjustcolor(COL["blue"], 0.3)),
-         lwd = c(2, 8), bty = "n", cex = 0.8)
-}, width = 6.5, height = 4.2)
+
+```
+```{r wrong_model}
+prediction <- course$library("prediction")
+
+new_patients <- function(n) {
+  x <- stats::runif(n, 0, 3)
+  data.frame(x, y = 2 * sin(2 * x) + x + stats::rnorm(n, 0, 0.2 + 0.4 * x))
+}
+
+training <- new_patients(3000)
+calibration <- new_patients(1000)
+new <- new_patients(3000)
+
+line <- stats::coef(stats::lm(y ~ x, data = training))
+predict_y <- function(x) line[[1]] + line[[2]] * x
+q <- prediction$conformal_threshold(abs(calibration$y - predict_y(calibration$x)))
+inside <- abs(new$y - predict_y(new$x)) <= q
+cat(sprintf("threshold %.2f, new patients inside the interval: %.1f%%\n", q, 100 * mean(inside)))
+
+grid <- seq(0, 3, length.out = 100)
+course$show_plot("wrong_model", function() {
+  graphics::plot(new$x, new$y, pch = 19, cex = 0.35, col = ifelse(inside, "grey60", plots$PALETTE[["red"]]), ylim = c(-3, 6.5), xlab = "marker x", ylab = "response y")
+  graphics::polygon(c(grid, rev(grid)), c(predict_y(grid) - q, rev(predict_y(grid) + q)), border = NA, col = grDevices::adjustcolor(plots$PALETTE[["blue"]], 0.2))
+  graphics::lines(grid, predict_y(grid), lwd = 2)
+  graphics::legend("topleft", bty = "n", cex = 0.85, pch = c(19, 19, NA, 15), lty = c(NA, NA, 1, NA), col = c("grey60", plots$PALETTE[["red"]], "black", grDevices::adjustcolor(plots$PALETTE[["blue"]], 0.3)), legend = c("inside", "outside", "the model", "90% interval"))
+}, width = 7.5, height = 4.8)
 ```
 
-**What you see.** The line misses the curve badly, yet about 90% of new
-points fall inside the band: conformal prediction does not need the model to
-be right. But look where the red points are: nearly all at large $x$, where
-the noise is big. Hold that thought for section 3.
+**What you see.** The line misses the curve. Still, about 90% of the new patients are inside the interval.
 
-### Example 1: Which score is the threshold?
+**Why does this work?** A new patient comes from the same population as the calibration patients. So the new score can take any rank among the old ones, and each rank is equally likely. In 9 of 10 cases it is not among the
+largest 10%. We used nothing about the model or the shape of the data. This gives the promise (eq. (39.3))
 
-**Goal.** Compute the rank $\lceil (n+1)(1-\alpha)\rceil$ for
-$n = 19$ and $n = 8$ at $\alpha = 0.1$. What happens when the rank exceeds $n$?
+$$\Pr(\text{new } y \text{ is inside the interval}) \ge 1-\alpha$$
+
+for any model and any distribution, also with few patients (Lei et al. 2018). The price of a bad model is a wide interval, not a false one.
+
+### Example 1: An interval by hand
+
+**Goal.** Nine calibration errors are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5 and 0.8. The model predicts 5. What is the 80% interval?
+
 
 ```{r example_1}
-for (n_ in c(19, 8)) {
-  rank <- ceiling((n_ + 1) * (1 - 0.1))
-  cat(sprintf("n = %d: rank %d%s\n", n_, rank, if (rank > n_) "  -> exceeds n: infinite interval" else ""))
-}
+threshold <- prediction$conformal_threshold(c(0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8), alpha = 0.2)
+cat(sprintf("threshold %.1f, interval %.1f to %.1f\n", threshold, 5 - threshold, 5 + threshold))
 ```
 
-**What you see.** Rank 18 for $n = 19$; rank 9 for $n = 8$, which
-exceeds $n$, so the interval must be infinite.
+**What you see.** 3.9 to 6.1.
 
-**Why.** With fewer than $1/\alpha - 1 = 9$ calibration cases a 90%
-guarantee is impossible: no finite interval can promise it.
+**Why.** The rank is $(9+1) \times 0.8 = 8$. The eighth of the nine sorted errors is 1.1.
 
-### Example 2: A conformal interval by hand
+### Example 2: How many calibration patients do I need?
 
-**Goal.** Nine calibration residuals are 0.2, 1.1, 0.4, 0.9, 0.3, 1.6,
-0.7, 0.5, 0.8. For $\alpha = 0.2$ find $\hat q$ and the interval for a new
-prediction $\hat f(x) = 5$.
+**Goal.** Find the smallest $n$ for a 90%, a 95% and a 99% interval. The rank must not be larger than $n$.
+
 
 ```{r example_2}
-s2 <- c(0.2, 1.1, 0.4, 0.9, 0.3, 1.6, 0.7, 0.5, 0.8)
-q2 <- conformal_q(s2, 0.2)
-cat(sprintf("q = %.1f;  interval %.1f to %.1f\n", q2, 5 - q2, 5 + q2))
+for (alpha in c(0.10, 0.05, 0.01)) {
+  enough <- sapply(1:1000, function(n) is.finite(prediction$conformal_threshold(seq_len(n), alpha)))
+  cat(sprintf("%.0f%% interval: at least %d patients\n", 100 * (1 - alpha), which(enough)[1]))
+}
 ```
 
-**What you see.** Rank 8, $\hat q = 1.1$, interval 3.9 to 6.1.
+**What you see.** 9, 19 and 99.
 
-**Why.** $\lceil 10 \times 0.8\rceil = 8$; the sorted residuals are
-0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 0.9, 1.1, 1.6, so the 8th is 1.1.
+**Why.** With 8 patients the new one is the most extreme of nine in 1 of 9 cases. This is more than 10%, so no finite interval can promise 90%. The function then returns infinity, which is the honest answer.
 
-## 2. The finite-sample correction is not cosmetic
+## 2. Why n + 1 and not n?
 
-**What this cell does.** For calibration sizes 10, 20, 50 and 100, repeats
-the calibration 1,000 times and measures the average coverage of the band
-built from (a) the $\lceil(n+1)(1-\alpha)\rceil$-th score and (b) the plain
-90% sample quantile of the scores. **Output:** a figure.
+It is tempting to take simply the 90% quantile of the scores. We compare the two rules for small calibration sets. Each is repeated 2,000 times.
 
-```{r finite}
-avg_coverage <- function(n_cal, rule, reps = 1000) {
-  mean(replicate(reps, {
-    cl <- gen(n_cal); tt <- gen(200); s <- abs(cl$y - f(cl$x))
-    qq <- if (rule == "conformal") conformal_q(s, 0.1) else quantile(s, 0.9)
-    mean(abs(tt$y - f(tt$x)) <= qq)
+
+```{r small_calibration_sets}
+average_coverage <- function(n) {
+  rowMeans(replicate(2000, {
+    patients <- new_patients(n)
+    scores <- abs(patients$y - predict_y(patients$x))
+    patients <- new_patients(100)
+    errors <- abs(patients$y - predict_y(patients$x))
+    c("rank (n+1)(1-alpha)" = mean(errors <= prediction$conformal_threshold(scores)), "plain 90% quantile" = mean(errors <= stats::quantile(scores, 0.9)))
   }))
 }
-ns <- c(10, 20, 50, 100)
-res2 <- sapply(c("conformal", "plain"), function(rule) sapply(ns, avg_coverage, rule = rule))
-show_plot("finite_sample", function() {
-  plot(ns, res2[, "conformal"], type = "o", pch = 19, col = COL["blue"], log = "x", xaxt = "n", ylim = range(c(res2, 0.9)),
-       xlab = "calibration set size n", ylab = "average test coverage", main = "The plain quantile undercovers at small n")
-  axis(1, at = ns); lines(ns, res2[, "plain"], type = "o", pch = 15, col = COL["red"]); abline(h = 0.9, lty = 2)
-  legend("bottomright", c("ceil((n+1)(1-alpha))-th score (39.2)", "plain 90% quantile"), col = COL[c("blue", "red")], pch = c(19, 15), lty = 1, bty = "n", cex = 0.8)
-}, width = 6, height = 3.8)
+
+sizes <- c(10, 20, 50, 100)
+coverage <- t(sapply(sizes, average_coverage))
+rownames(coverage) <- paste(sizes, "patients")
+course$show_table(coverage, digits = 3)
+
+course$show_plot("small_calibration_sets", function() {
+  graphics::matplot(1:4, coverage, type = "b", pch = 19, lty = 1, col = plots$PALETTE[c("blue", "red")], ylim = c(0.75, 0.96), xaxt = "n", xlab = "calibration patients", ylab = "new patients inside")
+  graphics::axis(1, at = 1:4, labels = sizes)
+  graphics::abline(h = 0.9, lty = 2)
+  graphics::legend("bottomright", bty = "n", lty = c(1, 1, 2), pch = c(19, 19, NA), col = c(plots$PALETTE[c("blue", "red")], "black"), legend = c(colnames(coverage), "promised: 90%"))
+}, width = 7, height = 4.2)
 ```
 
-**What you see.** The conformal rule stays at or above 0.9 at every $n$ (a
-little above at small $n$, by design). The plain quantile falls short, most
-at $n = 10$. The "+1" accounts for the new case being one more exchangeable
-draw.
+**What you see.** The plain quantile covers too little. With 10 patients it reaches only 83%. The rank with $n+1$ keeps the promise at every size, because it counts the new patient too.
 
-## 3. The guarantee is marginal, not conditional
+## 3. What the promise does not say
 
-Eq. (39.3) holds **on average over all new cases**. It says nothing about
-coverage for cases with a particular $x$ (conditional coverage).
+The promise is about the *average* patient. Look again at the red points in the first figure: they are not spread evenly. We count the coverage in six groups of $x$.
 
-**What this cell does.** Splits the test set into 6 bins of $x$ and computes
-the coverage of the section 1 band in each. **Output:** a figure.
 
-```{r conditional}
-edges <- seq(0, 3, length.out = 7); mids <- (head(edges, -1) + edges[-1]) / 2
-bin_te <- pmin(findInterval(te$x, edges), 6)
-by_bin <- tapply(covered, factor(bin_te, levels = 1:6), mean)
-show_plot("conditional_coverage", function() {
-  barplot(by_bin, names.arg = sprintf("%.2f", mids), col = COL["blue"], ylim = c(0, 1.05), xlab = "x (bin centre)", ylab = "coverage in bin",
-          main = sprintf("Overall %.2f, but from %.2f to %.2f by x", mean(covered), min(by_bin), max(by_bin)))
-  abline(h = 0.9, lty = 2)
-}, width = 6, height = 3.6)
+```{r coverage_by_group}
+edges <- seq(0, 3, length.out = 7)
+labels <- sprintf("%.1f-%.1f", edges[-7], edges[-1])
+group <- cut(new$x, edges, labels = labels, include.lowest = TRUE)
+by_group <- tapply(inside, group, mean)
+
+course$show_plot("coverage_by_group", function() {
+  graphics::barplot(by_group, col = plots$PALETTE[["blue"]], border = NA, ylim = c(0, 1.2), xlab = "marker x", ylab = "new patients inside")
+  graphics::abline(h = 0.9, lty = 2)
+  graphics::legend("topright", bty = "n", lty = 2, legend = "promised on average: 90%")
+}, width = 7, height = 4)
+cat("coverage by group:", round(by_group, 2), "\n")
 ```
 
-**What you see.** Near $x = 0$ (little noise) the band covers almost every
-case; at large $x$ it covers far fewer than 90%. For a patient in the noisy
-region the "90% interval" is not a 90% interval.
+**What you see.** Where the noise is small, about 95% are inside. In the two groups with the most noise it is only about 80%. For a patient in such a group, the "90% interval" is not a 90% interval.
 
-## 4. Conformalised quantile regression (CQR)
+Can a better method promise 90% for every single patient? No. Barber et al. (2021) write that such an exact promise is impossible without assumptions about the data. But we can come closer.
 
-Fit models for the lower and upper quantiles, $\hat q_{\alpha/2}(x)$ and
-$\hat q_{1-\alpha/2}(x)$, and calibrate them with the score (eq. (39.4))
+## 4. Intervals that follow the noise
 
-$$s_i = \max\big(\hat q_{\alpha/2}(x_i) - y_i,\ y_i - \hat q_{1-\alpha/2}(x_i)\big)$$
+The interval in section 1 has the same width everywhere. Instead, we let the model predict two values: a low one that 5% of similar patients are below, and a high one that 5% are above. Then we calibrate this
+band. The score says how far a patient is outside the band. It is negative for a patient inside (eq. (39.4)):
 
-(positive when $y_i$ falls outside the fitted band); the interval is
-$[\hat q_{\alpha/2}(x) - \hat Q,\ \hat q_{1-\alpha/2}(x) + \hat Q]$ with $\hat Q$
-from (39.2). The width now follows the data.
+$$s_i = \max\big(\hat q_{\text{low}}(x_i) - y_i,\ \ y_i - \hat q_{\text{high}}(x_i)\big)$$
 
-**What this cell does.** Uses a simple quantile model: the 5% and 95%
-quantiles of $y$ among the 50 training points nearest in $x$. Calibrates it,
-draws the band and compares coverage by bin with section 3. **Output:** a
-two-panel figure.
+where $\hat q_{\text{low}}$ and $\hat q_{\text{high}}$ are the two predicted quantiles. The band is moved outwards on both sides by the threshold of eq. (39.2). This is **conformalised quantile regression** (CQR; Romano et al. 2019).
+Our simple model takes the quantiles of the 100 training patients with the most similar $x$.
 
-```{r cqr}
-knn_quantile <- function(x0, tau, k = 50) sapply(x0, function(x) quantile(tr$y[order(abs(tr$x - x))[1:k]], tau, names = FALSE))
-lo_c <- knn_quantile(cal$x, 0.05); hi_c <- knn_quantile(cal$x, 0.95)
-Qc <- conformal_q(pmax(lo_c - cal$y, cal$y - hi_c), 0.1)            # (39.4)
-lo_t <- knn_quantile(te$x, 0.05) - Qc; hi_t <- knn_quantile(te$x, 0.95) + Qc
-cov_cqr <- te$y >= lo_t & te$y <= hi_t
-by_cqr <- tapply(cov_cqr, factor(bin_te, levels = 1:6), mean)
-show_plot("cqr", function() {
-  par(mfrow = c(1, 2)); o <- order(te$x)
-  plot(te$x, te$y, pch = 19, cex = 0.3, col = ifelse(cov_cqr, adjustcolor(COL["grey"], 0.6), COL["red"]), xlab = "x", ylab = "y",
-       main = sprintf("CQR: coverage %.3f", mean(cov_cqr)))
-  polygon(c(te$x[o], rev(te$x[o])), c(lo_t[o], rev(hi_t[o])), col = adjustcolor(COL["green"], 0.2), border = NA)
-  legend("topleft", "CQR 90% band", fill = adjustcolor(COL["green"], 0.3), bty = "n", cex = 0.8)
-  barplot(rbind(by_bin, by_cqr), beside = TRUE, names.arg = sprintf("%.2f", mids), col = COL[c("blue", "green")], ylim = c(0, 1.15),
-          xlab = "x (bin centre)", ylab = "coverage in bin", main = "Adaptive width evens out coverage")
-  abline(h = 0.9, lty = 2)
-  legend("topright", c("split conformal", "CQR"), fill = COL[c("blue", "green")], bty = "n", cex = 0.8, ncol = 2)
-}, width = 11, height = 4)
-```
 
-**What you see.** The CQR band is narrow where the data are tight and wide
-where they are noisy, and coverage is close to 0.9 in every bin, while still
-carrying the same overall guarantee.
-
-## 5. Classification: prediction sets
-
-With predicted class probabilities $\hat\pi_y(x)$, use the score
-$1 - \hat\pi_{y_i}(x_i)$ of the **true** class on the calibration set, get
-$\hat q$ from (39.2), and report the set (eq. (39.5))
-
-$$\hat C(x) = \{y : 1 - \hat\pi_y(x) \le \hat q\}$$
-
-of all labels that are not too surprising. Ambiguous cells get several
-labels; a very unusual cell can get none.
-
-**What this cell does.** Three overlapping cell types in a 2-D marker space;
-a simple [Gaussian](../../../docs/terms/normal-distribution.md) classifier (class means from training data, SD 0.8);
-calibrates at 90% and summarises set sizes on 1,000 test cells. **Output:** a
-two-panel figure.
-
-```{r sets}
-centres <- rbind(c(0, 0), c(1.5, 0), c(0.75, 1.3)); cnames <- c("T cell", "NK cell", "B cell")
-cells <- function(n_) { lab <- sample(1:3, n_, replace = TRUE); list(X = centres[lab, ] + matrix(rnorm(2 * n_, 0, 0.8), n_), lab = lab) }
-trc <- cells(300); calc <- cells(300); tec <- cells(1000)
-mu_hat <- t(sapply(1:3, function(c) colMeans(trc$X[trc$lab == c, ])))
-probs <- function(X) {
-  e <- sapply(1:3, function(c) exp(-rowSums(sweep(X, 2, mu_hat[c, ])^2) / (2 * 0.8^2)))
-  e / rowSums(e)
+```{r following_the_noise}
+# 5% and 95% quantile of y among the 100 training patients nearest to each x.
+band <- function(x) {
+  limits <- vapply(x, function(value) stats::quantile(training$y[order(abs(training$x - value))[1:100]], c(0.05, 0.95)), numeric(2))
+  data.frame(low = limits[1, ], high = limits[2, ])
 }
-qc <- conformal_q(1 - probs(calc$X)[cbind(1:300, calc$lab)], 0.1)
-sets <- (1 - probs(tec$X)) <= qc                                 # (39.5): one row per cell, one column per class
-size <- rowSums(sets)
-show_plot("prediction_sets", function() {
-  par(mfrow = c(1, 2)); cols <- COL[c("red", "green", "orange", "purple")]
-  plot(tec$X, pch = 19, cex = 0.4, col = cols[size + 1], xlab = "marker 1", ylab = "marker 2", main = "Ambiguous cells get larger sets")
-  text(centres[, 1], centres[, 2], cnames, font = 2, cex = 0.8)
-  legend("bottomright", paste("set size", 0:3), col = cols, pch = 19, bty = "n", cex = 0.8)
-  barplot(sapply(0:3, function(s) mean(size == s)), names.arg = 0:3, col = cols, xlab = "prediction set size",
-          ylab = "fraction of test cells", main = sprintf("Coverage %.3f (target 0.9)", mean(sets[cbind(1:1000, tec$lab)])))
-}, width = 10, height = 4.2)
+
+limits <- band(calibration$x)
+shift <- prediction$conformal_threshold(pmax(limits$low - calibration$y, calibration$y - limits$high))
+limits <- band(new$x)
+inside_cqr <- new$y >= limits$low - shift & new$y <= limits$high + shift
+by_group_cqr <- tapply(inside_cqr, group, mean)
+cat(sprintf("new patients inside: %.1f%%\n", 100 * mean(inside_cqr)))
+cat("coverage by group:", round(by_group_cqr, 2), "\n")
+cat(sprintf("average width: same width %.2f, following the noise %.2f\n", 2 * q, mean(limits$high - limits$low + 2 * shift)))
+
+course$show_plot("following_the_noise", function() {
+  graphics::par(mfrow = c(1, 2))
+  sorted <- order(new$x)
+  graphics::plot(new$x, new$y, pch = 19, cex = 0.35, col = ifelse(inside_cqr, "grey60", plots$PALETTE[["red"]]), ylim = c(-3, 6.5), xlab = "marker x", ylab = "response y")
+  graphics::polygon(c(new$x[sorted], rev(new$x[sorted])), c((limits$low - shift)[sorted], rev((limits$high + shift)[sorted])), border = NA, col = grDevices::adjustcolor(plots$PALETTE[["green"]], 0.25))
+  graphics::legend("topleft", bty = "n", cex = 0.85, pch = c(19, 19, 15), col = c("grey60", plots$PALETTE[["red"]], grDevices::adjustcolor(plots$PALETTE[["green"]], 0.35)), legend = c("inside", "outside", "90% interval"))
+  graphics::barplot(rbind(by_group, by_group_cqr), beside = TRUE, col = plots$PALETTE[c("blue", "green")], border = NA, ylim = c(0, 1.25), xlab = "marker x", ylab = "new patients inside")
+  graphics::abline(h = 0.9, lty = 2)
+  graphics::legend("topright", bty = "n", cex = 0.85, horiz = TRUE, fill = plots$PALETTE[c("blue", "green")], border = NA, legend = c("same width", "following the noise"))
+}, width = 13, height = 4.8)
 ```
 
-**What you see.** Cells near one centre get a single label; cells between
-types get two or three. Coverage of the true type is about 0.9. A set of size
-3 is an honest "cannot tell", which a single predicted label would hide.
+**What you see.** The band is narrow where patients are similar and wide where they differ. The coverage is now near 90% in every group, and the intervals are shorter on average. Romano et al. (2019) also found
+shorter intervals on real datasets.
+
+## 5. Labels instead of numbers
+
+A classifier gives each cell a probability for each cell type. We want a *set* of labels that contains the true one with 90% probability. The score of a calibration cell is one minus the probability of its true type. The set for a new cell is
+(eq. (39.5))
+
+$$\hat C(x) = \{\,y:\ 1-\hat\pi_y(x) \le \hat q\,\}$$
+
+where $\hat\pi_y(x)$ is the predicted probability of type $y$. In words: all labels that are not too surprising.
+
+
+```{r prediction_sets}
+types <- c("T cell", "NK cell", "B cell")
+centres <- rbind(c(0, 0), c(1.5, 0), c(0.75, 1.3))
+
+new_cells <- function(n) {
+  label <- sample(3, n, replace = TRUE)
+  list(x = centres[label, ] + matrix(stats::rnorm(2 * n, 0, 0.6), n), label = label)
+}
+
+cells_training <- new_cells(600)
+means <- t(sapply(1:3, function(type) colMeans(cells_training$x[cells_training$label == type, ])))
+
+distances <- function(x) sapply(1:3, function(type) sqrt((x[, 1] - means[type, 1])^2 + (x[, 2] - means[type, 2])^2))
+
+probabilities <- function(x) {
+  likelihood <- exp(-distances(x)^2 / (2 * 0.6^2))
+  likelihood / rowSums(likelihood)
+}
+
+cells_calibration <- new_cells(1000)
+cells_new <- new_cells(2000)
+q_label <- prediction$conformal_threshold(1 - probabilities(cells_calibration$x)[cbind(1:1000, cells_calibration$label)])
+sets <- 1 - probabilities(cells_new$x) <= q_label                          # one row per cell, one column per type
+size <- rowSums(sets)
+cat(sprintf("a label enters the set if its probability is at least %.2f\n", 1 - q_label))
+cat(sprintf("the true type is in the set for %.1f%% of the cells\n", 100 * mean(sets[cbind(1:2000, cells_new$label)])))
+cat("cells by number of labels:", paste0(names(table(size)), ": ", round(100 * table(size) / 2000), "%", collapse = ", "), "\n")
+
+course$show_plot("prediction_sets", function() {
+  colours <- plots$PALETTE[c("light", "orange", "red")]
+  graphics::plot(cells_new$x, pch = 19, cex = 0.5, col = colours[size], xlab = "marker 1", ylab = "marker 2")
+  graphics::text(centres, types, font = 2)
+  shown <- sort(unique(size))
+  graphics::legend("topright", bty = "n", pch = 19, col = colours[shown], legend = paste(shown, ifelse(shown > 1, "labels", "label")))
+}, width = 6.8, height = 5.2)
+```
+
+**What you see.** Most cells get one label. Cells between two types get two, and a few in the middle get all three. "T cell or NK cell" is an honest answer. A single label would hide the doubt.
 
 ### Example 3: Which labels enter the set?
 
-**Goal.** A cell has predicted probabilities 0.6 (T), 0.3 (NK), 0.1 (B),
-and $\hat q = 0.75$. Apply eq. (39.5).
+**Goal.** A cell has the probabilities 0.6 (T cell), 0.3 (NK cell) and 0.1 (B cell). The threshold is 0.75.
+
 
 ```{r example_3}
-pr <- c(T = 0.6, NK = 0.3, B = 0.1); q3 <- 0.75
-cat("set:", names(pr)[1 - pr <= q3], "\n")
+chances <- c("T cell" = 0.6, "NK cell" = 0.3, "B cell" = 0.1)
+print(names(chances)[1 - chances <= 0.75])
 ```
 
-**What you see.** The set {T, NK}.
+**What you see.** T cell and NK cell.
 
-**Why.** A label enters when its probability is at least
-$1 - \hat q = 0.25$; B (0.1) is too surprising.
+**Why.** A label needs a probability of at least $1 - 0.75 = 0.25$.
 
-## 6. When exchangeability breaks
+### A cell type that the model has never seen
 
-If new cases differ systematically from the calibration cases (a new site,
-a different patient group, **covariate shift**), eq. (39.3) no longer holds.
+Many people think that an unknown kind of cell gets an empty set or a large one. We test it. We add 500 macrophages, which were not in the training data. They lie far to the right. We also try a second score: the distance
+to the nearest known type.
 
-**What this cell does.** Tests both methods on new cases drawn only from
-$2.4 \le x \le 3$ (the noisy region), as if the deployment population were
-older or sicker than the calibration one. **Output:** a figure.
 
-```{r shift}
-sh <- gen(2000, 2.4, 3)
-shift <- rbind("split conformal" = c(mean(covered), mean(abs(sh$y - f(sh$x)) <= q)),
-               "CQR" = c(mean(cov_cqr), mean(sh$y >= knn_quantile(sh$x, 0.05) - Qc & sh$y <= knn_quantile(sh$x, 0.95) + Qc)))
-show_plot("shift", function() {
-  barplot(shift, beside = TRUE, col = COL[c("blue", "green")], names.arg = c("same population", "shifted to x >= 2.4"), ylim = c(0, 1.1),
-          ylab = "coverage", main = "Covariate shift breaks the marginal guarantee")
-  abline(h = 0.9, lty = 2); legend("bottomleft", rownames(shift), fill = COL[c("blue", "green")], bty = "n", cex = 0.8)
-}, width = 6, height = 3.8)
+```{r unknown_type}
+macrophages <- cbind(stats::rnorm(500, 4, 0.6), stats::rnorm(500, 0.2, 0.6))
+sets_unknown <- 1 - probabilities(macrophages) <= q_label
+cat(sprintf("macrophages with exactly one label: %.0f%%, called NK cell: %.0f%%\n", 100 * mean(rowSums(sets_unknown) == 1), 100 * mean(sets_unknown[, 2])))
+
+nearest <- function(x) apply(distances(x), 1, min)
+q_distance <- prediction$conformal_threshold(nearest(cells_calibration$x), alpha = 0.01)
+cat(sprintf("too far from every known type: %.1f%% of the known cells, %.0f%% of the macrophages\n", 100 * mean(nearest(cells_new$x) > q_distance), 100 * mean(nearest(macrophages) > q_distance)))
+
+course$show_plot("unknown_type", function() {
+  colours <- grDevices::adjustcolor(plots$PALETTE[c("blue", "red")], 0.6)
+  bins <- seq(0, 6, by = 0.1)
+  graphics::hist(nearest(cells_new$x), bins, freq = FALSE, col = colours[1], border = NA, xlim = c(0, 5), xlab = "distance to the nearest known type", main = "")
+  graphics::hist(nearest(macrophages), bins, freq = FALSE, col = colours[2], border = NA, add = TRUE)
+  graphics::abline(v = q_distance, lty = 2)
+  graphics::legend("topright", bty = "n", pch = c(15, 15, NA), lty = c(NA, NA, 2), col = c(colours, "black"), legend = c("known types", "macrophages", "99% of the known cells are below"))
+}, width = 8, height = 4.2)
 ```
 
-**What you see.** The constant-width band loses a large part of its coverage
-in the shifted population. CQR degrades less because its width already
-depends on $x$, but nothing guarantees that. Calibrate on data like the data
-you will predict for (same sites, platforms, patient groups); with grouped
-data (cells within patients), calibrate at the patient level.
+**What you see.** Almost every macrophage gets one label with full confidence: "NK cell". This is wrong.
+
+**Why.** The probabilities only compare the known types with each other. "NK cell" is far away, but the other two are even farther. A small set means "one known type is much more likely than the others". It does not mean "I know this
+cell". The distance score asks the right question, and marks the macrophages as unknown.
+
+## 6. When the new patients are different
+
+Everything above needs one condition: calibration patients and new patients are like draws from the same bag, in any order (eq. (39.5a)). This is called **exchangeability**. Now the model moves to a hospital with sicker patients, who have
+higher values of $x$.
+
+If we know how the two groups differ, we can repair the interval. Each calibration patient gets a weight $w(x)$: how much more often such a patient appears in the new hospital than in the old one. The threshold becomes a weighted quantile
+(eq. (39.6); Tibshirani et al. 2019):
+
+$$\hat q(x) = \text{the smallest } s \text{ with } \sum_{i:\,s_i \le s} w(x_i) \ \ge\ (1-\alpha)\Big(\sum_{i=1}^{n} w(x_i) + w(x)\Big)$$
+
+where $x$ is the new patient. With all weights equal to 1 this is eq. (39.2) again. In our example the density in the new hospital grows with $x^3$, so $w(x) = 4(x/3)^3$.
+
+
+```{r new_hospital}
+weighted_threshold <- function(scores, weights, new_weights, alpha = 0.1) {
+  sorted <- order(scores)
+  total <- cumsum(weights[sorted])
+  position <- findInterval((1 - alpha) * (total[length(total)] + new_weights), total, left.open = TRUE) + 1
+  c(scores[sorted], Inf)[position]
+}
+
+weight <- function(x) 4 * (x / 3)^3
+rows <- t(replicate(300, {
+  patients <- new_patients(500)
+  scores <- abs(patients$y - predict_y(patients$x))
+  x_sick <- 3 * stats::rbeta(500, 4, 1)
+  y_sick <- 2 * sin(2 * x_sick) + x_sick + stats::rnorm(500, 0, 0.2 + 0.4 * x_sick)
+  same <- new_patients(500)
+  plain <- prediction$conformal_threshold(scores)
+  c("same hospital" = mean(abs(same$y - predict_y(same$x)) <= plain), "new hospital" = mean(abs(y_sick - predict_y(x_sick)) <= plain),
+    "new hospital, weighted" = mean(abs(y_sick - predict_y(x_sick)) <= weighted_threshold(scores, weight(patients$x), weight(x_sick))))
+}))
+for (name in colnames(rows)) cat(sprintf("%s: %.1f%%\n", name, 100 * mean(rows[, name])))
+
+course$show_plot("new_hospital", function() {
+  graphics::boxplot(rows, outline = FALSE, medcol = plots$PALETTE[["red"]], col = "white", ylab = "new patients inside")
+  graphics::abline(h = 0.9, lty = 2)
+}, width = 7, height = 4.2)
+```
+
+**What you see.** In the new hospital the promise is broken. The weights bring it back.
+
+This works only if the *relation* between $x$ and $y$ is the same in both hospitals, and if we know the weights. They can be estimated from many new patients without outcomes. If the relation itself has changed, only new calibration patients from the
+new hospital help.
+
+The same condition matters for groups. If one patient gives 500 cells, these cells are not 500 independent draws. Calibrate with whole patients (Modules 01 and 31).
+
+## 7. What to do when
+
+| Situation | Do this |
+|---|---|
+| a prediction for one patient is used for a decision | give an interval or a set, not only one value |
+| the noise differs between patients | quantile model plus calibration (CQR) |
+| a subgroup is important | report the coverage in this subgroup; calibrate it separately if it is large enough |
+| fewer than 20 calibration patients | do not promise 95% |
+| cells or samples from the same patients | split by patient |
+| new hospital, platform or batch | new calibration patients from there, or weights |
+| unknown cell types are possible | use a distance score next to the label set |
+
+In medicine this is still young. Vazquez and Facelli (2022) found only 14 papers with clinical uses, most of them made without practising doctors.
 
 ## What to take away
 
-1. Split conformal wraps any model and guarantees marginal coverage from a
-   calibration set, with the $\lceil (n+1)(1-\alpha)\rceil$ rank.
-2. The guarantee is on average over cases, not for each kind of case; use
-   CQR (or group-wise calibration) when noise varies.
-3. For classification, report prediction sets; large sets flag ambiguity.
-4. Everything rests on exchangeability; calibrate on data like the target
-   population.
+1. Errors on patients that the model has not seen give an honest interval around any model.
+2. Take the rank $(n+1)(1-\alpha)$, rounded up.
+3. The promise is for the average patient, not for each group.
+4. A quantile model makes the interval wide where it must be wide.
+5. A set with several labels shows doubt between known types. It does not recognise unknown types.
+6. A new population breaks the promise.
 
-**Next:** [Module 40](40_simulation_and_benchmarking.nb.html).
+## Sources
+
+- Barber RF, Candes EJ, Ramdas A, Tibshirani RJ (2021). The limits of distribution-free conditional predictive inference. *Information and Inference* 10(2):455-482. [doi](https://doi.org/10.1093/imaiai/iaaa017)
+- Lei J, G'Sell M, Rinaldo A, Tibshirani RJ, Wasserman L (2018). Distribution-free predictive inference for regression. *Journal of the American Statistical Association* 113(523):1094-1111. [doi](https://doi.org/10.1080/01621459.2017.1307116)
+- Romano Y, Patterson E, Candes EJ (2019). Conformalized quantile regression. *Advances in Neural Information Processing Systems* 32. [doi](https://doi.org/10.48550/arXiv.1905.03222)
+- Tibshirani RJ, Barber RF, Candes EJ, Ramdas A (2019). Conformal prediction under covariate shift. *Advances in Neural Information Processing Systems* 32. [doi](https://doi.org/10.48550/arXiv.1904.06019)
+- Vazquez J, Facelli JC (2022). Conformal prediction in clinical medical sciences. *Journal of Healthcare Informatics Research* 6(3):241-252. [doi](https://doi.org/10.1007/s41666-021-00113-8)
+
+To read more: Angelopoulos AN, Bates S (2021). A gentle introduction to conformal prediction and distribution-free uncertainty quantification. [doi](https://doi.org/10.48550/arXiv.2107.07511)
+
+**Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.nb.html).
+

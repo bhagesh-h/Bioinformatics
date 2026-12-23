@@ -85,3 +85,11 @@ net_benefit <- function(risk, y, threshold) {
   treated <- risk >= threshold
   mean(treated & y == 1) - mean(treated & y == 0) * threshold / (1 - threshold)
 }
+
+
+# ---- built in 39_conformal_prediction, section 1. A wrong model with an honest interval ----
+# The ceil((n + 1)(1 - alpha))-th smallest score (eq. (39.2)); infinite if there are too few scores.
+conformal_threshold <- function(scores, alpha = 0.1) {
+  rank <- ceiling(round((length(scores) + 1) * (1 - alpha), 9))
+  if (rank > length(scores)) Inf else sort(scores)[rank]
+}
