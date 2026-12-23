@@ -1,6 +1,6 @@
 # Topic 42: Deconvolution, integration, and zero-inflation
 
-**Notebook:** `42` [Python](../../statsPy/notebooks/bioinformatics/42_deconvolution_and_integration.ipynb) | [R](../../statsR/notebooks/bioinformatics/42_deconvolution_and_integration.Rmd), step 66 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `42` [Python](../../statsPy/notebooks/bioinformatics/42_deconvolution_and_integration.ipynb) | [R](../../statsR/notebooks/bioinformatics/42_deconvolution_and_integration.Rmd), step 68 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

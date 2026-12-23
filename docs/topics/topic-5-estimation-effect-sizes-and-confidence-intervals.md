@@ -1,6 +1,6 @@
 # Topic 5: Estimation, effect sizes, and confidence intervals
 
-**Notebook:** `05` [Python](../../statsPy/notebooks/core/05_estimation_and_intervals.ipynb) | [R](../../statsR/notebooks/core/05_estimation_and_intervals.Rmd), step 13 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `05` [Python](../../statsPy/notebooks/core/05_estimation_and_intervals.ipynb) | [R](../../statsR/notebooks/core/05_estimation_and_intervals.Rmd), step 13 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

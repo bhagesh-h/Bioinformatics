@@ -1,6 +1,6 @@
 # Topic 6: Hypothesis tests and p-values
 
-**Notebook:** `06` [Python](../../statsPy/notebooks/core/06_hypothesis_tests_and_pvalues.ipynb) | [R](../../statsR/notebooks/core/06_hypothesis_tests_and_pvalues.Rmd), step 14 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `06` [Python](../../statsPy/notebooks/core/06_hypothesis_tests_and_pvalues.ipynb) | [R](../../statsR/notebooks/core/06_hypothesis_tests_and_pvalues.Rmd), step 14 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

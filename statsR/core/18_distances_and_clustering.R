@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 18, equations (18.1)-(18.14)
 #' ([Topic 18](../../../docs/topics/topic-18-distances-clustering-and-embeddings.md))
 #' **Assumes:** `16`, `17`.
-#' **Reading order:** step 30 of 72, about 135 minutes.
+#' **Reading order:** step 30 of 74, about 135 minutes.
 #'
 #' **Next:** [Module 51 Mixtures, the EM algorithm, and information](51_mixtures_and_information.nb.html).
 #'

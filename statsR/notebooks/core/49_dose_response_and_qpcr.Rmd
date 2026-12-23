@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 49, equations (49.1)-(49.6)
 ([Topic 49](../../../docs/topics/topic-49-curves-qpcr-and-derived-quantities.md))
 **Assumes:** `05`, `11`, `13`, `14`.
-**Reading order:** step 25 of 72, about 90 minutes.
+**Reading order:** step 25 of 74, about 90 minutes.
 
 **Next:** [Module 50 Time, rhythms and hidden states](50_time_series_and_hidden_states.nb.html).
 

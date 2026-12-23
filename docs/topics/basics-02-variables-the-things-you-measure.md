@@ -1,6 +1,6 @@
 # 0.2 Variables: the things you measure
 
-**Notebook:** `F1` [Python](../../statsPy/notebooks/foundations/F1_variables_populations_samples.ipynb) | [R](../../statsR/notebooks/foundations/F1_variables_populations_samples.Rmd), step 1 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F1` [Python](../../statsPy/notebooks/foundations/F1_variables_populations_samples.ipynb) | [R](../../statsR/notebooks/foundations/F1_variables_populations_samples.Rmd), step 1 of 74 in the [reading order](../guide/reading-order.md).
 
 A **[variable](../terms/variable.md)** is anything you record that can differ
 between the things you measure. Weight is a variable. Treatment group is a

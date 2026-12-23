@@ -1,6 +1,6 @@
 # Topic 2: Data structures and measurement scales
 
-**Notebook:** `02` [Python](../../statsPy/notebooks/core/02_data_structures_and_scales.ipynb) | [R](../../statsR/notebooks/core/02_data_structures_and_scales.Rmd), step 10 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `02` [Python](../../statsPy/notebooks/core/02_data_structures_and_scales.ipynb) | [R](../../statsR/notebooks/core/02_data_structures_and_scales.Rmd), step 10 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

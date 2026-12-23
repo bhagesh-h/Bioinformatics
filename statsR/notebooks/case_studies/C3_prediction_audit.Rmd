@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
 **Core modules used:** 14 (groups of similar patients), 31 (prediction).
 
-**Reading order:** step 40 of 72, about 30 minutes.
+**Reading order:** step 40 of 74, about 30 minutes.
 **Next:** [C4 A causal question](C4_causal_question.nb.html).
 
 ## Where we are

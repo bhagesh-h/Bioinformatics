@@ -1,6 +1,6 @@
 # Topic 37: Measurement error, attenuation, and regression to the mean
 
-**Notebook:** `37` [Python](../../statsPy/notebooks/core/37_measurement_error_and_regression.ipynb) | [R](../../statsR/notebooks/core/37_measurement_error_and_regression.Rmd), step 43 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `37` [Python](../../statsPy/notebooks/core/37_measurement_error_and_regression.ipynb) | [R](../../statsR/notebooks/core/37_measurement_error_and_regression.Rmd), step 43 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

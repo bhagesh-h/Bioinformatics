@@ -1,6 +1,6 @@
 # Topic 14: Mixed, multilevel, and repeated-measures models
 
-**Notebook:** `14` [Python](../../statsPy/notebooks/core/14_mixed_models.ipynb) | [R](../../statsR/notebooks/core/14_mixed_models.Rmd), step 24 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `14` [Python](../../statsPy/notebooks/core/14_mixed_models.ipynb) | [R](../../statsR/notebooks/core/14_mixed_models.Rmd), step 24 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

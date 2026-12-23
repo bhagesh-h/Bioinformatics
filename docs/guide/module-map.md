@@ -102,6 +102,8 @@ mathematics. These modules are its runnable companions.
 | 57 | [Reading the output of real tools](../topics/topic-57-reading-the-output-of-real-tools.md) | `bioinformatics/57_reading_tool_output` |
 | 58 | [Peaks: CUT&RUN, CUT&Tag and ChIP-seq](../topics/topic-58-peaks-cut-and-run-cut-and-tag-and-chip-seq.md) | `bioinformatics/58_peaks_and_binding` |
 | 59 | [Where clock signal comes from, and clocks measured over time](../topics/topic-59-where-clock-signal-comes-from-and-clocks-measured-over-time.md) | `bioinformatics/59_clock_signal_and_change` |
+| 60 | [From reads to species: OTUs and ASVs](../topics/topic-60-from-reads-to-species-otus-and-asvs.md) | `bioinformatics/60_reads_to_species` |
+| 61 | [Shotgun metagenomics](../topics/topic-61-shotgun-metagenomics.md) | `bioinformatics/61_shotgun_metagenomics` |
 <!-- END crossref:concordance -->
 
 ## Case studies

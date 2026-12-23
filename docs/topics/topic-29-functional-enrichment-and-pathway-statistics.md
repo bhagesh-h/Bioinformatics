@@ -1,6 +1,6 @@
 # Topic 29: Functional enrichment and pathway statistics
 
-**Notebook:** `29` [Python](../../statsPy/notebooks/bioinformatics/29_gene_set_enrichment.ipynb) | [R](../../statsR/notebooks/bioinformatics/29_gene_set_enrichment.Rmd), step 62 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `29` [Python](../../statsPy/notebooks/bioinformatics/29_gene_set_enrichment.ipynb) | [R](../../statsR/notebooks/bioinformatics/29_gene_set_enrichment.Rmd), step 64 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

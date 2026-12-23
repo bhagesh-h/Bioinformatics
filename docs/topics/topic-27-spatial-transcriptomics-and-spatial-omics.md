@@ -1,6 +1,6 @@
 # Topic 27: Spatial transcriptomics and spatial omics
 
-**Notebook:** `27` [Python](../../statsPy/notebooks/bioinformatics/27_spatial_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/27_spatial_omics.Rmd), step 61 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `27` [Python](../../statsPy/notebooks/bioinformatics/27_spatial_omics.ipynb) | [R](../../statsR/notebooks/bioinformatics/27_spatial_omics.Rmd), step 63 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -179,5 +179,5 @@ biological units.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 26: Microbiome and compositional data](topic-26-microbiome-and-compositional-data.md) | Next: [Topic 29: Functional enrichment and pathway statistics](topic-29-functional-enrichment-and-pathway-statistics.md) | [All topics](../../README.md#topics)
+Previous: [Topic 61: Shotgun metagenomics](topic-61-shotgun-metagenomics.md) | Next: [Topic 29: Functional enrichment and pathway statistics](topic-29-functional-enrichment-and-pathway-statistics.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

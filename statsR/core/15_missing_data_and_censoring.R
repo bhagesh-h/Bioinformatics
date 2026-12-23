@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 15, equations (15.1)-(15.9)
 #' ([Topic 15](../../../docs/topics/topic-15-missing-data-censoring-and-measurement-limits.md))
 #' **Assumes:** `11`, `13`.
-#' **Reading order:** step 27 of 72, about 135 minutes.
+#' **Reading order:** step 27 of 74, about 135 minutes.
 #'
 #' **Next:** [Module 16 Matrix algebra](16_matrix_algebra.nb.html).
 #'

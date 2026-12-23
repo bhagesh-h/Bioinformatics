@@ -1,6 +1,6 @@
 # Topic 39: Conformal prediction and distribution-free uncertainty
 
-**Notebook:** `39` [Python](../../statsPy/notebooks/core/39_conformal_prediction.ipynb) | [R](../../statsR/notebooks/core/39_conformal_prediction.Rmd), step 46 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `39` [Python](../../statsPy/notebooks/core/39_conformal_prediction.ipynb) | [R](../../statsR/notebooks/core/39_conformal_prediction.Rmd), step 46 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

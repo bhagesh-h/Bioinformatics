@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 2, equations (2.1)-(2.7)
 #' ([Topic 2](../../../docs/topics/topic-2-data-structures-and-measurement-scales.md))
 #' **Assumes:** `01`, `F3`.
-#' **Reading order:** step 10 of 72, about 105 minutes.
+#' **Reading order:** step 10 of 74, about 105 minutes.
 #'
 #' **Next:** [Module 03 Exploratory data analysis](03_exploratory_data_analysis.nb.html).
 #'

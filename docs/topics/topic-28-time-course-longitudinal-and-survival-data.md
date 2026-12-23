@@ -1,6 +1,6 @@
 # Topic 28: Time-course, longitudinal, and survival data
 
-**Notebook:** `28a` [Python](../../statsPy/notebooks/core/28a_survival_and_longitudinal.ipynb) | [R](../../statsR/notebooks/core/28a_survival_and_longitudinal.Rmd), step 34 of 72; `28b` [Python](../../statsPy/notebooks/bioinformatics/28b_survival_biomarkers.ipynb) | [R](../../statsR/notebooks/bioinformatics/28b_survival_biomarkers.Rmd), step 55 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `28a` [Python](../../statsPy/notebooks/core/28a_survival_and_longitudinal.ipynb) | [R](../../statsR/notebooks/core/28a_survival_and_longitudinal.Rmd), step 34 of 74; `28b` [Python](../../statsPy/notebooks/bioinformatics/28b_survival_biomarkers.ipynb) | [R](../../statsR/notebooks/bioinformatics/28b_survival_biomarkers.Rmd), step 55 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

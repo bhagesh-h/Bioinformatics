@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 27](../../../docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md))
 **Core modules used:** 01 (what is a replicate?), 07 ([permutation tests](../../../docs/terms/permutation-test.md)), 08 (many tests), 13 ([offsets](../../../docs/terms/offset.md)).
 
-**Reading order:** step 61 of 72, about 75 minutes.
+**Reading order:** step 63 of 74, about 75 minutes.
 **Next:** [Applied 29 Functional enrichment and pathway statistics](29_gene_set_enrichment.nb.html).
 
 ## Where we are

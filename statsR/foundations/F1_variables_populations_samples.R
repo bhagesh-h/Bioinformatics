@@ -11,7 +11,7 @@
 #' [0.3 Populations and samples](../../../docs/topics/basics-03-populations-and-samples.md))
 #' **Assumes:** nothing. This is the first module; it also teaches the first
 #' pieces of R.
-#' **Reading order:** step 1 of 72, about 135 minutes.
+#' **Reading order:** step 1 of 74, about 135 minutes.
 #'
 #' **Next:** [F2 Probability basics](F2_probability_basics.nb.html).
 #'

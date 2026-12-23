@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 7, equations (7.1)-(7.10)
 # ([Topic 7](../../../docs/topics/topic-7-t-tests-rank-tests-and-permutation-tests.md))
 # **Assumes:** `06`.
-# **Reading order:** step 15 of 72, about 75 minutes.
+# **Reading order:** step 15 of 74, about 75 minutes.
 #
 # **Next:** [Module 08 Multiple testing and selective inference](08_multiple_testing.ipynb).
 

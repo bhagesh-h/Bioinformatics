@@ -1,6 +1,6 @@
 # Topic 48: Choosing a model, and ordered outcomes
 
-**Notebook:** `48` [Python](../../statsPy/notebooks/core/48_model_selection_and_ordinal.ipynb) | [R](../../statsR/notebooks/core/48_model_selection_and_ordinal.Rmd), step 23 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `48` [Python](../../statsPy/notebooks/core/48_model_selection_and_ordinal.ipynb) | [R](../../statsR/notebooks/core/48_model_selection_and_ordinal.Rmd), step 23 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

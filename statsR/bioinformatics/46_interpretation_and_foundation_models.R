@@ -10,7 +10,7 @@
 #' ([Topic 46](../../../docs/topics/topic-46-model-interpretation-and-pretrained-models.md))
 #' **Core modules used:** 11 (similar predictors), 19 (batches), 31 (prediction), 52 (trees).
 #'
-#' **Reading order:** step 71 of 72, about 75 minutes.
+#' **Reading order:** step 73 of 74, about 75 minutes.
 #' **Next:** [Case study C5 Real data, real problems](../case_studies/C5_messy_real_data.nb.html).
 #'
 

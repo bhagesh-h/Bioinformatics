@@ -18,8 +18,8 @@
 # ([Topic 26](../../../docs/topics/topic-26-microbiome-and-compositional-data.md))
 # **Core modules used:** 02 (closing a composition), 07 ([permutation tests](../../../docs/terms/permutation-test.md)), 10 ([correlation](../../../docs/terms/correlation.md)), 18 (distances).
 #
-# **Reading order:** step 60 of 72, about 75 minutes.
-# **Next:** [Applied 27 Spatial omics](27_spatial_omics.ipynb).
+# **Reading order:** step 60 of 74, about 75 minutes.
+# **Next:** [Applied 60 From reads to species - OTUs, ASVs and what can go wrong](60_reads_to_species.ipynb).
 
 # %% [markdown]
 # ## Where we are
@@ -439,4 +439,4 @@ course.show_table(spread, digits=2)
 # - Vandeputte D, et al. (2017). Quantitative microbiome profiling links gut community variation to microbial load. *Nature* 551:507-511. [doi](https://doi.org/10.1038/nature24460)
 # - Willis AD (2019). Rarefaction, alpha diversity, and statistics. *Frontiers in Microbiology* 10:2407. [doi](https://doi.org/10.3389/fmicb.2019.02407)
 #
-# **Next:** [Applied 27 Spatial omics](27_spatial_omics.ipynb).
+# **Next:** [Applied 60 From reads to species - OTUs, ASVs and what can go wrong](60_reads_to_species.ipynb).

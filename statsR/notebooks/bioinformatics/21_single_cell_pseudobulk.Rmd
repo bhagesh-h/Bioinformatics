@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 21](../../../docs/topics/topic-21-single-cell-rna-seq-replicated-inference.md))
 **Core modules used:** 01 ([pseudoreplication](../../../docs/terms/pseudoreplication.md)), 14 ([mixed models](../../../docs/terms/mixed-model.md)), 18 (double dipping), 20 (bulk RNA-seq).
 
-**Reading order:** step 49 of 72, about 60 minutes.
+**Reading order:** step 49 of 74, about 60 minutes.
 **Next:** [Applied 22 Cytometry](22_cytometry_differential_abundance.nb.html).
 
 ## Where we are

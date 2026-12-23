@@ -18,7 +18,7 @@
 # ([Topic 34](../../../docs/topics/topic-34-model-diagnostics-and-sensitivity-analysis.md),
 # [Topic 35](../../../docs/topics/topic-35-reproducible-statistical-workflows.md))
 # **Assumes:** `11`, `13`.
-# **Reading order:** step 39 of 72, about 90 minutes.
+# **Reading order:** step 39 of 74, about 90 minutes.
 #
 # **Next:** [Case study C3 Audit a biomarker classifier](../case_studies/C3_prediction_audit.ipynb).
 

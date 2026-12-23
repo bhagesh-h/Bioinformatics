@@ -1,6 +1,6 @@
 # Topic 21: Single-cell RNA-seq: replicated inference
 
-**Notebook:** `21` [Python](../../statsPy/notebooks/bioinformatics/21_single_cell_pseudobulk.ipynb) | [R](../../statsR/notebooks/bioinformatics/21_single_cell_pseudobulk.Rmd), step 49 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `21` [Python](../../statsPy/notebooks/bioinformatics/21_single_cell_pseudobulk.ipynb) | [R](../../statsR/notebooks/bioinformatics/21_single_cell_pseudobulk.Rmd), step 49 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

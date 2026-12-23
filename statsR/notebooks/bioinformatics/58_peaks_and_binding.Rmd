@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 58, equations (58.1)-(58.8)
 ([Topic 58](../../../docs/topics/topic-58-peaks-cut-and-run-cut-and-tag-and-chip-seq.md))
 **Assumes:** `04`, `08`, `20`, `23`, `36`.
-**Reading order:** step 52 of 72, about 120 minutes.
+**Reading order:** step 52 of 74, about 120 minutes.
 
 **Next:** [Applied 24 GWAS association](24_gwas_association.nb.html).
 

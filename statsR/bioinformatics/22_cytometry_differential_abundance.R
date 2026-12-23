@@ -10,7 +10,7 @@
 #' ([Topic 22](../../../docs/topics/topic-22-flow-mass-and-imaging-cytometry.md))
 #' **Core modules used:** 01 (what is n?), 02 (arcsinh), 13 ([offset](../../../docs/terms/offset.md)), 18 ([clustering](../../../docs/terms/clustering.md)), 19 ([batch effects](../../../docs/terms/batch-effect.md)), 33 (shrinking [variances](../../../docs/terms/variance.md)).
 #'
-#' **Reading order:** step 50 of 72, about 75 minutes.
+#' **Reading order:** step 50 of 74, about 75 minutes.
 #' **Next:** [Applied 23 Methylation](23_methylation_epigenomics.nb.html).
 #'
 

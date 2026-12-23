@@ -1,6 +1,6 @@
 # Topic 25: Proteomics and metabolomics
 
-**Notebook:** `25` [Python](../../statsPy/notebooks/bioinformatics/25_proteomics_missing_values.ipynb) | [R](../../statsR/notebooks/bioinformatics/25_proteomics_missing_values.Rmd), step 59 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `25` [Python](../../statsPy/notebooks/bioinformatics/25_proteomics_missing_values.ipynb) | [R](../../statsR/notebooks/bioinformatics/25_proteomics_missing_values.Rmd), step 59 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

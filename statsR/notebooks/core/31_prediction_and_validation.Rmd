@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 31, equations (31.1)-(31.12a)
 ([Topic 31](../../../docs/topics/topic-31-statistical-learning-and-biomarker-prediction.md))
 **Assumes:** `11`, `13`.
-**Reading order:** step 35 of 72, about 120 minutes.
+**Reading order:** step 35 of 74, about 120 minutes.
 
 **Next:** [Module 52 Trees, forests, embeddings and NMF](52_trees_embeddings_and_nmf.nb.html).
 

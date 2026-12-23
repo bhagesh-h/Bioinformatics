@@ -1,6 +1,6 @@
 # Topic 34: Model diagnostics and sensitivity analysis
 
-**Notebook:** `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `34` [Python](../../statsPy/notebooks/core/34_diagnostics_and_reproducibility.ipynb) | [R](../../statsR/notebooks/core/34_diagnostics_and_reproducibility.Rmd), step 39 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

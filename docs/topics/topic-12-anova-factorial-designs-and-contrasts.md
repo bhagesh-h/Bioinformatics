@@ -1,6 +1,6 @@
 # Topic 12: ANOVA, factorial designs, and contrasts
 
-**Notebook:** `12` [Python](../../statsPy/notebooks/core/12_anova_and_contrasts.ipynb) | [R](../../statsR/notebooks/core/12_anova_and_contrasts.Rmd), step 21 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `12` [Python](../../statsPy/notebooks/core/12_anova_and_contrasts.ipynb) | [R](../../statsR/notebooks/core/12_anova_and_contrasts.Rmd), step 21 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

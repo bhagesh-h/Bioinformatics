@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 3, equations (3.1)-(3.11)
 # ([Topic 3](../../../docs/topics/topic-3-exploratory-data-analysis.md))
 # **Assumes:** `02`, `F3`.
-# **Reading order:** step 11 of 72, about 135 minutes.
+# **Reading order:** step 11 of 74, about 135 minutes.
 #
 # **Next:** [Module 04 Probability models and sampling](04_probability_and_sampling.ipynb).
 

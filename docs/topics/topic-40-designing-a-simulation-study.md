@@ -1,6 +1,6 @@
 # Topic 40: Designing a simulation study
 
-**Notebook:** `40` [Python](../../statsPy/notebooks/core/40_simulation_and_benchmarking.ipynb) | [R](../../statsR/notebooks/core/40_simulation_and_benchmarking.Rmd), step 47 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `40` [Python](../../statsPy/notebooks/core/40_simulation_and_benchmarking.ipynb) | [R](../../statsR/notebooks/core/40_simulation_and_benchmarking.Rmd), step 47 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 40, equations (40.1)-(40.4a)
 # ([Topic 40](../../../docs/topics/topic-40-designing-a-simulation-study.md))
 # **Assumes:** `05`, `07`, `09`.
-# **Reading order:** step 47 of 72, about 60 minutes.
+# **Reading order:** step 47 of 74, about 60 minutes.
 #
 # **Next:** [Module 20 Bulk RNA-seq](../bioinformatics/20_bulk_rnaseq_differential_expression.ipynb).
 

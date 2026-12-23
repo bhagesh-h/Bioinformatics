@@ -18,7 +18,7 @@
 # ([Topic 24](../../../docs/topics/topic-24-genotypes-gwas-and-statistical-genetics.md))
 # **Core modules used:** 08 (many tests), 12 (regression), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 31 (honest prediction), 32 ([confounders](../../../docs/terms/confounder.md)).
 #
-# **Reading order:** step 53 of 72, about 90 minutes.
+# **Reading order:** step 53 of 74, about 90 minutes.
 # **Next:** [Module 53 An EWAS, start to finish](53_ewas_start_to_finish.ipynb).
 
 # %% [markdown]

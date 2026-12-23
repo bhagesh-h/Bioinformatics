@@ -1,6 +1,6 @@
 # Topic 58: Peaks: CUT&RUN, CUT&Tag and ChIP-seq
 
-**Notebook:** `58` [Python](../../statsPy/notebooks/bioinformatics/58_peaks_and_binding.ipynb) | [R](../../statsR/notebooks/bioinformatics/58_peaks_and_binding.Rmd), step 52 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `58` [Python](../../statsPy/notebooks/bioinformatics/58_peaks_and_binding.ipynb) | [R](../../statsR/notebooks/bioinformatics/58_peaks_and_binding.Rmd), step 52 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

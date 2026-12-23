@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 11, equations (11.1)-(11.13)
 # ([Topic 11](../../../docs/topics/topic-11-linear-regression-as-the-core-framework.md))
 # **Assumes:** `F6`, `07`, `10`.
-# **Reading order:** step 20 of 72, about 105 minutes.
+# **Reading order:** step 20 of 74, about 105 minutes.
 #
 # **Next:** [Module 12 ANOVA and contrasts](12_anova_and_contrasts.ipynb).
 

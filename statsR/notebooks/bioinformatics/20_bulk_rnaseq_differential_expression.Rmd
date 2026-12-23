@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 **Core modules used:** 04 ([negative binomial](../../../docs/terms/negative-binomial-distribution.md)), 08 ([FDR](../../../docs/terms/false-discovery-rate.md)), 13 (count models), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 33 ([shrinkage](../../../docs/terms/shrinkage-and-empirical-bayes.md)).
 
-**Reading order:** step 48 of 72, about 90 minutes.
+**Reading order:** step 48 of 74, about 90 minutes.
 **Next:** [Applied 21 Single-cell pseudobulk](21_single_cell_pseudobulk.nb.html).
 
 ## Where we are

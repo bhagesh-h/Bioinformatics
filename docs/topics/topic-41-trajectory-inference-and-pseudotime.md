@@ -1,6 +1,6 @@
 # Topic 41: Trajectory inference and pseudotime
 
-**Notebook:** `41` [Python](../../statsPy/notebooks/bioinformatics/41_trajectory_and_pseudotime.ipynb) | [R](../../statsR/notebooks/bioinformatics/41_trajectory_and_pseudotime.Rmd), step 65 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `41` [Python](../../statsPy/notebooks/bioinformatics/41_trajectory_and_pseudotime.ipynb) | [R](../../statsR/notebooks/bioinformatics/41_trajectory_and_pseudotime.Rmd), step 67 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

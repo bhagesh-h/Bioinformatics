@@ -1,6 +1,6 @@
 # Topic 19: Batch effects and unwanted variation
 
-**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 32 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `19` [Python](../../statsPy/notebooks/core/19_batch_effects.ipynb) | [R](../../statsR/notebooks/core/19_batch_effects.Rmd), step 32 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

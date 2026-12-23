@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 37, equations (37.1)-(37.6)
 #' ([Topic 37](../../../docs/topics/topic-37-measurement-error-attenuation-and-regression-to-the-mean.md))
 #' **Assumes:** `10`, `11`.
-#' **Reading order:** step 43 of 72, about 60 minutes.
+#' **Reading order:** step 43 of 74, about 60 minutes.
 #'
 #' **Next:** [Module 38 Meta-analysis and evidence synthesis](38_meta_analysis.nb.html).
 #'

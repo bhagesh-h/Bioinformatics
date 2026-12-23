@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 38, equations (38.1)-(38.7)
 ([Topic 38](../../../docs/topics/topic-38-meta-analysis-and-evidence-synthesis.md))
 **Assumes:** `05`, `14`.
-**Reading order:** step 44 of 72, about 75 minutes.
+**Reading order:** step 44 of 74, about 75 minutes.
 
 **Next:** [Module 55 Statistics for intervention studies](55_intervention_studies.nb.html).
 

@@ -10,7 +10,7 @@
 #' ([0.7 Confidence intervals](../../../docs/topics/basics-07-confidence-intervals.md),
 #' [0.8 p-values](../../../docs/topics/basics-08-p-values-what-they-are-the-kinds-and-how-thresholds-get-chosen.md))
 #' **Assumes:** `F1`-`F4`.
-#' **Reading order:** step 5 of 72, about 120 minutes.
+#' **Reading order:** step 5 of 74, about 120 minutes.
 #'
 #' **Next:** [F6 Connecting variables](F6_connecting_variables.nb.html).
 #'

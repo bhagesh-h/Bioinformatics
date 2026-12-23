@@ -18,7 +18,7 @@
 # ([Topic 20](../../../docs/topics/topic-20-bulk-rna-seq-differential-expression.md))
 # **Core modules used:** 08 (many tests), 13 (separation), 14 (pairs), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 20 (RNA-seq).
 #
-# **Reading order:** step 64 of 72, about 60 minutes.
+# **Reading order:** step 66 of 74, about 60 minutes.
 # **Next:** [Applied 41 Trajectory inference and pseudotime](../bioinformatics/41_trajectory_and_pseudotime.ipynb).
 
 # %% [markdown]

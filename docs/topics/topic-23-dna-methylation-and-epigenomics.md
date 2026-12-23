@@ -1,6 +1,6 @@
 # Topic 23: DNA methylation and epigenomics
 
-**Notebook:** `23` [Python](../../statsPy/notebooks/bioinformatics/23_methylation_epigenomics.ipynb) | [R](../../statsR/notebooks/bioinformatics/23_methylation_epigenomics.Rmd), step 51 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `23` [Python](../../statsPy/notebooks/bioinformatics/23_methylation_epigenomics.ipynb) | [R](../../statsR/notebooks/bioinformatics/23_methylation_epigenomics.Rmd), step 51 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

@@ -10,7 +10,7 @@
 #' ([Topic 43](../../../docs/topics/topic-43-fine-mapping-colocalisation-and-heritability.md))
 #' **Core modules used:** 08 (selection), 11 (regression), 24 ([GWAS](../../../docs/terms/gwas.md)), 32 (natural experiments), 33 ([Bayes factors](../../../docs/terms/bayes-factor.md)).
 #'
-#' **Reading order:** step 67 of 72, about 90 minutes.
+#' **Reading order:** step 69 of 74, about 90 minutes.
 #' **Next:** [Module 56 Instruments, mediation and heritability](56_instruments_mediation_heritability.nb.html).
 #'
 

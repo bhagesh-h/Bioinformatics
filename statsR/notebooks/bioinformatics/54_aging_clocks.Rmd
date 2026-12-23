@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 54, equations (54.1)-(54.8)
 ([Topic 54](../../../docs/topics/topic-54-aging-clocks-and-mortality-scores.md))
 **Assumes:** `10`, `28a`, `28b`, `31`, `37`, `53`.
-**Reading order:** step 56 of 72, about 75 minutes.
+**Reading order:** step 56 of 74, about 75 minutes.
 
 **Next:** [Module 59 Where clock signal comes from](59_clock_signal_and_change.nb.html).
 

@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 44](../../../docs/topics/topic-44-power-and-design-for-omics-experiments.md))
 **Core modules used:** 01 (what is a replicate), 09 ([power](../../../docs/terms/power.md)), 20 (RNA-seq), 21 (single cells).
 
-**Reading order:** step 69 of 72, about 60 minutes.
+**Reading order:** step 71 of 74, about 60 minutes.
 **Next:** [Applied 45 Longitudinal causal inference](45_longitudinal_causal.nb.html).
 
 ## Where we are

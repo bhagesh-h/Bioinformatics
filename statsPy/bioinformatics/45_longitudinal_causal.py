@@ -18,7 +18,7 @@
 # ([Topic 45](../../../docs/topics/topic-45-longitudinal-and-time-varying-causal-inference.md))
 # **Core modules used:** 14 (repeated measures), 28a (survival), 28b ([immortal time](../../../docs/terms/selection-bias-and-immortal-time.md)), 32 (cause and effect).
 #
-# **Reading order:** step 70 of 72, about 75 minutes.
+# **Reading order:** step 72 of 74, about 75 minutes.
 # **Next:** [Applied 46 Model interpretation](46_interpretation_and_foundation_models.ipynb).
 
 # %% [markdown]

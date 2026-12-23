@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 16, equations (16.1)-(16.11)
 #' ([Topic 16](../../../docs/topics/topic-16-matrix-algebra-for-high-dimensional-biology.md))
 #' **Assumes:** `F7`, `11`.
-#' **Reading order:** step 28 of 72, about 120 minutes.
+#' **Reading order:** step 28 of 74, about 120 minutes.
 #'
 #' **Next:** [Module 17 PCA](17_pca.nb.html).
 #'

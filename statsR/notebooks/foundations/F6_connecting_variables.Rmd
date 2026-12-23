@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Part 0, §0.9, equations (0.41)-(0.43)
 ([0.9 How statistics connects variables](../../../docs/topics/basics-09-how-statistics-connects-variables.md))
 **Assumes:** `F1`-`F5`.
-**Reading order:** step 6 of 72, about 105 minutes.
+**Reading order:** step 6 of 74, about 105 minutes.
 
 **Next:** [Foundations 7: A little more maths, and one gene](F7_maths_and_one_gene.nb.html).
 

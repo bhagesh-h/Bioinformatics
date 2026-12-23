@@ -1,6 +1,6 @@
 # Topic 20: Bulk RNA-seq differential expression
 
-**Notebook:** `20` [Python](../../statsPy/notebooks/bioinformatics/20_bulk_rnaseq_differential_expression.ipynb) | [R](../../statsR/notebooks/bioinformatics/20_bulk_rnaseq_differential_expression.Rmd), step 48 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `20` [Python](../../statsPy/notebooks/bioinformatics/20_bulk_rnaseq_differential_expression.ipynb) | [R](../../statsR/notebooks/bioinformatics/20_bulk_rnaseq_differential_expression.Rmd), step 48 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

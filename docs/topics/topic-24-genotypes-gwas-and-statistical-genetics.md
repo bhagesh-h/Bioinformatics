@@ -1,6 +1,6 @@
 # Topic 24: Genotypes, GWAS, and statistical genetics
 
-**Notebook:** `24` [Python](../../statsPy/notebooks/bioinformatics/24_gwas_association.ipynb) | [R](../../statsR/notebooks/bioinformatics/24_gwas_association.Rmd), step 53 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `24` [Python](../../statsPy/notebooks/bioinformatics/24_gwas_association.ipynb) | [R](../../statsR/notebooks/bioinformatics/24_gwas_association.Rmd), step 53 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

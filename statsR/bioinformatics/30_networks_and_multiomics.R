@@ -10,7 +10,7 @@
 #' ([Topic 30](../../../docs/topics/topic-30-networks-and-multivariate-integration.md))
 #' **Core modules used:** 10 ([correlation](../../../docs/terms/correlation.md), [partial correlation](../../../docs/terms/precision-matrix-and-partial-correlation.md)), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 18 ([clustering](../../../docs/terms/clustering.md)), 19 (batches), 31 ([lasso](../../../docs/terms/lasso-and-ridge-regression.md), new data).
 #'
-#' **Reading order:** step 63 of 72, about 90 minutes.
+#' **Reading order:** step 65 of 74, about 90 minutes.
 #' **Next:** [Case study C2 A differential expression analysis, end to end](../case_studies/C2_rnaseq_end_to_end.nb.html).
 #'
 

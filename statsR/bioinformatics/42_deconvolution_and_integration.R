@@ -10,7 +10,7 @@
 #' ([Topic 42](../../../docs/topics/topic-42-deconvolution-integration-and-zero-inflation.md))
 #' **Core modules used:** 11 (similar predictors), 13 (count models), 19 (batches), 21 (single cells), 26 (shares).
 #'
-#' **Reading order:** step 66 of 72, about 75 minutes.
+#' **Reading order:** step 68 of 74, about 75 minutes.
 #' **Next:** [Applied 43 Statistical genetics](43_advanced_statistical_genetics.nb.html).
 #'
 

@@ -1,6 +1,6 @@
 # Topic 26: Microbiome and compositional data
 
-**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 60 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `26` [Python](../../statsPy/notebooks/bioinformatics/26_microbiome_compositional.ipynb) | [R](../../statsR/notebooks/bioinformatics/26_microbiome_compositional.Rmd), step 60 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 
@@ -124,7 +124,7 @@ Learn why relative abundances are constrained and ordinary correlations or uncon
 
 ### What it covers
 
-- Amplicon sequence variants, operational taxonomic units, taxa, and metagenomic features.
+- Counts of species or of sequences. How they are made from reads: [Topic 60](topic-60-from-reads-to-species-otus-and-asvs.md) and [Topic 61](topic-61-shotgun-metagenomics.md).
 - [Library size](../terms/library-size.md), prevalence, sparsity, and structural zeros.
 - Relative abundance and the simplex.
 - [Compositional](../terms/compositional-data.md) closure and spurious correlations.
@@ -187,5 +187,5 @@ module 26 is built around.
 <!-- BEGIN crossref:nav -->
 ---
 
-Previous: [Topic 25: Proteomics and metabolomics](topic-25-proteomics-and-metabolomics.md) | Next: [Topic 27: Spatial transcriptomics and spatial omics](topic-27-spatial-transcriptomics-and-spatial-omics.md) | [All topics](../../README.md#topics)
+Previous: [Topic 25: Proteomics and metabolomics](topic-25-proteomics-and-metabolomics.md) | Next: [Topic 60: From reads to species: OTUs and ASVs](topic-60-from-reads-to-species-otus-and-asvs.md) | [All topics](../../README.md#topics)
 <!-- END crossref:nav -->

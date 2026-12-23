@@ -1,6 +1,6 @@
 # Topic 50: Time, rhythms and hidden states
 
-**Notebook:** `50` [Python](../../statsPy/notebooks/core/50_time_series_and_hidden_states.ipynb) | [R](../../statsR/notebooks/core/50_time_series_and_hidden_states.Rmd), step 26 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `50` [Python](../../statsPy/notebooks/core/50_time_series_and_hidden_states.ipynb) | [R](../../statsR/notebooks/core/50_time_series_and_hidden_states.Rmd), step 26 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

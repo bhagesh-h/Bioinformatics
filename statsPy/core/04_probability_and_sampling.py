@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 4, equations (4.1)-(4.12)
 # ([Topic 4](../../../docs/topics/topic-4-probability-models-and-sampling-distributions.md))
 # **Assumes:** `F2`-`F4`, `03`.
-# **Reading order:** step 12 of 72, about 75 minutes.
+# **Reading order:** step 12 of 74, about 75 minutes.
 #
 # **Next:** [Module 05 Estimation and intervals](05_estimation_and_intervals.ipynb).
 

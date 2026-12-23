@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 28](../../../docs/topics/topic-28-time-course-longitudinal-and-survival-data.md))
 **Core modules used:** 28a (survival), 08 (many tests), 31 (validation), 32 (causes).
 
-**Reading order:** step 55 of 72, about 75 minutes.
+**Reading order:** step 55 of 74, about 75 minutes.
 **Next:** [Applied 54 Aging clocks and mortality scores](54_aging_clocks.nb.html).
 
 ## Where we are

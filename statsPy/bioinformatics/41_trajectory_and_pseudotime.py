@@ -18,7 +18,7 @@
 # ([Topic 41](../../../docs/topics/topic-41-trajectory-inference-and-pseudotime.md))
 # **Core modules used:** 11 (curves), 13 (counts), 17 ([PCA](../../../docs/terms/principal-component-analysis.md)), 18 (double dipping), 21 (single cells).
 #
-# **Reading order:** step 65 of 72, about 75 minutes.
+# **Reading order:** step 67 of 74, about 75 minutes.
 # **Next:** [Applied 42 Deconvolution and integration](42_deconvolution_and_integration.ipynb).
 
 # %% [markdown]

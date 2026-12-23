@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 47, equations (47.1)-(47.7)
 #' ([Topic 47](../../../docs/topics/topic-47-paired-ordered-and-many-group-tests.md))
 #' **Assumes:** `07`, `08`.
-#' **Reading order:** step 17 of 72, about 90 minutes.
+#' **Reading order:** step 17 of 74, about 90 minutes.
 #'
 #' **Next:** [Module 09 Power, sample size, and design](09_power_and_sample_size.nb.html).
 #'

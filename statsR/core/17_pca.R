@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 17, equations (17.1)-(17.6)
 #' ([Topic 17](../../../docs/topics/topic-17-principal-component-analysis.md))
 #' **Assumes:** `10`, `16`.
-#' **Reading order:** step 29 of 72, about 90 minutes.
+#' **Reading order:** step 29 of 74, about 90 minutes.
 #'
 #' **Next:** [Module 18 Distances and clustering](18_distances_and_clustering.nb.html).
 #'

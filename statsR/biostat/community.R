@@ -51,3 +51,16 @@ spread_test <- function(points, group) {
   distance <- sqrt(rowSums((points - centres[as.character(group), ])^2))
   stats::oneway.test(distance ~ group, var.equal = TRUE)$p.value
 }
+
+
+# ---- built in 60_reads_to_species, section 9. How different are two samples? Use the family tree ----
+# UniFrac distance of two samples (eqs. (60.5) and (60.6)).
+#   x, y     reads of each species in the two samples
+#   lengths  length of each branch of the tree
+#   below    branches x species, 1 if the species sits below the branch
+unifrac <- function(x, y, lengths, below, weighted = FALSE) {
+  x <- as.vector(below %*% (x / sum(x)))
+  y <- as.vector(below %*% (y / sum(y)))
+  if (weighted) return(sum(lengths * abs(x - y)) / sum(lengths * (x + y)))
+  sum(lengths * ((x > 0) != (y > 0))) / sum(lengths * ((x > 0) | (y > 0)))
+}

@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 51, equations (51.1)-(51.6)
 #' ([Topic 51](../../../docs/topics/topic-51-mixtures-the-em-algorithm-and-information.md))
 #' **Assumes:** `04`, `10`, `48`.
-#' **Reading order:** step 31 of 72, about 60 minutes.
+#' **Reading order:** step 31 of 74, about 60 minutes.
 #'
 #' **Next:** [Module 19 Batch effects](19_batch_effects.nb.html).
 #'

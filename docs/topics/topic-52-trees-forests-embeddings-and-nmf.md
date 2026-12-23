@@ -1,6 +1,6 @@
 # Topic 52: Trees, forests, embeddings and NMF
 
-**Notebook:** `52` [Python](../../statsPy/notebooks/core/52_trees_embeddings_and_nmf.ipynb) | [R](../../statsR/notebooks/core/52_trees_embeddings_and_nmf.Rmd), step 36 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `52` [Python](../../statsPy/notebooks/core/52_trees_embeddings_and_nmf.ipynb) | [R](../../statsR/notebooks/core/52_trees_embeddings_and_nmf.Rmd), step 36 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

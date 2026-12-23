@@ -18,7 +18,7 @@
 # ([Topic 29](../../../docs/topics/topic-29-functional-enrichment-and-pathway-statistics.md))
 # **Core modules used:** 07 ([permutation tests](../../../docs/terms/permutation-test.md)), 08 (many tests), 01 ([design effect](../../../docs/terms/design-effect.md)), 11 (2 x 2 tables).
 #
-# **Reading order:** step 62 of 72, about 75 minutes.
+# **Reading order:** step 64 of 74, about 75 minutes.
 # **Next:** [Applied 30 Networks and multivariate integration](30_networks_and_multiomics.ipynb).
 
 # %% [markdown]

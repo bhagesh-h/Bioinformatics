@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Part 0, §0.5, equations (0.17)-(0.26)
 ([0.5 Distributions](../../../docs/topics/basics-05-distributions.md))
 **Assumes:** `F1`, `F2`.
-**Reading order:** step 3 of 72, about 150 minutes.
+**Reading order:** step 3 of 74, about 150 minutes.
 
 **Next:** [F4 Estimates and standard errors](F4_estimates_and_standard_errors.nb.html).
 

@@ -1,6 +1,6 @@
 # Topic 46: Model interpretation and pretrained models
 
-**Notebook:** `46` [Python](../../statsPy/notebooks/bioinformatics/46_interpretation_and_foundation_models.ipynb) | [R](../../statsR/notebooks/bioinformatics/46_interpretation_and_foundation_models.Rmd), step 71 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `46` [Python](../../statsPy/notebooks/bioinformatics/46_interpretation_and_foundation_models.ipynb) | [R](../../statsR/notebooks/bioinformatics/46_interpretation_and_foundation_models.Rmd), step 73 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

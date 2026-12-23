@@ -1,6 +1,6 @@
 # 0.6 Estimates, standard errors, and why averaging works
 
-**Notebook:** `F4` [Python](../../statsPy/notebooks/foundations/F4_estimates_and_standard_errors.ipynb) | [R](../../statsR/notebooks/foundations/F4_estimates_and_standard_errors.Rmd), step 4 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `F4` [Python](../../statsPy/notebooks/foundations/F4_estimates_and_standard_errors.ipynb) | [R](../../statsR/notebooks/foundations/F4_estimates_and_standard_errors.Rmd), step 4 of 74 in the [reading order](../guide/reading-order.md).
 
 You compute $\bar{y} = 12.4$ from six mice. What is that number *worth*?
 

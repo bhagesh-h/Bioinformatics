@@ -10,7 +10,7 @@
 #' ([Topic 25](../../../docs/topics/topic-25-proteomics-and-metabolomics.md))
 #' **Core modules used:** 02 (log scale), 15 (missing values), 19 ([batch effects](../../../docs/terms/batch-effect.md)), 33 (shrinking [variances](../../../docs/terms/variance.md)).
 #'
-#' **Reading order:** step 59 of 72, about 75 minutes.
+#' **Reading order:** step 59 of 74, about 75 minutes.
 #' **Next:** [Applied 26 Microbiome](26_microbiome_compositional.nb.html).
 #'
 

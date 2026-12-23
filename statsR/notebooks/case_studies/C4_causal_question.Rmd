@@ -9,7 +9,7 @@ output: html_notebook
 ([Topic 32](../../../docs/topics/topic-32-causal-inference-for-observational-bioinformatics.md))
 **Core modules used:** 11 (regression), 32 (causes), 34 (checks).
 
-**Reading order:** step 41 of 72, about 45 minutes.
+**Reading order:** step 41 of 74, about 45 minutes.
 **Next:** [Module 36 Multiple testing beyond Benjamini-Hochberg](../core/36_modern_multiple_testing.nb.html).
 
 ## Where we are

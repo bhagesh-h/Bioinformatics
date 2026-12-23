@@ -2446,6 +2446,45 @@ def fig_t46_importance():
     return fig
 
 
+@figure("topics", "t60_asv")
+def fig_t60_asv():
+    rng = np.random.default_rng(60)
+    e, L = 0.004, 240
+    reads = np.array([3000, 2000, 1000, 900, 800, 600, 300, 250, 200, 150])
+    exact = reads * (1 - e) ** L
+    errors = []
+    for n in reads:                                     # 720 neighbours with one wrong base, the rest differ more often
+        near = rng.poisson(n * (1 - e) ** (L - 1) * e / 3, 3 * L)
+        errors += list(near[near > 0]) + [1] * rng.poisson(n * (1 - (1 - e) ** L - L * e * (1 - e) ** (L - 1)))
+    errors = np.sort(errors)[::-1]
+    fig, ax = plt.subplots(figsize=(8, 3.8))
+    ax.scatter(np.arange(1, 11), exact, s=45, color=BLUE, zorder=3)
+    ax.scatter(np.arange(11, 11 + len(errors)), errors, s=8, color=GREY)
+    ax.set(xscale="log", yscale="log", xlabel="different sequences, the most common first", ylabel="reads that are exactly like this")
+    lam = reads[0] * (1 - e) ** (L - 1) * e / 3         # errors that hit one neighbour of the most common sequence
+    limit = next(a for a in range(1, 100) if st.poisson.sf(a - 1, lam) / st.poisson.sf(0, lam) < 0.05 / (10 + len(errors)))
+    ax.axhline(limit, ls="--", color=RED)
+    ax.text(2200, limit * 1.15, "too common for an error", color=RED, ha="center", va="bottom")
+    ax.text(14, 200, "10 real sequences (ASVs)", color=BLUE)
+    ax.text(300, 5.5, "thousands of sequencing errors", color=GREY)
+    ax.set_title("Ten species, thousands of different sequences")
+    return fig
+
+
+@figure("topics", "t61_coverage")
+def fig_t61_coverage():
+    total = np.geomspace(1e5, 1e9, 300)
+    fig, ax = plt.subplots(figsize=(8, 3.8))
+    for share, col, lab in ((0.1, BLUE, "10%"), (0.01, GREEN, "1%"), (0.001, ORANGE, "0.1%"), (0.0001, RED, "0.01%")):
+        ax.plot(total, 1 - np.exp(-total * share * 150 / 4e6), color=col, lw=2)
+        half = np.log(2) * 4e6 / 150 / share
+        ax.text(half * 0.8, 0.5, lab, color=col, ha="right", fontweight="bold")
+    ax.axhline(0.95, ls=":", color="black")
+    ax.set(xscale="log", xlabel="reads of 150 bases in the sample", ylabel="share of the genome seen, (61.2)")
+    ax.set_title("Species with 10% to 0.01% of the reads, genome of 4 million bases")
+    return fig
+
+
 def main(argv):
     group = argv[1] if len(argv) > 1 else "all"
     only = argv[2] if len(argv) > 2 else None

@@ -1,6 +1,6 @@
 # Topic 9: Power, sample size, and design optimisation
 
-**Notebook:** `09` [Python](../../statsPy/notebooks/core/09_power_and_sample_size.ipynb) | [R](../../statsR/notebooks/core/09_power_and_sample_size.Rmd), step 18 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `09` [Python](../../statsPy/notebooks/core/09_power_and_sample_size.ipynb) | [R](../../statsR/notebooks/core/09_power_and_sample_size.Rmd), step 18 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

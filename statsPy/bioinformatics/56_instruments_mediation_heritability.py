@@ -18,7 +18,7 @@
 # **Curriculum link:** Topic 56, equations (56.1)-(56.6)
 # ([Topic 56](../../../docs/topics/topic-56-instruments-mediation-and-heritability.md))
 # **Assumes:** `05`, `10`, `14`, `32`, `43`.
-# **Reading order:** step 68 of 72, about 60 minutes.
+# **Reading order:** step 70 of 74, about 60 minutes.
 #
 # **Next:** [Module 44 Power and design for omics](44_power_and_design_for_omics.ipynb).
 

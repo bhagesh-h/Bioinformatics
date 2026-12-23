@@ -5,12 +5,12 @@
 |---|---|
 | foundation notebooks | 7 |
 | core modules | 37 |
-| applied (bioinformatics) modules | 23 |
+| applied (bioinformatics) modules | 25 |
 | case studies | 5 |
-| notebooks in each language | 72 |
-| topic pages (Part 0, Topics 1-59, appendices) | 74 |
-| numbered equations | 505 |
-| term pages | 248 |
+| notebooks in each language | 74 |
+| topic pages (Part 0, Topics 1-61, appendices) | 76 |
+| numbered equations | 515 |
+| term pages | 257 |
 | course library files per language | 30 |
 <!-- END crossref:facts -->
 

@@ -1,6 +1,6 @@
 # Topic 33: Bayesian reasoning and hierarchical shrinkage
 
-**Notebook:** `33` [Python](../../statsPy/notebooks/core/33_bayesian_and_shrinkage.ipynb) | [R](../../statsR/notebooks/core/33_bayesian_and_shrinkage.Rmd), step 38 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `33` [Python](../../statsPy/notebooks/core/33_bayesian_and_shrinkage.ipynb) | [R](../../statsR/notebooks/core/33_bayesian_and_shrinkage.Rmd), step 38 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

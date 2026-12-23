@@ -1,6 +1,6 @@
 # Topic 4: Probability models and sampling distributions
 
-**Notebook:** `04` [Python](../../statsPy/notebooks/core/04_probability_and_sampling.ipynb) | [R](../../statsR/notebooks/core/04_probability_and_sampling.Rmd), step 12 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `04` [Python](../../statsPy/notebooks/core/04_probability_and_sampling.ipynb) | [R](../../statsR/notebooks/core/04_probability_and_sampling.Rmd), step 12 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

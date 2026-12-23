@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 50, equations (50.1)-(50.5)
 #' ([Topic 50](../../../docs/topics/topic-50-time-rhythms-and-hidden-states.md))
 #' **Assumes:** `04`, `11`, `14`.
-#' **Reading order:** step 26 of 72, about 60 minutes.
+#' **Reading order:** step 26 of 74, about 60 minutes.
 #'
 #' **Next:** [Module 15 Missing data and censoring](15_missing_data_and_censoring.nb.html).
 #'

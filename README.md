@@ -98,6 +98,8 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Topic 57: Reading the output of real tools](docs/topics/topic-57-reading-the-output-of-real-tools.md)
 - [Topic 25: Proteomics and metabolomics](docs/topics/topic-25-proteomics-and-metabolomics.md)
 - [Topic 26: Microbiome and compositional data](docs/topics/topic-26-microbiome-and-compositional-data.md)
+- [Topic 60: From reads to species: OTUs and ASVs](docs/topics/topic-60-from-reads-to-species-otus-and-asvs.md)
+- [Topic 61: Shotgun metagenomics](docs/topics/topic-61-shotgun-metagenomics.md)
 - [Topic 27: Spatial transcriptomics and spatial omics](docs/topics/topic-27-spatial-transcriptomics-and-spatial-omics.md)
 - [Topic 29: Functional enrichment and pathway statistics](docs/topics/topic-29-functional-enrichment-and-pathway-statistics.md)
 - [Topic 30: Networks and multivariate integration](docs/topics/topic-30-networks-and-multivariate-integration.md)
@@ -125,11 +127,17 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 ## Terms A-Z
 
 <!-- BEGIN crossref:readme-terms -->
+<details><summary><b>#</b></summary>
+
+- [16S rRNA gene](docs/terms/16s-rrna-gene.md)
+
+</details>
 <details><summary><b>A</b></summary>
 
 - [Age acceleration](docs/terms/age-acceleration.md)
 - [AIC and BIC](docs/terms/aic-and-bic.md)
 - [Allele](docs/terms/allele.md)
+- [Amplicon sequence variant](docs/terms/amplicon-sequence-variant.md)
 - [ANOVA](docs/terms/anova.md)
 - [AUC](docs/terms/auc.md)
 - [Autocorrelation](docs/terms/autocorrelation.md)
@@ -164,6 +172,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Central limit theorem](docs/terms/central-limit-theorem.md)
 - [Centred log-ratio](docs/terms/centred-log-ratio.md)
 - [Chi-square distribution](docs/terms/chi-square-distribution.md)
+- [Chimeric sequence](docs/terms/chimeric-sequence.md)
 - [Clustering](docs/terms/clustering.md)
 - [Coefficient](docs/terms/coefficient.md)
 - [Coefficient of variation](docs/terms/coefficient-of-variation.md)
@@ -277,6 +286,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 <details><summary><b>K</b></summary>
 
 - [k-means and silhouette](docs/terms/k-means-and-silhouette.md)
+- [k-mer](docs/terms/k-mer.md)
 - [Kaplan-Meier curve](docs/terms/kaplan-meier-curve.md)
 - [Knockoff filter](docs/terms/knockoff-filter.md)
 - [Kullback-Leibler divergence](docs/terms/kullback-leibler-divergence.md)
@@ -310,6 +320,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Median](docs/terms/median.md)
 - [Mediator](docs/terms/mediator.md)
 - [Meta-analysis](docs/terms/meta-analysis.md)
+- [Metagenome-assembled genome](docs/terms/metagenome-assembled-genome.md)
 - [Minimal clinically important difference](docs/terms/minimal-clinically-important-difference.md)
 - [Minor allele frequency](docs/terms/minor-allele-frequency.md)
 - [Misclassification](docs/terms/misclassification.md)
@@ -326,6 +337,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 <details><summary><b>N</b></summary>
 
 - [Negative binomial distribution](docs/terms/negative-binomial-distribution.md)
+- [Negative control](docs/terms/negative-control.md)
 - [Non-negative matrix factorisation](docs/terms/non-negative-matrix-factorisation.md)
 - [Normal distribution](docs/terms/normal-distribution.md)
 - [Normalisation](docs/terms/normalisation.md)
@@ -338,6 +350,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 
 - [Offset](docs/terms/offset.md)
 - [One-sided and two-sided tests](docs/terms/one-sided-and-two-sided-tests.md)
+- [Operational taxonomic unit](docs/terms/operational-taxonomic-unit.md)
 - [Ordinal variable](docs/terms/ordinal-variable.md)
 - [Outcome](docs/terms/outcome.md)
 - [Outlier](docs/terms/outlier.md)
@@ -403,6 +416,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 - [Scatter plot](docs/terms/scatter-plot.md)
 - [Selection bias and immortal time](docs/terms/selection-bias-and-immortal-time.md)
 - [Sensitivity and specificity](docs/terms/sensitivity-and-specificity.md)
+- [Sequencing coverage](docs/terms/sequencing-coverage.md)
 - [Shrinkage and empirical Bayes](docs/terms/shrinkage-and-empirical-bayes.md)
 - [Sign test](docs/terms/sign-test.md)
 - [Significance level](docs/terms/significance-level.md)
@@ -436,6 +450,7 @@ survival analysis. **Read it online:** <https://bhagesh-h.github.io/Bioinformati
 
 - [UMI](docs/terms/umi.md)
 - [Uniform distribution](docs/terms/uniform-distribution.md)
+- [UniFrac](docs/terms/unifrac.md)
 - [Unit](docs/terms/unit.md)
 - [Unit of replication](docs/terms/unit-of-replication.md)
 

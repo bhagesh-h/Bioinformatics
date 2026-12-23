@@ -1,6 +1,6 @@
 # Topic 51: Mixtures, the EM algorithm, and information
 
-**Notebook:** `51` [Python](../../statsPy/notebooks/core/51_mixtures_and_information.ipynb) | [R](../../statsR/notebooks/core/51_mixtures_and_information.Rmd), step 31 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `51` [Python](../../statsPy/notebooks/core/51_mixtures_and_information.ipynb) | [R](../../statsR/notebooks/core/51_mixtures_and_information.Rmd), step 31 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

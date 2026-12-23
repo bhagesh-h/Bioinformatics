@@ -1,6 +1,6 @@
 # Topic 31: Statistical learning and biomarker prediction
 
-**Notebook:** `31` [Python](../../statsPy/notebooks/core/31_prediction_and_validation.ipynb) | [R](../../statsR/notebooks/core/31_prediction_and_validation.Rmd), step 35 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `31` [Python](../../statsPy/notebooks/core/31_prediction_and_validation.ipynb) | [R](../../statsR/notebooks/core/31_prediction_and_validation.Rmd), step 35 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

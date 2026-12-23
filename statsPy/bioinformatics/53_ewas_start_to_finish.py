@@ -18,7 +18,7 @@
 # **Curriculum link:** Topic 53, equations (53.1)-(53.10)
 # ([Topic 53](../../../docs/topics/topic-53-an-epigenome-wide-association-study-start-to-finish.md))
 # **Assumes:** `08`, `11`, `23`, `24`, `38`, `47`.
-# **Reading order:** step 54 of 72, about 105 minutes.
+# **Reading order:** step 54 of 74, about 105 minutes.
 #
 # **Next:** [Applied 28b Survival analysis with molecular biomarkers](28b_survival_biomarkers.ipynb).
 

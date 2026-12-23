@@ -1,7 +1,7 @@
 # A weekly plan
 
-The 72 notebooks take about 105 hours in total: 22 weeks at about 5 hours a
-week. The hours come from the time stated at the top of each notebook. They
+The 74 notebooks take about 107 hours in total: 23 weeks at about 5 hours a
+week, plus four weeks to look back. The hours come from the time stated at the top of each notebook. They
 are estimates, so move at your own pace.
 
 | Week | Notebooks, in order | Hours | Focus |
@@ -24,10 +24,11 @@ are estimates, so move at your own pace.
 | 16 | 40, 20, 21, 22 | 5 | Simulation studies, RNA-seq, single cells, cytometry |
 | 17 | 23, 58, 24 | 5 | Methylation, peaks, GWAS |
 | 18 | 53, 28b, 54 | 4 | EWAS, survival biomarkers, aging clocks |
-| 19 | 59, 57, 25, 26, 27 | 6 | Clock signal, tool output, proteomics, microbiome, spatial data |
-| 20 | 29, 30, C2, 41 | 5 | Pathways, networks, RNA-seq from start to end, pseudotime |
-| 21 | 42, 43, 56, 44 | 5 | Mixtures and integration, fine-mapping, instruments and mediation, power for omics |
-| 22 | 45, 46, C5 | 3 | Cause over time, model interpretation, real data |
+| 19 | 59, 57, 25, 26 | 5 | Clock signal, tool output, proteomics, microbiome |
+| 20 | 60, 61, 27, 29 | 5 | From reads to species, metagenomics, spatial data, pathways |
+| 21 | 30, C2, 41, 42 | 5 | Networks, a real RNA-seq experiment, pseudotime, mixtures and integration |
+| 22 | 43, 56, 44, 45 | 5 | Fine-mapping, instruments and mediation, power for omics, cause over time |
+| 23 | 46, C5 | 2 | Model interpretation, real data |
 
 ## Look back every week
 
@@ -41,6 +42,21 @@ two study sessions.[^cepeda] Those experiments used word lists and facts, not
 statistics courses, so take the two or three weeks as a sensible choice, not a
 measured optimum. Dunlosky et al. (2013) compared ten ways of studying and
 rated two highest: testing yourself, and spreading study over time.[^dunlosky]
+
+## Four review weeks
+
+Some weeks have no new notebooks. Use them to look back, or to catch up.
+
+| Review after week | Look again at | Together they answer |
+|---|---|---|
+| 6 | 01, 05, 08 | What is a sample, how sure is an estimate, what do many tests do? |
+| 12 | 11, 13, 14, 19 | Which model fits my outcome, my groups and my batches? |
+| 17 | 20, 31, 32, 36 | Do I test, predict, or ask for a cause? |
+| 23 | 15, 34, 40, C2 | How do I check my own analysis? |
+
+For each notebook, keep it closed and write down its question, its model, its
+main assumption and its trap. Then open one worked example, cover the text
+below the code, and say what you expect to see before you look.
 
 If you already code in Python or R, skim the code explanations and spend the
 time on steps 3 and 4 of [how to study](how-to-study.md). The full order,

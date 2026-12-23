@@ -1,6 +1,6 @@
 # Topic 1: Statistical thinking for biological experiments
 
-**Notebook:** `01` [Python](../../statsPy/notebooks/core/01_study_design_and_estimands.ipynb) | [R](../../statsR/notebooks/core/01_study_design_and_estimands.Rmd), step 9 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `01` [Python](../../statsPy/notebooks/core/01_study_design_and_estimands.ipynb) | [R](../../statsR/notebooks/core/01_study_design_and_estimands.Rmd), step 9 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

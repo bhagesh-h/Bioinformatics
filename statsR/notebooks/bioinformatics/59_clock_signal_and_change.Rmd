@@ -8,7 +8,7 @@ output: html_notebook
 **Curriculum link:** Topic 59, equations (59.1)-(59.7)
 ([Topic 59](../../../docs/topics/topic-59-where-clock-signal-comes-from-and-clocks-measured-over-time.md))
 **Assumes:** `14`, `31`, `53`, `54`.
-**Reading order:** step 57 of 72, about 105 minutes.
+**Reading order:** step 57 of 74, about 105 minutes.
 
 **Next:** [Module 57 Reading real tool output](57_reading_tool_output.nb.html).
 ## Where we are

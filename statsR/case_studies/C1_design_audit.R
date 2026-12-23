@@ -10,7 +10,7 @@
 #' ([Topic 1](../../../docs/topics/topic-1-statistical-thinking-for-biological-experiments.md))
 #' **Core modules used:** 01 (design), 09 (sample size), 14 ([mixed models](../../../docs/terms/mixed-model.md)), 19 (batches).
 #'
-#' **Reading order:** step 33 of 72, about 45 minutes.
+#' **Reading order:** step 33 of 74, about 45 minutes.
 #' **Next:** [Module 28a Longitudinal data and survival analysis](../core/28a_survival_and_longitudinal.nb.html).
 #'
 

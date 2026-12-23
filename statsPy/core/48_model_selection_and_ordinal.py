@@ -17,7 +17,7 @@
 # **Curriculum link:** Topic 48, equations (48.1)-(48.5)
 # ([Topic 48](../../../docs/topics/topic-48-choosing-a-model-and-ordered-outcomes.md))
 # **Assumes:** `11`, `13`.
-# **Reading order:** step 23 of 72, about 75 minutes.
+# **Reading order:** step 23 of 74, about 75 minutes.
 #
 # **Next:** [Module 14 Mixed, multilevel, and repeated-measures models](14_mixed_models.ipynb).
 

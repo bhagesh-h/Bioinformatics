@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 12, equations (12.1)-(12.8)
 #' ([Topic 12](../../../docs/topics/topic-12-anova-factorial-designs-and-contrasts.md))
 #' **Assumes:** `07`, `11`.
-#' **Reading order:** step 21 of 72, about 120 minutes.
+#' **Reading order:** step 21 of 74, about 120 minutes.
 #'
 #' **Next:** [Module 13 Generalised linear models](13_generalized_linear_models.nb.html).
 #'

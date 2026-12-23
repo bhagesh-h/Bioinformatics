@@ -1,6 +1,6 @@
 # Topic 53: An epigenome-wide association study, start to finish
 
-**Notebook:** `53` [Python](../../statsPy/notebooks/bioinformatics/53_ewas_start_to_finish.ipynb) | [R](../../statsR/notebooks/bioinformatics/53_ewas_start_to_finish.Rmd), step 54 of 72 in the [reading order](../guide/reading-order.md).
+**Notebook:** `53` [Python](../../statsPy/notebooks/bioinformatics/53_ewas_start_to_finish.ipynb) | [R](../../statsR/notebooks/bioinformatics/53_ewas_start_to_finish.Rmd), step 54 of 74 in the [reading order](../guide/reading-order.md).
 
 ## The question
 

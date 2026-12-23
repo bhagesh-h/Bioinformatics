@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 39, equations (39.1)-(39.6)
 #' ([Topic 39](../../../docs/topics/topic-39-conformal-prediction-and-distribution-free-uncertainty.md))
 #' **Assumes:** `31`.
-#' **Reading order:** step 46 of 72, about 90 minutes.
+#' **Reading order:** step 46 of 74, about 90 minutes.
 #'
 #' **Next:** [Module 40 Designing a simulation study](40_simulation_and_benchmarking.nb.html).
 #'

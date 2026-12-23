@@ -51,3 +51,18 @@ def spread_test(points, group):
     points, group = np.asarray(points, dtype=float), np.asarray(group)
     distance = np.concatenate([np.linalg.norm(points[group == g] - points[group == g].mean(axis=0), axis=1) for g in range(group.max() + 1)])
     return stats.f_oneway(*[distance[np.sort(group) == g] for g in range(group.max() + 1)]).pvalue
+
+
+# ---- built in 60_reads_to_species, section 9. How different are two samples? Use the family tree ----
+def unifrac(x, y, lengths, below, weighted=False):
+    """UniFrac distance of two samples (eqs. (60.5) and (60.6)).
+
+    x, y     reads of each species in the two samples
+    lengths  length of each branch of the tree
+    below    branches x species, 1 if the species sits below the branch
+    """
+    x, y = np.asarray(below) @ (np.asarray(x) / np.sum(x)), np.asarray(below) @ (np.asarray(y) / np.sum(y))
+    lengths = np.asarray(lengths, dtype=float)
+    if weighted:
+        return np.sum(lengths * np.abs(x - y)) / np.sum(lengths * (x + y))
+    return np.sum(lengths * ((x > 0) != (y > 0))) / np.sum(lengths * ((x > 0) | (y > 0)))

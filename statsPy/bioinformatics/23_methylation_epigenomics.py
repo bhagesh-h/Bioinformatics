@@ -18,7 +18,7 @@
 # ([Topic 23](../../../docs/topics/topic-23-dna-methylation-and-epigenomics.md))
 # **Core modules used:** 02 (beta and [M-values](../../../docs/terms/beta-value-and-m-value.md)), 08 (many tests), 12 (regression), 13 (counts), 32 ([confounders](../../../docs/terms/confounder.md) and [mediators](../../../docs/terms/mediator.md)).
 #
-# **Reading order:** step 51 of 72, about 75 minutes.
+# **Reading order:** step 51 of 74, about 75 minutes.
 # **Next:** [Module 58 Peaks: CUT&RUN, CUT&Tag and ChIP-seq](58_peaks_and_binding.ipynb).
 
 # %% [markdown]

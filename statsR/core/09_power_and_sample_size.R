@@ -9,7 +9,7 @@
 #' **Curriculum link:** Topic 9, equations (9.1)-(9.10)
 #' ([Topic 9](../../../docs/topics/topic-9-power-sample-size-and-design-optimisation.md))
 #' **Assumes:** `01`, `04`, `06`, `07`, `08`.
-#' **Reading order:** step 18 of 72, about 90 minutes.
+#' **Reading order:** step 18 of 74, about 90 minutes.
 #'
 #' **Next:** [Module 10 Correlation and dependence](10_correlation_and_dependence.nb.html).
 #'
