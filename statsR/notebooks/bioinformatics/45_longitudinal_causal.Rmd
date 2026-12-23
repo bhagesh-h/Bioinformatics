@@ -1,287 +1,364 @@
 ---
-title: "Applied 45 - Longitudinal and time-varying causal inference"
+title: "Applied 45 - Treatments that change over time"
 output: html_notebook
 ---
 
-# Applied 45: Longitudinal and time-varying causal inference
+# Applied 45: Treatments that change over time
 
 **Curriculum link:** Topic 45, equations (45.1)-(45.4)
 ([Topic 45](../../../docs/topics/topic-45-longitudinal-and-time-varying-causal-inference.md))
-**Core modules used:** 14 (repeated measures), 28a (survival), 32 (IPTW), 28b ([immortal time](../../../docs/terms/selection-bias-and-immortal-time.md))
+**Core modules used:** 14 (repeated measures), 28a (survival), 28b ([immortal time](../../../docs/terms/selection-bias-and-immortal-time.md)), 32 (cause and effect).
 
-**Reading order:** step 70 of 72, about 45 minutes.
+**Reading order:** step 70 of 72, about 75 minutes.
 **Next:** [Applied 46 Model interpretation](46_interpretation_and_foundation_models.nb.html).
 
-**The question.** Treatment is given in two rounds. A biomarker measured
-between them is changed by the first treatment and drives the decision about
-the second. What is the effect of treatment on the outcome?
+## Where we are
+
+**Looking back.** In Module 32 a doctor decided *once* who gets a drug. We corrected for the reasons of the doctor, with weights or with a regression. In real life the doctor decides again at every visit, and looks at how the patient did since the last one.
+
+**A real case.** Zidovudine was an early drug against HIV. Hernan et al. (2000) looked at men who took it or not. The simple comparison said that the drug makes death 3.6 times as frequent. With a correction for the state of the patients at the start, it was still 2.3 times. But sicker men got the drug more often, and the drug changed how sick they were. With the method of this module the answer was 0.7: the drug *protects*.
+
+So a normal regression did not only miss the effect. It turned it round.
 
 ## What you will learn
 
 | Statistics | R |
 |---|---|
-| time-varying [confounding](../../../docs/terms/confounder.md), eq. (45.1) | simulating a treatment history |
-| why regression with or without the biomarker fails | two regressions, two different biases |
-| marginal structural models with stabilised weights, eq. (45.2)-(45.3) | logistic models for treatment; weighted [least squares](../../../docs/terms/least-squares.md) |
-| weight diagnostics and positivity | effective sample size; truncation |
-| multi-state transition intensities, eq. (45.4) | (described) |
-
-**Where this fits.** Module 32's causal tools assumed a single treatment
-decision. Here treatment and confounders change over time (Module 28a),
-which needs the g-methods of this module.
+| a marker that is [confounder](../../../docs/terms/confounder.md) and [mediator](../../../docs/terms/mediator.md) at once, eq. (45.1) | simulating two visits |
+| why no single regression works | four answers next to each other |
+| weights over time, eqs. (45.2)-(45.3) | logistic and weighted regression |
+| when weights get too large | effective sample size, truncation |
+| several states: healthy, relapse, death, eq. (45.4) | multiplying small matrices |
 
 ## 0. Setup
 
-**What this cell does.** Finds the repository folder, loads the shared
-helpers in `statsR/course.R` (the colour palette `COL`, the plotting helper
-`show_plot`, `show_table` and the checker
-`check`), creates this module's results folder for saved figures, and fixes
-the random seed so every number below is reproducible. **Output:** nothing
-printed.
 
 ```{r setup}
-root <- getwd()
-while (!file.exists(file.path(root, "LICENSE")) && dirname(root) != root) root <- dirname(root)
-source(file.path(root, "statsR", "course.R"), local = TRUE)
+course_root <- getwd()
+while (!file.exists(file.path(course_root, "LICENSE")) &&
+       dirname(course_root) != course_root) {
+  course_root <- dirname(course_root)
+}
+source(file.path(course_root, "statsR", "course.R"), local = TRUE)
+causal <- course$library("causal")                # course library
+plots <- course$library("plots")
 
-course_setup("45_longitudinal_causal")
+course$setup("45_longitudinal_causal")
 set.seed(45)
 ```
 
-## 1. The structure that breaks ordinary adjustment
+## 1. Two visits
 
-Eq. (45.1): $A_0 \to L_1 \to A_1 \to Y$, $L_1 \to Y$, $A_0 \to Y$, where
-$A_0$ and $A_1$ are the two treatments, $L_1$ the biomarker in between and
-$Y$ the outcome. $L_1$ is a **[mediator](../../../docs/terms/mediator.md)** of $A_0$'s effect and a
-**confounder** of $A_1$'s effect at the same time.
+At visit 0 a coin decides who gets the drug ($A_0$). Later we measure a blood marker ($L_1$); high is good. At visit 1 the doctor gives the drug ($A_1$) mainly to patients with a *low* marker. At the end we measure the health $Y$; high is good. The arrows are (eq. (45.1)):
 
-**What this cell does.** Draws the diagram, then simulates 5,000 patients:
-$A_0$ random; $L_1 = 0.8A_0 + \text{noise}$; $A_1$ more likely when $L_1$ is
-high; $Y = 0.2A_0 + 1.0A_1 + 1.0L_1 + \text{noise}$. Each treatment's total
-effect on $Y$ is therefore 1.0 ($0.2 + 0.8\times1.0$ for $A_0$).
-**Output:** a figure.
+$$A_0 \to L_1 \to A_1 \to Y, \qquad L_1 \to Y, \qquad A_0 \to Y$$
 
-```{r simulate}
-pos <- list(A0 = c(0, 0), L1 = c(1, 1), A1 = c(2, 0), Y = c(3, 1))
-edges <- list(c("A0", "L1"), c("L1", "A1"), c("A1", "Y"), c("L1", "Y"), c("A0", "A1"), c("A0", "Y"))
-show_plot("dag", function() {
-  par(mar = c(0, 0, 2, 0))
-  plot(NA, xlim = c(-0.4, 3.4), ylim = c(-0.9, 1.5), axes = FALSE, xlab = "", ylab = "", main = "L1 is both mediator (of A0) and confounder (of A1)", asp = 1)
-  for (e in edges) { p0 <- pos[[e[1]]]; p1 <- pos[[e[2]]]; u <- (p1 - p0) / sqrt(sum((p1 - p0)^2)) * 0.2
-    if (identical(e, c("A0", "Y"))) { xs <- seq(0, 3, length.out = 50); lines(xs, -0.45 * sin(pi * xs / 3) + xs / 3, lwd = 1.4); arrows(2.9, 0.95, 3, 1, length = 0.08) }
-    else arrows(p0[1] + u[1], p0[2] + u[2], p1[1] - u[1], p1[2] - u[2], length = 0.08, lwd = 1.4) }
-  for (k in names(pos)) { symbols(pos[[k]][1], pos[[k]][2], circles = 0.17, inches = FALSE, add = TRUE, bg = "white",
-                                  fg = if (k == "L1") COL["orange"] else COL["blue"]); text(pos[[k]][1], pos[[k]][2], k, cex = 1.1) }
-}, width = 6.5, height = 3)
-n <- 5000
-simulate <- function(n_, conf = 1, u_strength = 0) {
-  A0 <- rbinom(n_, 1, 0.5); L1 <- 0.8 * A0 + rnorm(n_); U <- rnorm(n_)
-  A1 <- rbinom(n_, 1, plogis(-0.4 + conf * L1 + u_strength * U))
-  Y <- 0.2 * A0 + 1.0 * A1 + 1.0 * L1 + u_strength * U + rnorm(n_)
-  data.frame(A0, L1, A1, Y)
+There is also something that nobody measured, $U$, for example the general fitness. It changes the marker and the health.
+
+
+```{r two_visits}
+places <- rbind(A0 = c(0, 0), L1 = c(1.2, 1), A1 = c(2.4, 0), Y = c(3.6, 1), U = c(2.4, 2))
+course$show_plot("two_visits", function() {
+  graphics::par(mar = c(0, 0, 0, 0))
+  graphics::plot(places, type = "n", axes = FALSE, xlab = "", ylab = "", xlim = c(-0.4, 4), ylim = c(-1.1, 2.4))
+  arrow <- function(start, end, colour = "black") {
+    from <- places[start, ]
+    to <- places[end, ]
+    gap <- 0.2 * (to - from) / sqrt(sum((to - from)^2))
+    graphics::arrows(from[1] + gap[1], from[2] + gap[2], to[1] - gap[1], to[2] - gap[2], length = 0.12, lwd = 2, col = colour)
+  }
+  arrow("A0", "L1")
+  arrow("L1", "A1")
+  arrow("A1", "Y")
+  arrow("L1", "Y")
+  arrow("U", "L1", plots$PALETTE[["grey"]])
+  arrow("U", "Y", plots$PALETTE[["grey"]])
+  bend <- stats::spline(c(0.2, 1.8, 3.3, 3.6), c(-0.15, -0.8, 0.1, 0.8), n = 50)
+  graphics::lines(bend, lwd = 2)
+  graphics::arrows(bend$x[48], bend$y[48], bend$x[50], bend$y[50], length = 0.12, lwd = 2)
+  graphics::points(places, pch = 21, cex = 6, lwd = 2, bg = "white", col = plots$PALETTE[c("blue", "orange", "blue", "blue", "grey")])
+  graphics::text(places, rownames(places), cex = 1.2)
+}, width = 7, height = 3.8)
+```
+
+**What you see.** The marker $L_1$ (orange) has two jobs:
+
+- It is a **confounder** for $A_1$: it decides who gets the second dose, and it changes $Y$. So we must adjust for it.
+- It is a **mediator** for $A_0$: a part of the effect of the first dose goes through it. So we must *not* adjust for it.
+
+In our simulation both doses have a true effect of 1.0. The second acts directly. The first acts by 0.2 directly and by 0.8 through the marker.
+
+
+```{r two_regressions}
+two_visits <- function(n) {
+  fitness <- stats::rnorm(n)
+  a0 <- stats::rbinom(n, 1, 0.5)
+  marker <- 0.8 * a0 + 0.7 * fitness + stats::rnorm(n, 0, 0.7)
+  a1 <- stats::rbinom(n, 1, stats::plogis(-1.2 * marker))
+  health <- 0.2 * a0 + 1.0 * a1 + 1.0 * marker + 0.7 * fitness + stats::rnorm(n)
+  data.frame(a0, marker, a1, health)
 }
-d <- simulate(n)
+
+# Slopes of a (weighted) regression of y on the columns.
+fit <- function(y, ..., weights = rep(1, length(y))) unname(stats::lm.wfit(cbind(1, ...), y, weights)$coefficients[-1])
+
+d <- two_visits(20000)
+answers <- rbind("ignore the marker" = fit(d$health, d$a0, d$a1), "adjust for the marker" = fit(d$health, d$a0, d$a1, d$marker)[1:2])
+colnames(answers) <- c("first dose", "second dose")
+print(round(answers, 2))
 ```
 
-## 2. Why no single regression works
+**What you see.** Both regressions are wrong:
 
-**What this cell does.** Fits $Y \sim A_0 + A_1$ and
-$Y \sim A_0 + A_1 + L_1$ and compares both coefficients with the truth
-(1.0 each). **Output:** a table.
+- Without the marker, the *second* dose looks harmful, because the weak patients got it. The first dose comes out too small.
+- With the marker, the second dose is right (1.0). But now the *first* dose looks harmful, although it helps.
 
-```{r regressions}
-fits <- rbind("Y ~ A0 + A1 (ignore L1)" = coef(lm(Y ~ A0 + A1, d))[2:3], "Y ~ A0 + A1 + L1 (adjust)" = coef(lm(Y ~ A0 + A1 + L1, d))[2:3])
-colnames(fits) <- c("effect of A0 (truth 1.0)", "effect of A1 (truth 1.0)")
-show_table(fits)
+**Why harmful, and not just 0.2?** Take two patients with the same marker, one with the first dose and one without. The one without the dose reached this marker alone, so this patient is probably fitter. We compare treated patients with fitter ones. The marker is a **[collider](../../../docs/terms/collider.md)** of the dose and the fitness (Module 32).
+
+## 2. Two ways out
+
+**Way 1: weights.** We want a world where the marker does not decide who gets the second dose. Each patient gets a weight (eq. (45.3)):
+
+$$SW_i = \prod_{t} \frac{\Pr(A_t = a_{it} \mid \text{earlier doses})}{\Pr(A_t = a_{it} \mid \text{earlier doses, markers})}$$
+
+where $a_{it}$ is the dose that patient $i$ really got at visit $t$. A patient who got a dose that was unlikely for this marker counts more. In the weighted data the marker does not predict the dose any more. Then a simple regression without the marker is enough. This is a **marginal structural model** (eq. (45.2), Robins et al. 2000):
+
+$$\mathbb E[Y^{\bar a}] = \beta_0 + \beta_1\,(a_0 + a_1)$$
+
+where $Y^{\bar a}$ is the health that we would see if everybody got the doses $\bar a = (a_0, a_1)$. Below we give each dose its own $\beta$.
+
+**Way 2: the g-formula.** Follow the arrows. First ask how the dose changes the marker, then how the marker changes the health, and put both together.
+
+
+```{r four_answers}
+stabilised_weights <- function(dose, earlier, everything) {
+  top <- causal$propensity_scores(dose, earlier)
+  bottom <- causal$propensity_scores(dose, everything)
+  ifelse(dose == 1, top / bottom, (1 - top) / (1 - bottom))
+}
+
+weights <- stabilised_weights(d$a1, cbind(d$a0), cbind(d$a0, d$marker))
+parts <- fit(d$health, d$a0, d$a1, d$marker)
+answers <- rbind(answers, weights = fit(d$health, d$a0, d$a1, weights = weights), "g-formula" = c(parts[1] + fit(d$marker, d$a0) * parts[3], parts[2]))
+print(round(answers, 2))
+
+course$show_plot("four_answers", function() {
+  graphics::par(mar = c(4, 11, 1, 9), xpd = FALSE)
+  graphics::plot(answers[, 1], 4:1 + 0.08, pch = 19, cex = 1.6, col = plots$PALETTE[["blue"]], xlim = range(answers, 1.1), ylim = c(0.6, 4.4), yaxt = "n", xlab = "estimated effect", ylab = "")
+  graphics::points(answers[, 2], 4:1 - 0.08, pch = 19, cex = 1.6, col = plots$PALETTE[["orange"]])
+  graphics::axis(2, 4:1, rownames(answers), las = 1)
+  graphics::abline(v = 1, lty = 2)
+  graphics::legend("right", inset = c(-0.35, 0), xpd = TRUE, bty = "n", pch = c(19, 19, NA), lty = c(NA, NA, 2), col = c(plots$PALETTE[c("blue", "orange")], "black"), legend = c(colnames(answers), "truth"))
+}, width = 8, height = 3.4)
 ```
 
-**What you see.** Ignoring $L_1$ overstates $A_1$ (patients with high $L_1$
-get $A_1$ and have high $Y$ anyway) and also distorts $A_0$. Adjusting for
-$L_1$ fixes $A_1$ but blocks the part of $A_0$'s effect that runs through
-$L_1$, leaving only its direct 0.2. Both answers are wrong, in different
-directions.
+**What you see.** Both new ways find 1.0 for both doses. They use different models: the weights need a model for the *doctor* (who gets the drug?), the g-formula a model for the *patient* (how do marker and health develop?). If they disagree, one of the models is wrong. Daniel et al. (2013) explain both step by step, and a third one.
 
-**What this cell does.** Draws the two regression estimates of each
-treatment effect next to the truth (1.0). **Output:** a figure.
+### Example 1: A weight by hand
 
-```{r fig_two_regressions}
-show_plot("two_regressions", function() {
-  barplot(fits, beside = TRUE, col = COL[c("orange", "purple")], names.arg = c("effect of A0", "effect of A1"), ylab = "estimate",
-          main = "Each regression gets one effect wrong", ylim = c(0, max(fits, 1.2) * 1.1))
-  abline(h = 1, lty = 2)
-  legend("topright", c(rownames(fits), "truth"), fill = c(COL[c("orange", "purple")], NA), border = c("black", "black", NA), lty = c(NA, NA, 2), bty = "n", cex = 0.8)
-}, width = 6.5, height = 3.4)
-```
+**Goal.** In general half of the patients get the second dose. For the low marker of one patient, 80% get it. What is the weight if this patient got the dose, and if not?
 
-**What you see.** Ignoring $L_1$ biases the effect of $A_1$ upwards;
-adjusting for $L_1$ cuts the effect of $A_0$ down to its direct part (0.2).
-No single regression gets both right.
-
-### Example 1: The total effect of the first treatment
-
-**Goal.** In the simulation $A_0$ affects $Y$ directly by 0.2 and
-through $L_1$ by $0.8\times1.0$. Compute the total effect, and explain the
-adjusted-regression estimate of section 2.
 
 ```{r example_1}
-direct <- 0.2; a0_to_l1 <- 0.8; l1_to_y <- 1.0
-cat(sprintf("total effect of A0 = %.1f\n", direct + a0_to_l1 * l1_to_y))
+cat(sprintf("with the dose %.3f, without %.1f\n", 0.5 / 0.8, 0.5 / 0.2))
 ```
 
-**What you see.** 1.0; adjusting for $L_1$ keeps only the direct 0.2.
+**What you see.** 0.625 and 2.5. Patients with a low marker and *without* the dose are rare. Each of them speaks for 2.5 people.
 
-**Why.** This is the product-of-coefficients decomposition of
-Module 32 applied to the first treatment.
+## 3. Many visits
 
-## 3. A marginal structural model fitted by weighting
+Now six visits. At each one the doctor looks at the marker. Each dose lifts the marker by 0.2, and the lift stays. So the truth is 0.2 per dose. We repeat a study with 1000 patients 200 times.
 
-The MSM (eq. (45.2)) models the counterfactual mean under a treatment
-history $\bar a = (a_0, a_1)$: $\mathbb E[Y^{\bar a}] = \beta_0 + \beta_1\operatorname{cum}(\bar a)$,
-where $\operatorname{cum}(\bar a) = a_0 + a_1$. It is fitted by weighting
-each patient with the stabilised weight (eq. (45.3))
 
-$$SW_i = \prod_{t=0}^{T}\frac{\Pr(A_t = a_{it}\mid\bar A_{t-1})}{\Pr(A_t = a_{it}\mid\bar A_{t-1},\bar L_t)}$$
-
-where $a_{it}$ is the treatment patient $i$ actually received at time $t$,
-$\bar A_{t-1}$ the earlier treatments and $\bar L_t$ the confounder history.
-Here $A_0$ is [randomised](../../../docs/terms/randomisation.md), so only the $t = 1$ factor matters. The weighting
-removes the $L_1 \to A_1$ arrow without conditioning on $L_1$.
-
-**What this cell does.** Fits the two logistic models for $A_1$, forms the
-weights, fits weighted least squares of $Y$ on $A_0$ and $A_1$, and compares
-all three approaches. **Output:** a figure.
-
-```{r msm}
-sw_weights <- function(dd) {
-  num <- fitted(glm(A1 ~ A0, binomial, dd)); den <- fitted(glm(A1 ~ A0 + L1, binomial, dd))
-  ifelse(dd$A1 == 1, num / den, (1 - num) / (1 - den))                        # (45.3), t = 1 factor
+```{r many_visits}
+# `strength`: how much the marker decides about the dose. Returns the effect per dose in several ways, and the weights.
+study <- function(strength, n = 1000, visits = 6) {
+  marker <- stats::rnorm(n, 0, 0.5)
+  before <- numeric(n)
+  rows <- list()
+  for (visit in seq_len(visits)) {
+    dose <- stats::rbinom(n, 1, stats::plogis(-strength * marker))
+    rows[[visit]] <- cbind(dose, before, visit, marker)
+    marker <- marker + 0.2 * dose + stats::rnorm(n, 0, 0.3)
+    before <- dose
+  }
+  health <- marker + stats::rnorm(n, 0, 0.5)
+  long <- do.call(rbind, rows)                                                           # one row for each patient and visit
+  weights <- apply(matrix(stabilised_weights(long[, 1], long[, 2:3], long[, 2:4]), n), 1, prod)
+  doses <- rowSums(sapply(rows, function(row) row[, "dose"]))
+  limits <- stats::quantile(weights, c(0.01, 0.99))
+  cut <- pmin(pmax(weights, limits[1]), limits[2])
+  c("simple comparison" = fit(health, doses), "adjust for the first marker" = fit(health, doses, rows[[1]][, "marker"])[1], "adjust for the last marker" = fit(health, doses, rows[[visits]][, "marker"])[1],
+    weights = fit(health, doses, weights = weights), "weights, truncated" = fit(health, doses, weights = cut), "effective patients" = sum(weights)^2 / sum(weights^2), "largest weight" = max(weights))
 }
-msm <- function(dd) { w <- sw_weights(dd); list(est = coef(lm(Y ~ A0 + A1, dd, weights = w))[2:3], w = w) }
-m_ <- msm(d); w <- m_$w
-tab <- rbind(fits, "MSM with stabilised weights" = m_$est)
-show_plot("msm", function() {
-  par(mar = c(4.5, 13, 3, 1)); yy <- 3:1
-  plot(tab[, 1], yy + 0.1, pch = 19, col = COL["blue"], xlim = range(c(tab, 1)), ylim = c(0.5, 3.5), yaxt = "n", ylab = "",
-       xlab = "estimated effect (truth 1.0 for both)", main = "Only the weighted MSM recovers both effects")
-  points(tab[, 2], yy - 0.1, pch = 15, col = COL["red"]); axis(2, at = yy, labels = rownames(tab), las = 1, cex.axis = 0.8); abline(v = 1, lty = 2)
-  legend("topright", c("effect of A0", "effect of A1"), pch = c(19, 15), col = COL[c("blue", "red")], bty = "n", cex = 0.8)
-}, width = 7, height = 3.6)
+
+strengths <- c(0.5, 1, 2)
+results <- lapply(strengths, function(s) t(replicate(200, study(s))))
+print(round(cbind(mean = colMeans(results[[2]]), std = apply(results[[2]], 2, stats::sd))[1:4, ], 2))
 ```
 
-**What you see.** The MSM estimates both effects near 1.0: weighting built a
-pseudo-population in which $L_1$ no longer predicts $A_1$, so $A_1$ is
-unconfounded while $L_1$'s role as a mediator of $A_0$ is untouched.
+**What you see.** The truth is 0.2 per dose.
 
-### Example 2: A stabilised weight by hand
+- The simple comparison says that the drug is harmful.
+- After a correction for the first marker, it seems to have no effect. The doctor used the later markers too.
+- After a correction for the last marker, the effect is also almost gone. This marker already contains what the drug did.
+- The weights give about 0.19, nearly the truth. The price: this estimate varies most from study to study.
 
-**Goal.** Given its $A_0$, a patient had probability 0.5 of receiving
-$A_1$ without considering $L_1$, and 0.8 given its $L_1$. Compute its weight
-if it received $A_1$, and if it did not (eq. (45.3)).
+It is the same pattern as in the study of zidovudine: harmful, less harmful, and only with weights the right direction.
+
+## 4. When the weights get too large
+
+Weights are multiplied over the visits. If the marker nearly decides the dose, some patients get a huge weight, and the result hangs on a few people. A simple number shows this, the **effective sample size**:
+
+$$n_{\text{eff}} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2}$$
+
+where $w_i$ is the weight of patient $i$. A common repair is to **truncate**: weights above the 99th percentile are set to this value, and the same at the lower end.
+
+
+```{r large_weights}
+course$show_plot("large_weights", function() {
+  graphics::par(mfrow = c(1, 2))
+  boxes <- unlist(lapply(results, function(r) list(r[, "weights"], r[, "weights, truncated"])), recursive = FALSE)
+  graphics::boxplot(boxes, at = c(1, 1.8, 3, 3.8, 5, 5.8), outline = FALSE, col = plots$PALETTE[c("red", "blue")], xaxt = "n", xlab = "how much the marker decides", ylab = "effect per dose")
+  graphics::axis(1, c(1.4, 3.4, 5.4), strengths)
+  graphics::abline(h = 0.2, lty = 2)
+  graphics::legend("bottomleft", bty = "n", fill = plots$PALETTE[c("red", "blue")], legend = c("weights", "weights, truncated"))
+  graphics::barplot(sapply(results, function(r) mean(r[, "effective patients"])), names.arg = strengths, border = NA, col = plots$PALETTE[["purple"]], xlab = "how much the marker decides", ylab = "effective patients (of 1000)")
+}, width = 12, height = 4.4)
+summary_table <- sapply(results, colMeans)[4:7, ]
+colnames(summary_table) <- strengths
+print(round(summary_table, 2))
+```
+
+**What you see.** If the marker decides only a little (0.5), the weights work well, and the 1000 patients are worth about 800. If it nearly decides alone (2), they are worth only about 140, the largest weight is around 100, and the estimate is only half of the truth. Almost nobody with a high marker gets the drug, so the data do not contain the answer. More patients help only slowly.
+
+Truncation makes the boxes smaller, but it moves them away from the truth: a part of the confounding comes back.
+
+Cole and Hernan (2008) describe truncation as this kind of trade: more precise, but with a little more [bias](../../../docs/terms/bias.md). They ask to check the weights always: their average should be near 1, and the largest should not be extreme. The method also needs that everybody has a real chance to get *and* not to get the drug (**positivity**), and that all reasons of the doctor were measured. The $U$ in our figure was harmless only because the doctor did not know it.
+
+### Example 2: Effective sample size by hand
+
+**Goal.** Four patients have the weights 1, 1, 1 and 5. How many patients is this worth?
+
 
 ```{r example_2}
-p_num <- 0.5; p_den <- 0.8
-cat(sprintf("treated: SW = %.3f;  untreated: SW = %.2f\n", p_num / p_den, (1 - p_num) / (1 - p_den)))
+w <- c(1, 1, 1, 5)
+cat(sprintf("%.1f\n", sum(w)^2 / sum(w^2)))
 ```
 
-**What you see.** 0.625 and 2.5.
+**What you see.** 2.3. One patient dominates.
 
-**Why.** Untreated patients with a high $L_1$ are rare, so each
-stands in for 2.5 similar patients.
+## 5. More than two states
 
-## 4. The weights are the weak point
+In survival analysis (Module 28a) a patient moves once, from alive to dead. Often there is a state between: healthy, **relapse**, death. Each arrow has its own [hazard](../../../docs/terms/hazard-and-hazard-ratio.md) (eq. (45.4)):
 
-Weights multiply over time and explode when some patients were very unlikely
-to receive the treatment they got (near-violations of **positivity**). The
-effective sample size $(\sum w_i)^2/\sum w_i^2$ shows how much information
-survives.
+$$\lambda_{gh}(t) = \lim_{\Delta\to 0}\frac{\Pr(X_{t+\Delta} = h \mid X_t = g)}{\Delta}$$
 
-**What this cell does.** Increases how strongly $L_1$ drives $A_1$ and, 200
-times each, fits the MSM with and without truncating weights at their 1st and
-99th percentiles; plots the spread of the $A_1$ estimate and the effective
-sample size. **Output:** a two-panel figure.
+where $X_t$ is the state at time $t$, and $g$ and $h$ are two states. In words: how fast do the patients who are now in $g$ move to $h$?
 
-```{r weights}
-confs <- c(0.5, 1, 2, 3, 4)
-res <- t(sapply(confs, function(c_) {
-  r <- replicate(200, { dd <- simulate(1000, conf = c_); w_ <- sw_weights(dd); q <- quantile(w_, c(0.01, 0.99)); wt <- pmin(pmax(w_, q[1]), q[2])
-    c(coef(lm(Y ~ A0 + A1, dd, weights = w_))[3], coef(lm(Y ~ A0 + A1, dd, weights = wt))[3], sum(w_)^2 / sum(w_^2)) })
-  c(sd(r[1, ]), mean(r[1, ]) - 1, sd(r[2, ]), mean(r[2, ]) - 1, mean(r[3, ]))
-}))
-show_plot("weights", function() {
-  par(mfrow = c(1, 2))
-  plot(confs, res[, 1], type = "o", pch = 19, col = COL["red"], ylim = range(c(0, res[, 1], abs(res[, 4]))), xlab = "strength of L1 -> A1",
-       ylab = "A1 estimate (n = 1,000)", main = "Stronger confounding, unstable weights")
-  lines(confs, res[, 3], type = "o", pch = 15, col = COL["blue"]); lines(confs, abs(res[, 4]), type = "o", pch = 15, lty = 3, col = COL["blue"])
-  legend("topleft", c("SD, raw weights", "SD, truncated 1%/99%", "|bias|, truncated"), col = COL[c("red", "blue", "blue")], pch = c(19, 15, 15),
-         lty = c(1, 1, 3), bty = "n", cex = 0.8)
-  plot(confs, res[, 5], type = "o", pch = 19, col = COL["purple"], xlab = "strength of L1 -> A1", ylab = "effective sample size (of 1,000)",
-       main = "Information lost to weighting")
-}, width = 10, height = 3.8)
+We simulate 3000 patients. Healthy patients relapse at a rate of 0.3 per year and die at 0.1. After a relapse they die at 0.3, so three times as fast. We observe each patient for 2 to 8 years.
+
+
+```{r rates}
+n <- 3000
+to_relapse <- stats::rexp(n, 0.3)
+to_death <- stats::rexp(n, 0.1)
+end <- stats::runif(n, 2, 8)
+leave <- pmin(to_relapse, to_death, end)                                                 # the healthy time is over
+relapsed <- to_relapse == leave
+died_healthy <- to_death == leave
+death_later <- leave + stats::rexp(n, 0.3)
+last <- ifelse(relapsed, pmin(death_later, end), leave)
+died_after <- relapsed & death_later <= end
+
+rates <- c("healthy to relapse" = sum(relapsed) / sum(leave), "healthy to death" = sum(died_healthy) / sum(leave), "relapse to death" = sum(died_after) / sum((last - leave)[relapsed]))
+print(as.matrix(round(rates, 2)))
+wrong <- (sum(died_after) / sum(last[relapsed])) / (sum(died_healthy) / sum(last[!relapsed]))
+cat(sprintf("death after a relapse is %.1f times as fast; if we compare 'ever relapsed' with 'never': %.1f times\n", rates[3] / rates[2], wrong))
 ```
 
-**What you see.** As $L_1$ determines $A_1$ more strongly, some patients get
-huge weights, the effective sample size collapses and the estimate becomes
-unstable. Truncation reduces the [variance](../../../docs/terms/variance.md) but introduces [bias](../../../docs/terms/bias.md). Always report
-the weight distribution and any truncation rule.
+**What you see.** The rate of an arrow is the number of moves divided by the years that the patients spent in the starting state. All three come out right.
 
-### Example 3: Effective sample size
+The last number is a mistake that is easy to make. A patient who relapses in year 4 was *healthy* for 4 years. If we count these years to the relapse group, it looks much safer than it is. In that time these patients could not die, because then they would never have relapsed: **immortal time** (Module 28b; Suissa 2008).
 
-**Goal.** Four patients have weights 1, 1, 1, 5. Compute
-$(\sum w)^2/\sum w^2$.
+### Example 3: A rate by hand
+
+**Goal.** 40 patients relapsed. Together we followed them for 60 years after the relapse, and 18 died. How fast do they die?
+
 
 ```{r example_3}
-w3 <- c(1, 1, 1, 5)
-cat(sprintf("ESS = %.2f\n", sum(w3)^2 / sum(w3^2)))
+cat(sprintf("%.2f per year\n", 18 / 60))
 ```
 
-**What you see.** 2.29: four patients carry the information of about
-two.
+**What you see.** 0.30 per year. Note that 18 of 40 (45%) would be a wrong answer: it does not say in how much time.
 
-**Why.** One heavily weighted patient dominates; report the ESS with
-any weighted analysis.
+For the patient the important question is: where will I be after five years? We go through all moves in the order of time. At each one we multiply the current shares with a small matrix that moves a part of the patients. This is the **Aalen-Johansen** method. With only one arrow it is the [Kaplan-Meier curve](../../../docs/terms/kaplan-meier-curve.md) (Module 28a). Putter et al. (2007) give a tutorial.
 
-## 5. Multi-state models
 
-When patients move between states (healthy, relapse, death), the
-transition intensity (eq. (45.4)) is
-$\lambda_{gh}(t) = \lim_{\Delta\to0}\Pr(X_{t+\Delta} = h\mid X_t = g)/\Delta$,
-the [hazard](../../../docs/terms/hazard-and-hazard-ratio.md) of moving from state $g$ to state $h$, with $X_t$ the state at
-time $t$. [Competing risks](../../../docs/terms/competing-risks.md) (Topic 28) is the special case without recovery;
-the Aalen-Johansen [estimator](../../../docs/terms/estimator.md) generalises [Kaplan-Meier](../../../docs/terms/kaplan-meier-curve.md). A [covariate](../../../docs/terms/covariate.md) that
-changes state after baseline must enter as time-dependent (Applied 28b):
-the same immortal-time logic applies.
+```{r three_states}
+moves <- rbind(cbind(time = leave[relapsed], start = 1, target = 2), cbind(leave[died_healthy], 1, 3), cbind(last[died_after], 2, 3))
+moves <- moves[order(moves[, "time"]), ]
+shares <- matrix(0, nrow(moves) + 1, 3, dimnames = list(NULL, c("healthy", "relapse", "dead")))
+shares[1, 1] <- 1                                                                        # all start healthy
+for (row in seq_len(nrow(moves))) {
+  now <- moves[row, "time"]
+  start <- moves[row, "start"]
+  at_risk <- if (start == 1) sum(leave >= now) else sum(relapsed & leave < now & last >= now)
+  step <- diag(3)
+  step[start, start] <- 1 - 1 / at_risk
+  step[start, moves[row, "target"]] <- 1 / at_risk
+  shares[row + 1, ] <- shares[row, ] %*% step
+}
 
-**What this cell does.** Draws a three-state model (healthy, relapse, death)
-with the transition intensities $\lambda_{gh}$ on the arrows. **Output:** a
-diagram.
-
-```{r fig_multistate}
-show_plot("multistate", function() {
-  par(mar = c(0, 0, 2, 0))
-  plot(NA, xlim = c(-0.6, 2.6), ylim = c(-0.4, 1.4), axes = FALSE, xlab = "", ylab = "", main = "Multi-state model: a hazard for each arrow")
-  bx <- list(healthy = c(0, 1), relapse = c(2, 1), death = c(1, 0))
-  lab_xy <- list(c(1, 1.12), c(0.2, 0.45), c(1.8, 0.45))
-  edges <- list(c("healthy", "relapse", "lambda_HR"), c("healthy", "death", "lambda_HD"), c("relapse", "death", "lambda_RD"))
-  for (k in 1:3) { e <- edges[[k]]
-    p0 <- bx[[e[1]]]; p1 <- bx[[e[2]]]; u <- (p1 - p0) / sqrt(sum((p1 - p0)^2)) * 0.35
-    arrows(p0[1] + u[1], p0[2] + u[2], p1[1] - u[1], p1[2] - u[2], length = 0.1, lwd = 1.5)
-    text(lab_xy[[k]][1], lab_xy[[k]][2], e[3], col = COL["red"], cex = 0.8) }
-  for (k in names(bx)) { rect(bx[[k]][1] - 0.3, bx[[k]][2] - 0.12, bx[[k]][1] + 0.3, bx[[k]][2] + 0.12, col = "white", border = COL["blue"]); text(bx[[k]][1], bx[[k]][2], k) }
-}, width = 6.5, height = 3.2)
+time <- c(0, moves[, "time"])
+course$show_plot("three_states", function() {
+  graphics::par(mar = c(4, 4, 1, 8))
+  graphics::plot(NULL, xlim = c(0, 7), ylim = c(0, 1), xaxs = "i", yaxs = "i", xlab = "years", ylab = "part of the patients")
+  top <- shares[, 1] + shares[, 2]
+  graphics::polygon(c(time, rev(time)), c(rep(1, length(time)), rev(top)), border = NA, col = plots$PALETTE[["grey"]])
+  graphics::polygon(c(time, rev(time)), c(top, rev(shares[, 1])), border = NA, col = plots$PALETTE[["orange"]])
+  graphics::polygon(c(time, rev(time)), c(shares[, 1], rep(0, length(time))), border = NA, col = plots$PALETTE[["green"]])
+  healthy <- exp(-0.4 * time)
+  graphics::lines(time, healthy, lty = 2, lwd = 2)
+  graphics::lines(time, healthy + 3 * (exp(-0.3 * time) - exp(-0.4 * time)), lty = 2, lwd = 2)
+  graphics::legend("right", inset = c(-0.22, 0), xpd = TRUE, bty = "n", fill = c(plots$PALETTE[c("green", "orange", "grey")], NA), border = NA, lty = c(NA, NA, NA, 2), legend = c("healthy", "relapse", "dead", "truth"))
+}, width = 8, height = 4.4)
+after_five <- shares[sum(time < 5), ]
+cat(sprintf("after five years: %s\n", paste(sprintf("%s %.0f%%", names(after_five), 100 * after_five), collapse = ", ")))
 ```
 
-**What you see.** Each arrow has its own hazard. Competing risks is the
-special case with no way back and death blocking relapse; the Aalen-Johansen
-estimator turns the hazards into probabilities of being in each state over
-time.
+**What you see.** The coloured areas follow the dashed lines, which are the truth. Read a vertical line at five years: it shows how many patients are in each state, also if many were not observed that long.
+
+## 6. What to do when
+
+| Situation | Do this |
+|---|---|
+| one treatment decision | Module 32 |
+| treatment changes, and a marker reacts to it and decides about the next dose | weights or the g-formula, not a normal regression |
+| very large weights | show their distribution, truncate with a rule that you state, or ask a smaller question |
+| patients drop out for a reason | weights for dropping out work in the same way, if the reason was measured. If not, they fail too: Geng et al. (2012) had to trace the lost patients of an HIV clinic to get the right answer |
+| "patients who later ..." | the group starts when the event happens, not before |
+| relapse, recovery, second treatment | several states, a rate for each arrow |
+| any question about treatment from old records | write down the trial that you would like to run, then copy it (Hernan and Robins 2016) |
 
 ## What to take away
 
-1. A covariate that is affected by earlier treatment and drives later
-   treatment makes ordinary adjustment fail either way.
-2. Marginal structural models fitted by stabilised weights solve this
-   structural problem (not unmeasured confounding).
-3. Report the weight distribution, effective sample size and truncation.
-4. Variables that change after baseline enter as time-dependent.
+1. A marker can be confounder and mediator at the same time. Then no single regression is right.
+2. Weights remove the reasons of the doctor and leave the effect of the drug alone.
+3. Look at the weights before you look at the result.
+4. The method helps only against reasons that were measured.
+5. Count the time in the state in which it was spent.
 
-**Next:** [Applied 46](46_interpretation_and_foundation_models.nb.html).
+## Sources
+
+- Cole SR, Hernan MA (2008). Constructing inverse probability weights for marginal structural models. *American Journal of Epidemiology* 168(6):656-664. [doi](https://doi.org/10.1093/aje/kwn164)
+- Daniel RM, Cousens SN, De Stavola BL, Kenward MG, Sterne JAC (2013). Methods for dealing with time-dependent confounding. *Statistics in Medicine* 32(9):1584-1618. [doi](https://doi.org/10.1002/sim.5686)
+- Geng EH, et al. (2012). A causal framework for understanding the effect of losses to follow-up on epidemiologic analyses in clinic-based cohorts: the case of HIV-infected patients on antiretroviral therapy in Africa. *American Journal of Epidemiology* 175(10):1080-1087. [doi](https://doi.org/10.1093/aje/kwr444)
+- Hernan MA, Brumback B, Robins JM (2000). Marginal structural models to estimate the causal effect of zidovudine on the survival of HIV-positive men. *Epidemiology* 11(5):561-570. [doi](https://doi.org/10.1097/00001648-200009000-00012)
+- Hernan MA, Robins JM (2016). Using big data to emulate a target trial when a randomized trial is not available. *American Journal of Epidemiology* 183(8):758-764. [doi](https://doi.org/10.1093/aje/kwv254)
+- Putter H, Fiocco M, Geskus RB (2007). Tutorial in biostatistics: competing risks and multi-state models. *Statistics in Medicine* 26(11):2389-2430. [doi](https://doi.org/10.1002/sim.2712)
+- Robins JM, Hernan MA, Brumback B (2000). Marginal structural models and causal inference in epidemiology. *Epidemiology* 11(5):550-560. [doi](https://doi.org/10.1097/00001648-200009000-00011)
+- Suissa S (2008). Immortal time bias in pharmaco-epidemiology. *American Journal of Epidemiology* 167(4):492-499. [doi](https://doi.org/10.1093/aje/kwm324)
+
+**Next:** [Applied 46 Model interpretation](46_interpretation_and_foundation_models.nb.html).
+
