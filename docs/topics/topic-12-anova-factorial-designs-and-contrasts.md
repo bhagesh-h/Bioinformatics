@@ -13,8 +13,7 @@ omnibus "are they all equal?" is rarely the scientific question.
 $N = \sum n_j$:
 
 $$\underbrace{\sum_{j}\sum_{i}(y_{ij}-\bar{y}_{\cdot\cdot})^2}_{\mathrm{SS}_{\text{total}}}
-= \underbrace{\sum_j n_j(\bar{y}_j - \bar{y}_{\cdot\cdot})^2}_{\mathrm{SS}_{\text{between}}}
-+ \underbrace{\sum_j\sum_i (y_{ij}-\bar{y}_j)^2}_{\mathrm{SS}_{\text{within}}}. \tag{12.1}$$
+= \underbrace{\sum_j n_j(\bar{y}_j - \bar{y}_{\cdot\cdot})^2}_{\mathrm{SS}_{\text{between}}} + \underbrace{\sum_j\sum_i (y_{ij}-\bar{y}_j)^2}_{\mathrm{SS}_{\text{within}}}. \tag{12.1}$$
 
 This is Pythagoras in $\mathbb{R}^N$: the two right-hand terms are orthogonal
 projections. The omnibus test is their ratio of mean squares:

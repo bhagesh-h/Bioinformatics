@@ -60,8 +60,7 @@ links,[^parsana] but can also remove real biology.
 association. The graphical [lasso](../terms/lasso-and-ridge-regression.md)[^glasso] estimates a sparse precision matrix (10.6):
 
 $$\hat{\boldsymbol\Theta} = \arg\max_{\boldsymbol\Theta \succ 0}
-\Big\{\log\det\boldsymbol\Theta - \operatorname{tr}(\mathbf{S}\boldsymbol\Theta)
-- \lambda\|\boldsymbol\Theta\|_1\Big\}. \tag{30.4}$$
+\Big\{\log\det\boldsymbol\Theta - \operatorname{tr}(\mathbf{S}\boldsymbol\Theta) - \lambda\|\boldsymbol\Theta\|_1\Big\}. \tag{30.4}$$
 
 where $\boldsymbol\Theta$ is the *precision matrix* (the inverse of the
 [covariance](../terms/covariance.md) matrix), $\mathbf{S}$ the sample covariance, $\succ 0$ "positive

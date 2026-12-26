@@ -11,7 +11,8 @@ mistakes in seconds:
   4. every relative file link points at a file that exists
   5. the generated lists and tables are up to date, every term is linked at
      its first use, every equation is explained and numbered once
-  6. the home page of the site can be built from the module headers
+  6. no formula is split so that the web pages would print it as raw code
+  7. the home page of the site can be built from the module headers
 """
 import glob
 import os
@@ -128,6 +129,19 @@ def check_equation_symbols():
     return problems
 
 
+def check_formula_lines():
+    """No line inside $$...$$ starts with '-', '+' or '*': the site's converter
+    would read it as a bullet point and print the formula as raw code."""
+    problems = []
+    for rel in DOCS:
+        text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        for m in re.finditer(r"\$\$(.+?)\$\$", text, re.S):
+            if re.search(r"\n\s*[-+*] ", m.group(1)):
+                line = text[:m.start()].count("\n") + 1
+                problems.append(f"{rel}:{line}: a formula line starts with - + or *; join it to the line above")
+    return problems
+
+
 def check_module_numbering():
     """A module's number must equal the topic it declares."""
     problems = []
@@ -163,6 +177,7 @@ for name, fn in [("python compiles", check_python),
                  ("cross-reference tables", check_crossref),
                  ("glossary links", check_glossary_links),
                  ("equations explained", check_equation_symbols),
+                 ("formulas in one piece", check_formula_lines),
                  ("site in sync", check_site)]:
     problems = fn()
     print(f"{'ok  ' if not problems else 'FAIL'}  {name}"

@@ -32,8 +32,7 @@ With $r = 0.8$, pairing cuts the variance of the estimated effect by a factor of
 
 **The law of total variance** decomposes hierarchy:
 
-$$\operatorname{Var}(Y) = \underbrace{\mathbb{E}\big[\operatorname{Var}(Y \mid Z)\big]}_{\text{within-group}}
-+ \underbrace{\operatorname{Var}\big(\mathbb{E}[Y \mid Z]\big)}_{\text{between-group}}. \tag{4.4}$$
+$$\operatorname{Var}(Y) = \underbrace{\mathbb{E}\big[\operatorname{Var}(Y \mid Z)\big]}_{\text{within-group}} + \underbrace{\operatorname{Var}\big(\mathbb{E}[Y \mid Z]\big)}_{\text{between-group}}. \tag{4.4}$$
 
 where $Z$ is the grouping variable (for example which donor a cell came from),
 $\operatorname{Var}(Y \mid Z)$ the variance of $Y$ inside one group, its average

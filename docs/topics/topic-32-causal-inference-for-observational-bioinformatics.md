@@ -102,9 +102,7 @@ right.[^austin2]
 model:
 
 $$\hat\tau_{\mathrm{AIPW}} = \frac{1}{n}\sum_i\left[
-\hat{m}_1(\mathbf{Z}_i) - \hat{m}_0(\mathbf{Z}_i)
-+ \frac{A_i\big(Y_i-\hat{m}_1(\mathbf{Z}_i)\big)}{\hat{e}(\mathbf{Z}_i)}
-- \frac{(1-A_i)\big(Y_i-\hat{m}_0(\mathbf{Z}_i)\big)}{1-\hat{e}(\mathbf{Z}_i)}\right]. \tag{32.5}$$
+\hat{m}_1(\mathbf{Z}_i) - \hat{m}_0(\mathbf{Z}_i) + \frac{A_i\big(Y_i-\hat{m}_1(\mathbf{Z}_i)\big)}{\hat{e}(\mathbf{Z}_i)} - \frac{(1-A_i)\big(Y_i-\hat{m}_0(\mathbf{Z}_i)\big)}{1-\hat{e}(\mathbf{Z}_i)}\right]. \tag{32.5}$$
 
 where $\hat m_a(\mathbf{Z})$ is the outcome model's prediction for covariates
 $\mathbf{Z}$ under treatment $a$, and $\hat\tau_{\mathrm{AIPW}}$ the estimated

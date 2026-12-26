@@ -13,8 +13,7 @@ dichotomised testing, is the primary task.[^asa1][^asa2][^asa3]
 **The bias-variance decomposition** of an [estimator](../terms/estimator.md)'s [mean squared error](../terms/mean-squared-error.md):
 
 $$\mathrm{MSE}(\hat\theta) = \mathbb{E}\big[(\hat\theta - \theta)^2\big]
-= \underbrace{\big(\mathbb{E}[\hat\theta] - \theta\big)^2}_{\text{bias}^2}
-+ \underbrace{\operatorname{Var}(\hat\theta)}_{\text{variance}}. \tag{5.1}$$
+= \underbrace{\big(\mathbb{E}[\hat\theta] - \theta\big)^2}_{\text{bias}^2} + \underbrace{\operatorname{Var}(\hat\theta)}_{\text{variance}}. \tag{5.1}$$
 
 where $\hat\theta$ is an estimator of $\theta$, $\mathrm{MSE}$ its mean squared
 error (the average squared distance from the truth over repeated experiments),

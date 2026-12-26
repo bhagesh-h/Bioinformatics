@@ -14,8 +14,7 @@ information and should never be reported.
 **Two-sample z-approximation.** For a difference $\delta$ with common SD
 $\sigma$ and $n$ per group, the power of a [two-sided](../terms/one-sided-and-two-sided-tests.md) level-$\alpha$ test is
 
-$$1 - \beta = \Phi\!\left( \frac{\delta}{\sigma\sqrt{2/n}} - z_{1-\alpha/2} \right)
-+ \Phi\!\left( \frac{-\delta}{\sigma\sqrt{2/n}} - z_{1-\alpha/2} \right), \tag{9.1}$$
+$$1 - \beta = \Phi\!\left( \frac{\delta}{\sigma\sqrt{2/n}} - z_{1-\alpha/2} \right) + \Phi\!\left( \frac{-\delta}{\sigma\sqrt{2/n}} - z_{1-\alpha/2} \right), \tag{9.1}$$
 
 where $\delta$ (delta) is the true difference in means, $\sigma$ the SD within
 each group, $n$ the number per group, $\sigma\sqrt{2/n}$ the SE of the difference of

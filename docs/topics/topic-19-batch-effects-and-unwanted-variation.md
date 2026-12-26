@@ -19,8 +19,7 @@ feature $g$ in batch $i$. ComBat estimates $(\gamma_{ig}, \delta_{ig})$ with
 empirical-Bayes [shrinkage](../terms/shrinkage-and-empirical-bayes.md) across features (Topic 33), which is what makes it
 stable with few samples per batch, and produces
 
-$$Y^{*}_{ijg} = \frac{\hat\sigma_g}{\hat\delta_{ig}}\Big(Y_{ijg} - \hat\alpha_g - \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g - \hat\gamma_{ig}\Big)
-+ \hat\alpha_g + \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g. \tag{19.2}$$
+$$Y^{*}_{ijg} = \frac{\hat\sigma_g}{\hat\delta_{ig}}\Big(Y_{ijg} - \hat\alpha_g - \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g - \hat\gamma_{ig}\Big) + \hat\alpha_g + \mathbf{x}_j^\top\hat{\boldsymbol\beta}_g. \tag{19.2}$$
 
 ![Batch effects](../figures/glossary/batch_effect.png)
 

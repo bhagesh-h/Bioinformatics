@@ -121,9 +121,7 @@ $$\text{Brier} = \frac{1}{n}\sum_i (\hat{p}_i - y_i)^2, \tag{31.9}$$
 
 which decomposes (Murphy) into
 
-$$\text{Brier} = \underbrace{\text{reliability}}_{\text{miscalibration, want }0}
-- \underbrace{\text{resolution}}_{\text{discrimination, want large}}
-+ \underbrace{\text{uncertainty}}_{\bar{p}(1-\bar{p}),\ \text{fixed}}. \tag{31.10}$$
+$$\text{Brier} = \underbrace{\text{reliability}}_{\text{miscalibration, want }0} - \underbrace{\text{resolution}}_{\text{discrimination, want large}} + \underbrace{\text{uncertainty}}_{\bar{p}(1-\bar{p}),\ \text{fixed}}. \tag{31.10}$$
 
 where $\bar p$ is the overall event rate; reliability measures how far
 predicted probabilities are from observed frequencies, resolution how much
