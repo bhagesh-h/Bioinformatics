@@ -21,6 +21,31 @@
     });
   }
 
+  // What was read: docs/_template.html (the home page) uses the same three entries.
+  const { module, lang } = document.body.dataset;
+  const recall = (key, other) => { try { return JSON.parse(store.get(key)) ?? other; } catch { return other; } };
+  const remember = at => { if (module) store.set("course.last", JSON.stringify({ id: module, lang, at })); };
+  if (module) {
+    const was = recall("course.last", {});
+    remember(was.id === module && was.lang === lang ? was.at : "");
+    store.set("course.lang", JSON.stringify(lang));
+    const done = document.getElementById("done");
+    const ids = () => { const list = recall("course.read", []); return Array.isArray(list) ? list : []; };
+    const show = () => {
+      const yes = ids().includes(module);
+      done.querySelector("span").textContent = yes ? "You have read this module." : "";
+      done.querySelector("button").textContent = yes ? "Mark as not read" : "Mark as read";
+    };
+    show();
+    done.hidden = false;
+    done.querySelector("button").addEventListener("click", () => {
+      const list = ids();
+      store.set("course.read", JSON.stringify(list.includes(module) ? list.filter(i => i !== module) : [...list, module]));
+      show();
+    });
+    addEventListener("storage", show);
+  }
+
   // "On this page": open beside the text on a wide screen, and mark the section in view.
   const toc = document.getElementById("toc");
   if (toc) {
@@ -30,12 +55,14 @@
     wide.addEventListener("change", fit);
     const links = [...toc.querySelectorAll("a")];
     const targets = links.map(a => document.getElementById(a.hash.slice(1)));
-    let waiting = false;
+    let waiting = false, now = -1;
     const mark = () => {
       waiting = false;
-      let now = -1;
+      const before = now;
+      now = -1;
       targets.forEach((t, i) => { if (t.getBoundingClientRect().top < innerHeight * 0.3) now = i; });
       links.forEach((a, i) => i === now ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+      if (now !== before) remember(now < 0 ? "" : targets[now].id);
     };
     addEventListener("scroll", () => { if (!waiting) { waiting = true; requestAnimationFrame(mark); } }, { passive: true });
     toc.addEventListener("click", e => { if (e.target.closest("a") && !wide.matches) toc.open = false; });

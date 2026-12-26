@@ -68,6 +68,10 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .start p{margin:0 0 10px; text-wrap:pretty}
 .start .more{font-size:13.5px; color:var(--ink2); margin:0}
 .start a{color:var(--ink)}
+.start .read a:first-child{color:var(--paper)}
+.start button, .info .mark{font:inherit; font-size:13.5px; color:var(--ink); background:none; border:0; padding:0;
+  cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+.info .mark{padding:4px 0}
 
 /* ---------------------------------------------------------------- controls */
 .bar{display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center;
@@ -105,7 +109,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .grp h3 .n{font-weight:400; color:var(--ink2); letter-spacing:.04em; text-transform:none}
 .mods{list-style:none; margin:0; padding:0}
 .mods li{break-inside:avoid; scroll-margin-top:14px}
-.row{display:grid; grid-template-columns:8px 2.6em minmax(0,1fr); gap:0 10px; width:100%;
+.row{display:grid; grid-template-columns:8px 2.6em minmax(0,1fr) auto; gap:0 10px; width:100%;
   text-align:left; font:inherit; font-size:14px; line-height:1.4; color:var(--ink);
   background:none; border:0; border-bottom:1px solid var(--hair); padding:7px 8px 7px 0;
   cursor:pointer}
@@ -114,6 +118,8 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .row .tag{grid-column:3; font-size:11.5px; font-weight:700; letter-spacing:.1em;
   text-transform:uppercase}
 .row .tag:empty{display:none}
+.row .done{font-size:12.5px; color:var(--ink2)}
+.row[aria-pressed="true"] .done{color:var(--paper)}
 .row:hover .ttl{text-decoration:underline; text-underline-offset:3px}
 .row:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
 .row[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
@@ -201,6 +207,7 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
 </header>
 
 <section class="start" id="start" aria-label="Where to start">
+  <div id="next">
   <h2>Start here</h2>
   <p>Module F1 needs no statistics and nothing to install: it is a notebook, already run, to read
      in the browser.</p>
@@ -208,6 +215,8 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
      href="r/foundations/F1_variables_populations_samples.html">Read F1 in R</a></p>
   <p>Then take the modules in the order of the <a href="guide/weekly-plan.html">weekly plan</a>,
      about 5 hours a week. If you know some statistics already, pick a topic from the list below.</p>
+  </div>
+  <p class="count" id="count" hidden></p>
   <p class="more">Also: <a href="guide/how-to-study.html">how to study</a>
      &middot; <a href="contents.html">all topics and terms</a>
      &middot; <a href="guide/getting-started.html">run the code yourself</a></p>
@@ -257,6 +266,58 @@ document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
 const contents = document.getElementById("contents");
 const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
+// ---------------------------------------------------------------- what you have read
+// Kept in this browser only (localStorage), written here and by docs/_site.js:
+//   course.read  the ids of the modules marked as read
+//   course.last  the notebook opened last: {id, lang, at: section}
+//   course.lang  python or r, whichever was opened last
+const store = {
+  get(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* it is not remembered */ } },
+  clear() { try { ["read", "last", "lang"].forEach(k => localStorage.removeItem("course." + k)); } catch { /* fine */ } },
+};
+const ORDER = STAGES.flatMap(s => s.ids);        // the reading order, the same as the weekly plan
+const LANGS = { python: "Python", r: "R" };
+const firstBox = document.getElementById("next").innerHTML;
+let read = new Set(), last = null, lang = "python";
+function recall() {
+  const ids = store.get("course.read", []), was = store.get("course.last", null);
+  read = new Set(Array.isArray(ids) ? ids.filter(i => byId[i]) : []);
+  last = was && byId[was.id] && LANGS[was.lang] ? was : null;
+  lang = store.get("course.lang", "python") === "r" ? "r" : "python";
+}
+function toggleRead(id) {
+  recall();                                      // another tab may have changed it
+  read.has(id) ? read.delete(id) : read.add(id);
+  store.set("course.read", [...read]);
+}
+function readLinks(n, at) {                      // the language used last comes first
+  const langs = lang === "r" ? ["r", "python"] : ["python", "r"];
+  return langs.map(l => `<a href="${l}/${n.track}/${n.id}.html${at && l === last.lang ? "#" + encodeURIComponent(at) : ""}">Read ${at === undefined ? "" : n.key + " "}in ${LANGS[l]}</a>`).join("");
+}
+function renderNext() {
+  const box = document.getElementById("next"), count = document.getElementById("count");
+  if (!last && !read.size) { box.innerHTML = firstBox; count.hidden = true; return; }
+  const from = last ? ORDER.indexOf(last.id) : -1;
+  const open = last && !read.has(last.id);       // opened, not finished
+  const id = open ? last.id : [...ORDER.slice(from + 1), ...ORDER].find(i => !read.has(i));
+  if (id) {
+    const n = byId[id];
+    box.innerHTML = `<h2>${open ? "Continue where you stopped" : "Next in the reading order"}</h2>
+      <p><strong>${n.key}</strong> &nbsp;${n.title}</p>
+      <p class="read">${readLinks(n, open ? last.at || "" : "")}</p>`;
+  } else box.innerHTML = `<h2>You have read all ${nMod} modules</h2>`;
+  count.innerHTML = `${read.size} of ${nMod} modules read. This is kept in this browser only.
+    <button type="button" id="forget">Forget it</button> &middot; <a href="guide/weekly-plan.html">weekly plan</a>`;
+  count.hidden = false;
+  document.getElementById("forget").addEventListener("click", () => {
+    if (confirm("Forget which modules you have read?")) { store.clear(); refresh(); }
+  });
+}
+function refresh() { recall(); renderNext(); applyView(); renderInfo(); }
+addEventListener("storage", refresh);                                    // changed in another tab
+addEventListener("pageshow", e => { if (e.persisted) refresh(); });      // back from a notebook
+
 let sel = null, groupBy = "stage", query = "";
 const off = new Set();
 
@@ -271,14 +332,14 @@ function rowHTML(id) {
   return `<li data-id="${id}">
     <button class="row" type="button" data-id="${id}" aria-pressed="false">
       <span class="tick t-${n.track}"></span><span class="num">${n.key}</span>
-      <span class="ttl">${n.title}</span><span class="tag"></span>
+      <span class="ttl">${n.title}</span><span class="done"></span><span class="tag"></span>
     </button>
     <div class="inline" id="inline-${id}"></div>
   </li>`;
 }
 function renderList() {
   contents.innerHTML = groups().map(g =>
-    `<section class="grp"><h3>${g.title} <span class="n">(${g.ids.length})</span></h3>
+    `<section class="grp"><h3>${g.title} <span class="n"></span></h3>
        <ol class="mods">${g.ids.map(rowHTML).join("")}</ol></section>`).join("")
     + `<p class="none" id="none" hidden>No topic matches.</p>`;
   contents.querySelectorAll(".row").forEach(b =>
@@ -364,10 +425,14 @@ function applyView() {
     if (!hide) shown++;
     const row = li.querySelector(".row");
     row.setAttribute("aria-pressed", String(id === sel));
+    row.querySelector(".done").textContent = read.has(id) ? "read" : "";
     row.querySelector(".tag").textContent = needs.has(id) ? "needed first" : usedBy.has(id) ? "builds on it" : "";
   });
-  contents.querySelectorAll(".grp").forEach(g =>
-    g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)")));
+  contents.querySelectorAll(".grp").forEach((g, i) => {
+    const ids = groups()[i].ids, done = ids.filter(id => read.has(id)).length;
+    g.querySelector("h3 .n").textContent = done ? `(${done} of ${ids.length} read)` : `(${ids.length})`;
+    g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)"));
+  });
   document.getElementById("none").hidden = shown > 0 || !document.getElementById("found").hidden;
 }
 function names(ids) {
@@ -381,7 +446,8 @@ function infoHTML(id) {
      <h2>${n.key} &nbsp;${n.title}</h2>
      <div class="t">${n.topic} &nbsp;/ ${LABEL[n.track]}</div>
      ${n.learn.length ? `<ul class="learn">${n.learn.map(i => `<li>${i}</li>`).join("")}</ul>` : ""}
-     <div class="read"><a href="python/${n.track}/${n.id}.html">Read in Python</a><a href="r/${n.track}/${n.id}.html">Read in R</a>${n.math ? `<a href="topics/${n.math}.html">The maths</a>` : ""}</div>
+     <div class="read">${readLinks(n)}${n.math ? `<a href="topics/${n.math}.html">The maths</a>` : ""}
+       <button type="button" class="mark">${read.has(id) ? "Mark as not read" : "Mark as read"}</button></div>
      <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>
@@ -395,6 +461,10 @@ function renderInfo() {
   if (!target) return;
   target.innerHTML = infoHTML(sel);
   target.classList.add("open");
+  target.querySelector(".mark").addEventListener("click", () => {
+    toggleRead(sel); refresh();
+    contents.querySelector(".mark").focus();
+  });
   target.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
     select(b.dataset.go); scrollToRow(b.dataset.go);
   }));
@@ -427,7 +497,7 @@ document.getElementById("find").addEventListener("input", e => { query = e.targe
 
 document.getElementById("find").addEventListener("focus", loadIndex);
 
-renderList();
+recall(); renderList(); renderNext();
 const asked = new URLSearchParams(location.search).get("q");         // from the search box of another page
 if (asked) {
   document.getElementById("find").value = query = asked.trim();

@@ -139,7 +139,7 @@ PAGE = """<!DOCTYPE html>
 <link rel="stylesheet" href="{base}site.css">
 <script defer src="{base}site.js"></script>
 </head>
-<body>
+<body{data}>
 <div class="wrap">
 <header>
   <a class="home" href="{base}index.html"><img src="{base}logo/logo-photocopy.png" alt="">Statistics for Bioinformatics</a>
@@ -162,8 +162,9 @@ displayMath:[['$$','$$'],['\\\\[','\\\\]']]}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>"""
 
 
-def plain_page(page, title, body, math=False, section=None):
-    """Write one page. `section` is the menu entry to mark when it is not the page itself."""
+def plain_page(page, title, body, math=False, section=None, data=""):
+    """Write one page. `section` is the menu entry to mark when it is not the page itself;
+    `data` is extra attributes of <body> for docs/_site.js."""
     base = posixpath.relpath(".", posixpath.dirname(page) or ".") + "/"
     base = "" if base == "./" else base
     items = [("index.html", "Home"), ("contents.html", "All topics and terms"),
@@ -174,7 +175,7 @@ def plain_page(page, title, body, math=False, section=None):
     out = OUT / page
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(PAGE.format(title=html.escape(title), base=base, fonts=FONTS,
-                               mathjax=MATHJAX if math else "", nav=nav, body=body),
+                               mathjax=MATHJAX if math else "", nav=nav, body=body, data=data),
                    encoding="utf-8")
 
 
@@ -271,7 +272,10 @@ def notebook_page(lang, track, stem, body):
            + f'<a href="{REPO_URL}{folder}/{track}/{stem}{script}">The script</a>'
            + '<button type="button" id="toggle-code" hidden>Hide the code</button></div>\n')
     name = "Python" if lang == "python" else "R"
-    plain_page(page, f"{title} ({name})", bar + body, math=True, section=f"{lang}/index.html")
+    done = ('\n<p class="done" id="done" hidden><span aria-live="polite"></span>'
+            '<button type="button">Mark as read</button></p>')
+    plain_page(page, f"{title} ({name})", bar + body + done, math=True, section=f"{lang}/index.html",
+               data=f' data-module="{stem}" data-lang="{lang}"')
 
 
 def build_notebooks(lang):

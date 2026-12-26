@@ -56,6 +56,12 @@ footer{border-top:2px solid var(--ink); padding:16px 0 50px; font-size:13.5px; c
 .nbbar .lang [aria-current]{background:var(--ink); color:var(--paper)}
 .nbbar button{font:inherit; color:var(--ink); background:none; border:0; padding:0; cursor:pointer;
   text-decoration:underline; text-underline-offset:3px}
+.done{margin:26px 0 0; padding:12px 0 0; border-top:1px solid var(--hair)}
+.done[hidden]{display:none}
+.done button{font:inherit; font-size:14px; color:var(--paper); background:var(--ink); border:1.3px solid var(--ink);
+  padding:4px 12px; cursor:pointer}
+.done span:not(:empty){margin-right:12px}
+.done span:not(:empty) + button{color:var(--ink); background:none}
 .code{margin:14px 0}
 .code pre{margin:0; font-size:13.5px; line-height:1.45; background:#fff; border-left:3px solid var(--ink)}
 .code + .code{margin-top:-15px}
@@ -84,4 +90,4 @@ h2,h3{scroll-margin-top:12px}
   .toc{position:fixed; top:22px; left:20px; width:calc((100vw - 900px)/2 - 44px); max-width:330px;
     max-height:calc(100vh - 44px); overflow-y:auto; margin:0; border:0; padding:0; font-size:12.5px}
 }
-@media print{ .toc,.nbbar,header nav,.search{display:none} }
+@media print{ .toc,.nbbar,.done,header nav,.search{display:none} }
