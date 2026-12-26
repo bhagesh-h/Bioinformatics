@@ -126,7 +126,7 @@ of the traps module 22 is about.
 ## Sources
 
 [^cyt2]: Nowicka M, et al. (2019). CyTOF workflow: differential discovery in high-throughput high-dimensional cytometry datasets. *F1000Research* 6:748. [doi](https://doi.org/10.12688/f1000research.11622.3)
-[^28]: [CATALYST: Cytometry dATa anALYSis Tools](https://bioconductor.org/packages/devel/bioc/manuals/CATALYST/man/CATALYST.pdf)
+[^28]: [CATALYST: Cytometry dATa anALYSis Tools](https://bioconductor.org/packages/release/bioc/manuals/CATALYST/man/CATALYST.pdf)
 [^29]: [diffcyt workflow - Bioconductor](https://www.bioconductor.org/packages/release/bioc/vignettes/diffcyt/inst/doc/diffcyt_workflow.html)
 [^30]: [diffcyt.pdf](https://www.bioconductor.org/packages/devel/bioc/manuals/diffcyt/man/diffcyt.pdf)
 [^cyt1]: Weber LM, Nowicka M, Soneson C, Robinson MD (2019). diffcyt: Differential discovery in high-dimensional cytometry via high-resolution clustering. *Communications Biology* 2:183. [doi](https://doi.org/10.1038/s42003-019-0415-5)
