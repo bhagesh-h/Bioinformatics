@@ -36,67 +36,43 @@ def _valid_keys():
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+SYMBOLS = {"alpha": "\u03b1", "beta": "\u03b2", "tau": "\u03c4", "omega": "\u03c9", "lambda": "\u03bb", "rho": "\u03c1",
+           "pi": "\u03c0", "sigma": "\u03c3", "mu": "\u03bc", "varepsilon": "\u03b5", "Delta": "\u0394", "phi": "\u03c6"}
+DIGITS = {"^": "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079",
+          "_": "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089"}
+
+
+def plain_math(tex):
+    """Short LaTeX as readable text: '\\\\hat\\\\pi_0' becomes a pi with a small 0."""
+    tex = re.sub(r"\\(?:hat|mathbf|boldsymbol|mathrm|text)(?![A-Za-z])\s*", "", tex)
+    tex = re.sub(r"\\([A-Za-z]+)", lambda m: SYMBOLS.get(m.group(1), m.group(1)), tex)
+    tex = re.sub(r"([_^])(\d|\{\d+\})",
+                 lambda m: "".join(DIGITS[m.group(1)][int(d)] for d in m.group(2).strip("{}")), tex)
+    return re.sub(r"[{}]", "", tex)
+
+
 def clean(text):
     """Strip the light markup and LaTeX that headers use, for plain-text display."""
-    text = re.sub(r"\$[^$]*\$", "", text)          # inline maths
+    text = re.sub(r"\$([^$]*)\$", lambda m: plain_math(m.group(1)), text)
     text = re.sub(r"\*\*|\*|`", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
-def describe(header):
-    """One or two sentences describing the module, taken from its header.
-
-    Headers vary: some open with a prose paragraph, some with a numbered
-    'What you will learn' list, and the applied ones open with a markdown
-    'Dataset card' table. Two passes: prefer real prose, and fall back to the
-    bullets when a header has nothing else, so a table pipe or a list marker
-    never becomes the summary.
-    """
-    header = re.sub(r"```.*?```", " ", header, flags=re.S)   # drop docker snippets
-    sections = re.split(r"^##\s+", header, flags=re.M)
-
-    for strict in (True, False):
-        for sec in sections:
-            lines = sec.split("\n")[1:] if sec else []
-            keep = []
-            for l in lines:
-                t = l.strip()
-                if not t or t in ("-", "*") or t.startswith(("|", ">", "#", "(")):
-                    continue
-                if re.match(r"\*?\*?(Curriculum link|Assumes|Core modules used|Reading order|Next)", t):
-                    continue
-                if t.startswith(("- ", "* ")):
-                    if strict:
-                        continue
-                    t = t[2:]
-                keep.append(t)
-            blob = clean(" ".join(keep))
-            if strict:
-                # "Part A: trajectories: ..." is scaffolding, not a description.
-                blob = re.sub(r"^Part [A-Z]:\s*[^:]{0,30}:\s*", "", blob)
-            numbered = re.match(r"^\d+\.\s*(.+)", blob)
-            if numbered:
-                blob = re.split(r"\s\d+\.\s", numbered.group(1))[0]
-            if len(blob) < 40:
-                continue
-            if strict and not blob[:1].isupper():
-                continue            # a fragment continuing a list, not prose
-            parts = re.split(r"(?<=[.?])\s+", blob)
-            out = parts[0]
-            if len(out) < 90 and len(parts) > 1:
-                out += " " + parts[1]
-            return shorten(out, 230)
-    return ""
-
-
-def shorten(text, limit):
-    """Trim to `limit` on a word boundary, without orphaning an open bracket."""
-    if len(text) > limit:
-        text = text[:limit].rsplit(" ", 1)[0]
-    while text.count("(") > text.count(")"):
-        text = text[:text.rfind("(")].rstrip()
-    return text.rstrip(" ,;:").rstrip()
+def learn_list(text):
+    """What a module teaches: the first column of its "What you will learn" table."""
+    m = re.search(r"^# ## What you will learn\n(.*?)(?=^# %%|^# ## )", text, re.M | re.S)
+    items = []
+    for line in (m.group(1) if m else "").split("\n"):
+        cells = re.split(r"(?<!\\)\|", line.lstrip("# ").strip())
+        if len(cells) < 3 or re.fullmatch(r"[\s:-]*", cells[1]):
+            continue
+        item = clean(cells[1])
+        item = re.sub(r"(?:,| and)?\s*\(?\beqs?\. ?\([\d.]+[a-z]?\)(?:(?:-|, | and )\([\d.]+[a-z]?\))*\)?", "", item)
+        items.append(re.sub(r"\s+", " ", item).strip(" ,;:"))
+    if items:
+        return items[1:]                                  # the first row is the table header
+    return [clean(h) for h in re.findall(r"^# ## Step \d+: (.+)$", text, re.M)]
 
 
 def math_anchors():
@@ -135,20 +111,18 @@ def collect():
             topic = clean(mt.group(1)) if mt else ""
             topic = re.sub(r",?\s*equations.*$", "", topic).replace("stats.md -> ", "").strip()
             topic = re.sub(r"\s*\(Topic \d+\)$", "", topic)
-            # the header cell and the "Where we are" cell after it
-            cell = "\n".join(txt.split("# %%")[1:3]) if "# %%" in txt else txt
-            cell = "\n".join(re.sub(r"^#\s?", "", l) for l in cell.split("\n")
-                              if l.startswith("#"))
-            desc = describe(cell)
+            learn = learn_list(txt)
             deps = []
-            md = re.search(r"\*\*(?:Assumes|Core modules used):\*\*\s*(.+?)(?:\n#\s*\n)", txt, re.S)
+            # stop before "Reading order: step 24 of 74": those are not module numbers
+            md = re.search(r"\*\*(?:Assumes|Core modules used):\*\*\s*(.+?)(?=\n#\s*\n|\*\*Reading order)", txt, re.S)
             if md:
                 blob = re.sub(r"\n#\s?", " ", md.group(1)).replace("`", "")
+                blob = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", blob)  # links to their text
                 blob = re.sub(r"\([^)]*\)", " ", blob)          # drop glosses
                 # 28a / 28b are module ids too, so the suffix must be allowed.
                 deps = re.findall(r"\b([CF]\d|\d{2}[ab]?)\b", blob)
             nodes.append(dict(key=key, id=base, track=track, order=order, title=title,
-                              topic=topic, desc=desc, math=math_link(topic, anchors),
+                              topic=topic, learn=learn, math=math_link(topic, anchors),
                               _deps=deps))
             by_key[key] = base
 
@@ -173,8 +147,9 @@ def collect():
         raise SystemExit(f"modules missing from READING_ORDER in build_crossref.py: {missing}")
 
     for n in nodes:                                            # escape once, here
-        for f in ("title", "topic", "desc"):
+        for f in ("title", "topic"):
             n[f] = html.escape(n[f], quote=False)
+        n["learn"] = [html.escape(item, quote=False) for item in n["learn"]]
     return {"nodes": nodes, "edges": edges, "stages": stages}
 
 
