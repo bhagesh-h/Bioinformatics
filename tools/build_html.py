@@ -23,7 +23,9 @@ Everything runs in Docker as your own user.
     python3 tools/build_html.py python     # only the Python pages (plus the rest)
     python3 tools/build_html.py r          # only the R pages (plus the rest)
 """
+import collections
 import html
+import json
 import os
 import pathlib
 import posixpath
@@ -31,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_site  # noqa: E402
@@ -141,6 +144,8 @@ PAGE = """<!DOCTYPE html>
 <header>
   <a class="home" href="{base}index.html"><img src="{base}logo/logo-photocopy.png" alt="">Statistics for Bioinformatics</a>
   <nav aria-label="Course">{nav}</nav>
+  <form class="search" action="{base}index.html" role="search"><input type="search" name="q"
+    placeholder="Search the course..." aria-label="Search the course"></form>
 </header>
 <main>
 {body}
@@ -335,6 +340,61 @@ def build_reading():
     return len(pages)
 
 
+# ---------------------------------------------------------------- search
+def simple(text):
+    """Text as the search compares it: small letters, no accents or signs, one
+    spelling for -ise/-ize, no plural s. docs/_template.html does the same to
+    what the reader types; keep the two in step."""
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    words = re.sub(r"[^a-z0-9]+", " ", text).split()
+    words = [re.sub(r"is(ation|ed|e|ing|er)$", r"iz\1", w) for w in words]
+    return " ".join(re.sub(r"(?<=[a-z]{3})(?<!s)s$", "", w) for w in words)
+
+
+def page_text(page):
+    """(headings, all words) of a finished page, without its code, menus and formulas."""
+    text = (OUT / page).read_text(encoding="utf-8").split("<main>")[1].split("</main>")[0]
+    text = re.sub(r'<div class="code">.*?</div>|<pre class="out">.*?</pre>|<details class="toc".*?</details>'
+                  r'|<div class="nbbar">.*?</div>|\$\$.*?\$\$|\\\[.*?\\\]', " ", text, flags=re.S)
+    # short formulas as words, so that a search for EC50 or R2 finds them
+    text = re.sub(r"\$([^$<]{1,60})\$|\\\((.{1,60}?)\\\)",
+                  lambda m: build_site.plain_math(html.unescape(m.group(1) or m.group(2))), text)
+    strip = lambda h: html.unescape(re.sub(r"<[^>]+>", " ", h))
+    heads = " ".join(strip(h) for h in re.findall(r"<h[23]\b[^>]*>(.*?)</h[23]>", text, flags=re.S))
+    return heads, strip(text.split('<h2 id="sources">')[0])
+
+
+def build_search():
+    """html/search.js: the words of every term, topic, guide page and module."""
+    entries = []
+    for md, page in reading_pages():
+        if page == "contents.html":
+            continue
+        title = (ROOT / md).read_text(encoding="utf-8").split("\n", 1)[0].lstrip("# ").strip()
+        heads, words = page_text(page)
+        if not page.startswith("terms/"):
+            entries.append(["page", title, page, simple(heads), simple(words)])
+        else:
+            entries.append(["term", title, page, "", simple(words)])
+    for n in NODES.values():
+        heads = words = ""
+        for lang in ("python", "r"):
+            page = f'{lang}/{n["track"]}/{n["id"]}.html'
+            if (OUT / page).exists():
+                h, w = page_text(page)
+                heads, words = f"{heads} {h}", f"{words} {w}"
+        entries.append(["module", html.unescape(n["title"]), n["id"], simple(heads), simple(words)])
+    # keep each word once per page, and drop words that are on most pages
+    count = collections.Counter(w for e in entries for w in set(e[4].split()))
+    common = {w for w, c in count.items() if c > 0.6 * len(entries)}
+    for e in entries:
+        e[3] = " ".join(dict.fromkeys(e[3].split())) if e[0] == "module" else e[3]
+        e[4] = " ".join(sorted(w for w in set(e[4].split()) - common if len(w) > 1 and not w.isdigit()))
+    (OUT / "search.js").write_text("window.SEARCH=" + json.dumps(entries, separators=(",", ":")) + ";\n",
+                                   encoding="utf-8")
+    print(f"search: {len(entries)} pages, {(OUT / 'search.js').stat().st_size // 1024} KB")
+
+
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     OUT.mkdir(exist_ok=True)
@@ -350,6 +410,7 @@ def main():
     for name in ("site.css", "site.js"):
         shutil.copyfile(ROOT / "docs" / f"_{name}", OUT / name)
     build_site.write(str(OUT / "index.html"))
+    build_search()
     (OUT / ".nojekyll").write_text("")
     print("Open html/index.html in your browser.")
 

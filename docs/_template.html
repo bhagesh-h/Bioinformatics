@@ -13,7 +13,7 @@
 /* A photocopy: white paper and black ink. The only texture is a fine grain in
    the page background, which sits behind everything and never over the text. */
 :root{
-  --paper:#fcfcf9; --ink:#141414; --ink2:#3c3c3a; --grey:#7c7c78; --rule:#1d1d1b;
+  --paper:#fcfcf9; --ink:#141414; --ink2:#3c3c3a; --grey:#6b6b67; --rule:#1d1d1b;
   --hair:rgba(20,20,20,.28);
   /* tracks are told apart by pattern, not colour (see .dot and the SVG defs) */
   --foundations:#141414; --core:#141414; --bioinformatics:#141414; --case_studies:#141414;
@@ -85,7 +85,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 .seg button + button{border-left:1.3px solid var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
 .find{font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0;
-  border-bottom:1.3px solid var(--ink); padding:3px 2px; width:210px; max-width:100%}
+  border-bottom:1.3px solid var(--ink); padding:3px 2px; width:270px; max-width:100%}
 .find::placeholder{color:var(--grey)}
 .find:focus{outline:none; border-bottom-width:2.5px}
 
@@ -116,6 +116,16 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
 li.faded .row{opacity:.32}
 li.hidden, .grp.hidden{display:none}
 .none{font-size:14px; margin:0}
+
+/* what the search finds besides the modules */
+.found{margin:0 0 26px; column-width:420px; column-gap:44px}
+.found h3{font-size:13.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin:0 0 4px;
+  padding-bottom:5px; border-bottom:1.5px solid var(--ink)}
+.found div{break-inside:avoid; margin:0 0 20px}
+.found ul{list-style:none; margin:0; padding:0}
+.found li{border-bottom:1px solid var(--hair)}
+.found a{display:block; padding:6px 0; color:var(--ink); text-decoration:none; font-size:14px}
+.found a:hover, .found a:focus-visible{text-decoration:underline; text-underline-offset:3px}
 
 /* the topic card, opened under the chosen row */
 .inline{display:none}
@@ -202,10 +212,11 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
       <button type="button" data-group="stage" aria-pressed="true">stage</button><button type="button" data-group="track" aria-pressed="false">track</button>
     </span>
   </span>
-  <input class="find" id="find" type="search" placeholder="Find a topic..." aria-label="Find a topic">
+  <input class="find" id="find" type="search" placeholder="Search terms and topics..." aria-label="Search terms and topics">
 </div>
 
 <div class="layout">
+  <section class="found" id="found" aria-live="polite" hidden></section>
   <main class="contents" id="contents" aria-label="Course contents"></main>
 </div>
 
@@ -270,10 +281,64 @@ function closure(id, dir) {
   (function walk(i) { dir[i].forEach(j => { if (!seen.has(j)) { seen.add(j); walk(j); } }); })(id);
   return seen;
 }
+// ---------------------------------------------------------------- search
+// search.js holds the words of every page; it is fetched when somebody first searches.
+let index = null, hits = null;
+function simple(text) {          // the same steps as simple() in tools/build_html.py
+  return text.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ").trim().split(" ")
+    .map(w => w.replace(/is(ation|ed|e|ing|er)$/, "iz$1").replace(/([a-z]{3})s$/, (m, a) => a.endsWith("s") ? m : a))
+    .join(" ");
+}
+function loadIndex() {
+  if (index !== null) return;
+  index = [];
+  const s = document.createElement("script");
+  s.src = "search.js";
+  s.onload = () => {
+    index = window.SEARCH.map(([kind, title, where, heads, words]) => {
+      const t = simple(title.replace(/^(Topic \d+:|0\.\d+|Appendix \w+[:.]?)\s*/, ""));
+      return { kind, title, where, t, tight: t.replace(/ /g, ""), heads: " " + heads, words: " " + words,
+               initials: t.split(" ").map(w => w[0]).join("") };
+    });
+    search();
+  };
+  document.head.append(s);
+}
+function score(e, q, parts) {
+  const tight = q.replace(/ /g, "");
+  if (e.t === q || e.tight === tight) return 100;
+  if (e.initials === tight && tight.length > 1) return 90;
+  if (e.t.startsWith(q)) return 80;
+  if ((" " + e.t).includes(" " + q)) return 70;
+  if (parts.every(p => (" " + e.t).includes(" " + p))) return 60;
+  if (tight.length > 3 && e.tight.includes(tight)) return 50;
+  if (parts.every(p => e.heads.includes(" " + p))) return 30;
+  return parts.every(p => (" " + e.t + e.heads + e.words).includes(" " + p)) ? 10 : 0;
+}
+function search() {
+  const q = simple(query), found = document.getElementById("found");
+  hits = null;
+  if (q && index && index.length) {
+    const parts = q.split(" ");
+    const all = index.map(e => ({ e, s: score(e, q, parts) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+    const list = (kind, name) => {
+      const best = all.filter(x => x.e.kind === kind).slice(0, 8);
+      return best.length ? `<div><h3>${name}</h3><ul>${best.map(x =>
+        `<li><a href="${x.e.where}">${x.e.title.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</a></li>`).join("")}</ul></div>` : "";
+    };
+    // modules: by title or section; only if there are none, by any word in the text
+    const mods = all.filter(x => x.e.kind === "module"), close = mods.filter(x => x.s > 10);
+    hits = new Set((close.length ? close : mods).map(x => x.e.where));
+    found.innerHTML = list("term", "Terms") + list("page", "Topic and guide pages");
+  } else found.innerHTML = "";
+  found.hidden = !found.innerHTML;
+  applyView();
+}
 function matches(n) {
   if (!query) return true;
-  const q = query.toLowerCase();
-  return [n.key, n.title, n.topic, n.learn.join(" "), n.id.replace(/_/g, " ")].some(v => (v || "").toLowerCase().includes(q));
+  const q = simple(query);
+  return (hits && hits.has(n.id)) || simple([n.key, n.title, n.learn.join(" ")].join(" ")).includes(q);
 }
 function applyView() {
   const related = sel ? new Set([sel, ...closure(sel, up), ...closure(sel, down)]) : null;
@@ -291,7 +356,7 @@ function applyView() {
   });
   contents.querySelectorAll(".grp").forEach(g =>
     g.classList.toggle("hidden", !g.querySelector("li:not(.hidden)")));
-  document.getElementById("none").hidden = shown > 0;
+  document.getElementById("none").hidden = shown > 0 || !document.getElementById("found").hidden;
 }
 function names(ids) {
   return ids.length
@@ -346,9 +411,17 @@ document.querySelectorAll("[data-group]").forEach(b => b.addEventListener("click
   document.querySelectorAll("[data-group]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   renderList();
 }));
-document.getElementById("find").addEventListener("input", e => { query = e.target.value.trim(); applyView(); });
+document.getElementById("find").addEventListener("input", e => { query = e.target.value.trim(); if (query) loadIndex(); search(); });
+
+document.getElementById("find").addEventListener("focus", loadIndex);
 
 renderList();
+const asked = new URLSearchParams(location.search).get("q");         // from the search box of another page
+if (asked) {
+  document.getElementById("find").value = query = asked.trim();
+  loadIndex(); search();
+  document.getElementById("bar").scrollIntoView();
+}
 const fromHash = byKey[decodeURIComponent(location.hash.slice(1))];   // e.g. index.html#20
 if (fromHash) { select(fromHash); scrollToRow(fromHash); }
 </script>
