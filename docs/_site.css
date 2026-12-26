@@ -8,15 +8,15 @@ body{color:var(--ink); background:var(--paper);
 .wrap{max-width:900px; margin:0 auto; padding:0 16px}
 header{display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; padding:22px 0 14px;
   border-bottom:2px solid var(--ink)}
-header .home{display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none;
+header .home{flex-basis:100%; display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none;
   font-family:'Special Elite','Courier Prime',monospace; font-size:22px; line-height:1.1}
 header img{width:46px; height:auto; transform:rotate(-2.2deg); mix-blend-mode:multiply}
 header nav{display:flex; flex-wrap:wrap; gap:8px}
 /* links outside the text look like small buttons, as on the home page */
-header nav a, .nbbar > a, .nbbar button, footer a{font:inherit; font-size:13.5px; line-height:1.4; color:var(--ink);
+header nav a, .nbbar > a, .nbbar button, .done a, footer a{font:inherit; font-size:13.5px; line-height:1.4; color:var(--ink);
   background:#fff; text-decoration:none; border:1.3px solid var(--ink); padding:3px 10px; cursor:pointer}
 header nav a:hover, header nav a:focus-visible, header nav a[aria-current], .nbbar > a:hover,
-.nbbar > a:focus-visible, .nbbar button:hover, .nbbar button:focus-visible, footer a:hover,
+.nbbar > a:focus-visible, .nbbar button:hover, .nbbar button:focus-visible, .done a:hover, .done a:focus-visible, footer a:hover,
 footer a:focus-visible{background:var(--ink); color:var(--paper)}
 .search{margin:0}
 .search input{font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0;
@@ -62,7 +62,8 @@ footer{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; border-to
 .done[hidden]{display:none}
 .done button{font:inherit; font-size:14px; color:var(--paper); background:var(--ink); border:1.3px solid var(--ink);
   padding:4px 12px; cursor:pointer}
-.done span:not(:empty){margin-right:12px}
+.done{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center}
+.done span:empty{display:none}
 .done span:not(:empty) + button{color:var(--ink); background:none}
 .code{margin:14px 0}
 .code pre{margin:0; font-size:13.5px; line-height:1.45; background:#fff; border-left:3px solid var(--ink)}

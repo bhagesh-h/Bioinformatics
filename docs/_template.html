@@ -156,9 +156,9 @@ li.hidden, .grp.hidden{display:none}
 .read{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px}
 .read a:first-child{background:var(--ink); color:var(--paper)}      /* the main one */
 .read a:first-child:hover, .read a:first-child:focus-visible{background:#fff; color:var(--ink)}
-.info .files{font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:break-all}
 .info .rel{margin-top:14px; font-size:13.5px}
 .info .rel > div{margin-bottom:12px}
+.info .rel summary{cursor:pointer}
 .info .rel b{display:block; margin-bottom:4px; font-size:12px; letter-spacing:.12em;
   text-transform:uppercase}
 .info .rel button{display:block; font:inherit; font-size:13.5px; color:var(--ink2);
@@ -207,16 +207,15 @@ footer{display:flex; justify-content:space-between; align-items:center; gap:16px
 <section class="start" id="start" aria-label="Where to start">
   <div id="next">
   <h2>Start here</h2>
-  <p>Module F1 needs no statistics and nothing to install: it is a notebook, already run, to read
-     in the browser.</p>
+  <p>New to statistics? Module F1 opens in the browser, with nothing to install. Then follow the
+     weekly plan, or pick any topic below.</p>
   <p class="read"><a href="python/foundations/F1_variables_populations_samples.html">Read F1 in Python</a><a
      href="r/foundations/F1_variables_populations_samples.html">Read F1 in R</a></p>
-  <p>Then take the modules in the order of the weekly plan, about 5 hours a week. If you know some statistics already, pick a topic from the list below.</p>
   </div>
   <p class="count" id="count" hidden></p>
   <p class="more"><a href="guide/weekly-plan.html">Weekly plan</a><a
      href="guide/how-to-study.html">How to study</a><a
-     href="contents.html">All topics and terms</a><a
+     href="contents.html">Topics and terms</a><a
      href="guide/getting-started.html">Run the code yourself</a></p>
 </section>
 
@@ -446,10 +445,9 @@ function infoHTML(id) {
      ${n.learn.length ? `<ul class="learn">${n.learn.map(i => `<li>${i}</li>`).join("")}</ul>` : ""}
      <div class="read">${readLinks(n)}${n.math ? `<a href="topics/${n.math}.html">The maths</a>` : ""}
        <button type="button" class="mark">${read.has(id) ? "Mark as not read" : "Mark as read"}</button></div>
-     <div class="files">statsPy/${n.track}/${n.id}.py<br>statsR/${n.track}/${n.id}.R</div>
      <div class="rel">
        <div><b>Needs</b>${names(up[id])}</div>
-       <div><b>Needed by</b>${names(down[id])}</div>
+       ${down[id].length ? `<details><summary>Needed by ${down[id].length} other${down[id].length > 1 ? "s" : ""}</summary>${names(down[id])}</details>` : ""}
      </div></div>`;
 }
 function renderInfo() {

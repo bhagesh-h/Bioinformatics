@@ -167,8 +167,7 @@ def plain_page(page, title, body, math=False, section=None, data=""):
     `data` is extra attributes of <body> for docs/_site.js."""
     base = posixpath.relpath(".", posixpath.dirname(page) or ".") + "/"
     base = "" if base == "./" else base
-    items = [("index.html", "Home"), ("contents.html", "All topics and terms"),
-             ("python/index.html", "Python notebooks"), ("r/index.html", "R notebooks"),
+    items = [("index.html", "Modules"), ("contents.html", "Topics and terms"),
              ("guide/how-to-study.html", "How to study")]
     nav = " ".join(f'<a href="{base}{href}"' + (' aria-current="page"' if href == (section or page) else "")
                    + f">{name}</a>" for href, name in items)
@@ -269,12 +268,12 @@ def notebook_page(lang, track, stem, body):
     maths = NODES[stem]["math"] if stem in NODES else ""
     bar = (f'<div class="nbbar"><span class="lang" role="group" aria-label="Language">{switch}</span>'
            + (f'<a href="../../topics/{maths}.html">The maths</a>' if maths else "")
-           + f'<a href="{REPO_URL}{folder}/{track}/{stem}{script}">The script</a>'
            + '<button type="button" id="toggle-code" hidden>Hide the code</button></div>\n')
     name = "Python" if lang == "python" else "R"
     done = ('\n<p class="done" id="done" hidden><span aria-live="polite"></span>'
-            '<button type="button">Mark as read</button></p>')
-    plain_page(page, f"{title} ({name})", bar + body + done, math=True, section=f"{lang}/index.html",
+            '<button type="button">Mark as read</button>'
+            f'<a href="{REPO_URL}{folder}/{track}/{stem}{script}">The script</a></p>')
+    plain_page(page, f"{title} ({name})", bar + body + done, math=True, section="index.html",
                data=f' data-module="{stem}" data-lang="{lang}"')
 
 
@@ -313,7 +312,7 @@ def write_list(lang, pages):
             f"the full text, code, tables and figures. {len(pages)} notebooks, listed by track. "
             f'The <a href="../index.html">course map</a> gives the reading order.</p>\n'
             + "\n".join(sections))
-    plain_page(f"{lang}/index.html", f"{name} notebooks", body)
+    plain_page(f"{lang}/index.html", f"{name} notebooks", body, section="index.html")
 
 
 # ---------------------------------------------------------------- reading
@@ -338,6 +337,8 @@ def build_reading():
             title = "All topics and terms"
             body = re.sub(r'<h1[^>]*>.*?</h1>', "<h1>All topics and terms</h1>", body, count=1, flags=re.S)
             # the README tells GitHub readers where the site is; here they are on it
+            body = body.replace("</h1>", '</h1>\n<p>All notebooks in one list: <a href="python/index.html">Python</a>, '
+                                '<a href="r/index.html">R</a>.</p>', 1)
             body = re.sub(r'\s*<strong>Read it online:</strong>.*?(?=</p>)', "", body, count=1, flags=re.S)
         plain_page(page, re.sub(r"<[^>]+>", "", title), body, math=True)
     shutil.rmtree(tmp)
