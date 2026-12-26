@@ -13,10 +13,10 @@ Every page opens in any browser and needs nothing installed. Links between
 pages are rewritten to point at the other pages of the site; links to files
 that are not pages (a script, the licence) point at the file on GitHub.
 
-The Python pages come from the committed .ipynb notebooks, converted with
-`jupyter nbconvert --to html` in the course Python image. The R pages are the
-.nb.html files made by tools/build_notebooks.sh (they are not committed, so
-run that first). The reading pages are made by pandoc in the course R image.
+The Python pages come from the committed .ipynb notebooks. The R pages come
+from the .nb.html files made by tools/build_notebooks.sh (they are not
+committed, so run that first). tools/render_notebooks.py turns both into the
+same plain HTML, and docs/_site.css gives every page one look. The reading pages are made by pandoc in the course R image.
 Everything runs in Docker as your own user.
 
     python3 tools/build_html.py            # the whole site
@@ -96,6 +96,8 @@ def rewrite_links(text, source, page):
         # skip absolute links, anchors, and pieces of JavaScript ('...'+x+'...')
         if not target or re.match(r"^([a-z]+:|#|//|data:)", target) or re.search(r"['+${}]", target):
             return m.group(0)
+        if attr == "src" and re.fullmatch(r"\w+/\d+\.png", target):
+            return m.group(0)                       # a notebook figure, saved next to its page
         path, _, anchor = target.partition("#")
         repo = posixpath.normpath(posixpath.join(src_dir, path))
         if repo.startswith(".."):
@@ -118,42 +120,7 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
          '<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400'
          '&family=Special+Elite&display=swap" rel="stylesheet">')
 
-# The bar on top of every notebook page: back to the map, the same notebook in
-# the other language, and the reading material. Same look as the course map.
-BAR_CSS = """<style>
-.course-bar{font-family:'Courier Prime','Courier New',monospace; font-size:14px;
-  background:#fcfcf9; color:#141414; border-bottom:2px solid #141414;
-  padding:10px 16px; display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center;
-  position:relative; z-index:10}
-.course-bar a{color:#141414; text-decoration:none; border-bottom:1px solid transparent}
-.course-bar a:hover{border-bottom-color:#141414}
-.course-bar .home{font-family:'Special Elite','Courier Prime',monospace; font-size:16px}
-.course-bar .here{background:#141414; color:#fcfcf9; padding:1px 6px}
-</style>"""
-
-
-def bar(page, other_lang_page, lang, maths=""):
-    """Links for the bar on a notebook page (all relative to `page`)."""
-    rel = lambda p: posixpath.relpath(p, posixpath.dirname(page))
-    py = '<span class="here">Python</span>' if lang == "python" else \
-        f'<a href="{rel(other_lang_page)}">Python</a>'
-    r = '<span class="here">R</span>' if lang == "r" else \
-        f'<a href="{rel(other_lang_page)}">R</a>'
-    return (f'<nav class="course-bar" aria-label="Course">'
-            f'<a class="home" href="{rel("index.html")}">Statistics for Bioinformatics</a>'
-            
-            f'<span>{py} / {r}</span>'
-            + (f'<a href="{rel("topics/" + maths + ".html")}">The maths</a>' if maths else "")
-            + f'<a href="{rel("contents.html")}">All topics and terms</a></nav>')
-
-
-MATHS = {n["id"]: n["math"] for n in build_site.collect()["nodes"]}
-
-
-def add_bar(text, page, other, lang):
-    text = text.replace("</head>", FONTS + "\n" + BAR_CSS + "\n</head>", 1)
-    maths = MATHS.get(posixpath.basename(page)[:-len(".html")], "")
-    return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + bar(page, other, lang, maths), text, count=1)
+NODES = {n["id"]: n for n in build_site.collect()["nodes"]}
 
 
 # A plain page (reading material, notebook lists) in the course map's design.
@@ -166,46 +133,8 @@ PAGE = """<!DOCTYPE html>
 <link rel="icon" type="image/png" href="{base}logo/favicon.png">
 {fonts}
 {mathjax}
-<style>
-:root{{--paper:#fcfcf9; --ink:#141414; --ink2:#3c3c3a; --grey:#7c7c78; --hair:rgba(20,20,20,.28);
-  color-scheme:light}}
-*{{box-sizing:border-box}}
-html,body{{margin:0;padding:0}}
-body{{color:var(--ink); background:var(--paper);
-  font-family:'Courier Prime','Courier New',ui-monospace,monospace; line-height:1.6}}
-.wrap{{max-width:900px; margin:0 auto; padding:0 16px}}
-header{{display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; padding:22px 0 14px;
-  border-bottom:2px solid var(--ink)}}
-header .home{{display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none;
-  font-family:'Special Elite','Courier Prime',monospace; font-size:22px; line-height:1.1}}
-header img{{width:46px; height:auto; transform:rotate(-2.2deg); mix-blend-mode:multiply}}
-header nav{{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px}}
-header nav a{{color:var(--ink); text-decoration:none; border-bottom:1px solid transparent}}
-header nav a:hover, header nav a[aria-current]{{border-bottom-color:var(--ink)}}
-main{{padding:10px 0 60px; overflow-wrap:break-word}}
-h1{{font-family:'Special Elite','Courier Prime',monospace; font-weight:400; font-size:34px;
-  line-height:1.1; margin:26px 0 12px}}
-h2{{font-size:21px; margin:38px 0 10px; padding-bottom:4px; border-bottom:1.5px solid var(--ink)}}
-h3{{font-size:17px; margin:28px 0 8px}}
-h4{{font-size:15px; margin:22px 0 6px}}
-a{{color:var(--ink)}}
-code{{font-family:inherit; background:rgba(0,0,0,.07); padding:0 4px}}
-pre{{background:#fff; border:1px solid var(--hair); padding:10px 12px; overflow-x:auto}}
-pre code{{background:none; padding:0}}
-blockquote{{margin:14px 0; padding:2px 16px; border-left:3px solid var(--ink); color:var(--ink2)}}
-img{{max-width:100%; height:auto; background:#fff}}
-.table-wrap{{overflow-x:auto}}
-table{{border-collapse:collapse; margin:14px 0; font-size:14px}}
-th,td{{border-bottom:1px solid var(--hair); padding:5px 10px 5px 0; text-align:left; vertical-align:top}}
-th{{border-bottom:1.5px solid var(--ink)}}
-mjx-container[display="true"]{{overflow-x:auto; overflow-y:hidden}}
-ol.nbs{{list-style:none; margin:0; padding:0}}
-ol.nbs li{{display:flex; gap:14px; padding:7px 0; border-bottom:1px solid var(--hair)}}
-ol.nbs .key{{min-width:2.8em; font-weight:700}}
-ol.nbs a{{text-decoration:none}}
-ol.nbs a:hover{{text-decoration:underline; text-underline-offset:3px}}
-footer{{border-top:2px solid var(--ink); padding:16px 0 50px; font-size:13.5px; color:var(--ink2)}}
-</style>
+<link rel="stylesheet" href="{base}site.css">
+<script defer src="{base}site.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -228,13 +157,14 @@ displayMath:[['$$','$$'],['\\\\[','\\\\]']]}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>"""
 
 
-def plain_page(page, title, body, math=False):
+def plain_page(page, title, body, math=False, section=None):
+    """Write one page. `section` is the menu entry to mark when it is not the page itself."""
     base = posixpath.relpath(".", posixpath.dirname(page) or ".") + "/"
     base = "" if base == "./" else base
     items = [("index.html", "Home"), ("contents.html", "All topics and terms"),
              ("python/index.html", "Python notebooks"), ("r/index.html", "R notebooks"),
              ("guide/how-to-study.html", "How to study")]
-    nav = " ".join(f'<a href="{base}{href}"' + (' aria-current="page"' if href == page else "")
+    nav = " ".join(f'<a href="{base}{href}"' + (' aria-current="page"' if href == (section or page) else "")
                    + f">{name}</a>" for href, name in items)
     out = OUT / page
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -267,42 +197,38 @@ def docker(image, command):
                     image, "bash", "-c", command], check=True)
 
 
-def build_python():
-    source = ROOT / "statsPy" / "notebooks"
-    commands = []
-    for track, _ in TRACKS:
-        notebooks = sorted((source / track).glob("*.ipynb"), key=sort_key)
-        if notebooks:
-            (OUT / "python" / track).mkdir(parents=True, exist_ok=True)
-            files = " ".join(f"'{nb.relative_to(ROOT)}'" for nb in notebooks)
-            commands.append(f"jupyter nbconvert --to html --log-level ERROR "
-                            f"--output-dir 'html/python/{track}' {files}")
-    docker(PY_IMAGE, " && ".join(commands))
-    pages = []
-    for track, _ in TRACKS:
-        for nb in sorted((source / track).glob("*.ipynb"), key=sort_key):
-            page = f"python/{track}/{nb.stem}.html"
-            text = (OUT / page).read_text(encoding="utf-8")
-            text = rewrite_links(text, str(nb.relative_to(ROOT)), page)
-            text = add_bar(text, page, f"r/{track}/{nb.stem}.html", "python")
-            (OUT / page).write_text(text, encoding="utf-8")
-            pages.append((track, nb.stem))
-    return pages
+def notebook_page(lang, track, stem, body):
+    """The page around one notebook: its title, the switch between the languages, links."""
+    page = f"{lang}/{track}/{stem}.html"
+    folder, end, script = (("statsPy", ".ipynb", ".py") if lang == "python" else ("statsR", ".nb.html", ".R"))
+    body = rewrite_links(body, f"{folder}/notebooks/{track}/{stem}{end}", page)
+    title = module_title(ROOT / folder / track / (stem + script))
+    # one main title per page: a notebook in two parts keeps "Part B" as a section
+    first, *rest = re.split(r"(?=<h1)", body)[1:]
+    body = first + "".join(re.sub(r"(</?)h1", r"\1h2", part) for part in rest)
+    switch = "".join(f'<span aria-current="page">{name}</span>' if code == lang else
+                     f'<a href="../../{code}/{track}/{stem}.html">{name}</a>'
+                     for code, name in (("python", "Python"), ("r", "R")))
+    maths = NODES[stem]["math"] if stem in NODES else ""
+    bar = (f'<div class="nbbar"><span class="lang" role="group" aria-label="Language">{switch}</span>'
+           + (f'<a href="../../topics/{maths}.html">The maths</a>' if maths else "")
+           + f'<a href="{REPO_URL}{folder}/{track}/{stem}{script}">The script</a>'
+           + '<button type="button" id="toggle-code" hidden>Hide the code</button></div>\n')
+    name = "Python" if lang == "python" else "R"
+    plain_page(page, f"{title} ({name})", bar + body, math=True, section=f"{lang}/index.html")
 
 
-def build_r():
-    source = ROOT / "statsR" / "notebooks"
+def build_notebooks(lang):
+    """Render every notebook of one language (tools/render_notebooks.py, in Docker)."""
+    out = f"html/{lang}"
+    shutil.rmtree(ROOT / out, ignore_errors=True)
+    docker(PY_IMAGE, f"python3 tools/render_notebooks.py {lang} {out}")
     pages = []
     for track, _ in TRACKS:
-        for nb in sorted((source / track).glob("*.nb.html"), key=sort_key):
-            stem = nb.name[:-len(".nb.html")]
-            page = f"r/{track}/{stem}.html"
-            text = rewrite_links(nb.read_text(encoding="utf-8"), str(nb.relative_to(ROOT)), page)
-            text = add_bar(text, page, f"python/{track}/{stem}.html", "r")
-            (OUT / page).parent.mkdir(parents=True, exist_ok=True)
-            (OUT / page).write_text(text, encoding="utf-8")
-            pages.append((track, stem))
-    if not pages:
+        for f in sorted((OUT / lang / track).glob("*.html"), key=sort_key):
+            notebook_page(lang, track, f.stem, f.read_text(encoding="utf-8"))
+            pages.append((track, f.stem))
+    if lang == "r" and not pages:
         print("R: no .nb.html notebooks found; run  bash tools/build_notebooks.sh r  first")
     return pages
 
@@ -357,20 +283,17 @@ def build_reading():
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     OUT.mkdir(exist_ok=True)
-    if which in ("all", "python"):
-        shutil.rmtree(OUT / "python", ignore_errors=True)
-        pages = build_python()
-        write_list("python", pages)
-        print(f"Python: {len(pages)} pages")
-    if which in ("all", "r"):
-        shutil.rmtree(OUT / "r", ignore_errors=True)
-        pages = build_r()
-        write_list("r", pages)
-        print(f"R: {len(pages)} pages")
+    for lang in ("python", "r"):
+        if which in ("all", lang):
+            pages = build_notebooks(lang)
+            write_list(lang, pages)
+            print(f"{lang}: {len(pages)} pages")
     print(f"reading: {build_reading()} pages")
     for folder in ("figures", "logo"):
         shutil.rmtree(OUT / folder, ignore_errors=True)
         shutil.copytree(ROOT / "docs" / folder, OUT / folder)
+    for name in ("site.css", "site.js"):
+        shutil.copyfile(ROOT / "docs" / f"_{name}", OUT / name)
     build_site.write(str(OUT / "index.html"))
     (OUT / ".nojekyll").write_text("")
     print("Open html/index.html in your browser.")
