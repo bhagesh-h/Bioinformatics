@@ -275,6 +275,8 @@ def build_reading():
         if md == "README.md":
             title = "All topics and terms"
             body = re.sub(r'<h1[^>]*>.*?</h1>', "<h1>All topics and terms</h1>", body, count=1, flags=re.S)
+            # the README tells GitHub readers where the site is; here they are on it
+            body = re.sub(r'\s*<strong>Read it online:</strong>.*?(?=</p>)', "", body, count=1, flags=re.S)
         plain_page(page, re.sub(r"<[^>]+>", "", title), body, math=True)
     shutil.rmtree(tmp)
     return len(pages)

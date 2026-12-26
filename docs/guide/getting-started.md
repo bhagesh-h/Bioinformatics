@@ -2,9 +2,9 @@
 
 You do not need to know Python, R or statistics to start.
 
-**Read it online:** <https://bhagesh-h.github.io/Bioinformatics/>. Every
-notebook is there in Python and R, already run, with nothing to install. To
-run and change the code yourself, follow the three steps below.
+The [course website](https://bhagesh-h.github.io/Bioinformatics/) has every
+notebook in Python and R, already run, with nothing to install. To run and
+change the code yourself, follow the three steps below.
 
 ## Three steps
 
