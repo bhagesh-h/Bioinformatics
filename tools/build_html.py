@@ -197,6 +197,27 @@ def docker(image, command):
                     image, "bash", "-c", command], check=True)
 
 
+def add_contents(body):
+    """Give every section an address and return (body, "On this page" list)."""
+    used, entries = set(), []
+
+    def number(m):
+        level, inner = m.group(1), m.group(3)
+        text = html.unescape(re.sub(r"<[^>]+>", "", inner)).strip()
+        name = base = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "section"
+        n = 2
+        while name in used:
+            name, n = f"{base}-{n}", n + 1
+        used.add(name)
+        entries.append((level, name, re.sub(r"</?a\b[^>]*>", "", inner).strip()))
+        return f'<h{level} id="{name}">{inner}</h{level}>'
+
+    body = re.sub(r"<h([23])\b([^>]*)>(.*?)</h\1>", number, body, flags=re.S)
+    rows = "".join(f'<li class="l{level}"><a href="#{name}">{text}</a></li>' for level, name, text in entries)
+    return body, (f'<details class="toc" id="toc"><summary>On this page</summary>'
+                  f'<nav aria-label="On this page"><ol>{rows}</ol></nav></details>\n')
+
+
 def notebook_page(lang, track, stem, body):
     """The page around one notebook: its title, the switch between the languages, links."""
     page = f"{lang}/{track}/{stem}.html"
@@ -206,6 +227,8 @@ def notebook_page(lang, track, stem, body):
     # one main title per page: a notebook in two parts keeps "Part B" as a section
     first, *rest = re.split(r"(?=<h1)", body)[1:]
     body = first + "".join(re.sub(r"(</?)h1", r"\1h2", part) for part in rest)
+    body, contents = add_contents(body)
+    body = body.replace("</h1>", "</h1>\n" + contents, 1)
     switch = "".join(f'<span aria-current="page">{name}</span>' if code == lang else
                      f'<a href="../../{code}/{track}/{stem}.html">{name}</a>'
                      for code, name in (("python", "Python"), ("r", "R")))
