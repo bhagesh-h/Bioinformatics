@@ -98,7 +98,7 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
   break-after:avoid}
 .grp h3 .n{font-weight:400; color:var(--ink2); letter-spacing:.04em; text-transform:none}
 .mods{list-style:none; margin:0; padding:0}
-.mods li{break-inside:avoid}
+.mods li{break-inside:avoid; scroll-margin-top:14px}
 .row{display:grid; grid-template-columns:8px 2.6em minmax(0,1fr); gap:0 10px; width:100%;
   text-align:left; font:inherit; font-size:14px; line-height:1.4; color:var(--ink);
   background:none; border:0; border-bottom:1px solid var(--hair); padding:7px 8px 7px 0;
@@ -323,8 +323,9 @@ function renderInfo() {
   }));
 }
 function scrollToRow(id) {
-  const row = contents.querySelector(`.row[data-id="${id}"]`);
-  if (row && !row.closest(".hidden")) row.scrollIntoView({ block: "nearest", behavior: smooth });
+  // the row and its open card start near the top, so the links to read are in view
+  const item = contents.querySelector(`li[data-id="${id}"]`);
+  if (item && !item.classList.contains("hidden")) item.scrollIntoView({ block: "start", behavior: smooth });
 }
 function select(id) {
   sel = id;
