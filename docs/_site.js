@@ -20,4 +20,15 @@
       store.set("course.hideCode", hidden ? "1" : "0");
     });
   }
+
+  // A formula inside a sentence that is wider than the screen gets its own scroll box.
+  window.addEventListener("load", () => {
+    const ready = window.MathJax && MathJax.startup && MathJax.startup.promise;
+    if (ready) ready.then(() => {
+      const room = document.querySelector("main").clientWidth;
+      document.querySelectorAll("mjx-container:not([display])").forEach(formula => {
+        if (formula.getBoundingClientRect().width > room) formula.classList.add("wide");
+      });
+    });
+  });
 })();

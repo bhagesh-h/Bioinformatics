@@ -32,7 +32,10 @@ table{border-collapse:collapse; margin:14px 0; font-size:14px}
 th,td{border-bottom:1px solid var(--hair); padding:5px 10px 5px 0; text-align:left; vertical-align:top}
 th{border-bottom:1.5px solid var(--ink)}
 tbody th{border-bottom:1px solid var(--hair)}
-mjx-container[display="true"]{overflow-x:auto; overflow-y:hidden}
+/* a wide formula scrolls inside its own box; MathJax sets a min-width on numbered ones */
+mjx-container[display="true"]{overflow-x:auto; overflow-y:hidden; max-width:100%; min-width:0 !important;
+  padding:2px 0 6px}
+mjx-container.wide{display:inline-block; max-width:100%; overflow-x:auto; overflow-y:hidden}
 ol.nbs{list-style:none; margin:0; padding:0}
 ol.nbs li{display:flex; gap:14px; padding:7px 0; border-bottom:1px solid var(--hair)}
 ol.nbs .key{min-width:2.8em; font-weight:700}
