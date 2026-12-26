@@ -15,10 +15,3 @@ exchangeable with the calibration cases.
 so $\hat q$ is the 8th smallest residual.
 
 **Where it appears.** [Topic 39](../topics/topic-39-conformal-prediction-and-distribution-free-uncertainty.md) eq. (39.1)-(39.6); module `39`.
-
----
-
-# 12. The assays: bioinformatics vocabulary
-
-The applied modules analyse real kinds of data. These are the words those
-data come with.

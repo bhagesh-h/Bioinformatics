@@ -18,12 +18,4 @@ where $\pi_0$ is the fraction of *extra* zeros and $\Pr_{\text{NB}}$ the
 **Example.** A gene with $\mu = 0.5$ and $\phi = 1$ ($r = 1$) already has
 $\Pr_{\text{NB}}(0) = 1/1.5 = 0.67$: two thirds zeros with no inflation at all.
 
-**Where it appears.** [Topic 42](../topics/topic-42-deconvolution-integration-and-zero-inflation.md)eqs. (42.4)-(42.5); module `42`.
-
----
-
-# 5. Estimation: guessing a parameter, and saying how good the guess is
-
-You have one sample and want a population number. This section is about the
-recipe you use, the number it gives, and, most importantly, how far off that
-number might be.
+**Where it appears.** [Topic 42](../topics/topic-42-deconvolution-integration-and-zero-inflation.md) eqs. (42.4)-(42.5); module `42`.

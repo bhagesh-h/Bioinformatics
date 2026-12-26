@@ -16,12 +16,4 @@ $n_{\text{eff}} = 800 / (1 + 199 \times 0.2) = 800/40.8 \approx 20$, not 800.
 
 **Picture.** ![Pseudoreplication](../figures/glossary/pseudoreplication.png)
 
-**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md)eqs. (1.5), (1.8); modules `F4`, `01`, `21`.
-
----
-
-# 2. Describing data
-
-Once you have values, the first job is to summarise them: where they sit, how
-spread out they are, and what shape they make. These summaries are the raw
-material for everything after.
+**Where it appears.** [Topic 1](../topics/topic-1-statistical-thinking-for-biological-experiments.md) eqs. (1.5), (1.8); modules `F4`, `01`, `21`.

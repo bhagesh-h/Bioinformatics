@@ -14,12 +14,3 @@ means "gets arbitrarily close to".
 **Picture.** ![Law of large numbers](../figures/glossary/probability.png)
 
 **Where it appears.** [§0.4](../topics/basics-04-probability-from-scratch.md), §0.6; modules `F2`, `F4`.
-
----
-
-# 4. Distributions: the shapes data come in
-
-A [random variable](random-variable.md) has a whole range of possible values.
-A distribution says how likely each one is. Recognising which shape your data
-should have is what lets you pick the right model later: counts are not
-bell curves, proportions are bounded, survival times are skewed.

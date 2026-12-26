@@ -17,11 +17,3 @@ its size.
 not at all: ranks are unaffected by how extreme the extreme value is.
 
 **Where it appears.** [Topic 7](../topics/topic-7-t-tests-rank-tests-and-permutation-tests.md); module `07`.
-
----
-
-# 6. Testing: could this have happened by chance?
-
-An estimate is rarely exactly zero even when nothing is going on. A test asks
-whether the observed result is surprising under the assumption that nothing
-is going on.

@@ -53,6 +53,9 @@ def check_markdown():
             continue
         text = open(path, encoding="utf-8").read()
         heads = {slug(m) for m in re.findall(r"^#{1,6}\s+(.*)$", text, re.M)}
+        titles = re.findall(r"^# .+$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)
+        if len(titles) != 1:
+            bad.append(f"{rel}: {len(titles)} page titles (lines starting with '# '), expected 1")
         for link in re.findall(r"\]\(#([^)]+)\)", text):
             if link not in heads:
                 bad.append(f"{rel}: heading link #{link} does not resolve")

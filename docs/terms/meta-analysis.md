@@ -15,11 +15,3 @@ $k$ the number of studies and $Q = \sum_i w_i(\hat\theta_i - \hat\theta_{\text{F
 (SE 0.067).
 
 **Where it appears.** [Topic 38](../topics/topic-38-meta-analysis-and-evidence-synthesis.md) eq. (38.1)-(38.6); module `38`.
-
----
-
-# 9. Many measurements per sample
-
-An omics sample has thousands of measurements. These tools summarise and
-compare samples in that high-dimensional space, and they fail in their own
-characteristic ways.

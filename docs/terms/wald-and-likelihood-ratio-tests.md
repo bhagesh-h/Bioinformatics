@@ -17,11 +17,3 @@ Log-likelihoods $-100.0$ and $-104.5$ give $\mathrm{LR} = 9.0$ on 1 df,
 $p = 0.0027$.
 
 **Where it appears.** Topics [13](../topics/topic-13-generalised-linear-models.md), [23](../topics/topic-23-dna-methylation-and-epigenomics.md), [41](../topics/topic-41-trajectory-inference-and-pseudotime.md); modules `13`, `23`, `41`.
-
----
-
-# 7. Many tests at once
-
-Genomics tests thousands of hypotheses together. At $\alpha = 0.05$, 20,000
-true nulls produce about 1,000 "significant" results by chance alone. This
-section is about how to control that.

@@ -14,10 +14,3 @@ $$\text{E-value} = \mathrm{RR} + \sqrt{\mathrm{RR}(\mathrm{RR} - 1)}$$
 e-value of multiple testing.)
 
 **Where it appears.** [Topic 32](../topics/topic-32-causal-inference-for-observational-bioinformatics.md) eq. (32.8); modules `32`, `C4`.
-
----
-
-# 11. Prediction
-
-Building a model that predicts well on *new* data is a different goal from
-explaining the data you have, and it has its own traps.
