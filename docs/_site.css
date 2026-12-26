@@ -11,9 +11,13 @@ header{display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; padding:
 header .home{display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none;
   font-family:'Special Elite','Courier Prime',monospace; font-size:22px; line-height:1.1}
 header img{width:46px; height:auto; transform:rotate(-2.2deg); mix-blend-mode:multiply}
-header nav{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px}
-header nav a{color:var(--ink); text-decoration:none; border-bottom:1px solid transparent}
-header nav a:hover, header nav a[aria-current]{border-bottom-color:var(--ink)}
+header nav{display:flex; flex-wrap:wrap; gap:8px}
+/* links outside the text look like small buttons, as on the home page */
+header nav a, .nbbar > a, .nbbar button, footer a{font:inherit; font-size:13.5px; line-height:1.4; color:var(--ink);
+  background:#fff; text-decoration:none; border:1.3px solid var(--ink); padding:3px 10px; cursor:pointer}
+header nav a:hover, header nav a:focus-visible, header nav a[aria-current], .nbbar > a:hover,
+.nbbar > a:focus-visible, .nbbar button:hover, .nbbar button:focus-visible, footer a:hover,
+footer a:focus-visible{background:var(--ink); color:var(--paper)}
 .search{margin:0}
 .search input{font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0;
   border-bottom:1.3px solid var(--ink); padding:3px 2px; width:200px; max-width:100%}
@@ -45,17 +49,15 @@ ol.nbs li{display:flex; gap:14px; padding:7px 0; border-bottom:1px solid var(--h
 ol.nbs .key{min-width:2.8em; font-weight:700}
 ol.nbs a{text-decoration:none}
 ol.nbs a:hover{text-decoration:underline; text-underline-offset:3px}
-footer{border-top:2px solid var(--ink); padding:16px 0 50px; font-size:13.5px; color:var(--ink2)}
+footer{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; border-top:2px solid var(--ink); padding:16px 0 50px; font-size:13.5px; color:var(--ink2)}
 
 /* ---------------------------------------------------------------- notebooks */
-.nbbar{display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; font-size:14px;
+.nbbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13.5px; line-height:1.4;
   padding:10px 0; border-bottom:1px solid var(--hair)}
 .nbbar .lang{display:inline-flex; border:1.3px solid var(--ink)}
-.nbbar .lang > *{padding:2px 12px; text-decoration:none; color:var(--ink)}
+.nbbar .lang > *{padding:3px 12px; text-decoration:none; color:var(--ink)}
 .nbbar .lang > :first-child{border-right:1.3px solid var(--ink)}
 .nbbar .lang [aria-current]{background:var(--ink); color:var(--paper)}
-.nbbar button{font:inherit; color:var(--ink); background:none; border:0; padding:0; cursor:pointer;
-  text-decoration:underline; text-underline-offset:3px}
 .done{margin:26px 0 0; padding:12px 0 0; border-top:1px solid var(--hair)}
 .done[hidden]{display:none}
 .done button{font:inherit; font-size:14px; color:var(--paper); background:var(--ink); border:1.3px solid var(--ink);

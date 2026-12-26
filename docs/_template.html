@@ -52,9 +52,13 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
   text-transform:uppercase; white-space:nowrap; transform:rotate(-2.5deg); opacity:.88}
 .links{display:flex; flex-direction:column; gap:8px; align-items:flex-end;
   align-self:start; padding-top:6px}
-.links a{display:inline-flex; align-items:center; gap:8px; color:var(--ink);
-  text-decoration:none; font-size:14px; border-bottom:1px solid transparent}
-.links a:hover, .links a:focus-visible{border-bottom-color:var(--ink)}
+.links a{display:inline-flex; align-items:center; gap:8px; font-size:14px}
+/* every link on this page looks like a small button */
+.links a, .start a, .start button, .read a, .read button, footer a{color:var(--ink); background:#fff;
+  text-decoration:none; border:1.3px solid var(--ink); padding:3px 10px; font-size:13.5px; line-height:1.4}
+.links a:hover, .start a:hover, .start button:hover, .read a:hover, .read button:hover, footer a:hover,
+.links a:focus-visible, .start a:focus-visible, .start button:focus-visible, .read a:focus-visible,
+.read button:focus-visible, footer a:focus-visible{background:var(--ink); color:var(--paper)}
 .links svg{width:15px; height:15px; fill:currentColor; flex:none}
 
 .lede{font-size:clamp(15px,1.2vw,18px); margin:26px 0 0; max-width:88ch;
@@ -66,12 +70,10 @@ h1{font-family:'Special Elite','Courier Prime',monospace; font-weight:400;
   font-size:15px}
 .start h2{font-size:17px; margin:0 0 6px}
 .start p{margin:0 0 10px; text-wrap:pretty}
-.start .more{font-size:13.5px; color:var(--ink2); margin:0}
-.start a{color:var(--ink)}
-.start .read a:first-child{color:var(--paper)}
-.start button, .info .mark{font:inherit; font-size:13.5px; color:var(--ink); background:none; border:0; padding:0;
-  cursor:pointer; text-decoration:underline; text-underline-offset:3px}
-.info .mark{padding:4px 0}
+.start .more, .start .count{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0}
+.start .count{margin:0 0 10px}
+.start .count[hidden]{display:none}
+.start button, .read button{font-family:inherit; cursor:pointer}
 
 /* ---------------------------------------------------------------- controls */
 .bar{display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center;
@@ -152,10 +154,8 @@ li.hidden, .grp.hidden{display:none}
 .info .t{font-size:13px; color:var(--ink2); margin-bottom:10px}
 .info .learn{margin:0 0 14px; padding-left:1.2em; font-size:14px}
 .read{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px}
-.read a{font-size:13.5px; color:var(--ink); text-decoration:none;
-  border:1.3px solid var(--ink); padding:4px 10px}
-.read a:first-child{background:var(--ink); color:var(--paper)}
-.read a:hover, .read a:focus-visible{text-decoration:underline; text-underline-offset:3px}
+.read a:first-child{background:var(--ink); color:var(--paper)}      /* the main one */
+.read a:first-child:hover, .read a:first-child:focus-visible{background:#fff; color:var(--ink)}
 .info .files{font-size:12.5px; color:var(--ink2); line-height:1.7; word-break:break-all}
 .info .rel{margin-top:14px; font-size:13.5px}
 .info .rel > div{margin-bottom:12px}
@@ -169,7 +169,6 @@ li.hidden, .grp.hidden{display:none}
 footer{display:flex; justify-content:space-between; align-items:center; gap:16px;
   flex-wrap:wrap; border-top:2px solid var(--rule); padding:18px 0 56px;
   font-size:13.5px; color:var(--ink2)}
-footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink)}
 .pageno{font-family:'Special Elite',monospace; letter-spacing:.1em}
 
 @media (max-width:720px){
@@ -192,11 +191,10 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
     <div>
       <h1>Statistics for Bioinformatics</h1>
       <p class="sub">a runnable curriculum, in R and Python</p>
-      <span class="stamp" id="stamp">Copy / all modules</span>
+      <span class="stamp" id="stamp">all modules</span>
     </div>
-    <nav class="links" aria-label="Project and author links">
+    <nav class="links" aria-label="Repository and LinkedIn">
       <a href="https://github.com/bhagesh-h/Bioinformatics/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>GitHub</title><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Repository</a>
-      <a href="https://github.com/bhagesh-h/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>GitHub</title><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>bhagesh-h</a>
       <a href="https://www.linkedin.com/in/bhagesh-hunakunti/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>LinkedIn</title><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>LinkedIn</a>
     </nav>
   </div>
@@ -213,13 +211,13 @@ footer a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--i
      in the browser.</p>
   <p class="read"><a href="python/foundations/F1_variables_populations_samples.html">Read F1 in Python</a><a
      href="r/foundations/F1_variables_populations_samples.html">Read F1 in R</a></p>
-  <p>Then take the modules in the order of the <a href="guide/weekly-plan.html">weekly plan</a>,
-     about 5 hours a week. If you know some statistics already, pick a topic from the list below.</p>
+  <p>Then take the modules in the order of the weekly plan, about 5 hours a week. If you know some statistics already, pick a topic from the list below.</p>
   </div>
   <p class="count" id="count" hidden></p>
-  <p class="more">Also: <a href="guide/how-to-study.html">how to study</a>
-     &middot; <a href="contents.html">all topics and terms</a>
-     &middot; <a href="guide/getting-started.html">run the code yourself</a></p>
+  <p class="more"><a href="guide/weekly-plan.html">Weekly plan</a><a
+     href="guide/how-to-study.html">How to study</a><a
+     href="contents.html">All topics and terms</a><a
+     href="guide/getting-started.html">Run the code yourself</a></p>
 </section>
 
 <div class="bar" id="bar">
@@ -261,7 +259,7 @@ DATA.nodes.forEach(n => { up[n.id] = []; down[n.id] = []; });
 DATA.edges.filter(e => e.kind === "dep").forEach(e => { up[e.to].push(e.from); down[e.from].push(e.to); });
 
 const nMod = DATA.nodes.length;             // counts come from the data, so they cannot go stale
-document.getElementById("stamp").textContent = `Copy / ${nMod} modules`;
+document.getElementById("stamp").textContent = `${nMod} modules`;
 
 const contents = document.getElementById("contents");
 const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -307,8 +305,8 @@ function renderNext() {
       <p><strong>${n.key}</strong> &nbsp;${n.title}</p>
       <p class="read">${readLinks(n, open ? last.at || "" : "")}</p>`;
   } else box.innerHTML = `<h2>You have read all ${nMod} modules</h2>`;
-  count.innerHTML = `${read.size} of ${nMod} modules read. This is kept in this browser only.
-    <button type="button" id="forget">Forget it</button> &middot; <a href="guide/weekly-plan.html">weekly plan</a>`;
+  count.innerHTML = `<span>${read.size} of ${nMod} modules read. This is kept in this browser only.</span>
+    <button type="button" id="forget">Forget it</button>`;
   count.hidden = false;
   document.getElementById("forget").addEventListener("click", () => {
     if (confirm("Forget which modules you have read?")) { store.clear(); refresh(); }
