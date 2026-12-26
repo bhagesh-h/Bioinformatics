@@ -40,6 +40,7 @@ import build_site  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "html"
+SITE = "https://bhagesh-h.github.io/Bioinformatics/"
 REPO_URL = "https://github.com/bhagesh-h/Bioinformatics/blob/main/"
 TRACKS = [("foundations", "Foundations: statistics from scratch"),
           ("core", "Core statistics"),
@@ -133,6 +134,7 @@ PAGE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} | Statistics for Bioinformatics</title>
+{about}
 <link rel="icon" type="image/png" href="{base}logo/favicon.png">
 {fonts}
 {mathjax}
@@ -162,18 +164,50 @@ displayMath:[['$$','$$'],['\\\\[','\\\\]']]}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>"""
 
 
-def plain_page(page, title, body, math=False, section=None, data=""):
+ABOUT = "Statistics for biological data, in R and Python: every module is a notebook you can read or run."
+
+
+def first_words(body, limit=170):
+    """The first real paragraph of a page as plain text, for search engines and link previews."""
+    for p in re.findall(r"<p>(.*?)</p>", body, flags=re.S):
+        text = re.sub(r"<[^>]+>", "", re.sub(r"^\s*<strong>In words\.</strong>|<sup>.*?</sup>", "", p))
+        text = re.sub(r"\\\((.+?)\\\)|\$([^$]+)\$", lambda m: build_site.plain_math(m.group(1) or m.group(2)),
+                      html.unescape(text), flags=re.S)
+        text = " ".join(text.split())
+        whole = text.endswith((".", "?", "!", ")")) and not re.search(r"\\|\^[a-z]", text)
+        if len(text) > 40 and whole and not text.startswith(("Notebook", "All notebooks in one list")):
+            return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + " ..."
+    return ABOUT
+
+
+def head_about(page, title, text):
+    """Description, address and link preview of a page."""
+    title, text = html.escape(title), html.escape(text)
+    return (f'<meta name="description" content="{text}">\n<link rel="canonical" href="{SITE}{page}">\n'
+            f'<meta property="og:title" content="{title}">\n<meta property="og:description" content="{text}">\n'
+            f'<meta property="og:type" content="article">\n<meta property="og:url" content="{SITE}{page}">\n'
+            '<meta property="og:site_name" content="Statistics for Bioinformatics">\n'
+            f'<meta property="og:image" content="{SITE}logo/logo-photocopy.png">\n'
+            '<meta name="twitter:card" content="summary">')
+
+
+def plain_page(page, title, body, math=False, section=None, data="", about=None):
     """Write one page. `section` is the menu entry to mark when it is not the page itself;
-    `data` is extra attributes of <body> for docs/_site.js."""
+    `data` is extra attributes of <body> for docs/_site.js; `about` describes the page."""
     base = posixpath.relpath(".", posixpath.dirname(page) or ".") + "/"
     base = "" if base == "./" else base
+    if page == "404.html":                  # shown at any address, so its links start at the top
+        base = SITE.split("github.io")[1]
+        about = '<meta name="robots" content="noindex">'
+    else:
+        about = head_about(page, title, about or first_words(body))
     items = [("index.html", "Modules"), ("contents.html", "Topics and terms"),
              ("guide/how-to-study.html", "How to study")]
     nav = " ".join(f'<a href="{base}{href}"' + (' aria-current="page"' if href == (section or page) else "")
                    + f">{name}</a>" for href, name in items)
     out = OUT / page
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(PAGE.format(title=html.escape(title), base=base, fonts=FONTS,
+    out.write_text(PAGE.format(title=html.escape(title), about=about, base=base, fonts=FONTS,
                                mathjax=MATHJAX if math else "", nav=nav, body=body, data=data),
                    encoding="utf-8")
 
@@ -270,11 +304,17 @@ def notebook_page(lang, track, stem, body):
            + (f'<a href="../../topics/{maths}.html">The maths</a>' if maths else "")
            + '<button type="button" id="toggle-code" hidden>Hide the code</button></div>\n')
     name = "Python" if lang == "python" else "R"
+    about, learn = f"A worked notebook in {name}", NODES[stem]["learn"] if stem in NODES else []
+    for i, item in enumerate(learn):        # as many points as fit
+        item = html.unescape(re.sub(r"<[^>]+>", "", item))
+        if len(about) + len(item) > 170:
+            break
+        about += (": " if i == 0 else " " if about.endswith("?") else "; ") + item
     done = ('\n<p class="done" id="done" hidden><span aria-live="polite"></span>'
             '<button type="button">Mark as read</button>'
             f'<a href="{REPO_URL}{folder}/{track}/{stem}{script}">The script</a></p>')
     plain_page(page, f"{title} ({name})", bar + body + done, math=True, section="index.html",
-               data=f' data-module="{stem}" data-lang="{lang}"')
+               data=f' data-module="{stem}" data-lang="{lang}"', about=about + ("" if about.endswith("?") else "."))
 
 
 def build_notebooks(lang):
@@ -320,6 +360,8 @@ def build_reading():
     """Render the README and every docs/ page with pandoc, in the R image."""
     tmp = OUT / ".pandoc"
     tmp.mkdir(parents=True, exist_ok=True)
+    for folder in PAGE_FOLDERS:                     # no pages left over from an older build
+        shutil.rmtree(OUT / folder, ignore_errors=True)
     pages = reading_pages()
     listing = tmp / "list.txt"
     listing.write_text("".join(f"{md}\thtml/.pandoc/{i}.html\n" for i, (md, _) in enumerate(pages)))
@@ -400,6 +442,19 @@ def build_search():
     print(f"search: {len(entries)} pages, {(OUT / 'search.js').stat().st_size // 1024} KB")
 
 
+# ---------------------------------------------------------------- the rest
+def build_extras():
+    """The page for a wrong address, and the list of all pages for search engines."""
+    base = SITE.split("github.io")[1]
+    plain_page("404.html", "Page not found", f"""<h1>This page does not exist</h1>
+<p>The link may be old, or the address may have a typing error. Search for the topic above, or go to
+<a href="{base}index.html">all modules</a> or <a href="{base}contents.html">all topics and terms</a>.</p>""")
+    pages = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*.html") if p.name != "404.html")
+    rows = "".join(f"<url><loc>{SITE}{'' if p == 'index.html' else p}</loc></url>\n" for p in pages)
+    (OUT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns='
+                                     f'"http://www.sitemaps.org/schemas/sitemap/0.9">\n{rows}</urlset>\n')
+
+
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     OUT.mkdir(exist_ok=True)
@@ -416,6 +471,7 @@ def main():
         shutil.copyfile(ROOT / "docs" / f"_{name}", OUT / name)
     build_site.write(str(OUT / "index.html"))
     build_search()
+    build_extras()
     (OUT / ".nojekyll").write_text("")
     print("Open html/index.html in your browser.")
 
