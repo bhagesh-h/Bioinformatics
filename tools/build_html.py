@@ -197,6 +197,32 @@ def docker(image, command):
                     image, "bash", "-c", command], check=True)
 
 
+MODULE_IDS = {n["key"]: n for n in NODES.values()}
+
+
+def link_modules(body, starts, address):
+    """In the paragraphs that contain one of `starts`, turn module numbers into links.
+
+    address(node) gives the link for a module, relative to the page."""
+    def one(m):
+        node = MODULE_IDS.get(m.group(1))
+        return (f'<a href="{address(node)}" title="{node["title"]}">{m.group(1)}</a>' if node else m.group(0))
+
+    def paragraph(m):
+        text = m.group(0)
+        at = min((text.find(s) for s in starts if s in text), default=-1)
+        if at < 0:
+            return text
+        end = text.find("Reading order", at)
+        end = len(text) if end < 0 else end
+        part = re.sub(r"<code>(\w+)</code>", one, text[at:end])
+        # the applied notebooks write "08 (many tests), 13 (counts)" without code marks
+        part = re.sub(r"(?<=[>,] )(\d\d[ab]?)(?= \()", one, part)
+        return text[:at] + part + text[end:]
+
+    return re.sub(r"<p>.*?</p>", paragraph, body, flags=re.S)
+
+
 def add_contents(body):
     """Give every section an address and return (body, "On this page" list)."""
     used, entries = set(), []
@@ -227,6 +253,8 @@ def notebook_page(lang, track, stem, body):
     # one main title per page: a notebook in two parts keeps "Part B" as a section
     first, *rest = re.split(r"(?=<h1)", body)[1:]
     body = first + "".join(re.sub(r"(</?)h1", r"\1h2", part) for part in rest)
+    body = link_modules(body, ("Assumes:", "Core modules used:"),
+                        lambda n: f'../{n["track"]}/{n["id"]}.html')
     body, contents = add_contents(body)
     body = body.replace("</h1>", "</h1>\n" + contents, 1)
     switch = "".join(f'<span aria-current="page">{name}</span>' if code == lang else
@@ -292,6 +320,8 @@ def build_reading():
     for i, (md, page) in enumerate(pages):
         body = (tmp / f"{i}.html").read_text(encoding="utf-8")
         body = rewrite_links(body, md, page)
+        if page.startswith("terms/"):
+            body = link_modules(body, ("Where it appears.",), lambda n: f'../index.html#{n["key"]}')
         body = re.sub(r"<table>", '<div class="table-wrap"><table>', body)
         body = body.replace("</table>", "</table></div>")
         title = (ROOT / md).read_text(encoding="utf-8").split("\n", 1)[0].lstrip("# ").strip()
