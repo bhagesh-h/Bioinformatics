@@ -7,6 +7,7 @@
     html/python/index.html, html/r/index.html   lists of the notebooks
     html/contents.html                the README: every topic, term and guide page by title
     html/topics/, html/terms/, html/guide/   every page under docs/, as a web page
+    html/vendor/                      the fonts and MathJax, downloaded once
     html/figures/, html/logo/         images used by the pages
 
 Every page opens in any browser and needs nothing installed. Links between
@@ -23,8 +24,11 @@ Everything runs in Docker as your own user.
     python3 tools/build_html.py python     # only the Python pages (plus the rest)
     python3 tools/build_html.py r          # only the R pages (plus the rest)
 """
+import base64
 import collections
+import hashlib
 import html
+import io
 import json
 import os
 import pathlib
@@ -33,7 +37,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import unicodedata
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_site  # noqa: E402
@@ -119,10 +125,51 @@ def rewrite_links(text, source, page):
 
 
 # ---------------------------------------------------------------- page chrome
-FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
-         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
-         '<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400'
-         '&family=Special+Elite&display=swap" rel="stylesheet">')
+# The fonts and the formula program (MathJax) are part of the site, so a page asks
+# no other server for anything. They are downloaded once, at these versions, and
+# compared with the checksum the npm registry gives for each package.
+NPM = "https://registry.npmjs.org/"
+VENDOR = [
+    ("mathjax", "mathjax/-/mathjax-3.2.2.tgz",
+     "Bt+SSVU8eBG27zChVewOicYs7Xsdt40qm4+UpHyX7k0/O9NliPc+x77k1/FEsPsjKPZGJvtRZM1vO+geW0OhGw==",
+     r"LICENSE|es5/tex-chtml\.js|es5/input/tex/extensions/\w+\.js|es5/output/chtml/fonts/woff-v2/\w+(-\w+)?\.woff"),
+    ("courier-prime", "@fontsource/courier-prime/-/courier-prime-5.2.5.tgz",
+     "je73pcLzFavKXNPBZP07paiTqK3DS5wUl3JDpcsxrBbVGtznK975WwEIZ+Bd8zC2eCebPJVkddJAY8qQMv2TBQ==",
+     r"LICENSE|(400|400-italic|700)\.css|files/[\w-]+-(400-normal|400-italic|700-normal)\.woff2"),
+    ("special-elite", "@fontsource/special-elite/-/special-elite-5.2.5.tgz",
+     "QsRlePOb2e6JEwuqZMv76TXiV0nkiCNgiy8LmOTAnhQ2ni5eC1BtTpvsyKeVQ3PZr7ib1N6TsIqAuNc+V9gILQ==",
+     r"LICENSE|400\.css|files/[\w-]+\.woff2"),
+]
+
+
+def build_vendor():
+    """html/vendor/: MathJax, the two fonts, and fonts.css. Kept between builds."""
+    done, versions = OUT / "vendor" / "versions.txt", "".join(f"{path}\n" for _, path, _, _ in VENDOR)
+    if done.exists() and done.read_text() == versions:
+        return
+    shutil.rmtree(OUT / "vendor", ignore_errors=True)
+    css = ""
+    for name, path, checksum, wanted in VENDOR:
+        with urllib.request.urlopen(NPM + path, timeout=120) as answer:
+            data = answer.read()
+        if base64.b64encode(hashlib.sha512(data).digest()).decode() != checksum:
+            raise SystemExit(f"{path}: the download does not match its checksum")
+        with tarfile.open(fileobj=io.BytesIO(data)) as package:
+            for member in package:
+                inside = member.name.removeprefix("package/")
+                if not member.isfile() or not re.fullmatch(wanted, inside):
+                    continue
+                content = package.extractfile(member).read()
+                if inside.endswith(".css"):         # the .woff copies are for very old browsers
+                    text = re.sub(r",\s*url\([^)]*\.woff\) format\('woff'\)", "", content.decode())
+                    css += text.replace("url(./", f"url({name}/") + "\n"
+                    continue
+                file = OUT / "vendor" / name / inside
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(content)
+    (OUT / "vendor" / "fonts.css").write_text(css, encoding="utf-8")
+    done.write_text(versions)
+
 
 NODES = {n["id"]: n for n in build_site.collect()["nodes"]}
 
@@ -136,7 +183,7 @@ PAGE = """<!DOCTYPE html>
 <title>{title} | Statistics for Bioinformatics</title>
 {about}
 <link rel="icon" type="image/png" href="{base}logo/favicon.png">
-{fonts}
+<link rel="stylesheet" href="{base}vendor/fonts.css">
 {mathjax}
 <link rel="stylesheet" href="{base}site.css">
 <script defer src="{base}site.js"></script>
@@ -159,9 +206,12 @@ PAGE = """<!DOCTYPE html>
 </html>
 """
 
+# Formulas are sized to match the text, so they wait until the text font is there.
 MATHJAX = """<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\\\(','\\\\)']],
-displayMath:[['$$','$$'],['\\\\[','\\\\]']]}};</script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>"""
+displayMath:[['$$','$$'],['\\\\[','\\\\]']]},
+startup:{pageReady:()=>document.fonts.load('16px "Courier Prime"').catch(()=>0)
+.then(()=>MathJax.startup.defaultPageReady())}};</script>
+<script defer src="BASEvendor/mathjax/es5/tex-chtml.js"></script>"""
 
 
 ABOUT = "Statistics for biological data, in R and Python: every module is a notebook you can read or run."
@@ -207,8 +257,8 @@ def plain_page(page, title, body, math=False, section=None, data="", about=None)
                    + f">{name}</a>" for href, name in items)
     out = OUT / page
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(PAGE.format(title=html.escape(title), about=about, base=base, fonts=FONTS,
-                               mathjax=MATHJAX if math else "", nav=nav, body=body, data=data),
+    out.write_text(PAGE.format(title=html.escape(title), about=about, base=base,
+                               mathjax=MATHJAX.replace("BASE", base) if math else "", nav=nav, body=body, data=data),
                    encoding="utf-8")
 
 
@@ -458,6 +508,7 @@ def build_extras():
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     OUT.mkdir(exist_ok=True)
+    build_vendor()
     for lang in ("python", "r"):
         if which in ("all", lang):
             pages = build_notebooks(lang)
